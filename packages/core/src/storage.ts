@@ -1,11 +1,13 @@
 import {
   CognitiveScore,
   FocusSession,
+  IdiomEntry,
   IdiomMemoryState,
   MistakeItem,
   MockExamEntry,
   PracticeRecord,
   SyncPayload,
+  TheoryMemoryState,
   UserPreferences,
 } from './types.js';
 
@@ -22,11 +24,12 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   targetExamName: '',
   targetExamDate: '',
   toleranceScale: 'standard',
+  dailyMinutesBudget: 5,
 };
 
 export function createEmptyPayload(): SyncPayload {
   return {
-    version: 1,
+    version: 2,
     updatedAt: 0,
     preferences: { ...DEFAULT_PREFERENCES },
     records: [],
@@ -37,8 +40,10 @@ export function createEmptyPayload(): SyncPayload {
     idiomProgress: {},
     idiomXp: 0,
     idiomBestStreak: 0,
+    customIdioms: [],
     shenlunSavedIds: [],
     shenlunMasteredIds: [],
+    theoryProgress: {},
   };
 }
 
@@ -88,11 +93,105 @@ function mergeIdiomProgress(
   return out;
 }
 
+function mergeTheoryProgress(
+  a: Record<string, TheoryMemoryState>,
+  b: Record<string, TheoryMemoryState>
+): Record<string, TheoryMemoryState> {
+  const out: Record<string, TheoryMemoryState> = { ...a };
+  for (const [id, incoming] of Object.entries(b)) {
+    const prev = out[id];
+    if (!prev) {
+      out[id] = incoming;
+    } else {
+      out[id] = {
+        cardId: id,
+        readCount: Math.max(prev.readCount ?? 0, incoming.readCount ?? 0),
+        lastReadAt: Math.max(prev.lastReadAt ?? 0, incoming.lastReadAt ?? 0),
+        saved: Boolean(prev.saved || incoming.saved),
+        quizPassed: Boolean(prev.quizPassed || incoming.quizPassed),
+        nextReviewAt: Math.max(prev.nextReviewAt ?? 0, incoming.nextReviewAt ?? 0) || undefined,
+      };
+    }
+  }
+  return out;
+}
+
+function mergeCustomIdioms(a: IdiomEntry[], b: IdiomEntry[]): IdiomEntry[] {
+  const map = new Map<string, IdiomEntry>();
+  for (const item of a) map.set(item.id, item);
+  for (const item of b) {
+    if (!item || typeof item.id !== 'string' || !item.word) continue;
+    map.set(item.id, item);
+  }
+  return Array.from(map.values())
+    .sort((x, y) => (y.createdAt ?? 0) - (x.createdAt ?? 0))
+    .slice(0, 300);
+}
+
+export function sanitizeImportedPayload(raw: unknown): SyncPayload | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const hasKnownKey =
+    'records' in obj ||
+    'mistakes' in obj ||
+    'preferences' in obj ||
+    'idiomProgress' in obj ||
+    'focusSessions' in obj ||
+    'theoryProgress' in obj ||
+    'customIdioms' in obj;
+  if (!hasKnownKey) return null;
+
+  const base = createEmptyPayload();
+  const safeArray = <T,>(val: unknown, check: (x: unknown) => boolean): T[] =>
+    Array.isArray(val) ? (val.filter(check) as T[]) : [];
+
+  const isObjWithId = (x: unknown) =>
+    Boolean(x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string');
+
+  return {
+    ...base,
+    version: typeof obj.version === 'number' && Number.isFinite(obj.version) ? obj.version : base.version,
+    updatedAt: typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : Date.now(),
+    preferences:
+      obj.preferences && typeof obj.preferences === 'object' && !Array.isArray(obj.preferences)
+        ? { ...DEFAULT_PREFERENCES, ...(obj.preferences as Partial<UserPreferences>) }
+        : { ...DEFAULT_PREFERENCES },
+    records: safeArray<PracticeRecord>(obj.records, isObjWithId),
+    mistakes: safeArray<MistakeItem>(obj.mistakes, isObjWithId),
+    focusSessions: safeArray<FocusSession>(obj.focusSessions, isObjWithId),
+    cognitiveScores: safeArray<CognitiveScore>(obj.cognitiveScores, isObjWithId),
+    mockExams: safeArray<MockExamEntry>(obj.mockExams, isObjWithId),
+    idiomProgress:
+      obj.idiomProgress && typeof obj.idiomProgress === 'object' && !Array.isArray(obj.idiomProgress)
+        ? (obj.idiomProgress as Record<string, IdiomMemoryState>)
+        : {},
+    idiomXp: typeof obj.idiomXp === 'number' && Number.isFinite(obj.idiomXp) ? obj.idiomXp : 0,
+    idiomBestStreak:
+      typeof obj.idiomBestStreak === 'number' && Number.isFinite(obj.idiomBestStreak)
+        ? obj.idiomBestStreak
+        : 0,
+    customIdioms: safeArray<IdiomEntry>(
+      obj.customIdioms,
+      (x) => isObjWithId(x) && typeof (x as { word?: unknown }).word === 'string'
+    ),
+    shenlunSavedIds: Array.isArray(obj.shenlunSavedIds)
+      ? obj.shenlunSavedIds.filter((s): s is string => typeof s === 'string')
+      : [],
+    shenlunMasteredIds: Array.isArray(obj.shenlunMasteredIds)
+      ? obj.shenlunMasteredIds.filter((s): s is string => typeof s === 'string')
+      : [],
+    theoryProgress:
+      obj.theoryProgress && typeof obj.theoryProgress === 'object' && !Array.isArray(obj.theoryProgress)
+        ? (obj.theoryProgress as Record<string, TheoryMemoryState>)
+        : {},
+  };
+}
+
 export function mergeSyncPayloads(local: SyncPayload, remote: SyncPayload): SyncPayload {
   const useRemotePrefs = (remote.updatedAt ?? 0) > (local.updatedAt ?? 0);
   const mergedMistakes = mergeMistakes(local.mistakes ?? [], remote.mistakes ?? []);
   return {
-    version: Math.max(local.version ?? 1, remote.version ?? 1),
+    version: Math.max(local.version ?? 2, remote.version ?? 2),
     updatedAt: Math.max(local.updatedAt ?? 0, remote.updatedAt ?? 0, Date.now()),
     preferences: useRemotePrefs
       ? { ...DEFAULT_PREFERENCES, ...local.preferences, ...remote.preferences }
@@ -109,12 +208,14 @@ export function mergeSyncPayloads(local: SyncPayload, remote: SyncPayload): Sync
     idiomProgress: mergeIdiomProgress(local.idiomProgress ?? {}, remote.idiomProgress ?? {}),
     idiomXp: Math.max(local.idiomXp ?? 0, remote.idiomXp ?? 0),
     idiomBestStreak: Math.max(local.idiomBestStreak ?? 0, remote.idiomBestStreak ?? 0),
+    customIdioms: mergeCustomIdioms(local.customIdioms ?? [], remote.customIdioms ?? []),
     shenlunSavedIds: Array.from(
       new Set([...(local.shenlunSavedIds ?? []), ...(remote.shenlunSavedIds ?? [])])
     ),
     shenlunMasteredIds: Array.from(
       new Set([...(local.shenlunMasteredIds ?? []), ...(remote.shenlunMasteredIds ?? [])])
     ),
+    theoryProgress: mergeTheoryProgress(local.theoryProgress ?? {}, remote.theoryProgress ?? {}),
   };
 }
 
@@ -323,11 +424,190 @@ export function computeAbilityRadar(payload: SyncPayload): AbilityAxisPoint[] {
   ];
 }
 
+/**
+ * Find the most recent comparable previous record for fair apples-to-apples speed/accuracy comparison:
+ * Matches same category, subType, totalCount, and (when set) same toleranceScale/difficulty/answerMode.
+ */
+export function findComparablePreviousRecord(
+  records: PracticeRecord[],
+  current: Pick<
+    PracticeRecord,
+    'id' | 'category' | 'subType' | 'totalCount' | 'toleranceScale' | 'difficulty' | 'answerMode'
+  >
+): PracticeRecord | null {
+  for (const r of records) {
+    if (r.id === current.id) continue;
+    if (r.category !== current.category) continue;
+    if (r.subType !== current.subType) continue;
+    if (r.totalCount !== current.totalCount) continue;
+    if (current.toleranceScale && r.toleranceScale && r.toleranceScale !== current.toleranceScale) {
+      continue;
+    }
+    if (current.difficulty && r.difficulty && r.difficulty !== current.difficulty) continue;
+    if (current.answerMode && r.answerMode && r.answerMode !== current.answerMode) continue;
+    return r;
+  }
+  return null;
+}
+
+export interface ComparableSpeedDelta {
+  label: string;
+  specText: string;
+  prevSec: number;
+  latestSec: number;
+  savedSec: number;
+  latestAcc: number;
+  prevAcc: number;
+}
+
+export interface WeeklyGrowthSnapshot {
+  activeDays: number;
+  speedQuestions: number;
+  speedObjectiveAcc: number | null;
+  idiomQuizReviewed: number;
+  idiomCardSelfRated: number;
+  theoryReadThisWeek: number;
+  theorySavedTotal: number;
+  focusMinutesThisWeek: number;
+  comparableDeltas: ComparableSpeedDelta[];
+  highlights: string[];
+}
+
+/**
+ * Honest, verifiable 7-day lightweight growth summary:
+ * - Never fabricates opaque scores or predicts exam points.
+ * - Keeps objective quizzes strictly separate from self-rated flashcards.
+ * - Compares speed only across strictly comparable same-spec drills.
+ */
+export function computeWeeklyGrowthSnapshot(
+  payload: SyncPayload,
+  nowMs = Date.now()
+): WeeklyGrowthSnapshot {
+  const weekAgo = nowMs - 7 * 86400_000;
+  const recentRecs = payload.records.filter((r) => r.timestamp >= weekAgo);
+  const recentFocus = payload.focusSessions.filter((f) => f.timestamp >= weekAgo);
+
+  const dayKeys = new Set<string>();
+  const addDay = (ts: number) => {
+    const d = new Date(ts);
+    dayKeys.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`);
+  };
+  recentRecs.forEach((r) => addDay(r.timestamp));
+  recentFocus.forEach((f) => addDay(f.timestamp));
+
+  // Separate objective speed/calc drills from idiom quizzes and self-rated flashcards
+  let speedQuestions = 0;
+  let speedCorrect = 0;
+  let idiomQuizReviewed = 0;
+  let idiomCardSelfRated = 0;
+
+  for (const r of recentRecs) {
+    if (r.category === 'idioms') {
+      if (r.subType === 'idiom_cards' || r.evaluationKind === 'self_rated') {
+        idiomCardSelfRated += r.totalCount;
+      } else {
+        idiomQuizReviewed += r.totalCount;
+      }
+    } else if (r.category !== 'theory') {
+      speedQuestions += r.totalCount;
+      speedCorrect += r.correctCount;
+    }
+  }
+
+  // Political theory reads this week
+  const theoryMap = payload.theoryProgress ?? {};
+  let theoryReadThisWeek = 0;
+  let theorySavedTotal = 0;
+  for (const st of Object.values(theoryMap)) {
+    if (st.saved) theorySavedTotal++;
+    if (st.lastReadAt >= weekAgo) {
+      theoryReadThisWeek++;
+      addDay(st.lastReadAt);
+    }
+  }
+
+  const focusMinutesThisWeek = Math.round(
+    recentFocus.reduce((s, f) => s + f.actualSeconds, 0) / 60
+  );
+
+  // Strictly comparable speed deltas (same subType + count + tolerance + difficulty)
+  const calcRecs = payload.records.filter(
+    (r) =>
+      r.category === 'basic_calc' ||
+      r.category === 'data_analysis' ||
+      r.category === 'one_table' ||
+      r.category === 'number_series'
+  );
+  const seenSpecs = new Set<string>();
+  const comparableDeltas: ComparableSpeedDelta[] = [];
+  for (const latest of calcRecs) {
+    if (latest.timestamp < weekAgo) continue;
+    const specKey = `${latest.category}|${latest.subType}|${latest.totalCount}|${latest.toleranceScale ?? 'std'}|${latest.difficulty ?? 'med'}|${latest.answerMode ?? 'fill'}`;
+    if (seenSpecs.has(specKey)) continue;
+    seenSpecs.add(specKey);
+    const prev = findComparablePreviousRecord(calcRecs, latest);
+    if (!prev) continue;
+    const latestSec = Math.round(latest.durationMs / 100) / 10;
+    const prevSec = Math.round(prev.durationMs / 100) / 10;
+    const savedSec = Math.round((prevSec - latestSec) * 10) / 10;
+    const latestAcc = latest.totalCount > 0 ? Math.round((latest.correctCount / latest.totalCount) * 100) : 0;
+    const prevAcc = prev.totalCount > 0 ? Math.round((prev.correctCount / prev.totalCount) * 100) : 0;
+    comparableDeltas.push({
+      label: latest.subTypeLabel,
+      specText: `${latest.totalCount}题`,
+      prevSec,
+      latestSec,
+      savedSec,
+      latestAcc,
+      prevAcc,
+    });
+    if (comparableDeltas.length >= 3) break;
+  }
+
+  const highlights: string[] = [];
+  for (const d of comparableDeltas) {
+    if (d.savedSec >= 1 && d.latestAcc >= d.prevAcc) {
+      highlights.push(
+        `同规格「${d.label}·${d.specText}」在正确率保持 ${d.latestAcc}% 时，用时缩短了 ${d.savedSec}s`
+      );
+    } else if (d.latestAcc > d.prevAcc) {
+      highlights.push(
+        `同规格「${d.label}·${d.specText}」正确率由 ${d.prevAcc}% 提升至 ${d.latestAcc}%`
+      );
+    }
+  }
+  if (idiomQuizReviewed > 0 || idiomCardSelfRated > 0) {
+    const parts: string[] = [];
+    if (idiomQuizReviewed > 0) parts.push(`辨析作答 ${idiomQuizReviewed} 词`);
+    if (idiomCardSelfRated > 0) parts.push(`卡片回顾 ${idiomCardSelfRated} 词`);
+    highlights.push(`近 7 天成语积累：${parts.join('，')}`);
+  }
+  if (theoryReadThisWeek > 0) {
+    highlights.push(`近 7 天学习了 ${theoryReadThisWeek} 篇政治理论精选卡`);
+  }
+  if (focusMinutesThisWeek > 0) {
+    highlights.push(`近 7 天累计专注 ${focusMinutesThisWeek} 分钟`);
+  }
+
+  return {
+    activeDays: dayKeys.size,
+    speedQuestions,
+    speedObjectiveAcc: speedQuestions > 0 ? Math.round((speedCorrect / speedQuestions) * 100) : null,
+    idiomQuizReviewed,
+    idiomCardSelfRated,
+    theoryReadThisWeek,
+    theorySavedTotal,
+    focusMinutesThisWeek,
+    comparableDeltas,
+    highlights,
+  };
+}
+
 export function formatMistakesForExport(mistakes: MistakeItem[]): string {
   const active = mistakes.filter((m) => !m.mastered);
   const target = active.length > 0 ? active : mistakes;
   const lines = [
-    `# 行测小助手 · 错题复盘清单（共 ${target.length} 题）`,
+    `# 小岸 · 错题复盘清单（共 ${target.length} 题）`,
     `> 导出时间：${new Date().toLocaleString()}`,
     '',
   ];

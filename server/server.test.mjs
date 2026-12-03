@@ -60,12 +60,53 @@ test('sync server health, merge sync, portal, /app routing, and APK Range downlo
     assert.equal(relRes.status, 200);
     const relJson = await relRes.json();
     assert.equal(relJson.ok, true);
-    assert.equal(relJson.version, '0.0.1');
-    assert.equal(relJson.versionCode, 10);
+    assert.equal(relJson.version, '0.0.2');
+    assert.equal(relJson.versionCode, 12);
     assert.equal(relJson.version.endsWith('.apk'), false);
     assert.ok(relJson.sizeBytes > 100000);
     assert.equal(relJson.sha256.length, 64);
-    assert.ok(Array.isArray(relJson.history) && relJson.history.length >= 1);
+    assert.ok(Array.isArray(relJson.history) && relJson.history.length >= 2);
+
+    // 5b. Curated Political Theory Pack API
+    const theoryRes = await fetch(`${baseUrl}/api/content/theory`);
+    assert.equal(theoryRes.status, 200);
+    const theoryJson = await theoryRes.json();
+    assert.equal(theoryJson.ok, true);
+    assert.equal(theoryJson.count, 7);
+    assert.equal(theoryJson.cards.length, 7);
+    assert.ok(theoryJson.cards[0].originalQuote.length > 20);
+    assert.ok(theoryJson.cards[0].plainExplain.length > 20);
+    assert.ok(theoryJson.cards[0].keyDistinction.title.length > 0);
+    assert.ok(theoryJson.cards[0].quizzes.length >= 1);
+
+    // 5c. Lightweight Errata & Feedback API (validation + persistence)
+    const badFb = await fetch(`${baseUrl}/api/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'errata', message: ' ' }),
+    });
+    assert.equal(badFb.status, 400);
+
+    const goodFb = await fetch(`${baseUrl}/api/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'errata',
+        targetId: 'th_01_new_quality_productivity',
+        targetTitle: '新质生产力的基本内涵与核心标志',
+        message: '测试提交一条政治理论勘误建议',
+        appVersion: '0.0.2-beta.1',
+        versionCode: 11,
+      }),
+    });
+    assert.equal(goodFb.status, 200);
+    const goodFbJson = await goodFb.json();
+    assert.equal(goodFbJson.ok, true);
+    assert.equal(goodFbJson.total, 1);
+
+    const fbCountRes = await fetch(`${baseUrl}/api/feedback/count`);
+    const fbCountJson = await fbCountRes.json();
+    assert.equal(fbCountJson.total, 1);
 
     const headApk = await fetch(`${baseUrl}/download/apk`, { method: 'HEAD' });
     assert.equal(headApk.status, 200);

@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   BookOpen,
   Calendar,
   Copy,
@@ -9,9 +10,11 @@ import {
   Gauge,
   Globe,
   Keyboard,
+  MessageSquarePlus,
   Moon,
   PenTool,
   RefreshCw,
+  Send,
   Sun,
   Trash2,
   Upload,
@@ -23,13 +26,19 @@ import { SyncPayload, UserPreferences } from '@xingce/core';
 import { CupertinoDatePicker } from '../components/CupertinoDatePicker';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { getUpcomingExamPresets } from '../utils/examPresets';
-import { APP_VERSION, UpdateCheckResult, getOfficialPortalOrigin } from '../utils/nativeBridge';
+import {
+  APP_VERSION,
+  UpdateCheckResult,
+  getOfficialPortalOrigin,
+  submitFeedbackToPortal,
+} from '../utils/nativeBridge';
 
 interface ProfilePageProps {
   payload: SyncPayload;
+  storageWarning?: string | null;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onOpenCheatsheet: () => void;
-  onImportJson: (text: string) => boolean;
+  onImportJson: (text: string) => { ok: boolean; summary?: string };
   onClearRecords: () => void;
   updateResult: UpdateCheckResult | null;
   checkingUpdate: boolean;
@@ -39,6 +48,7 @@ interface ProfilePageProps {
 
 export const ProfilePage: React.FC<ProfilePageProps> = ({
   payload,
+  storageWarning,
   onUpdatePrefs,
   onOpenCheatsheet,
   onImportJson,
@@ -54,6 +64,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const [jsonSheetOpen, setJsonSheetOpen] = useState<boolean>(false);
   const [calendarOpen, setCalendarOpen] = useState<boolean>(false);
   const [pasteJsonText, setPasteJsonText] = useState<string>('');
+  const [feedbackOpen, setFeedbackOpen] = useState<boolean>(false);
+  const [feedbackKind, setFeedbackKind] = useState<'suggestion' | 'errata' | 'bug'>('suggestion');
+  const [feedbackMsg, setFeedbackMsg] = useState<string>('');
+  const [feedbackState, setFeedbackState] = useState<{ status: 'idle' | 'sending' | 'ok' | 'err'; text?: string }>({
+    status: 'idle',
+  });
   const portalOrigin = useMemo(() => getOfficialPortalOrigin(), []);
   const examPresets = useMemo(() => getUpcomingExamPresets(), []);
 
@@ -61,9 +77,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     const totalQuestions = payload.records.reduce((s, r) => s + r.totalCount, 0);
     const pendingMistakes = payload.mistakes.filter((m) => !m.mastered).length;
     const idiomMap = payload.idiomProgress ?? {};
-    const learnedIdioms = Object.values(idiomMap).filter((v) => v.seenCount > 0).length;
     const masteredIdioms = Object.values(idiomMap).filter((v) => v.level >= 4 || v.slashed).length;
-    return { totalQuestions, pendingMistakes, learnedIdioms, masteredIdioms };
+    const customIdiomsCount = (payload.customIdioms ?? []).length;
+    const theoryReadCount = Object.values(payload.theoryProgress ?? {}).filter((t) => t.readCount > 0).length;
+    return { totalQuestions, pendingMistakes, masteredIdioms, customIdiomsCount, theoryReadCount };
   }, [payload]);
 
   const handleExport = async () => {
@@ -95,9 +112,25 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     const text = await file.text();
-    const ok = onImportJson(text);
-    setBackupMsg(ok ? '备份导入并合并成功' : '文件格式无效');
+    const res = onImportJson(text);
+    setBackupMsg(res.summary ?? (res.ok ? '备份导入并合并成功' : '文件格式无效'));
     e.target.value = '';
+  };
+
+  const handleSubmitFeedback = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!feedbackMsg.trim()) return;
+    setFeedbackState({ status: 'sending' });
+    const res = await submitFeedbackToPortal({
+      kind: feedbackKind,
+      message: feedbackMsg.trim(),
+    });
+    if (res.ok) {
+      setFeedbackState({ status: 'ok', text: res.message });
+      setFeedbackMsg('');
+    } else {
+      setFeedbackState({ status: 'err', text: res.message });
+    }
   };
 
   return (
@@ -117,6 +150,27 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         </button>
       </div>
 
+      {storageWarning ? (
+        <div
+          className="card"
+          style={{
+            padding: '11px 14px',
+            borderRadius: 18,
+            background: 'rgba(255, 159, 10, 0.14)',
+            color: '#B45309',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 9,
+            fontSize: 12.5,
+            fontWeight: 600,
+            lineHeight: 1.5,
+          }}
+        >
+          <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+          <span>{storageWarning}</span>
+        </div>
+      ) : null}
+
       {/* 2-Column Apple iPad Settings Grid on Tablet, 1-Column on Phone */}
       <div className="tablet-2col" style={{ gap: 16 }}>
         <div className="tablet-home-col">
@@ -130,7 +184,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               <div>
                 <div style={{ fontSize: 14.5, fontWeight: 600 }}>设置目标考期</div>
                 <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                  安徽省考默认 3 月 14 日（专业课按公告另计），可在下方微调
+                  默认预设为按往年惯例的预计日期（以官方公告为准），可点下方微调
                 </div>
               </div>
             </div>
@@ -345,14 +399,21 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 </div>
               </div>
             </div>
-            <div className="tabular" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+            <div className="tabular" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
               <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '10px 8px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
                 <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--text)' }}>{localStats.totalQuestions}</div>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>累计刷题</div>
               </div>
               <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '10px 8px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
-                <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--accent)' }}>{localStats.masteredIdioms}</div>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>已斩成语</div>
+                <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--accent)' }}>
+                  {localStats.masteredIdioms}
+                  {localStats.customIdiomsCount > 0 ? ` (+${localStats.customIdiomsCount}自建)` : ''}
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>成语掌握 / 清单</div>
+              </div>
+              <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '10px 8px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
+                <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--good)' }}>{localStats.theoryReadCount}</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>理论精选已读</div>
               </div>
               <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '10px 8px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
                 <div style={{ fontSize: 19, fontWeight: 800, color: localStats.pendingMistakes > 0 ? 'var(--bad)' : 'var(--good)' }}>
@@ -371,7 +432,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 lineHeight: 1.5,
               }}
             >
-              账号体系与云端多端自动同步将在后续版本开放，当前可通过下方本地备份随时导出与迁移数据。
+              清空本地刷题记录时会保留你添加的「个人记忆词条」与申论收藏，也可随时通过下方 JSON 导出完整备份。
             </div>
           </div>
 
@@ -530,6 +591,35 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               </div>
             ) : null}
           </div>
+
+          {/* Section 6: Lightweight Errata & Feedback */}
+          <div className="section-label">内容勘误与体验建议</div>
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span className="settings-icon" style={{ background: '#0EA5E9' }}>
+                  <MessageSquarePlus size={15.5} />
+                </span>
+                <div>
+                  <div style={{ fontSize: 14.5, fontWeight: 600 }}>向小岸提交反馈</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                    发现成语/理论出处勘误、判分异常或想要的小改进，随时告诉我
+                  </div>
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-tonal btn-pill"
+              style={{ fontSize: 13 }}
+              onClick={() => {
+                setFeedbackState({ status: 'idle' });
+                setFeedbackOpen(true);
+              }}
+            >
+              <Send size={13.5} /> 写一条勘误或建议
+            </button>
+          </div>
         </div>
       </div>
 
@@ -542,7 +632,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           padding: '4px 0 8px',
         }}
       >
-        小岸 v{APP_VERSION} · 纯本地离线优先 · 无广告纯净版
+        小岸 v{APP_VERSION} · 你的日常备考助手 · 离线优先纯净版
       </div>
 
       {/* Text Backup / Restore Sheet */}
@@ -578,14 +668,73 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 className="btn btn-primary btn-pill"
                 disabled={!pasteJsonText.trim()}
                 onClick={() => {
-                  const ok = onImportJson(pasteJsonText.trim());
-                  setBackupMsg(ok ? '文本备份合并恢复成功' : 'JSON 格式有误，请检查后重试');
-                  if (ok) setJsonSheetOpen(false);
+                  const res = onImportJson(pasteJsonText.trim());
+                  setBackupMsg(res.summary ?? (res.ok ? '文本备份合并恢复成功' : 'JSON 格式有误，请检查后重试'));
+                  if (res.ok) setJsonSheetOpen(false);
                 }}
               >
                 合并恢复数据
               </button>
             </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Feedback / Errata Sheet */}
+      {feedbackOpen ? (
+        <div className="modal-backdrop" onClick={() => setFeedbackOpen(false)}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-grabber" />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <span style={{ fontSize: 17, fontWeight: 700 }}>勘误与体验反馈</span>
+              <button
+                type="button"
+                className="btn btn-icon"
+                style={{ width: 32, height: 32 }}
+                onClick={() => setFeedbackOpen(false)}
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <form onSubmit={handleSubmitFeedback} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <SegmentedControl
+                value={feedbackKind}
+                onChange={setFeedbackKind}
+                options={[
+                  { id: 'suggestion', label: '体验建议' },
+                  { id: 'errata', label: '内容勘误' },
+                  { id: 'bug', label: '问题反馈' },
+                ]}
+              />
+              <textarea
+                className="input-field"
+                rows={4}
+                style={{ resize: 'vertical', fontSize: 13.5 }}
+                placeholder="写下你的真实使用感受、发现的题干/出处错误或希望顺手改进的细节..."
+                value={feedbackMsg}
+                onChange={(e) => setFeedbackMsg(e.target.value)}
+                required
+              />
+              {feedbackState.text ? (
+                <div
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    color: feedbackState.status === 'ok' ? 'var(--good)' : 'var(--bad)',
+                  }}
+                >
+                  {feedbackState.text}
+                </div>
+              ) : null}
+              <button
+                type="submit"
+                className="btn btn-primary btn-pill"
+                style={{ padding: '11px' }}
+                disabled={feedbackState.status === 'sending' || !feedbackMsg.trim()}
+              >
+                <Send size={14} /> {feedbackState.status === 'sending' ? '发送中...' : '发送到小岸服务器'}
+              </button>
+            </form>
           </div>
         </div>
       ) : null}

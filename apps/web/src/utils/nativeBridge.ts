@@ -13,8 +13,8 @@ declare global {
   }
 }
 
-export const APP_VERSION = '0.0.1';
-export const APP_VERSION_CODE = 10;
+export const APP_VERSION = '0.0.2';
+export const APP_VERSION_CODE = 12;
 
 // Official production portal URL baked into native Android APK builds
 const DEFAULT_OFFICIAL_PORTAL_URL = 'https://kaogong.art';
@@ -134,6 +134,66 @@ export async function checkRemoteRelease(timeoutMs = 5500): Promise<UpdateCheckR
     return { status, portalOrigin, release, checkedAt };
   } catch {
     return { status: 'offline', portalOrigin, checkedAt };
+  } finally {
+    if (timer !== null) window.clearTimeout(timer);
+  }
+}
+
+export async function fetchRemoteTheoryPack<T>(
+  timeoutMs = 4500
+): Promise<{ ok: boolean; version?: string; cards?: T[] }> {
+  const portalOrigin = getOfficialPortalOrigin();
+  if (!portalOrigin) return { ok: false };
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(`${portalOrigin}/api/content/theory`, {
+      cache: 'no-store',
+      signal: controller?.signal,
+    });
+    const data = await res.json();
+    if (!res.ok || !data?.ok || !Array.isArray(data.cards) || data.cards.length === 0) {
+      return { ok: false };
+    }
+    return { ok: true, version: String(data.version || ''), cards: data.cards as T[] };
+  } catch {
+    return { ok: false };
+  } finally {
+    if (timer !== null) window.clearTimeout(timer);
+  }
+}
+
+export async function submitFeedbackToPortal(payload: {
+  kind: 'errata' | 'suggestion' | 'bug';
+  targetId?: string;
+  targetTitle?: string;
+  message: string;
+  contact?: string;
+}): Promise<{ ok: boolean; message: string }> {
+  const portalOrigin = getOfficialPortalOrigin();
+  if (!portalOrigin) {
+    return { ok: false, message: '未配置服务器地址，暂无法在线提交' };
+  }
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? window.setTimeout(() => controller.abort(), 5500) : null;
+  try {
+    const res = await fetch(`${portalOrigin}/api/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...payload,
+        appVersion: APP_VERSION,
+        versionCode: APP_VERSION_CODE,
+      }),
+      signal: controller?.signal,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) {
+      return { ok: false, message: data?.error || `提交失败 (${res.status})` };
+    }
+    return { ok: true, message: '已收到反馈，感谢你帮小岸核对内容！' };
+  } catch {
+    return { ok: false, message: '当前离线或服务器未连接，联网后可再试' };
   } finally {
     if (timer !== null) window.clearTimeout(timer);
   }

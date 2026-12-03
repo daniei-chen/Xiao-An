@@ -37,6 +37,12 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
 }) => {
   const [mode, setMode] = useState<'random' | 'custom'>('random');
   const [inputData, setInputData] = useState<OneTableInput>(() => generateOneTableInput());
+  const [customDraft, setCustomDraft] = useState<{ A: string; B: string; r1: string; r2: string }>(() => ({
+    A: String(inputData.A),
+    B: String(inputData.B),
+    r1: String(inputData.r1),
+    r2: String(inputData.r2),
+  }));
   const [answers, setAnswers] = useState<Partial<Record<OneTableKey, string>>>({});
   const [activeKey, setActiveKey] = useState<OneTableKey | null>(null);
   const [activeFormulaKey, setActiveFormulaKey] = useState<OneTableKey | null>(null);
@@ -67,7 +73,14 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
 
   const refreshData = () => {
     triggerHaptic('light');
-    setInputData(generateOneTableInput());
+    const next = generateOneTableInput();
+    setInputData(next);
+    setCustomDraft({
+      A: String(next.A),
+      B: String(next.B),
+      r1: String(next.r1),
+      r2: String(next.r2),
+    });
     setAnswers({});
     setGraded(null);
     setActiveKey(null);
@@ -75,7 +88,19 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
     flashHud(true, '数据已刷新', '开始新一轮一表通算');
   };
 
+  const handleCustomFieldChange = (field: 'A' | 'B' | 'r1' | 'r2', raw: string) => {
+    setCustomDraft((prev) => ({ ...prev, [field]: raw }));
+    setGraded(null);
+    const cleaned = raw.trim().replace(/[－−—]/g, '-');
+    if (cleaned === '' || cleaned === '-' || cleaned === '.' || cleaned === '-.') return;
+    const num = Number(cleaned);
+    if (Number.isFinite(num)) {
+      setInputData((p) => ({ ...p, [field]: num }));
+    }
+  };
+
   const handleSubmit = () => {
+    if (graded !== null) return;
     const entries = gradeOneTable(inputData, answers, activeTolerance);
     setGraded(entries);
     setActiveKey(null);
@@ -99,6 +124,9 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
         totalCount: targetList.length,
         correctCount,
         durationMs: Date.now() - startedAt,
+        toleranceScale: preferences.toleranceScale,
+        answerMode: 'fill',
+        evaluationKind: 'objective',
       },
       targetList
         .filter((e) => !e.correct)
@@ -189,7 +217,15 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
         value={mode}
         onChange={(next) => {
           setMode(next);
-          if (next === 'custom') setGraded(null);
+          if (next === 'custom') {
+            setCustomDraft({
+              A: String(inputData.A),
+              B: String(inputData.B),
+              r1: String(inputData.r1),
+              r2: String(inputData.r2),
+            });
+            setGraded(null);
+          }
         }}
         options={[
           { id: 'random', label: '随机出题' },
@@ -207,11 +243,12 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
             <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>现期 A</span>
             {mode === 'custom' ? (
               <input
-                type="number"
+                type="text"
+                inputMode="decimal"
                 className="input-field tabular"
                 style={{ width: 84, padding: '4px 8px', textAlign: 'right' }}
-                value={inputData.A}
-                onChange={(e) => setInputData((p) => ({ ...p, A: Number(e.target.value) || 0 }))}
+                value={customDraft.A}
+                onChange={(e) => handleCustomFieldChange('A', e.target.value)}
               />
             ) : (
               <span style={{ fontSize: 16.5, fontWeight: 800 }}>{inputData.A}</span>
@@ -221,11 +258,12 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
             <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>现期 B</span>
             {mode === 'custom' ? (
               <input
-                type="number"
+                type="text"
+                inputMode="decimal"
                 className="input-field tabular"
                 style={{ width: 84, padding: '4px 8px', textAlign: 'right' }}
-                value={inputData.B}
-                onChange={(e) => setInputData((p) => ({ ...p, B: Number(e.target.value) || 0 }))}
+                value={customDraft.B}
+                onChange={(e) => handleCustomFieldChange('B', e.target.value)}
               />
             ) : (
               <span style={{ fontSize: 16.5, fontWeight: 800 }}>{inputData.B}</span>
@@ -235,12 +273,12 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
             <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>增长率 r₁</span>
             {mode === 'custom' ? (
               <input
-                type="number"
-                step="0.1"
+                type="text"
+                inputMode="decimal"
                 className="input-field tabular"
                 style={{ width: 84, padding: '4px 8px', textAlign: 'right' }}
-                value={inputData.r1}
-                onChange={(e) => setInputData((p) => ({ ...p, r1: Number(e.target.value) || 0 }))}
+                value={customDraft.r1}
+                onChange={(e) => handleCustomFieldChange('r1', e.target.value)}
               />
             ) : (
               <span style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--accent)' }}>{inputData.r1}%</span>
@@ -250,12 +288,12 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
             <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>增长率 r₂</span>
             {mode === 'custom' ? (
               <input
-                type="number"
-                step="0.1"
+                type="text"
+                inputMode="decimal"
                 className="input-field tabular"
                 style={{ width: 84, padding: '4px 8px', textAlign: 'right' }}
-                value={inputData.r2}
-                onChange={(e) => setInputData((p) => ({ ...p, r2: Number(e.target.value) || 0 }))}
+                value={customDraft.r2}
+                onChange={(e) => handleCustomFieldChange('r2', e.target.value)}
               />
             ) : (
               <span style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--accent)' }}>{inputData.r2}%</span>
@@ -484,8 +522,15 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
         <button type="button" className="btn btn-tonal btn-pill" onClick={refreshData}>
           <RefreshCw size={15} /> 刷新数据
         </button>
-        <button type="button" className="btn btn-primary btn-pill tabular" onClick={handleSubmit}>
-          提交答案 ({Object.values(answers).filter((v) => v && v.trim()).length}/{ONE_TABLE_FIELDS.length})
+        <button
+          type="button"
+          className="btn btn-primary btn-pill tabular"
+          onClick={handleSubmit}
+          disabled={graded !== null}
+        >
+          {graded !== null
+            ? '已批改 · 点刷新再来一轮'
+            : `提交答案 (${Object.values(answers).filter((v) => v && v.trim()).length}/${ONE_TABLE_FIELDS.length})`}
         </button>
       </div>
         </div>

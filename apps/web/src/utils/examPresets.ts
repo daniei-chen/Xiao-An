@@ -3,6 +3,7 @@ export interface ExamPreset {
   name: string;
   date: string; // YYYY-MM-DD
   tag: string;
+  isEstimated: boolean;
 }
 
 function formatYmd(year: number, month: number, day: number): string {
@@ -51,25 +52,29 @@ export function getUpcomingExamPresets(now = new Date()): ExamPreset[] {
       id: 'anhui',
       name: `${provY}安徽省考`,
       date: formatYmd(provY, 3, 14),
-      tag: '3月14日 · 专业课另计',
+      tag: '预计3月14日 · 以公告为准',
+      isEstimated: true,
     },
     {
       id: 'shiye_h1',
       name: `${h1Y}上·事业联考`,
       date: formatYmd(h1Y, shiyeH1Date.getMonth() + 1, shiyeH1Date.getDate()),
       tag: '预计3月末周末',
+      isEstimated: true,
     },
     {
       id: 'guokao',
       name: `${guokaoTitleYear}国考笔试`,
       date: formatYmd(guokaoDate.getFullYear(), guokaoDate.getMonth() + 1, guokaoDate.getDate()),
       tag: '预计11月末周日',
+      isEstimated: true,
     },
     {
       id: 'shiye_h2',
       name: `${h2Y}下·事业联考`,
       date: formatYmd(h2Y, shiyeH2Date.getMonth() + 1, shiyeH2Date.getDate()),
       tag: '预计10月末周六',
+      isEstimated: true,
     },
   ];
 }

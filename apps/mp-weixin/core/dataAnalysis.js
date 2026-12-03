@@ -583,7 +583,7 @@ function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation 
         explanation: `中间值为 ${(0, math_js_1.roundTo)((r1 + r2) / 2, 1)}%，按基期权重加权得整体增速约 ${mixAns}%`,
     };
 }
-function buildRealisticAbcdOptions(exactValue, unit, difficulty) {
+function buildRealisticAbcdOptions(exactValue, unit, difficulty, allowNegative = false) {
     // Real civil service exam option spacing:
     // easy: ~12-18% gap (first-digit truncation), medium: ~5-8% gap (2-digit), hard: ~2-3.5% gap (3-digit)
     const stepRatio = difficulty === 'easy'
@@ -594,16 +594,24 @@ function buildRealisticAbcdOptions(exactValue, unit, difficulty) {
     const absVal = Math.abs(exactValue);
     const decimals = unit === '个百分点' || unit === '倍' ? 2 : absVal < 100 ? 1 : 0;
     const baseStep = Math.max(absVal * stepRatio, decimals === 2 ? 0.35 : decimals === 1 ? 0.8 : 6);
-    // Place exact answer at a random slot (0..3) and build strictly ascending distinct distractors around it
-    const correctPos = (0, math_js_1.randInt)(0, 3);
     const exactRounded = (0, math_js_1.roundTo)(exactValue, decimals);
     const minGap = decimals === 2 ? 0.1 : decimals === 1 ? 0.4 : 3;
+    // For strictly positive metrics, avoid picking a high correctPos that would force negative distractors
+    const minPos = !allowNegative && exactRounded > 0 ? minGap : -Infinity;
+    let correctPos = (0, math_js_1.randInt)(0, 3);
+    if (!allowNegative && exactRounded > 0) {
+        const maxSlotsBelow = Math.min(3, Math.floor((exactRounded - minPos) / Math.max(minGap, baseStep * 0.9)));
+        correctPos = (0, math_js_1.randInt)(0, Math.max(0, maxSlotsBelow));
+    }
     const values = new Array(4).fill(exactRounded);
     for (let i = correctPos - 1; i >= 0; i--) {
         const step = Math.max(minGap, baseStep * (0.88 + Math.random() * 0.24));
         let candidate = (0, math_js_1.roundTo)(values[i + 1] - step, decimals);
         if (candidate >= values[i + 1])
             candidate = (0, math_js_1.roundTo)(values[i + 1] - minGap, decimals);
+        if (!allowNegative && exactRounded > 0 && candidate <= 0) {
+            candidate = (0, math_js_1.roundTo)(Math.max(minGap, values[i + 1] * 0.65), decimals);
+        }
         values[i] = candidate;
     }
     for (let i = correctPos + 1; i < 4; i++) {
@@ -612,6 +620,12 @@ function buildRealisticAbcdOptions(exactValue, unit, difficulty) {
         if (candidate <= values[i - 1])
             candidate = (0, math_js_1.roundTo)(values[i - 1] + minGap, decimals);
         values[i] = candidate;
+    }
+    // Final strict ascending guard (ensures uniqueness even after positivity clamping)
+    for (let i = 1; i < 4; i++) {
+        if (values[i] <= values[i - 1]) {
+            values[i] = (0, math_js_1.roundTo)(values[i - 1] + minGap, decimals);
+        }
     }
     const letters = ['A', 'B', 'C', 'D'];
     const unitSuffix = unit ? (unit === '个百分点' ? ' 个百分点' : unit) : '';
@@ -627,7 +641,7 @@ function convertQuestionToChoice(question, difficulty) {
     const numVal = Number(question.expectedValue);
     if (Number.isNaN(numVal))
         return question;
-    const { options, answerLetter } = buildRealisticAbcdOptions(numVal, question.unit, difficulty);
+    const { options, answerLetter } = buildRealisticAbcdOptions(numVal, question.unit, difficulty, Boolean(question.allowNegative) || numVal < 0);
     const gapHint = difficulty === 'easy'
         ? '选项首位差距较大 · 适合截两位秒杀'
         : difficulty === 'medium'

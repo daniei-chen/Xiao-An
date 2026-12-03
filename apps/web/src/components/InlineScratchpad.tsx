@@ -4,7 +4,7 @@ import { Eraser, PenTool, RotateCcw } from 'lucide-react';
 interface Stroke {
   points: { x: number; y: number }[];
   width: number;
-  color: string;
+  ink: 'auto' | 'blue' | 'red';
 }
 
 interface InlineScratchpadProps {
@@ -54,7 +54,7 @@ export const InlineScratchpad: React.FC<InlineScratchpadProps> = ({
       : strokesRef.current;
     for (const s of list) {
       if (s.points.length === 0) continue;
-      ctx.strokeStyle = s.color;
+      ctx.strokeStyle = resolveInk(s.ink);
       ctx.lineWidth = s.width * dpr;
       ctx.beginPath();
       ctx.moveTo(s.points[0].x * dpr, s.points[0].y * dpr);
@@ -120,7 +120,7 @@ export const InlineScratchpad: React.FC<InlineScratchpadProps> = ({
     currentRef.current = {
       points: [{ x: e.clientX - rect.left, y: e.clientY - rect.top }],
       width: 2.3,
-      color: resolveInk(inkChoice),
+      ink: inkChoice,
     };
     setHasInk(true);
     redraw();

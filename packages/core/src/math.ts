@@ -540,7 +540,7 @@ export function generateBasicBatch(
 }
 
 export function formatQuestionsForExport(title: string, questions: PracticeQuestion[]): string {
-  const header = `【行测小助手 · ${title}】共 ${questions.length} 题\n导出时间：${new Date().toLocaleString()}\n${'─'.repeat(36)}\n`;
+  const header = `【小岸 · ${title}】共 ${questions.length} 题\n导出时间：${new Date().toLocaleString()}\n${'─'.repeat(36)}\n`;
   const body = questions
     .map((q, idx) => `${String(idx + 1).padStart(2, '0')}. ${q.prompt}`)
     .join('\n');
@@ -553,15 +553,45 @@ export function formatQuestionsForExport(title: string, questions: PracticeQuest
   return `${header}\n【题目区】\n${body}\n\n${'─'.repeat(36)}\n【参考答案与解析】\n${answers}\n`;
 }
 
+function normalizeMathInput(raw: string): string {
+  // Convert full-width digits/signs/punctuation to ASCII and strip whitespace & optional trailing units
+  return raw
+    .replace(/[\uFF10-\uFF19]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/[－—–﹣]/g, '-')
+    .replace(/[＋﹢]/g, '+')
+    .replace(/[．。·]/g, '.')
+    .replace(/[／]/g, '/')
+    .replace(/[％]/g, '%')
+    .replace(/\s+/g, '')
+    .trim();
+}
+
+function parseSimpleFraction(s: string): [number, number] | null {
+  const m = /^([+-]?\d+)\/([+-]?\d+)$/.exec(s);
+  if (!m) return null;
+  const n = Number(m[1]);
+  const d = Number(m[2]);
+  if (!Number.isFinite(n) || !Number.isFinite(d) || d === 0) return null;
+  return [n, d];
+}
+
 export function gradeAnswer(
   question: PracticeQuestion,
   rawInput: string,
   toleranceMultiplier = 1
 ): GradeResult {
-  const trimmed = rawInput.trim();
+  const trimmed = normalizeMathInput(rawInput);
   if (question.answerType === 'choice' || question.answerType === 'text') {
-    const expectedStr = String(question.expectedValue).trim();
-    const correct = trimmed.toUpperCase() === expectedStr.toUpperCase();
+    const expectedStr = normalizeMathInput(String(question.expectedValue));
+    let correct = trimmed.toUpperCase() === expectedStr.toUpperCase();
+    // Accept mathematically equivalent fractions (e.g. 9/18 === 1/2) on fraction questions
+    if (!correct && question.answerType === 'text') {
+      const userFrac = parseSimpleFraction(trimmed);
+      const expFrac = parseSimpleFraction(expectedStr);
+      if (userFrac && expFrac) {
+        correct = userFrac[0] * expFrac[1] === expFrac[0] * userFrac[1];
+      }
+    }
     const expectedOpt =
       question.answerType === 'choice'
         ? question.options?.find((o) => o.id.toUpperCase() === expectedStr.toUpperCase())
@@ -575,17 +605,20 @@ export function gradeAnswer(
       userAnswer: userOpt?.label ?? (trimmed || '未作答'),
       expectedDisplay: expectedOpt?.label ?? expectedStr,
       deviationPercent: null,
+      absError: null,
     };
   }
 
-  const parsed = Number(trimmed.replace(/%$/, ''));
+  const numericStr = trimmed.replace(/(?:个百分点|百分点|%|倍)$/, '');
+  const parsed = Number(numericStr);
   const expected = Number(question.expectedValue);
-  if (!trimmed || Number.isNaN(parsed)) {
+  if (!numericStr || Number.isNaN(parsed) || !Number.isFinite(parsed)) {
     return {
       correct: false,
       userAnswer: trimmed || '未作答',
       expectedDisplay: `${expected}${question.unit ?? ''}`,
       deviationPercent: null,
+      absError: null,
     };
   }
 
@@ -603,10 +636,14 @@ export function gradeAnswer(
     correct = absDiff <= allowedAbs + 1e-9;
   }
 
+  // Avoid misleading giant relative % (e.g. 400%) when expected is tiny and graded by minAbsTolerance
+  const suppressRelPct = minAbs > 0 && Math.abs(expected) < minAbs * 3 && correct;
+
   return {
     correct,
-    userAnswer: `${trimmed}${question.unit ?? ''}`,
+    userAnswer: `${numericStr}${question.unit ?? ''}`,
     expectedDisplay: `${expected}${question.unit ?? ''}`,
-    deviationPercent: roundTo(relPct, 2),
+    deviationPercent: suppressRelPct ? null : roundTo(relPct, 2),
+    absError: roundTo(absDiff, 2),
   };
 }

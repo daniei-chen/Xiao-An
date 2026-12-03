@@ -14,7 +14,9 @@ import {
   NUMBER_SERIES_TYPES,
   OFFICIAL_DOC_FORMATS,
   PERCENT_FRACTIONS,
+  POLITICAL_THEORY_CARDS,
   SHENLUN_COUNTERMEASURES,
+  THEORY_PACK_VERSION,
   buildDocFormatQuizBatch,
   buildIdiomStudyQueue,
   computeAbilityRadar,
@@ -23,13 +25,16 @@ import {
   computeIdiomSummary,
   computeOneTable,
   computeReviewSummary,
+  computeTheorySummary,
   computeWeaknessRanking,
+  computeWeeklyGrowthSnapshot,
   create24Puzzle,
   createEmptyPayload,
   createShapeRotateTrial,
   createSudokuPuzzle,
   evaluate24Expression,
   evaluateBullsCows,
+  findComparablePreviousRecord,
   formatMistakesForExport,
   formatQuestionsForExport,
   generateBasicBatch,
@@ -40,7 +45,9 @@ import {
   gradeAnswer,
   gradeOneTable,
   mergeSyncPayloads,
+  pickTodayTheoryCard,
   recordIdiomReview,
+  sanitizeImportedPayload,
   solve24,
 } from '../dist/esm/index.js';
 
@@ -279,4 +286,162 @@ test('shenlun library: countermeasures, 16 official formats, Anhui A/B/C materia
   for (const q of quiz) {
     assert.ok(q.answerIndex >= 0 && q.answerIndex < q.options.length);
   }
+});
+
+test('P0 grading & puzzle regression fixes: full-width/units, equivalent fractions, near-zero suppression, Bulls&Cows duplicates, positive-only ABCD', () => {
+  // Full-width digits, negative sign, trailing unit
+  const qNum = {
+    id: 'reg-1',
+    category: 'data_analysis',
+    subType: 'share_diff',
+    subTypeLabel: '两期比重差',
+    prompt: 'test',
+    answerType: 'numeric',
+    expectedValue: -0.15,
+    unit: '个百分点',
+    tolerancePercent: 8,
+    minAbsTolerance: 0.35,
+    allowNegative: true,
+    formula: 'test',
+    explanation: 'test',
+  };
+  const r1 = gradeAnswer(qNum, '－０．２个百分点');
+  assert.equal(r1.correct, true);
+  // Near-zero value graded via minAbsTolerance suppresses alarming giant relative %
+  assert.equal(r1.deviationPercent, null);
+  assert.equal(r1.absError, 0.05);
+
+  // Equivalent unreduced fraction accepted
+  const qFrac = {
+    id: 'reg-2',
+    category: 'number_series',
+    subType: 'fraction',
+    subTypeLabel: '分数数列',
+    prompt: 'test',
+    answerType: 'text',
+    expectedValue: '1/2',
+    formula: 'test',
+    explanation: 'test',
+  };
+  assert.equal(gradeAnswer(qFrac, ' 9 / 18 ').correct, true);
+  assert.equal(gradeAnswer(qFrac, '2/5').correct, false);
+
+  // Bulls & Cows duplicate digit fix
+  assert.deepEqual(evaluateBullsCows('1234', '1111'), { bulls: 1, cows: 0 });
+  assert.deepEqual(evaluateBullsCows('1122', '1212'), { bulls: 2, cows: 2 });
+
+  // 24-point rejects decimal literals & leading-zero octal
+  assert.equal(evaluate24Expression('(08 + 8) + 4 + 4', [8, 8, 4, 4]).valid, false);
+  assert.equal(evaluate24Expression('1.5 + 2 + 3 + 4', [1, 5, 2, 3]).valid, false);
+
+  // Positive-only ABCD metrics never emit negative distractors
+  const posBatch = generateDataAnalysisBatch('frac_lt_one', 'easy', 40, 'formula', 'choice');
+  for (const q of posBatch) {
+    if (q.options) {
+      for (const opt of q.options) {
+        assert.equal(opt.label.includes('.-') || opt.label.includes('. -'), false, `Unexpected negative option: ${opt.label}`);
+      }
+    }
+  }
+});
+
+test('custom idioms, separate quiz/card tracking, political theory pack, backup sanitization & comparable weekly growth', () => {
+  // Custom idiom flows cleanly into SRS queue & quiz
+  const custom = [
+    {
+      id: 'custom_1',
+      groupIndex: 0,
+      groupTitle: '个人记忆清单',
+      subGroup: '我的摘录',
+      word: '有的放矢',
+      explanation: '说话做事有针对性',
+      collocation: '坚持问题导向，有的放矢',
+      distinction: '侧重“有针对性”，与“无的放矢”反义',
+      isCustom: true,
+      createdAt: Date.now(),
+    },
+  ];
+  const qCustom = buildIdiomStudyQueue({}, { scope: 'custom', count: 5, customIdioms: custom });
+  assert.equal(qCustom.length, 1);
+  assert.equal(qCustom[0].word, '有的放矢');
+  const quizC = generateIdiomQuizQuestion(custom[0], custom);
+  assert.equal(quizC.options.length, 4);
+
+  // Objective quiz vs card self-rating tracked separately
+  const quizRes = recordIdiomReview(undefined, 'custom_1', 'correct', 1_700_000_000_000, 'quiz');
+  assert.equal(quizRes.nextState.independentCorrectCount, 1);
+  assert.equal(quizRes.nextState.selfRatedCount, 0);
+  const cardRes = recordIdiomReview(quizRes.nextState, 'custom_1', 'correct', 1_700_000_100_000, 'cards');
+  assert.equal(cardRes.nextState.independentCorrectCount, 1);
+  assert.equal(cardRes.nextState.selfRatedCount, 1);
+
+  // Political theory 1-week sample pack
+  assert.equal(THEORY_PACK_VERSION, '2026.12.w1');
+  assert.equal(POLITICAL_THEORY_CARDS.length, 7);
+  for (const card of POLITICAL_THEORY_CARDS) {
+    assert.ok(card.sourceName && card.originalQuote && card.plainExplain);
+    assert.ok(card.quizzes.length >= 1);
+  }
+  const pick1 = pickTodayTheoryCard({});
+  assert.equal(pick1?.mode, 'new');
+  const allRead = Object.fromEntries(
+    POLITICAL_THEORY_CARDS.map((c, idx) => [
+      c.id,
+      { cardId: c.id, readCount: 1, lastReadAt: 1000 + idx, saved: idx === 0 },
+    ])
+  );
+  const pick2 = pickTodayTheoryCard(allRead);
+  assert.equal(pick2?.mode, 'refresh');
+  assert.equal(computeTheorySummary(allRead).savedCount, 1);
+
+  // Backup sanitization rejects junk and cleans valid backups
+  assert.equal(sanitizeImportedPayload('bad'), null);
+  assert.equal(sanitizeImportedPayload({ foo: 'bar' }), null);
+  const sanitized = sanitizeImportedPayload({ records: [{ id: 'r1' }, { bad: true }], idiomXp: 42 });
+  assert.equal(sanitized?.records.length, 1);
+  assert.equal(sanitized?.idiomXp, 42);
+
+  // Comparable speed delta only compares same spec
+  const now = Date.now();
+  const payload = createEmptyPayload();
+  payload.records = [
+    {
+      id: 'rec_new',
+      timestamp: now,
+      category: 'basic_calc',
+      subType: 'three_add_sub',
+      subTypeLabel: '三位数加减',
+      totalCount: 10,
+      correctCount: 10,
+      durationMs: 42000,
+      toleranceScale: 'standard',
+    },
+    {
+      id: 'rec_diff_count',
+      timestamp: now - 5000,
+      category: 'basic_calc',
+      subType: 'three_add_sub',
+      subTypeLabel: '三位数加减',
+      totalCount: 20,
+      correctCount: 18,
+      durationMs: 95000,
+      toleranceScale: 'standard',
+    },
+    {
+      id: 'rec_old',
+      timestamp: now - 3600_000,
+      category: 'basic_calc',
+      subType: 'three_add_sub',
+      subTypeLabel: '三位数加减',
+      totalCount: 10,
+      correctCount: 10,
+      durationMs: 48500,
+      toleranceScale: 'standard',
+    },
+  ];
+  const prevComp = findComparablePreviousRecord(payload.records, payload.records[0]);
+  assert.equal(prevComp?.id, 'rec_old');
+  const growth = computeWeeklyGrowthSnapshot(payload, now);
+  assert.equal(growth.comparableDeltas.length, 1);
+  assert.equal(growth.comparableDeltas[0].savedSec, 6.5);
 });

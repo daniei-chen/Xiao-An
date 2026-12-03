@@ -5,7 +5,7 @@ import { registerBackHandler } from '../utils/nativeBridge';
 interface Stroke {
   points: { x: number; y: number }[];
   width: number;
-  color: string;
+  ink: 'auto' | 'blue' | 'red';
 }
 
 interface ScratchpadOverlayProps {
@@ -51,7 +51,7 @@ export const ScratchpadOverlay: React.FC<ScratchpadOverlayProps> = ({
       : strokesRef.current;
     for (const s of all) {
       if (s.points.length === 0) continue;
-      ctx.strokeStyle = s.color;
+      ctx.strokeStyle = resolveInkColor(s.ink);
       ctx.lineWidth = s.width * dpr;
       ctx.beginPath();
       ctx.moveTo(s.points[0].x * dpr, s.points[0].y * dpr);
@@ -102,7 +102,7 @@ export const ScratchpadOverlay: React.FC<ScratchpadOverlayProps> = ({
     currentStrokeRef.current = {
       points: [{ x: e.clientX - rect.left, y: e.clientY - rect.top }],
       width: lineWidth,
-      color: resolveInkColor(inkChoice),
+      ink: inkChoice,
     };
     redraw();
   };

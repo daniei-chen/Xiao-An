@@ -24,3 +24,4 @@ __exportStar(require("./storage.js"), exports);
 __exportStar(require("./warmup.js"), exports);
 __exportStar(require("./idioms.js"), exports);
 __exportStar(require("./shenlun.js"), exports);
+__exportStar(require("./theory.js"), exports);

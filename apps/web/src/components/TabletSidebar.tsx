@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Moon, PanelLeftClose, PanelLeftOpen, PenTool, Sun } from 'lucide-react';
+import { BookOpen, Clock3, Moon, PanelLeftClose, PanelLeftOpen, PenTool, Sun } from 'lucide-react';
 import { ThemeMode } from '@xingce/core';
 import { PillTabItem } from './SlidingPillTabBar';
 
@@ -8,6 +8,8 @@ interface TabletSidebarProps<T extends string> {
   activeTab: T;
   theme: ThemeMode;
   collapsed: boolean;
+  liveFocusBadge?: string | null;
+  onJumpFocus?: () => void;
   onToggleCollapse: () => void;
   onChange: (tab: T) => void;
   onOpenScratchpad: () => void;
@@ -24,6 +26,8 @@ export function TabletSidebar<T extends string>({
   activeTab,
   theme,
   collapsed,
+  liveFocusBadge,
+  onJumpFocus,
   onToggleCollapse,
   onChange,
   onOpenScratchpad,
@@ -48,7 +52,7 @@ export function TabletSidebar<T extends string>({
               小岸
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
-              公考全科上岸助手
+              你的日常备考助手
             </div>
           </div>
         </div>
@@ -88,6 +92,23 @@ export function TabletSidebar<T extends string>({
 
       {/* Quick Study Tools */}
       <div className="tablet-sidebar-tools">
+        {liveFocusBadge && onJumpFocus ? (
+          <button
+            type="button"
+            className="tablet-tool-item tabular"
+            style={{
+              background: 'rgba(52, 199, 89, 0.14)',
+              color: 'var(--good)',
+              fontWeight: 700,
+            }}
+            onClick={onJumpFocus}
+            title={`专注计时中 ${liveFocusBadge}`}
+            aria-label={`专注计时中 ${liveFocusBadge}`}
+          >
+            <Clock3 size={16} strokeWidth={2.2} />
+            <span className="tablet-tool-label">专注 {liveFocusBadge}</span>
+          </button>
+        ) : null}
         <button
           type="button"
           className="tablet-tool-item"

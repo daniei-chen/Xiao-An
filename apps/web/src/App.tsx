@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { PracticeQuestion, generateDailyWarmupBatch } from '@xingce/core';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { LastActivityHint, PracticeQuestion, generateDailyWarmupBatch } from '@xingce/core';
 import { CheatsheetModal } from './components/CheatsheetModal';
 import { PracticeRunner } from './components/PracticeRunner';
 import { ScratchpadOverlay } from './components/ScratchpadOverlay';
@@ -12,17 +12,14 @@ import {
   IconProfile,
   IconReview,
 } from './components/TabIcons';
+import { useFocusTimer } from './hooks/useFocusTimer';
 import { BasicCalcPage } from './pages/BasicCalcPage';
-import { CognitivePage } from './pages/CognitivePage';
 import { DataAnalysisPage } from './pages/DataAnalysisPage';
 import { FocusPage } from './pages/FocusPage';
-import { IdiomStudyPage } from './pages/IdiomStudyPage';
 import { NumberSeriesPage } from './pages/NumberSeriesPage';
 import { OneTableCalcPage } from './pages/OneTableCalcPage';
 import { PracticeHome, PracticeRoute } from './pages/PracticeHome';
 import { ProfilePage } from './pages/ProfilePage';
-import { ReviewPage } from './pages/ReviewPage';
-import { ShenlunPage } from './pages/ShenlunPage';
 import { useAppStore } from './store/useAppStore';
 import {
   UpdateCheckResult,
@@ -33,6 +30,29 @@ import {
   triggerHaptic,
 } from './utils/nativeBridge';
 import { scrollPageToTop } from './utils/scroll';
+
+// Lazy-load heavier content & analytics pages for faster cold startup & cleaner chunks
+const IdiomStudyPage = lazy(() =>
+  import('./pages/IdiomStudyPage').then((m) => ({ default: m.IdiomStudyPage }))
+);
+const TheoryPage = lazy(() =>
+  import('./pages/TheoryPage').then((m) => ({ default: m.TheoryPage }))
+);
+const ShenlunPage = lazy(() =>
+  import('./pages/ShenlunPage').then((m) => ({ default: m.ShenlunPage }))
+);
+const CognitivePage = lazy(() =>
+  import('./pages/CognitivePage').then((m) => ({ default: m.CognitivePage }))
+);
+const ReviewPage = lazy(() =>
+  import('./pages/ReviewPage').then((m) => ({ default: m.ReviewPage }))
+);
+
+const PageFallback: React.FC = () => (
+  <div className="app-shell app-shell--no-tab" style={{ justifyContent: 'center', alignItems: 'center', minHeight: '45vh' }}>
+    <div style={{ fontSize: 13.5, color: 'var(--text-muted)', fontWeight: 600 }}>加载中…</div>
+  </div>
+);
 
 type MainTab = 'practice' | 'focus' | 'review' | 'profile';
 
@@ -50,8 +70,32 @@ function loadInitialSidebarCollapsed(): boolean {
   return false;
 }
 
+function describeRouteActivity(route: PracticeRoute): Omit<LastActivityHint, 'timestamp'> | null {
+  switch (route.view) {
+    case 'basic_calc':
+      return { view: 'basic_calc', label: '基础速算', subType: route.initialType };
+    case 'data_analysis':
+      return { view: 'data_analysis', label: '资料分析专项', subType: route.initialType };
+    case 'one_table':
+      return { view: 'one_table', label: '一表通算' };
+    case 'idioms':
+      return { view: 'idioms', label: '高频成语' };
+    case 'theory':
+      return { view: 'theory', label: '政治理论精选', subType: route.initialCardId };
+    case 'shenlun':
+      return { view: 'shenlun', label: '申论提分宝库' };
+    case 'number_series':
+      return { view: 'number_series', label: '数字推理' };
+    default:
+      return null;
+  }
+}
+
 export const App: React.FC = () => {
   const store = useAppStore();
+  // Root persistent focus timer: survives tab switches, refreshes & note/sound edits
+  const focusTimer = useFocusTimer(store.payload.preferences.soundEnabled, store.addFocusSession);
+
   const [activeTab, setActiveTab] = useState<MainTab>('practice');
   const [reviewInitialSection, setReviewInitialSection] = useState<'overview' | 'mistakes' | 'history'>('overview');
   const [practiceRoute, setPracticeRoute] = useState<PracticeRoute>({ view: 'home' });
@@ -147,6 +191,8 @@ export const App: React.FC = () => {
     if (route.view === 'warmup') {
       setWarmupQuestions(generateDailyWarmupBatch());
     }
+    const hint = describeRouteActivity(route);
+    if (hint) store.recordLastActivity(hint);
     setPracticeRoute(route);
   };
 
@@ -179,6 +225,12 @@ export const App: React.FC = () => {
     scrollPageToTop(false);
   };
 
+  const jumpToFocusTab = () => {
+    triggerHaptic('light');
+    setActiveTab('focus');
+    scrollPageToTop(false);
+  };
+
   return (
     <>
       {!inPracticeSubpage && (
@@ -187,6 +239,8 @@ export const App: React.FC = () => {
           activeTab={activeTab}
           theme={store.payload.preferences.theme}
           collapsed={sidebarCollapsed}
+          liveFocusBadge={activeTab !== 'focus' ? focusTimer.liveBadgeText : null}
+          onJumpFocus={jumpToFocusTab}
           onToggleCollapse={() => {
             triggerHaptic('light');
             setSidebarCollapsed((v) => !v);
@@ -203,20 +257,28 @@ export const App: React.FC = () => {
         />
       )}
       {activeTab === 'practice' && (
-        <>
+        <Suspense fallback={<PageFallback />}>
           {practiceRoute.view === 'home' && (
             <PracticeHome
               theme={store.payload.preferences.theme}
               targetExamName={store.payload.preferences.targetExamName}
               targetExamDate={store.payload.preferences.targetExamDate}
+              dailyMinutesBudget={store.payload.preferences.dailyMinutesBudget}
+              lastActivity={store.payload.preferences.lastActivity}
+              liveFocusBadge={focusTimer.liveBadgeText}
               records={store.payload.records}
               mistakes={store.payload.mistakes}
               focusSessions={store.payload.focusSessions}
               idiomProgress={store.payload.idiomProgress}
+              customIdioms={store.payload.customIdioms ?? []}
               idiomXp={store.payload.idiomXp}
               idiomBestStreak={store.payload.idiomBestStreak}
+              theoryProgress={store.payload.theoryProgress}
               shenlunMasteredCount={(store.payload.shenlunMasteredIds ?? []).length}
               shenlunSavedCount={(store.payload.shenlunSavedIds ?? []).length}
+              onChangeMinutesBudget={(dailyMinutesBudget) =>
+                store.updatePreferences({ dailyMinutesBudget })
+              }
               onUpdateExamTarget={(targetExamName, targetExamDate) =>
                 store.updatePreferences({ targetExamName, targetExamDate })
               }
@@ -228,11 +290,7 @@ export const App: React.FC = () => {
               }}
               onOpenCheatsheet={() => setCheatsheetOpen(true)}
               onOpenScratchpad={() => setScratchpadOpen(true)}
-              onJumpFocus={() => {
-                triggerHaptic('light');
-                setActiveTab('focus');
-                scrollPageToTop(false);
-              }}
+              onJumpFocus={jumpToFocusTab}
               onJumpMistakes={() => {
                 triggerHaptic('light');
                 setReviewInitialSection('mistakes');
@@ -245,15 +303,31 @@ export const App: React.FC = () => {
           {practiceRoute.view === 'idioms' && (
             <IdiomStudyPage
               progress={store.payload.idiomProgress ?? {}}
+              customIdioms={store.payload.customIdioms ?? []}
               xp={store.payload.idiomXp ?? 0}
               bestStreak={store.payload.idiomBestStreak ?? 0}
               soundEnabled={store.payload.preferences.soundEnabled}
               initialMode={practiceRoute.initialMode}
+              initialRoundSize={practiceRoute.initialRoundSize}
+              initialScope={practiceRoute.initialScope}
               onToggleSound={() =>
                 store.updatePreferences({ soundEnabled: !store.payload.preferences.soundEnabled })
               }
               onRecordOutcome={store.recordIdiomOutcome}
+              onAddCustomIdiom={store.addCustomIdiom}
+              onDeleteCustomIdiom={store.deleteCustomIdiom}
               onReviveIdiom={store.reviveIdiom}
+              onSavePracticeRecord={store.addPracticeRecord}
+              onBack={() => setPracticeRoute({ view: 'home' })}
+            />
+          )}
+          {practiceRoute.view === 'theory' && (
+            <TheoryPage
+              progress={store.payload.theoryProgress ?? {}}
+              soundEnabled={store.payload.preferences.soundEnabled}
+              initialCardId={practiceRoute.initialCardId}
+              onMarkRead={store.markTheoryRead}
+              onToggleSaved={store.toggleTheorySaved}
               onSavePracticeRecord={store.addPracticeRecord}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
@@ -278,6 +352,7 @@ export const App: React.FC = () => {
               title="每日 5 分钟综合热身"
               questions={warmupQuestions}
               preferences={store.payload.preferences}
+              previousRecords={store.payload.records}
               showPaceBenchmark
               onUpdatePrefs={store.updatePreferences}
               onOpenScratchpad={() => setScratchpadOpen(true)}
@@ -292,6 +367,7 @@ export const App: React.FC = () => {
               preferences={store.payload.preferences}
               records={store.payload.records}
               initialType={practiceRoute.initialType}
+              initialCount={practiceRoute.initialCount}
               autoStart={practiceRoute.autoStart}
               onUpdatePrefs={store.updatePreferences}
               onOpenScratchpad={() => setScratchpadOpen(true)}
@@ -303,7 +379,9 @@ export const App: React.FC = () => {
           {practiceRoute.view === 'data_analysis' && (
             <DataAnalysisPage
               preferences={store.payload.preferences}
+              records={store.payload.records}
               initialType={practiceRoute.initialType}
+              initialCount={practiceRoute.initialCount}
               autoStart={practiceRoute.autoStart}
               onUpdatePrefs={store.updatePreferences}
               onOpenScratchpad={() => setScratchpadOpen(true)}
@@ -345,7 +423,7 @@ export const App: React.FC = () => {
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
-        </>
+        </Suspense>
       )}
 
       {activeTab === 'focus' && (
@@ -355,30 +433,33 @@ export const App: React.FC = () => {
           onToggleSound={() =>
             store.updatePreferences({ soundEnabled: !store.payload.preferences.soundEnabled })
           }
-          onSaveSession={store.addFocusSession}
+          timer={focusTimer}
         />
       )}
 
       {activeTab === 'review' && (
-        <ReviewPage
-          payload={store.payload}
-          preferences={store.payload.preferences}
-          initialSection={reviewInitialSection}
-          onUpdatePrefs={store.updatePreferences}
-          onToggleMastered={store.toggleMistakeMastered}
-          onDeleteMistake={store.deleteMistake}
-          onClearMastered={store.clearMasteredMistakes}
-          onAddMockExam={store.addMockExam}
-          onDeleteMockExam={store.deleteMockExam}
-          onOpenScratchpad={() => setScratchpadOpen(true)}
-          onOpenCheatsheet={() => setCheatsheetOpen(true)}
-          onCompleteSession={handleCompleteSession}
-        />
+        <Suspense fallback={<PageFallback />}>
+          <ReviewPage
+            payload={store.payload}
+            preferences={store.payload.preferences}
+            initialSection={reviewInitialSection}
+            onUpdatePrefs={store.updatePreferences}
+            onToggleMastered={store.toggleMistakeMastered}
+            onDeleteMistake={store.deleteMistake}
+            onClearMastered={store.clearMasteredMistakes}
+            onAddMockExam={store.addMockExam}
+            onDeleteMockExam={store.deleteMockExam}
+            onOpenScratchpad={() => setScratchpadOpen(true)}
+            onOpenCheatsheet={() => setCheatsheetOpen(true)}
+            onCompleteSession={handleCompleteSession}
+          />
+        </Suspense>
       )}
 
       {activeTab === 'profile' && (
         <ProfilePage
           payload={store.payload}
+          storageWarning={store.storageWarning}
           onUpdatePrefs={store.updatePreferences}
           onOpenCheatsheet={() => setCheatsheetOpen(true)}
           onImportJson={store.importPayloadJson}

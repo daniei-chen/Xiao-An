@@ -12,7 +12,8 @@ export type ModuleCategory =
   | 'number_series'
   | 'cognitive'
   | 'idioms'
-  | 'shenlun';
+  | 'shenlun'
+  | 'theory';
 
 export type BasicCalcType =
   | 'two_add_sub'
@@ -144,6 +145,7 @@ export interface GradeResult {
   userAnswer: string;
   expectedDisplay: string;
   deviationPercent: number | null;
+  absError?: number | null;
 }
 
 export interface PracticeRecord {
@@ -156,6 +158,11 @@ export interface PracticeRecord {
   correctCount: number;
   durationMs: number;
   paceGrade?: '优秀' | '良好' | '合格' | '需提速';
+  /** Comparable condition metadata so speed comparisons only match apples-to-apples */
+  difficulty?: Difficulty;
+  toleranceScale?: 'strict' | 'standard' | 'relaxed';
+  answerMode?: AnswerInputMode;
+  evaluationKind?: 'objective' | 'self_rated';
 }
 
 export interface MistakeItem {
@@ -206,6 +213,12 @@ export interface IdiomEntry {
   examTip?: string;
   tone?: '褒义' | '贬义' | '中性';
   extraGroups?: number[];
+  /** Optional rich memory fields for personal/curated study cards */
+  collocation?: string;
+  distinction?: string;
+  exampleSentence?: string;
+  isCustom?: boolean;
+  createdAt?: number;
 }
 
 export interface IdiomMemoryState {
@@ -219,6 +232,48 @@ export interface IdiomMemoryState {
   streak: number;
   lastSeenAt: number;
   slashed?: boolean;
+  /** Factual recall breakdown separating objective quiz vs hint vs card self-rating */
+  independentCorrectCount?: number;
+  hintCorrectCount?: number;
+  selfRatedCount?: number;
+}
+
+export interface PoliticalTheoryQuiz {
+  question: string;
+  options: string[];
+  answerIndex: number;
+  explanation: string;
+}
+
+export interface PoliticalTheoryCard {
+  id: string;
+  dayTag: string;
+  scope: '基础概念' | '近期文件' | '安徽补充';
+  title: string;
+  sourceName: string;
+  sourceDate: string;
+  sourceLocation: string;
+  auditStatus: '已核验' | '待复核';
+  updatedAt: string;
+  originalQuote: string;
+  plainExplain: string;
+  keyDistinction: {
+    title: string;
+    leftLabel: string;
+    leftText: string;
+    rightLabel: string;
+    rightText: string;
+  };
+  quizzes: PoliticalTheoryQuiz[];
+}
+
+export interface TheoryMemoryState {
+  cardId: string;
+  readCount: number;
+  lastReadAt: number;
+  saved?: boolean;
+  quizPassed?: boolean;
+  nextReviewAt?: number;
 }
 
 export interface MockExamEntry {
@@ -234,6 +289,13 @@ export interface MockExamEntry {
   note?: string;
 }
 
+export interface LastActivityHint {
+  view: 'basic_calc' | 'data_analysis' | 'one_table' | 'idioms' | 'theory' | 'shenlun' | 'number_series';
+  subType?: string;
+  label: string;
+  timestamp: number;
+}
+
 export interface UserPreferences {
   theme: ThemeMode;
   keypadOrder: KeypadOrder;
@@ -247,6 +309,8 @@ export interface UserPreferences {
   targetExamName?: string;
   targetExamDate?: string; // YYYY-MM-DD
   toleranceScale?: 'strict' | 'standard' | 'relaxed';
+  dailyMinutesBudget?: 3 | 5 | 10;
+  lastActivity?: LastActivityHint;
 }
 
 export interface SyncPayload {
@@ -261,6 +325,8 @@ export interface SyncPayload {
   idiomProgress?: Record<string, IdiomMemoryState>;
   idiomXp?: number;
   idiomBestStreak?: number;
+  customIdioms?: IdiomEntry[];
   shenlunSavedIds?: string[];
   shenlunMasteredIds?: string[];
+  theoryProgress?: Record<string, TheoryMemoryState>;
 }

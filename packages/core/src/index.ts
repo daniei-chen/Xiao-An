@@ -8,3 +8,4 @@ export * from './storage.js';
 export * from './warmup.js';
 export * from './idioms.js';
 export * from './shenlun.js';
+export * from './theory.js';

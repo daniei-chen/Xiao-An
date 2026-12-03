@@ -18,7 +18,9 @@ import { registerBackHandler } from '../utils/nativeBridge';
 
 interface DataAnalysisPageProps {
   preferences: UserPreferences;
+  records?: PracticeRecord[];
   initialType?: DataAnalysisType;
+  initialCount?: number;
   autoStart?: boolean;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onOpenScratchpad: () => void;
@@ -36,7 +38,9 @@ const COMPACT_LABELS: Partial<Record<DataAnalysisType, string>> = {
 
 export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   preferences,
+  records = [],
   initialType,
+  initialCount,
   autoStart = false,
   onUpdatePrefs,
   onOpenScratchpad,
@@ -48,13 +52,13 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   const [configuringType, setConfiguringType] = useState<DataAnalysisType | null>(null);
   const [activeType, setActiveType] = useState<DataAnalysisType>(initialType ?? 'random');
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
-  const [count, setCount] = useState<number>(10);
+  const [count, setCount] = useState<number>(initialCount ?? 10);
   const [customCount, setCustomCount] = useState<string>('');
   const [presentation, setPresentation] = useState<PresentationMode>('formula');
   const [answerMode, setAnswerMode] = useState<AnswerInputMode>('choice');
   const [questions, setQuestions] = useState<PracticeQuestion[] | null>(() =>
     autoStart && initialType
-      ? generateDataAnalysisBatch(initialType, 'medium', 10, 'formula', 'choice')
+      ? generateDataAnalysisBatch(initialType, 'medium', initialCount ?? 10, 'formula', 'choice')
       : null
   );
 
@@ -83,6 +87,9 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
         title={itemMeta ? itemMeta.label : '资料分析随机专项'}
         questions={questions}
         preferences={preferences}
+        previousRecords={records}
+        difficulty={difficulty}
+        answerMode={answerMode}
         onUpdatePrefs={onUpdatePrefs}
         onOpenScratchpad={onOpenScratchpad}
         onOpenCheatsheet={onOpenCheatsheet}

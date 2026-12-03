@@ -2,6 +2,7 @@
 node_modules/
 
 # Build outputs
+*.tsbuildinfo
 packages/*/dist/
 apps/web/dist/
 apps/web/android/app/src/main/assets/public/

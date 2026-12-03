@@ -11,13 +11,13 @@
 <p><strong>公考这一路，小岸陪着你。</strong></p>
 
 <p>
-  一款面向国考 / 省考备考者的<strong>全科纯净学习助手</strong>，覆盖行测速算、百词斩式 686 高频成语、10 项思维提速训练与申论提分宝库（含安徽 A/B/C 三套卷），原生适配 <strong>Android 手机 / 平板</strong> 与 <strong>Web 在线版</strong>。
+  <strong>小岸 · 你的日常备考助手</strong>——面向已有主刷题平台（如粉笔等）的国省考备考者，专注每天 <strong>3 / 5 / 10 分钟</strong> 的速算热身、高频成语与个人记忆清单、带出处的政治理论每日精选、申论安徽三套卷与切页不中断专注计时，原生适配 <strong>Android 手机 / 平板</strong> 与 <strong>Web 在线版</strong>。
 </p>
 
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.1"><img src="https://img.shields.io/badge/最新版本-v0.0.1-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.1" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.2"><img src="https://img.shields.io/badge/最新版本-v0.0.2-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.2" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -68,7 +68,22 @@
   </tr>
 </table>
 
-### 3. 申论提分宝库 · 公文答题卡样板 & 安徽 A/B/C 三套卷
+### 3. 政治理论每日精选 & 诚实轻量「本周变化」
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/preview-theory-card.png" alt="政治理论每日精选卡片" width="100%" /><br />
+      <sub><strong>政治理论精选（一周 7 篇）</strong> · 原文依据与说明严格区隔 + 区别对照 + 回忆小测</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/preview-review-weekly.png" alt="复盘本周变化" width="100%" /><br />
+      <sub><strong>复盘 · 本周变化</strong> · 同规格耗时/正确率前后对比 + 客观测验与自评分开统计</sub>
+    </td>
+  </tr>
+</table>
+
+### 4. 申论提分宝库 · 公文答题卡样板 & 安徽 A/B/C 三套卷
 
 <table>
   <tr>
@@ -108,19 +123,19 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>⚔️ 百词斩式逻辑填空 · 686 高频成语</h3>
+      <h3>⚔️ 百词斩式逻辑填空 · 686 高频成语 &amp; 个人记忆清单</h3>
       <ul>
-        <li>完整收录 <strong>66 组共 686 个</strong>行测高频近义易混成语。</li>
-        <li>基于艾宾浩斯遗忘曲线科学调度：错题与模糊词本轮高频重推，已掌握词按间隔复现永不永久隐藏。</li>
+        <li>完整收录 <strong>66 组共 686 个</strong>行测高频近义易混成语，并支持随时 <strong>「+ 记入个人词条」</strong>（释义/搭配/区别/短语境），无缝融入艾宾浩斯复习。</li>
+        <li>错词与模糊词本轮高频重推，已掌握词按间隔复现；辨析测验与翻转卡片自评分开统计。</li>
         <li>支持四选一辨析闯关、「提示一下」、3D 翻转对比卡片、<strong>「斩!」切词反馈</strong>与言语段位成长。</li>
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>⚡ 10 项思维能力训练 & 双端协同</h3>
+      <h3>🧭 政治理论精选 · 不中断专注 &amp; 诚实成长</h3>
       <ul>
-        <li><strong>舒尔特 / 滚动舒尔特</strong>：支持 <code>3×3</code> ~ <code>7×7</code> 自由选格，选对触发粉碎粒子微特效与速度破纪录播报。</li>
-        <li>包含数独、24 点、闪电心算、图形旋转、工作记忆等 10 项脑力与专注训练，搭配番茄专注计时器。</li>
-        <li><strong>启动自动检测更新</strong>：每次打开自动比对 <code>kaogong.art/api/release</code>，发现新版本弹窗展示日志并支持无损覆盖升级。</li>
+        <li><strong>政治理论每日精选（一周 7 篇）</strong>：严格区隔出处原文与简洁说明，配核心区别对照、理解小测（非押题）、收藏回顾与一键勘误（<code>/api/content/theory</code> &amp; <code>/api/feedback</code>）。</li>
+        <li><strong>3 / 5 / 10 分钟轻启动 + 切页不中断专注</strong>：主页按时间预算给出立即可完成的小任务与「接着练」续接；专注计时持久化运行，切页/编辑备注不重置不抖动。</li>
+        <li><strong>复盘「本周变化」+ 自动更新</strong>：同规格前后对比耗时与正确率；每次启动自动比对 <code>kaogong.art/api/release</code> 支持无损覆盖升级。</li>
       </ul>
     </td>
   </tr>
@@ -153,7 +168,7 @@ Xiao-An/
 
 ### 直接使用（无需配置环境）
 - **访问官网与扫码下载**：[https://kaogong.art/download](https://kaogong.art/download)
-- **GitHub Releases 下载 APK**：[xiaoan-v0.0.1.apk](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.1)（支持直接覆盖升级老版本，本地刷题与背词数据不丢失）
+- **GitHub Releases 下载 APK**：[xiaoan-v0.0.2.apk](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.2)（支持从 `v0.0.1` / 内测版无损覆盖升级，本地记录与个人词条完整保留）
 - **浏览器 / iPad 免安装在线刷题**：[https://kaogong.art/app/](https://kaogong.art/app/)
 
 ### 本地开发与自行构建

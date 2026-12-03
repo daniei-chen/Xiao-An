@@ -127,12 +127,19 @@ export function generateSecretDigits(length = 4): string {
 export function evaluateBullsCows(secret: string, guess: string): { bulls: number; cows: number } {
   let bulls = 0;
   let cows = 0;
-  for (let i = 0; i < secret.length; i++) {
+  const secretRest: Record<string, number> = {};
+  const guessRest: Record<string, number> = {};
+  const len = Math.min(secret.length, guess.length);
+  for (let i = 0; i < len; i++) {
     if (guess[i] === secret[i]) {
       bulls++;
-    } else if (secret.includes(guess[i])) {
-      cows++;
+    } else {
+      secretRest[secret[i]] = (secretRest[secret[i]] ?? 0) + 1;
+      guessRest[guess[i]] = (guessRest[guess[i]] ?? 0) + 1;
     }
+  }
+  for (const ch of Object.keys(guessRest)) {
+    cows += Math.min(secretRest[ch] ?? 0, guessRest[ch]);
   }
   return { bulls, cows };
 }
@@ -192,10 +199,14 @@ export function evaluate24Expression(expr: string, targetNumbers: number[]): {
   reason?: string;
 } {
   const normalized = expr.replace(/×/g, '*').replace(/÷/g, '/').trim();
-  if (!/^[0-9+\-*/().\s]+$/.test(normalized)) {
-    return { valid: false, value: null, reason: '包含不支持的字符' };
+  if (!/^[0-9+\-*/()\s]+$/.test(normalized)) {
+    return { valid: false, value: null, reason: '包含不支持的字符（仅支持整数与四则运算括号）' };
   }
-  const usedNums = (normalized.match(/\d+/g) ?? []).map(Number).sort((a, b) => a - b);
+  const rawTokens = normalized.match(/\d+/g) ?? [];
+  if (rawTokens.some((t) => t.length > 1 && t.startsWith('0'))) {
+    return { valid: false, value: null, reason: '请勿输入带前导零的数字' };
+  }
+  const usedNums = rawTokens.map(Number).sort((a, b) => a - b);
   const expectedNums = [...targetNumbers].sort((a, b) => a - b);
   if (
     usedNums.length !== expectedNums.length ||

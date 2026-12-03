@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  BookOpen,
   Calculator,
   Check,
+  Compass,
   Cpu,
   Download,
   Hash,
@@ -9,6 +11,7 @@ import {
   Plus,
   Table2,
   Trash2,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import {
@@ -19,15 +22,14 @@ import {
   PracticeRecord,
   SyncPayload,
   UserPreferences,
-  computeAbilityRadar,
   computeDailyTrends,
   computeHeatmap28Days,
   computeReviewSummary,
   computeWeaknessRanking,
+  computeWeeklyGrowthSnapshot,
   formatMistakesForExport,
   uid,
 } from '@xingce/core';
-import { AbilityRadarSvg } from '../components/AbilityRadarSvg';
 import { Heatmap28 } from '../components/Heatmap28';
 import { PracticeRunner } from '../components/PracticeRunner';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -61,6 +63,7 @@ const CATEGORY_META: {
   { id: 'data_analysis', label: '资料分析', color: '#0066D6' },
   { id: 'one_table', label: '一表通算', color: '#32ADE6' },
   { id: 'idioms', label: '高频成语', color: '#007AFF' },
+  { id: 'theory', label: '政治理论', color: '#0EA5E9' },
   { id: 'number_series', label: '数字推理', color: '#1D1D1F' },
   { id: 'cognitive', label: '思维训练', color: '#3A3A3C' },
 ];
@@ -76,6 +79,8 @@ function getCategoryColor(cat: ModuleCategory): string {
 function renderCategoryIcon(cat: ModuleCategory) {
   if (cat === 'basic_calc') return <Calculator size={15} />;
   if (cat === 'data_analysis' || cat === 'one_table') return <Table2 size={15} />;
+  if (cat === 'idioms') return <BookOpen size={15} />;
+  if (cat === 'theory') return <Compass size={15} />;
   if (cat === 'number_series') return <Hash size={15} />;
   return <Cpu size={15} />;
 }
@@ -122,7 +127,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   initialSection,
 }) => {
   const [section, setSection] = useState<'overview' | 'mistakes' | 'history'>(initialSection ?? 'overview');
-  const [chartTab, setChartTab] = useState<'trend' | 'radar' | 'heatmap'>('trend');
+  const [chartTab, setChartTab] = useState<'weekly' | 'trend' | 'heatmap'>('weekly');
 
   useEffect(() => {
     if (initialSection) setSection(initialSection);
@@ -181,7 +186,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
 
   const summary = useMemo(() => computeReviewSummary(payload), [payload]);
   const trends = useMemo(() => computeDailyTrends(payload.records, 7), [payload.records]);
-  const radarAxes = useMemo(() => computeAbilityRadar(payload), [payload]);
+  const weeklyGrowth = useMemo(() => computeWeeklyGrowthSnapshot(payload), [payload]);
   const heatmapCells = useMemo(() => computeHeatmap28Days(payload.records), [payload.records]);
   const weakness = useMemo(() => computeWeaknessRanking(payload.records), [payload.records]);
 
@@ -241,15 +246,22 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
       const acc = r.totalCount > 0 ? Math.round((r.correctCount / r.totalCount) * 100) : 0;
       const totalSec = Math.round(r.durationMs / 100) / 10;
       const avgSec = r.totalCount > 0 ? Math.round((r.durationMs / 1000 / r.totalCount) * 10) / 10 : 0;
+      const isSelfRated = r.evaluationKind === 'self_rated' || r.subType === 'idiom_cards';
       items.push({
         id: r.id,
         timestamp: r.timestamp,
         category: r.category,
         title: r.subTypeLabel,
-        subtitle: `${formatClock(r.timestamp)} · ${r.correctCount}/${r.totalCount}题 · ${totalSec}s (均${avgSec}s)`,
+        subtitle: `${formatClock(r.timestamp)} · ${r.correctCount}/${r.totalCount}${isSelfRated ? '词(自评熟悉)' : '题'} · ${totalSec}s (均${avgSec}s)`,
         primaryMetric: `${acc}%`,
-        primaryColor: acc >= 85 ? 'var(--good)' : acc >= 60 ? 'var(--accent)' : 'var(--bad)',
-        badge: r.paceGrade,
+        primaryColor: isSelfRated
+          ? 'var(--accent)'
+          : acc >= 85
+            ? 'var(--good)'
+            : acc >= 60
+              ? 'var(--accent)'
+              : 'var(--bad)',
+        badge: isSelfRated ? '自评' : r.paceGrade,
       });
     }
     for (const c of payload.cognitiveScores) {
@@ -310,7 +322,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `行测错题复盘-${new Date().toISOString().slice(0, 10)}.md`;
+    a.download = `小岸错题复盘-${new Date().toISOString().slice(0, 10)}.md`;
     a.click();
     URL.revokeObjectURL(url);
     setExportToast('已导出 Markdown 错题清单');
@@ -417,13 +429,146 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
               onChange={setChartTab}
               style={{ marginBottom: 14 }}
               options={[
+                { id: 'weekly', label: '本周变化' },
                 { id: 'trend', label: '7日趋势' },
-                { id: 'radar', label: '五维雷达' },
                 { id: 'heatmap', label: '28日热力' },
               ]}
             />
+            {chartTab === 'weekly' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: 13.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <TrendingUp size={15} color="var(--accent)" /> 近 7 天真实记录（不估算分数）
+                  </span>
+                  <span className="tabular" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                    学习 {weeklyGrowth.activeDays} 天
+                  </span>
+                </div>
+
+                <div className="tabular" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
+                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 15 }}>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>速算/专项（客观题）</div>
+                    <div style={{ fontSize: 17, fontWeight: 800, marginTop: 3 }}>
+                      {weeklyGrowth.speedQuestions > 0 ? `${weeklyGrowth.speedQuestions} 题` : '本周未练'}
+                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+                      {weeklyGrowth.speedObjectiveAcc !== null
+                        ? `客观正确率 ${weeklyGrowth.speedObjectiveAcc}%`
+                        : '按需开启 3-5 分钟热身'}
+                    </div>
+                  </div>
+
+                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 15 }}>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>成语积累（辨析与自评分开）</div>
+                    <div style={{ fontSize: 17, fontWeight: 800, marginTop: 3 }}>
+                      {weeklyGrowth.idiomQuizReviewed + weeklyGrowth.idiomCardSelfRated > 0
+                        ? `${weeklyGrowth.idiomQuizReviewed} 测 · ${weeklyGrowth.idiomCardSelfRated} 卡`
+                        : '本周未练'}
+                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+                      辨析测验与翻转自评独立统计
+                    </div>
+                  </div>
+
+                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 15 }}>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>政治理论精选</div>
+                    <div style={{ fontSize: 17, fontWeight: 800, marginTop: 3 }}>
+                      {weeklyGrowth.theoryReadThisWeek > 0 ? `已读 ${weeklyGrowth.theoryReadThisWeek} 篇` : '本周未读'}
+                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+                      收藏回顾 {weeklyGrowth.theorySavedTotal} 篇
+                    </div>
+                  </div>
+
+                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 15 }}>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>专注计时</div>
+                    <div style={{ fontSize: 17, fontWeight: 800, marginTop: 3 }}>
+                      {weeklyGrowth.focusMinutesThisWeek > 0 ? `${weeklyGrowth.focusMinutesThisWeek} 分钟` : '本周未记'}
+                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+                      支持切页不中断与纸笔学习
+                    </div>
+                  </div>
+                </div>
+
+                {/* Strictly Comparable Same-Spec Speed Deltas */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>
+                    同规格耗时与正确率变化
+                  </div>
+                  {weeklyGrowth.comparableDeltas.length === 0 ? (
+                    <div
+                      style={{
+                        fontSize: 12,
+                        color: 'var(--text-muted)',
+                        background: 'var(--surface)',
+                        padding: '10px 12px',
+                        borderRadius: 14,
+                        lineHeight: 1.55,
+                      }}
+                    >
+                      同一速算专项在相同题量、难度与容差条件下完成 2 轮以上后，这里会展示真实前后对比，不混比不同规格数据。
+                    </div>
+                  ) : (
+                    weeklyGrowth.comparableDeltas.map((d, idx) => (
+                      <div
+                        key={`${d.label}-${idx}`}
+                        className="surface-pill tabular"
+                        style={{
+                          padding: '9px 12px',
+                          borderRadius: 14,
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 8,
+                          fontSize: 12.5,
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 700 }}>{d.label}</div>
+                          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{d.specText}</div>
+                        </div>
+                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                          <div
+                            style={{
+                              fontWeight: 700,
+                              color: d.savedSec > 0.2 ? 'var(--good)' : d.savedSec < -0.2 ? 'var(--bad)' : 'var(--text)',
+                            }}
+                          >
+                            {d.savedSec > 0.2
+                              ? `快了 ${d.savedSec}s`
+                              : d.savedSec < -0.2
+                                ? `慢了 ${Math.abs(d.savedSec)}s`
+                                : '速度持平'}
+                          </div>
+                          <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                            {d.prevAcc}% → {d.latestAcc}%
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {weeklyGrowth.highlights.length > 0 ? (
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: 'var(--text-secondary)',
+                      background: 'var(--accent-soft)',
+                      padding: '9px 12px',
+                      borderRadius: 14,
+                      lineHeight: 1.55,
+                    }}
+                  >
+                    {weeklyGrowth.highlights.map((h, i) => (
+                      <div key={i}>· {h}</div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            )}
             {chartTab === 'trend' && <TrendChart points={trends} />}
-            {chartTab === 'radar' && <AbilityRadarSvg axes={radarAxes} />}
             {chartTab === 'heatmap' && <Heatmap28 cells={heatmapCells} theme={preferences.theme} />}
           </div>
 

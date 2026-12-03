@@ -3,7 +3,12 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createEmptyPayload, mergeSyncPayloads } from '../packages/core/dist/esm/index.js';
+import {
+  POLITICAL_THEORY_CARDS,
+  THEORY_PACK_VERSION,
+  createEmptyPayload,
+  mergeSyncPayloads,
+} from '../packages/core/dist/esm/index.js';
 
 let DatabaseSync = null;
 try {
@@ -121,6 +126,16 @@ function createProfileStore(dataDir, dbPath) {
         payload_json TEXT NOT NULL,
         updated_at INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS feedback_entries (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        target_id TEXT,
+        target_title TEXT,
+        message TEXT NOT NULL,
+        app_version TEXT,
+        version_code INTEGER,
+        created_at INTEGER NOT NULL
+      );
     `);
     const selectStmt = db.prepare('SELECT payload_json, updated_at FROM sync_profiles WHERE sync_key = ?');
     const upsertStmt = db.prepare(`
@@ -131,6 +146,11 @@ function createProfileStore(dataDir, dbPath) {
         updated_at = excluded.updated_at
     `);
     const countStmt = db.prepare('SELECT COUNT(*) as total FROM sync_profiles');
+    const insertFeedbackStmt = db.prepare(`
+      INSERT INTO feedback_entries (id, kind, target_id, target_title, message, app_version, version_code, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    const countFeedbackStmt = db.prepare('SELECT COUNT(*) as total FROM feedback_entries');
     return {
       engine: 'sqlite',
       get(key) {
@@ -144,6 +164,22 @@ function createProfileStore(dataDir, dbPath) {
         const row = countStmt.get();
         return row ? row.total : 0;
       },
+      addFeedback(entry) {
+        insertFeedbackStmt.run(
+          entry.id,
+          entry.kind,
+          entry.targetId ?? null,
+          entry.targetTitle ?? null,
+          entry.message,
+          entry.appVersion ?? null,
+          entry.versionCode ?? null,
+          entry.createdAt
+        );
+      },
+      countFeedback() {
+        const row = countFeedbackStmt.get();
+        return row ? row.total : 0;
+      },
       close() {
         db.close();
       },
@@ -152,7 +188,9 @@ function createProfileStore(dataDir, dbPath) {
 
   // Graceful JSON persistence fallback for Node 18/20 servers without node:sqlite
   const jsonPath = path.join(dataDir, 'sync_profiles.json');
+  const feedbackJsonPath = path.join(dataDir, 'feedback_entries.json');
   const map = new Map();
+  let feedbackList = [];
   if (fs.existsSync(jsonPath)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
@@ -163,10 +201,23 @@ function createProfileStore(dataDir, dbPath) {
       // start fresh if corrupted
     }
   }
+  if (fs.existsSync(feedbackJsonPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(feedbackJsonPath, 'utf8'));
+      if (Array.isArray(parsed)) feedbackList = parsed;
+    } catch {
+      feedbackList = [];
+    }
+  }
   const flush = () => {
     const tmp = `${jsonPath}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(map.entries())), 'utf8');
     fs.renameSync(tmp, jsonPath);
+  };
+  const flushFeedback = () => {
+    const tmp = `${feedbackJsonPath}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(feedbackList), 'utf8');
+    fs.renameSync(tmp, feedbackJsonPath);
   };
   return {
     engine: 'json',
@@ -179,6 +230,14 @@ function createProfileStore(dataDir, dbPath) {
     },
     count() {
       return map.size;
+    },
+    addFeedback(entry) {
+      feedbackList.unshift(entry);
+      if (feedbackList.length > 500) feedbackList.length = 500;
+      flushFeedback();
+    },
+    countFeedback() {
+      return feedbackList.length;
     },
     close() {
       // no-op
@@ -343,8 +402,56 @@ export function createSyncServer(options = {}) {
         version: manifest.latest?.version || '2.2.0-beta.1',
         storageEngine: store.engine,
         profiles: store.count(),
+        feedbackCount: store.countFeedback(),
+        theoryPackVersion: THEORY_PACK_VERSION,
         now: Date.now(),
       });
+      return;
+    }
+
+    // Curated Political Theory 1-Week Sample Pack API (read-only, offline-fallback friendly)
+    if (pathname === '/api/content/theory' && (req.method === 'GET' || req.method === 'HEAD')) {
+      sendJson(res, 200, {
+        ok: true,
+        version: THEORY_PACK_VERSION,
+        updatedAt: '2026-12-04',
+        count: POLITICAL_THEORY_CARDS.length,
+        cards: POLITICAL_THEORY_CARDS,
+      });
+      return;
+    }
+
+    // Lightweight Content Errata & Suggestion Feedback Endpoint
+    if (pathname === '/api/feedback/count' && (req.method === 'GET' || req.method === 'HEAD')) {
+      sendJson(res, 200, { ok: true, total: store.countFeedback() });
+      return;
+    }
+
+    if (pathname === '/api/feedback' && req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req, 64 * 1024);
+        const rawKind = String(body.kind || 'suggestion').trim();
+        const kind = ['errata', 'suggestion', 'bug'].includes(rawKind) ? rawKind : 'suggestion';
+        const message = String(body.message || '').trim();
+        if (message.length < 2 || message.length > 1000) {
+          sendJson(res, 400, { ok: false, error: '反馈内容长度需在 2 到 1000 字之间' });
+          return;
+        }
+        const entry = {
+          id: `fb_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+          kind,
+          targetId: body.targetId ? String(body.targetId).slice(0, 100) : undefined,
+          targetTitle: body.targetTitle ? String(body.targetTitle).slice(0, 160) : undefined,
+          message,
+          appVersion: body.appVersion ? String(body.appVersion).slice(0, 40) : undefined,
+          versionCode: Number.isFinite(Number(body.versionCode)) ? Number(body.versionCode) : undefined,
+          createdAt: Date.now(),
+        };
+        store.addFeedback(entry);
+        sendJson(res, 200, { ok: true, id: entry.id, total: store.countFeedback() });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : 'Bad request' });
+      }
       return;
     }
 

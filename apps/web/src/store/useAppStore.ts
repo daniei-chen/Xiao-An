@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CognitiveScore,
   DEFAULT_PREFERENCES,
   FocusSession,
+  IdiomEntry,
   IdiomReviewOutcome,
+  LastActivityHint,
   MistakeItem,
   MockExamEntry,
   PracticeRecord,
@@ -12,6 +14,8 @@ import {
   createEmptyPayload,
   mergeSyncPayloads,
   recordIdiomReview,
+  sanitizeImportedPayload,
+  uid,
 } from '@xingce/core';
 import { isRunningInCapacitor, syncNativeTheme } from '../utils/nativeBridge';
 
@@ -34,8 +38,10 @@ function loadInitialPayload(): SyncPayload {
       idiomProgress: parsed.idiomProgress ?? {},
       idiomXp: parsed.idiomXp ?? 0,
       idiomBestStreak: parsed.idiomBestStreak ?? 0,
+      customIdioms: parsed.customIdioms ?? [],
       shenlunSavedIds: parsed.shenlunSavedIds ?? [],
       shenlunMasteredIds: parsed.shenlunMasteredIds ?? [],
+      theoryProgress: parsed.theoryProgress ?? {},
     };
   } catch {
     return createEmptyPayload();
@@ -44,14 +50,19 @@ function loadInitialPayload(): SyncPayload {
 
 export function useAppStore() {
   const [payload, setPayload] = useState<SyncPayload>(loadInitialPayload);
+  const payloadRef = useRef<SyncPayload>(payload);
+  payloadRef.current = payload;
+
+  const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'ok' | 'error'>('idle');
   const [syncMessage, setSyncMessage] = useState<string>('');
 
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      setStorageWarning(null);
     } catch {
-      // ignore storage quota errors
+      setStorageWarning('本机存储空间不足或处于无痕模式，建议尽快在「我的 → 本地备份」导出 JSON 备份以免进度丢失。');
     }
   }, [payload]);
 
@@ -76,6 +87,17 @@ export function useAppStore() {
       ...prev,
       updatedAt: Date.now(),
       preferences: { ...prev.preferences, ...patch },
+    }));
+  }, []);
+
+  const recordLastActivity = useCallback((hint: Omit<LastActivityHint, 'timestamp'>) => {
+    setPayload((prev) => ({
+      ...prev,
+      updatedAt: Date.now(),
+      preferences: {
+        ...prev.preferences,
+        lastActivity: { ...hint, timestamp: Date.now() },
+      },
     }));
   }, []);
 
@@ -121,11 +143,15 @@ export function useAppStore() {
   }, []);
 
   const addFocusSession = useCallback((session: FocusSession) => {
-    setPayload((prev) => ({
-      ...prev,
-      updatedAt: Date.now(),
-      focusSessions: [session, ...prev.focusSessions].slice(0, 300),
-    }));
+    setPayload((prev) => {
+      // Secondary idempotent deduplication guard
+      if (prev.focusSessions.some((s) => s.id === session.id)) return prev;
+      return {
+        ...prev,
+        updatedAt: Date.now(),
+        focusSessions: [session, ...prev.focusSessions].slice(0, 300),
+      };
+    });
   }, []);
 
   const addCognitiveScore = useCallback((score: CognitiveScore) => {
@@ -152,27 +178,84 @@ export function useAppStore() {
     }));
   }, []);
 
+  // Synchronously computes from payloadRef.current so return value is ALWAYS accurate (never stale undefined!)
   const recordIdiomOutcome = useCallback(
-    (idiomId: string, outcome: IdiomReviewOutcome, sessionStreak = 0) => {
-      let computed = recordIdiomReview(undefined, idiomId, outcome);
+    (
+      idiomId: string,
+      outcome: IdiomReviewOutcome,
+      sessionStreak = 0,
+      sourceMode: 'quiz' | 'cards' = 'quiz'
+    ) => {
+      const nowMs = Date.now();
+      const prevState = payloadRef.current.idiomProgress?.[idiomId];
+      const computed = recordIdiomReview(prevState, idiomId, outcome, nowMs, sourceMode);
       setPayload((prev) => {
         const curMap = prev.idiomProgress ?? {};
-        computed = recordIdiomReview(curMap[idiomId], idiomId, outcome);
-        return {
+        const nextForPrev = recordIdiomReview(curMap[idiomId], idiomId, outcome, nowMs, sourceMode);
+        const nextPayload: SyncPayload = {
           ...prev,
-          updatedAt: Date.now(),
+          updatedAt: nowMs,
           idiomProgress: {
             ...curMap,
-            [idiomId]: computed.nextState,
+            [idiomId]: nextForPrev.nextState,
           },
-          idiomXp: (prev.idiomXp ?? 0) + computed.xpDelta,
+          idiomXp: (prev.idiomXp ?? 0) + nextForPrev.xpDelta,
           idiomBestStreak: Math.max(prev.idiomBestStreak ?? 0, sessionStreak),
         };
+        payloadRef.current = nextPayload;
+        return nextPayload;
       });
       return computed;
     },
     []
   );
+
+  const addCustomIdiom = useCallback(
+    (input: {
+      word: string;
+      explanation: string;
+      collocation?: string;
+      distinction?: string;
+      exampleSentence?: string;
+      tone?: '褒义' | '贬义' | '中性';
+    }): IdiomEntry => {
+      const entry: IdiomEntry = {
+        id: uid('cid'),
+        groupIndex: 0,
+        groupTitle: '个人记忆清单',
+        subGroup: '我的摘录',
+        word: input.word.trim(),
+        explanation: input.explanation.trim(),
+        collocation: input.collocation?.trim() || undefined,
+        distinction: input.distinction?.trim() || undefined,
+        exampleSentence: input.exampleSentence?.trim() || undefined,
+        examTip: input.distinction?.trim() || input.collocation?.trim() || undefined,
+        tone: input.tone,
+        isCustom: true,
+        createdAt: Date.now(),
+      };
+      setPayload((prev) => ({
+        ...prev,
+        updatedAt: Date.now(),
+        customIdioms: [entry, ...(prev.customIdioms ?? [])].slice(0, 300),
+      }));
+      return entry;
+    },
+    []
+  );
+
+  const deleteCustomIdiom = useCallback((id: string) => {
+    setPayload((prev) => {
+      const nextProgress = { ...(prev.idiomProgress ?? {}) };
+      delete nextProgress[id];
+      return {
+        ...prev,
+        updatedAt: Date.now(),
+        customIdioms: (prev.customIdioms ?? []).filter((c) => c.id !== id),
+        idiomProgress: nextProgress,
+      };
+    });
+  }, []);
 
   const reviveIdiom = useCallback((idiomId: string) => {
     setPayload((prev) => {
@@ -211,16 +294,70 @@ export function useAppStore() {
     });
   }, []);
 
-  const importPayloadJson = useCallback((jsonText: string): boolean => {
+  const markTheoryRead = useCallback((cardId: string, quizPassed?: boolean) => {
+    const now = Date.now();
+    setPayload((prev) => {
+      const map = prev.theoryProgress ?? {};
+      const cur = map[cardId];
+      const nextReadCount = (cur?.readCount ?? 0) + 1;
+      const reviewIntervalDays = nextReadCount >= 3 ? 7 : nextReadCount === 2 ? 3 : 1;
+      return {
+        ...prev,
+        updatedAt: now,
+        theoryProgress: {
+          ...map,
+          [cardId]: {
+            cardId,
+            readCount: nextReadCount,
+            lastReadAt: now,
+            saved: cur?.saved ?? false,
+            quizPassed: Boolean(cur?.quizPassed || quizPassed),
+            nextReviewAt: now + reviewIntervalDays * 86400_000,
+          },
+        },
+      };
+    });
+  }, []);
+
+  const toggleTheorySaved = useCallback((cardId: string) => {
+    const now = Date.now();
+    setPayload((prev) => {
+      const map = prev.theoryProgress ?? {};
+      const cur = map[cardId];
+      return {
+        ...prev,
+        updatedAt: now,
+        theoryProgress: {
+          ...map,
+          [cardId]: {
+            cardId,
+            readCount: cur?.readCount ?? 0,
+            lastReadAt: cur?.lastReadAt ?? now,
+            saved: !(cur?.saved ?? false),
+            quizPassed: cur?.quizPassed ?? false,
+            nextReviewAt: cur?.nextReviewAt,
+          },
+        },
+      };
+    });
+  }, []);
+
+  const importPayloadJson = useCallback((jsonText: string): { ok: boolean; summary?: string } => {
     try {
-      const incoming = JSON.parse(jsonText) as SyncPayload;
-      if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
-        return false;
-      }
-      setPayload((prev) => mergeSyncPayloads(prev, incoming));
-      return true;
+      const raw = JSON.parse(jsonText);
+      const sanitized = sanitizeImportedPayload(raw);
+      if (!sanitized) return { ok: false };
+      const merged = mergeSyncPayloads(payloadRef.current, sanitized);
+      payloadRef.current = merged;
+      setPayload(merged);
+      const idiomCount = Object.keys(merged.idiomProgress ?? {}).length;
+      const customCount = (merged.customIdioms ?? []).length;
+      return {
+        ok: true,
+        summary: `已安全合并：${merged.records.length} 条练习、${idiomCount} 条成语进度、${customCount} 条个人词条`,
+      };
     } catch {
-      return false;
+      return { ok: false };
     }
   }, []);
 
@@ -228,6 +365,8 @@ export function useAppStore() {
     setPayload((prev) => ({
       ...createEmptyPayload(),
       preferences: prev.preferences,
+      customIdioms: prev.customIdioms ?? [],
+      shenlunSavedIds: prev.shenlunSavedIds ?? [],
       updatedAt: Date.now(),
     }));
   }, []);
@@ -242,7 +381,7 @@ export function useAppStore() {
     }
     if (!serverUrl && isRunningInCapacitor()) {
       setSyncStatus('error');
-      setSyncMessage('离线单机可正常使用；如需多端同步，请先填写服务器地址（如 http://192.168.x.x:3870）');
+      setSyncMessage('离线单机可正常使用；如需多端同步，请先填写服务器地址');
       return;
     }
     const base = serverUrl || window.location.origin;
@@ -276,9 +415,11 @@ export function useAppStore() {
 
   return {
     payload,
+    storageWarning,
     syncStatus,
     syncMessage,
     updatePreferences,
+    recordLastActivity,
     addPracticeRecord,
     addMistakes,
     toggleMistakeMastered,
@@ -289,9 +430,13 @@ export function useAppStore() {
     addMockExam,
     deleteMockExam,
     recordIdiomOutcome,
+    addCustomIdiom,
+    deleteCustomIdiom,
     reviveIdiom,
     toggleShenlunSaved,
     toggleShenlunMastered,
+    markTheoryRead,
+    toggleTheorySaved,
     importPayloadJson,
     clearLocalRecords,
     syncWithServer,

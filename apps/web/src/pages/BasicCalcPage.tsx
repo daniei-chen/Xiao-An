@@ -30,6 +30,7 @@ interface BasicCalcPageProps {
   preferences: UserPreferences;
   records: PracticeRecord[];
   initialType?: BasicCalcType;
+  initialCount?: number;
   autoStart?: boolean;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onOpenScratchpad: () => void;
@@ -49,6 +50,7 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
   preferences,
   records,
   initialType,
+  initialCount,
   autoStart = false,
   onUpdatePrefs,
   onOpenScratchpad,
@@ -57,7 +59,7 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
   onBack,
 }) => {
   const [selectedType, setSelectedType] = useState<BasicCalcType>(initialType ?? 'two_add_sub');
-  const [count, setCount] = useState<number>(10);
+  const [count, setCount] = useState<number>(initialCount ?? 10);
   const [customCountInput, setCustomCountInput] = useState<string>('');
   const [nBack, setNBack] = useState<NBackLevel>(0);
   const [customConfig, setCustomConfig] = useState<CustomCalcConfig>(DEFAULT_CUSTOM_CALC);
@@ -70,7 +72,9 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
   const [nBackHelpOpen, setNBackHelpOpen] = useState(false);
   const [copyToast, setCopyToast] = useState('');
   const [questions, setQuestions] = useState<PracticeQuestion[] | null>(() =>
-    autoStart && initialType ? generateBasicBatch(initialType, 'medium', 10, DEFAULT_CUSTOM_CALC) : null
+    autoStart && initialType
+      ? generateBasicBatch(initialType, 'medium', initialCount ?? 10, DEFAULT_CUSTOM_CALC)
+      : null
   );
 
   useEffect(() => {
@@ -128,7 +132,7 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `xingce-calc-${new Date().toISOString().slice(0, 10)}.txt`;
+    a.download = `xiaoan-calc-${new Date().toISOString().slice(0, 10)}.txt`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -167,6 +171,9 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
         title={meta?.label ?? '基础计算'}
         questions={questions}
         preferences={preferences}
+        previousRecords={records}
+        difficulty="medium"
+        answerMode="fill"
         showPaceBenchmark
         nBack={nBack}
         onUpdatePrefs={onUpdatePrefs}

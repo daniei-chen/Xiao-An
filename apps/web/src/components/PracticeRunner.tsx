@@ -10,6 +10,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  AnswerInputMode,
+  Difficulty,
   GradeResult,
   MistakeItem,
   NBackLevel,
@@ -17,6 +19,7 @@ import {
   PracticeRecord,
   UserPreferences,
   evaluatePace,
+  findComparablePreviousRecord,
   getPaceThresholds,
   gradeAnswer,
   uid,
@@ -32,6 +35,9 @@ interface PracticeRunnerProps {
   title: string;
   questions: PracticeQuestion[];
   preferences: UserPreferences;
+  previousRecords?: PracticeRecord[];
+  difficulty?: Difficulty;
+  answerMode?: AnswerInputMode;
   showPaceBenchmark?: boolean;
   nBack?: NBackLevel;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
@@ -48,17 +54,22 @@ interface AnswerLogItem {
 }
 
 function formatHms(ms: number): string {
-  const totalSec = Math.floor(ms / 1000);
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(totalSec / 3600);
   const m = Math.floor((totalSec % 3600) / 60);
   const s = totalSec % 60;
-  return `${h}:${m}:${s}`;
+  const mm = String(m).padStart(2, '0');
+  const ss = String(s).padStart(2, '0');
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
 export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
   title,
   questions,
   preferences,
+  previousRecords = [],
+  difficulty,
+  answerMode,
   showPaceBenchmark = false,
   nBack = 0,
   onUpdatePrefs,
@@ -76,6 +87,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
   const [useNativeKeyboard, setUseNativeKeyboard] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [completedRecord, setCompletedRecord] = useState<PracticeRecord | null>(null);
   const [logs, setLogs] = useState<AnswerLogItem[]>([]);
   const [streak, setStreak] = useState(0);
   const [toast, setToast] = useState<{
@@ -101,6 +113,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
     setInputValue('');
     setElapsedMs(0);
     setFinished(false);
+    setCompletedRecord(null);
     setLogs([]);
     setStreak(0);
     setToast(null);
@@ -137,6 +150,8 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
     setFinished(true);
     const correctCount = finalLogs.filter((l) => l.result.correct).length;
     const firstQ = activeQuestions[0];
+    const resolvedAnswerMode: AnswerInputMode =
+      answerMode ?? (firstQ.answerType === 'choice' ? 'choice' : 'fill');
     const record: PracticeRecord = {
       id: uid('rec'),
       timestamp: Date.now(),
@@ -149,7 +164,12 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
       paceGrade: showPaceBenchmark
         ? evaluatePace(totalDurationMs, activeQuestions.length)
         : undefined,
+      difficulty,
+      toleranceScale: preferences.toleranceScale,
+      answerMode: resolvedAnswerMode,
+      evaluationKind: 'objective',
     };
+    setCompletedRecord(record);
     const mistakes: MistakeItem[] = finalLogs
       .filter((l) => !l.result.correct)
       .map((l) => ({
@@ -238,56 +258,59 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
     advanceNext(nextLogs);
   };
 
-  // Physical keyboard support (PC / iPad Magic Keyboard)
-  useEffect(() => {
-    if (finished || useNativeKeyboard) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      const activeTag = document.activeElement?.tagName;
-      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+  // Physical keyboard support (PC / iPad Magic Keyboard) — stable ref avoids 4x/sec re-attaching
+  const keyDownHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyDownHandlerRef.current = (e: KeyboardEvent) => {
+    const activeTag = document.activeElement?.tagName;
+    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
 
-      if (isMemorizeOnly) {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          handleSubmit();
-        }
-        return;
-      }
-      if (answerTarget?.answerType === 'choice') {
-        const up = e.key.toUpperCase();
-        const numMap: Record<string, string> = { '1': 'A', '2': 'B', '3': 'C', '4': 'D' };
-        const chosen = numMap[e.key] ?? up;
-        if (answerTarget.options?.some((o) => o.id.toUpperCase() === chosen)) {
-          e.preventDefault();
-          handleSubmit(chosen);
-        }
-        return;
-      }
-      if (/^[0-9]$/.test(e.key)) {
-        e.preventDefault();
-        setInputValue((prev) => prev + e.key);
-      } else if (e.key === '.' && !inputValue.includes('.')) {
-        e.preventDefault();
-        setInputValue((prev) => prev + '.');
-      } else if (e.key === '/' && answerTarget?.answerType === 'text' && !inputValue.includes('/')) {
-        e.preventDefault();
-        setInputValue((prev) => prev + '/');
-      } else if (e.key === '-') {
-        e.preventDefault();
-        setInputValue((prev) => (prev.startsWith('-') ? prev.slice(1) : `-${prev}`));
-      } else if (e.key === 'Backspace') {
-        e.preventDefault();
-        setInputValue((prev) => prev.slice(0, -1));
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        setInputValue('');
-      } else if (e.key === 'Enter') {
+    if (isMemorizeOnly) {
+      if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         handleSubmit();
       }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  });
+      return;
+    }
+    if (answerTarget?.answerType === 'choice') {
+      const up = e.key.toUpperCase();
+      const numMap: Record<string, string> = { '1': 'A', '2': 'B', '3': 'C', '4': 'D' };
+      const chosen = numMap[e.key] ?? up;
+      if (answerTarget.options?.some((o) => o.id.toUpperCase() === chosen)) {
+        e.preventDefault();
+        handleSubmit(chosen);
+      }
+      return;
+    }
+    if (/^[0-9]$/.test(e.key)) {
+      e.preventDefault();
+      setInputValue((prev) => prev + e.key);
+    } else if (e.key === '.' && !inputValue.includes('.')) {
+      e.preventDefault();
+      setInputValue((prev) => prev + '.');
+    } else if (e.key === '/' && answerTarget?.answerType === 'text' && !inputValue.includes('/')) {
+      e.preventDefault();
+      setInputValue((prev) => prev + '/');
+    } else if (e.key === '-') {
+      e.preventDefault();
+      setInputValue((prev) => (prev.startsWith('-') ? prev.slice(1) : `-${prev}`));
+    } else if (e.key === 'Backspace') {
+      e.preventDefault();
+      setInputValue((prev) => prev.slice(0, -1));
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setInputValue('');
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      handleSubmit();
+    }
+  };
+
+  useEffect(() => {
+    if (finished || useNativeKeyboard) return;
+    const listener = (e: KeyboardEvent) => keyDownHandlerRef.current(e);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, [finished, useNativeKeyboard]);
 
   useEffect(() => {
     if (finished) {
@@ -319,6 +342,35 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
     const wrongQuestions = logs.filter((l) => !l.result.correct).map((l) => l.question);
     const acc = Math.round((correctCount / Math.max(1, activeQuestions.length)) * 100);
     const pace = showPaceBenchmark ? evaluatePace(elapsedMs, activeQuestions.length) : null;
+    const comparablePrev = completedRecord
+      ? findComparablePreviousRecord(previousRecords, completedRecord)
+      : null;
+    const comparableInsight = (() => {
+      if (!comparablePrev || !completedRecord) return null;
+      const curSec = completedRecord.durationMs / 1000;
+      const prevSec = comparablePrev.durationMs / 1000;
+      const diffSec = Math.round((prevSec - curSec) * 10) / 10;
+      const curAcc = Math.round((completedRecord.correctCount / Math.max(1, completedRecord.totalCount)) * 100);
+      const prevAcc = Math.round((comparablePrev.correctCount / Math.max(1, comparablePrev.totalCount)) * 100);
+      const diffAcc = curAcc - prevAcc;
+      const speedText =
+        diffSec > 0.3
+          ? `用时快了 ${diffSec}s`
+          : diffSec < -0.3
+            ? `用时多花 ${Math.abs(diffSec)}s`
+            : '用时基本持平';
+      const accText =
+        diffAcc > 0
+          ? `正确率 +${diffAcc}%`
+          : diffAcc < 0
+            ? `正确率 ${diffAcc}%`
+            : '正确率持平';
+      return `同规格对比（上次 ${prevSec.toFixed(1)}s · ${prevAcc}%）：本次${speedText}，${accText}`;
+    })();
+    const takeawayNote =
+      wrongQuestions.length === 0
+        ? '本轮全部准确，手感已热开，可以直接进入下一项正式刷题。'
+        : `值得注意：本轮有 ${wrongQuestions.length} 道偏差题，点下方「立即重刷」过一遍即可。`;
     return (
       <div className="app-shell app-shell--no-tab">
         <div className="ios-nav-bar">
@@ -352,6 +404,28 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
             </span>
             <span>总耗时 {Math.round(elapsedMs / 100) / 10}s</span>
             {pace ? <span>节奏：{pace}</span> : null}
+          </div>
+          <div
+            style={{
+              marginTop: 12,
+              padding: '9px 12px',
+              borderRadius: 14,
+              background: 'var(--surface-elevated)',
+              boxShadow: 'var(--shadow-elevated)',
+              fontSize: 12,
+              lineHeight: 1.55,
+              color: 'var(--text-secondary)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 3,
+            }}
+          >
+            {comparableInsight ? (
+              <div className="tabular" style={{ fontWeight: 700, color: 'var(--accent)' }}>
+                {comparableInsight}
+              </div>
+            ) : null}
+            <div>{takeawayNote}</div>
           </div>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 18, flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-pill" onClick={onExit}>
@@ -474,6 +548,22 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
                       }}
                     >
                       偏差 {item.result.deviationPercent}%
+                    </span>
+                  ) : item.result.absError !== null ? (
+                    <span
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        color: item.result.absError === 0 ? 'var(--good)' : 'var(--text-muted)',
+                        background:
+                          item.result.absError === 0
+                            ? 'rgba(52, 199, 89, 0.12)'
+                            : 'var(--surface-alt)',
+                        padding: '1.5px 7px',
+                        borderRadius: 999,
+                      }}
+                    >
+                      误差 ±{item.result.absError}
                     </span>
                   ) : null}
                 </div>
@@ -766,6 +856,20 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
         {displayQuestion?.subPrompt ? (
           <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 10 }}>
             {displayQuestion.subPrompt}
+            {displayQuestion.answerType === 'numeric' &&
+            typeof displayQuestion.tolerancePercent === 'number' &&
+            displayQuestion.tolerancePercent > 0 &&
+            preferences.toleranceScale !== 'standard' ? (
+              <span className="tabular" style={{ marginLeft: 6, color: 'var(--accent)', fontWeight: 600 }}>
+                （当前生效容差 ±
+                {Math.round(
+                  displayQuestion.tolerancePercent *
+                    (preferences.toleranceScale === 'strict' ? 0.5 : 1.6) *
+                    10
+                ) / 10}
+                %）
+              </span>
+            ) : null}
           </div>
         ) : null}
 
