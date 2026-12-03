@@ -30,8 +30,9 @@ import {
   submitFeedbackToPortal,
   triggerHaptic,
 } from '../utils/nativeBridge';
+import { XiaoAnMascotFx } from '../components/XiaoAnMascotFx';
 import { scrollPageToTop } from '../utils/scroll';
-import { playStageChime, playTilePopSound, playWrongSound } from '../utils/sound';
+import { playCorrectSound, playStageChime, playWrongSound } from '../utils/sound';
 
 interface TheoryPageProps {
   progress: Record<string, TheoryMemoryState>;
@@ -136,7 +137,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
     setQuizAnswers(nextAnswers);
 
     if (isRight) {
-      playTilePopSound(soundEnabled, quizIdx + 1);
+      playCorrectSound(soundEnabled, quizIdx + 1);
       triggerHaptic('success');
     } else {
       playWrongSound(soundEnabled);
@@ -407,14 +408,24 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
                           lineHeight: 1.55,
                           color: 'var(--text-secondary)',
                           background: 'var(--surface)',
-                          padding: '9px 11px',
-                          borderRadius: 12,
+                          padding: '10px 12px',
+                          borderRadius: 14,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
                         }}
                       >
-                        <strong style={{ color: picked === q.answerIndex ? 'var(--good)' : 'var(--bad)' }}>
-                          {picked === q.answerIndex ? '✓ 理解准确：' : '× 再看原文限定：'}
-                        </strong>
-                        {q.explanation}
+                        <XiaoAnMascotFx
+                          mood={picked === q.answerIndex ? 'happy' : 'oops'}
+                          size="sm"
+                          badge={picked === q.answerIndex ? '✓' : '×'}
+                        />
+                        <div>
+                          <strong style={{ color: picked === q.answerIndex ? 'var(--good)' : 'var(--bad)' }}>
+                            {picked === q.answerIndex ? '✓ 理解准确：' : '× 再看原文限定：'}
+                          </strong>
+                          {q.explanation}
+                        </div>
                       </div>
                     ) : null}
                   </div>
@@ -581,7 +592,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
                 <Compass size={19} />
               </span>
               <div>
-                <div style={{ fontSize: 16, fontWeight: 800 }}>一周小样 · 精选 {cards.length} 篇</div>
+                <div style={{ fontSize: 16, fontWeight: 800 }}>两周精选 · 共 {cards.length} 篇</div>
                 <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
                   标注出处与原文限定 · {syncState === 'synced' ? `已联网校验 ${packVersion}` : `本地离线包 ${packVersion}`}
                 </div>

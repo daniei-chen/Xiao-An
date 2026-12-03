@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.2"><img src="https://img.shields.io/badge/最新版本-v0.0.2-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.2" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.3"><img src="https://img.shields.io/badge/最新版本-v0.0.3-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.3" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -74,7 +74,7 @@
   <tr>
     <td width="50%" align="center">
       <img src="docs/assets/preview-theory-card.png" alt="政治理论每日精选卡片" width="100%" /><br />
-      <sub><strong>政治理论精选（一周 7 篇）</strong> · 原文依据与说明严格区隔 + 区别对照 + 回忆小测</sub>
+      <sub><strong>政治理论精选（两周 14 篇）</strong> · 原文依据与说明严格区隔 + 区别对照 + 回忆小测</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/assets/preview-review-weekly.png" alt="复盘本周变化" width="100%" /><br />
@@ -108,34 +108,34 @@
       <h3>📊 行测资料分析 & 速算专项</h3>
       <ul>
         <li><strong>一表通算</strong>：13 项高频指标联动训练（现期/基期/增长量/增长率/比重/平均数/百化分），支持填空与四选一双模式。</li>
-        <li><strong>18 项基础速算 + 10 类数字推理</strong>：提供精算 / 标准 / 速估三档容差与极简偏差率复盘卡。</li>
-        <li><strong>自由悬浮缩放键盘</strong>：按住键盘顶部自由拖拽位置、侧边缩放尺寸，支持正序/倒序/乱序与差异化清脆音效震动。</li>
+        <li><strong>18 项基础速算（含考场进阶）+ 10 类数字推理</strong>：提供标准/考场进阶双难度、精算/标准/速估三档容差与极简偏差率复盘卡。</li>
+        <li><strong>哒哒机械音效键盘 &amp; 小岸互动动画</strong>：悬浮自由拖拽缩放键盘按下即触发清脆「哒哒哒」敲击声与 <code>EFFECT_TICK</code> 轻震；答对连击递增和弦 + 小岸弹跳撒花，答错温暖「噔-噔」+ 小岸歪头打气。</li>
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>📝 申论提分宝库（51 条核心素材）</h3>
+      <h3>📝 申论提分宝库（扩容至 71+ 核心条目）</h3>
       <ul>
         <li><strong>提出对策积累</strong>：4 步审题踩分框架 + 20 组八维万能对策，支持关键词搜索与<strong>一键挖空回忆模式</strong>。</li>
-        <li><strong>16 种考场公文格式</strong>：覆盖标准全格式、讲话发言、调研方案与简报提纲，附拟真答题卡样板与 8 题 1 分钟快测。</li>
-        <li><strong>安徽三套卷专属库</strong>：A 卷（省市综合）/ B 卷（县乡基层）/ C 卷（行政执法）本土案例、金句、大作文模板与 12 组大白话转规范词。</li>
+        <li><strong>16 种考场公文格式</strong>：覆盖标准全格式、讲话发言、调研方案与简报提纲，附拟真答题卡样板与 <strong>16 题</strong>避坑快测。</li>
+        <li><strong>安徽三套卷专属库</strong>：A 卷（省市综合）/ B 卷（县乡基层）/ C 卷（行政执法）本土案例、金句、大作文模板与 <strong>24 组</strong>大白话转规范词。</li>
       </ul>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>⚔️ 百词斩式逻辑填空 · 686 高频成语 &amp; 个人记忆清单</h3>
+      <h3>⚔️ 真题语境填空 &amp; 686 高频成语个人记忆清单</h3>
       <ul>
+        <li><strong>48 道真题级语境填空（单/双空）</strong>：按语境逻辑、对象搭配、感情色彩、双空综合四大考场设错维度精编，附考点与干扰项拆解，错题自动沉淀入错题本。</li>
         <li>完整收录 <strong>66 组共 686 个</strong>行测高频近义易混成语，并支持随时 <strong>「+ 记入个人词条」</strong>（释义/搭配/区别/短语境），无缝融入艾宾浩斯复习。</li>
-        <li>错词与模糊词本轮高频重推，已掌握词按间隔复现；辨析测验与翻转卡片自评分开统计。</li>
-        <li>支持四选一辨析闯关、「提示一下」、3D 翻转对比卡片、<strong>「斩!」切词反馈</strong>与言语段位成长。</li>
+        <li>错词与模糊词本轮高频重推，已掌握词按间隔复现；支持四选一辨析闯关、3D 翻转对比卡片与「斩!」切词反馈。</li>
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🧭 政治理论精选 · 不中断专注 &amp; 诚实成长</h3>
+      <h3>🧭 政治理论 14 篇精选 · 不中断专注 &amp; 应用内极速更新</h3>
       <ul>
-        <li><strong>政治理论每日精选（一周 7 篇）</strong>：严格区隔出处原文与简洁说明，配核心区别对照、理解小测（非押题）、收藏回顾与一键勘误（<code>/api/content/theory</code> &amp; <code>/api/feedback</code>）。</li>
+        <li><strong>政治理论每日精选（两周 14 篇）</strong>：严格区隔出处原文与简洁说明，配核心区别对照、理解小测（非押题）、收藏回顾与一键勘误（<code>/api/content/theory</code> &amp; <code>/api/feedback</code>）。</li>
         <li><strong>3 / 5 / 10 分钟轻启动 + 切页不中断专注</strong>：主页按时间预算给出立即可完成的小任务与「接着练」续接；专注计时持久化运行，切页/编辑备注不重置不抖动。</li>
-        <li><strong>复盘「本周变化」+ 自动更新</strong>：同规格前后对比耗时与正确率；每次启动自动比对 <code>kaogong.art/api/release</code> 支持无损覆盖升级。</li>
+        <li><strong>原生应用内直下更新 + IPv4 优先直连</strong>：Android 端点击更新直接在弹窗内流式下载（实时进度与网速、Nginx <code>sendfile</code> 内核直传、规避死 IPv6 连接卡顿），SHA-256 校验通过后自动弹出系统安装器。</li>
       </ul>
     </td>
   </tr>
@@ -168,7 +168,7 @@ Xiao-An/
 
 ### 直接使用（无需配置环境）
 - **访问官网与扫码下载**：[https://kaogong.art/download](https://kaogong.art/download)
-- **GitHub Releases 下载 APK**：[xiaoan-v0.0.2.apk](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.2)（支持从 `v0.0.1` / 内测版无损覆盖升级，本地记录与个人词条完整保留）
+- **GitHub Releases 下载 APK**：[xiaoan-v0.0.3.apk](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.3)（内置应用内直接下载更新弹窗，支持从 `v0.0.1` / `v0.0.2` 无损覆盖升级，本地记录与个人词条完整保留）
 - **浏览器 / iPad 免安装在线刷题**：[https://kaogong.art/app/](https://kaogong.art/app/)
 
 ### 本地开发与自行构建

@@ -14,6 +14,7 @@ import {
   CustomCalcConfig,
   CustomCalcOp,
   DEFAULT_CUSTOM_CALC,
+  Difficulty,
   MistakeItem,
   NBackLevel,
   PracticeQuestion,
@@ -59,6 +60,7 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
   onBack,
 }) => {
   const [selectedType, setSelectedType] = useState<BasicCalcType>(initialType ?? 'two_add_sub');
+  const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [count, setCount] = useState<number>(initialCount ?? 10);
   const [customCountInput, setCustomCountInput] = useState<string>('');
   const [nBack, setNBack] = useState<NBackLevel>(0);
@@ -117,12 +119,12 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
   }, [count]);
 
   const startPractice = () => {
-    setQuestions(generateBasicBatch(selectedType, 'medium', count, customConfig));
+    setQuestions(generateBasicBatch(selectedType, difficulty, count, customConfig));
   };
 
   const handleExport = () => {
     const meta = BASIC_CALC_TYPES.find((t) => t.id === selectedType);
-    const batch = generateBasicBatch(selectedType, 'medium', count, customConfig);
+    const batch = generateBasicBatch(selectedType, difficulty, count, customConfig);
     setExportSheetText(formatQuestionsForExport(meta?.label ?? '基础计算', batch));
   };
 
@@ -172,7 +174,7 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
         questions={questions}
         preferences={preferences}
         previousRecords={records}
-        difficulty="medium"
+        difficulty={difficulty}
         answerMode="fill"
         showPaceBenchmark
         nBack={nBack}
@@ -331,16 +333,32 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
         </button>
       </div>
 
-      {/* Compact N-back Bar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 2px 0' }}>
+      {/* Compact N-back & Exam Difficulty Bar */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '2px 2px 0' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <button
             type="button"
+            className={`chip ${difficulty === 'medium' ? 'active' : ''}`}
+            style={{ padding: '5px 10px', fontSize: 12 }}
+            onClick={() => setDifficulty('medium')}
+          >
+            标准难度
+          </button>
+          <button
+            type="button"
+            className={`chip ${difficulty === 'hard' ? 'active' : ''}`}
+            style={{ padding: '5px 10px', fontSize: 12 }}
+            onClick={() => setDifficulty('hard')}
+          >
+            考场进阶
+          </button>
+          <button
+            type="button"
             className={`chip ${nBack > 0 ? 'active' : ''}`}
-            style={{ padding: '6px 12px', fontSize: 12 }}
+            style={{ padding: '5px 10px', fontSize: 12 }}
             onClick={() => setNBack(((nBack + 1) % 3) as NBackLevel)}
           >
-            {nBack === 0 ? 'N-back 关闭' : `${nBack}-back 开启`}
+            {nBack === 0 ? 'N-back 关' : `${nBack}-back 开`}
           </button>
           <button
             type="button"

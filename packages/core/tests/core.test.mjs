@@ -8,7 +8,10 @@ import {
   CORE_FORMULAS,
   DATA_ANALYSIS_ITEMS,
   DEFAULT_CUSTOM_CALC,
+  DOC_FORMAT_QUIZ,
   EXAM_TRAPS,
+  FORMAL_TERM_PAIRS,
+  IDIOM_CONTEXT_DRILLS,
   IDIOM_GROUPS,
   IDIOM_LIBRARY,
   NUMBER_SERIES_TYPES,
@@ -18,6 +21,7 @@ import {
   SHENLUN_COUNTERMEASURES,
   THEORY_PACK_VERSION,
   buildDocFormatQuizBatch,
+  buildIdiomContextBatch,
   buildIdiomStudyQueue,
   computeAbilityRadar,
   computeDailyTrends,
@@ -281,8 +285,10 @@ test('shenlun library: countermeasures, 16 official formats, Anhui A/B/C materia
     const cases = ANHUI_CASE_MATERIALS.filter((c) => c.paper === pid);
     assert.ok(cases.length >= 5, `Expected >=5 cases for Anhui Paper ${pid}`);
   }
-  const quiz = buildDocFormatQuizBatch(8);
-  assert.equal(quiz.length, 8);
+  const quiz = buildDocFormatQuizBatch(16);
+  assert.equal(quiz.length, 16);
+  assert.ok(DOC_FORMAT_QUIZ.length >= 16);
+  assert.ok(FORMAL_TERM_PAIRS.length >= 24);
   for (const q of quiz) {
     assert.ok(q.answerIndex >= 0 && q.answerIndex < q.options.length);
   }
@@ -375,12 +381,22 @@ test('custom idioms, separate quiz/card tracking, political theory pack, backup 
   assert.equal(cardRes.nextState.independentCorrectCount, 1);
   assert.equal(cardRes.nextState.selfRatedCount, 1);
 
-  // Political theory 1-week sample pack
-  assert.equal(THEORY_PACK_VERSION, '2026.12.w1');
-  assert.equal(POLITICAL_THEORY_CARDS.length, 7);
+  // Political theory 2-week curated pack (14 cards)
+  assert.equal(THEORY_PACK_VERSION, '2026.12.w2');
+  assert.equal(POLITICAL_THEORY_CARDS.length, 14);
   for (const card of POLITICAL_THEORY_CARDS) {
     assert.ok(card.sourceName && card.originalQuote && card.plainExplain);
     assert.ok(card.quizzes.length >= 1);
+  }
+
+  // Real exam context logic-fill drills (48 drills including dual-blank)
+  assert.ok(IDIOM_CONTEXT_DRILLS.length >= 48);
+  const dualBatch = buildIdiomContextBatch('双空综合', 10);
+  assert.equal(dualBatch.length, 10);
+  for (const d of dualBatch) {
+    assert.equal(d.options.length, 4);
+    assert.ok(d.answerIndex >= 0 && d.answerIndex < 4);
+    assert.ok(d.analysis.length > 0);
   }
   const pick1 = pickTodayTheoryCard({});
   assert.equal(pick1?.mode, 'new');

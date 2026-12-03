@@ -1,6 +1,25 @@
-import React from 'react';
-import { CheckCircle2, Download, ExternalLink, Sparkles, X } from 'lucide-react';
-import { APP_VERSION, RemoteReleaseInfo } from '../utils/nativeBridge';
+import React, { useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import {
+  APP_VERSION,
+  ApkDownloadProgressEvent,
+  RemoteReleaseInfo,
+  cancelNativeApkDownload,
+  installNativeDownloadedApk,
+  startNativeApkDownload,
+  subscribeApkDownloadEvent,
+  supportsNativeInAppUpdate,
+  triggerHaptic,
+} from '../utils/nativeBridge';
 
 interface UpdateModalProps {
   release: RemoteReleaseInfo;
@@ -9,22 +28,87 @@ interface UpdateModalProps {
   onIgnoreVersion: (version: string) => void;
 }
 
+function formatSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 MB';
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatSpeed(bps: number): string {
+  if (!Number.isFinite(bps) || bps <= 0) return '';
+  if (bps >= 1024 * 1024) return `${(bps / (1024 * 1024)).toFixed(2)} MB/s`;
+  return `${Math.round(bps / 1024)} KB/s`;
+}
+
 export const UpdateModal: React.FC<UpdateModalProps> = ({
   release,
   portalOrigin,
   onDismiss,
   onIgnoreVersion,
 }) => {
-  const downloadHref = `${portalOrigin}${release.downloadUrl || '/download/apk'}`;
+  const downloadHref = release.downloadUrl.startsWith('http')
+    ? release.downloadUrl
+    : `${portalOrigin}${release.downloadUrl || '/download/apk'}`;
   const portalHref = `${portalOrigin}${release.portalUrl || '/'}`;
+  const canInAppDownload = supportsNativeInAppUpdate();
+
+  const [dlState, setDlState] = useState<ApkDownloadProgressEvent | null>(null);
+
+  useEffect(() => {
+    if (!canInAppDownload) return;
+    return subscribeApkDownloadEvent((ev) => {
+      setDlState(ev);
+      if (ev.status === 'ready') triggerHaptic('success');
+      else if (ev.status === 'error') triggerHaptic('error');
+    });
+  }, [canInAppDownload]);
+
+  const isBusy =
+    dlState?.status === 'connecting' ||
+    dlState?.status === 'downloading' ||
+    dlState?.status === 'verifying';
+
+  const handleStartInApp = () => {
+    triggerHaptic('light');
+    setDlState({
+      status: 'connecting',
+      progress: 0,
+      downloadedBytes: 0,
+      totalBytes: release.sizeBytes ?? 0,
+      speedBps: 0,
+      message: '正在高速直连服务器…',
+    });
+    const ok = startNativeApkDownload(
+      downloadHref,
+      release.mirrorDownloadUrl || '',
+      release.version,
+      release.sha256 || ''
+    );
+    if (!ok) {
+      setDlState({
+        status: 'error',
+        progress: 0,
+        downloadedBytes: 0,
+        totalBytes: 0,
+        speedBps: 0,
+        message: '当前版本不支持应用内直下，请使用下方浏览器下载升级后即享应用内极速更新',
+      });
+    }
+  };
+
+  const handleCancel = () => {
+    triggerHaptic('light');
+    cancelNativeApkDownload();
+    setDlState(null);
+  };
+
+  const handleClose = () => {
+    if (release.forceUpdate || isBusy) return;
+    onDismiss();
+  };
 
   return (
-    <div
-      className="modal-backdrop"
-      onClick={() => {
-        if (!release.forceUpdate) onDismiss();
-      }}
-    >
+    <div className="modal-backdrop" onClick={handleClose}>
       <div
         className="modal-sheet"
         style={{ maxWidth: 440, borderRadius: 28, padding: '18px 20px 22px' }}
@@ -57,7 +141,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             </div>
           </div>
 
-          {!release.forceUpdate ? (
+          {!release.forceUpdate && !isBusy ? (
             <button
               type="button"
               className="btn btn-icon"
@@ -79,7 +163,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             display: 'flex',
             flexDirection: 'column',
             gap: 8,
-            maxHeight: 210,
+            maxHeight: 200,
             overflowY: 'auto',
           }}
         >
@@ -107,46 +191,181 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           ))}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginTop: 16 }}>
-          <a
-            href={downloadHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-primary btn-pill"
-            style={{ width: '100%', padding: '12px 16px', fontSize: 14.5, textDecoration: 'none' }}
-          >
-            <Download size={16} /> 立即下载 v{release.version} 安装包
-          </a>
-
+        {/* Live Native In-App Download Progress Panel */}
+        {dlState && dlState.status !== 'cancelled' ? (
           <div
+            className="tabular"
             style={{
-              display: 'grid',
-              gridTemplateColumns: release.forceUpdate ? '1fr' : '1fr 1fr',
-              gap: 9,
+              marginTop: 14,
+              padding: '13px 14px',
+              borderRadius: 18,
+              background:
+                dlState.status === 'error'
+                  ? 'rgba(255, 59, 48, 0.1)'
+                  : dlState.status === 'ready'
+                    ? 'rgba(52, 199, 89, 0.12)'
+                    : 'var(--accent-soft)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
             }}
           >
-            <a
-              href={portalHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-tonal btn-pill"
-              style={{ fontSize: 13, textDecoration: 'none' }}
-            >
-              <ExternalLink size={14} /> 前往官网查看
-            </a>
-            {!release.forceUpdate ? (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <span
+                style={{
+                  fontSize: 13,
+                  fontWeight: 700,
+                  color:
+                    dlState.status === 'error'
+                      ? 'var(--bad)'
+                      : dlState.status === 'ready'
+                        ? 'var(--good)'
+                        : 'var(--accent)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                {dlState.status === 'error' ? (
+                  <AlertCircle size={15} />
+                ) : dlState.status === 'ready' ? (
+                  <ShieldCheck size={15} />
+                ) : (
+                  <Download size={15} />
+                )}
+                {dlState.status === 'connecting' && (dlState.message || '正在直连服务器…')}
+                {dlState.status === 'downloading' && `应用内下载中 ${dlState.progress}%`}
+                {dlState.status === 'verifying' && '正在校验安装包完整性…'}
+                {dlState.status === 'permission_required' && '需开启应用安装权限'}
+                {dlState.status === 'ready' && '下载完成 · 已唤起系统安装'}
+                {dlState.status === 'error' && '下载未完成'}
+              </span>
+              {dlState.status === 'downloading' && dlState.speedBps > 0 ? (
+                <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent)' }}>
+                  {formatSpeed(dlState.speedBps)}
+                </span>
+              ) : null}
+            </div>
+
+            {isBusy ? (
+              <>
+                <div style={{ height: 7, borderRadius: 999, background: 'rgba(0, 122, 255, 0.16)', overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${dlState.status === 'connecting' ? 12 : Math.max(4, dlState.progress)}%`,
+                      background: 'linear-gradient(90deg, #007AFF 0%, #34C759 100%)',
+                      borderRadius: 999,
+                      transition: 'width 0.18s ease',
+                    }}
+                  />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                  <span>
+                    {dlState.downloadedBytes > 0
+                      ? `${formatSize(dlState.downloadedBytes)} / ${formatSize(dlState.totalBytes || release.sizeBytes || 0)}`
+                      : 'IPv4 极速直连通道 · 无需跳转浏览器'}
+                  </span>
+                  <span>{dlState.progress}%</span>
+                </div>
+              </>
+            ) : dlState.message ? (
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                {dlState.message}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginTop: 15 }}>
+          {canInAppDownload ? (
+            isBusy ? (
               <button
                 type="button"
                 className="btn btn-tonal btn-pill"
-                style={{ fontSize: 13 }}
-                onClick={onDismiss}
+                style={{ width: '100%', padding: '11px 16px', fontSize: 14, color: 'var(--bad)' }}
+                onClick={handleCancel}
               >
-                稍后再说
+                取消下载
               </button>
-            ) : null}
-          </div>
+            ) : dlState?.status === 'ready' || dlState?.status === 'permission_required' ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-pill"
+                style={{ width: '100%', padding: '12px 16px', fontSize: 14.5 }}
+                onClick={() => installNativeDownloadedApk()}
+              >
+                <ShieldCheck size={16} />
+                {dlState.status === 'permission_required' ? '我已允许权限，立即安装' : '立即弹出系统安装'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-primary btn-pill"
+                style={{ width: '100%', padding: '12px 16px', fontSize: 14.5 }}
+                onClick={handleStartInApp}
+              >
+                {dlState?.status === 'error' ? <RefreshCw size={15} /> : <Download size={16} />}
+                {dlState?.status === 'error'
+                  ? `重试应用内下载 v${release.version}`
+                  : `应用内直接下载 v${release.version}`}
+              </button>
+            )
+          ) : (
+            <a
+              href={downloadHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-primary btn-pill"
+              style={{ width: '100%', padding: '12px 16px', fontSize: 14.5, textDecoration: 'none' }}
+            >
+              <Download size={16} /> 立即下载 v{release.version} 安装包
+            </a>
+          )}
 
-          {!release.forceUpdate ? (
+          {!isBusy ? (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: release.forceUpdate ? '1fr' : '1fr 1fr',
+                gap: 9,
+              }}
+            >
+              {canInAppDownload ? (
+                <a
+                  href={downloadHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-tonal btn-pill"
+                  style={{ fontSize: 12.5, textDecoration: 'none' }}
+                >
+                  <ExternalLink size={13.5} /> 浏览器备用下载
+                </a>
+              ) : (
+                <a
+                  href={portalHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-tonal btn-pill"
+                  style={{ fontSize: 13, textDecoration: 'none' }}
+                >
+                  <ExternalLink size={14} /> 前往官网查看
+                </a>
+              )}
+              {!release.forceUpdate ? (
+                <button
+                  type="button"
+                  className="btn btn-tonal btn-pill"
+                  style={{ fontSize: 13 }}
+                  onClick={onDismiss}
+                >
+                  稍后再说
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {!release.forceUpdate && !isBusy ? (
             <button
               type="button"
               style={{

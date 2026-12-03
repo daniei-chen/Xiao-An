@@ -27,8 +27,13 @@ import {
 import { DraggableKeypad } from './DraggableKeypad';
 import { GraphicSeriesSvg } from './GraphicSeriesSvg';
 import { InlineScratchpad } from './InlineScratchpad';
+import {
+  XiaoAnMascotFx,
+  pickXiaoAnReactionLine,
+  pickXiaoAnSettlementLine,
+} from './XiaoAnMascotFx';
 import { useViewport } from '../hooks/useViewport';
-import { playCorrectSound, playStageChime, playWrongSound } from '../utils/sound';
+import { playCorrectSound, playKeyTapSound, playStageChime, playWrongSound } from '../utils/sound';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 
 interface PracticeRunnerProps {
@@ -93,6 +98,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
   const [toast, setToast] = useState<{
     id: number;
     correct: boolean;
+    streak: number;
     prompt: string;
     expected: string;
     userAnswer: string;
@@ -190,7 +196,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
     onComplete(record, mistakes);
   };
 
-  const showFloatingToast = (question: PracticeQuestion, result: GradeResult) => {
+  const showFloatingToast = (question: PracticeQuestion, result: GradeResult, nextStreak: number) => {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
@@ -198,6 +204,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
     setToast({
       id: toastId,
       correct: result.correct,
+      streak: nextStreak,
       prompt: question.prompt,
       expected: result.expectedDisplay,
       userAnswer: result.userAnswer,
@@ -205,11 +212,11 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
     });
     const duration = result.correct
       ? preferences.quickFeedback
-        ? 1450
-        : 950
+        ? 1500
+        : 1050
       : preferences.quickFeedback
         ? 2500
-        : 1850;
+        : 1950;
     toastTimerRef.current = window.setTimeout(() => {
       setToast((cur) => (cur && cur.id === toastId ? null : cur));
     }, duration);
@@ -243,18 +250,18 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
     const nextLogs = [...logs, { question: answerTarget, result: res }];
     setLogs(nextLogs);
 
+    const nextStreak = res.correct ? streak + 1 : 0;
+    setStreak(nextStreak);
     if (res.correct) {
-      setStreak((s) => s + 1);
-      playCorrectSound(preferences.soundEnabled);
+      playCorrectSound(preferences.soundEnabled, nextStreak);
       triggerHaptic('success');
     } else {
-      setStreak(0);
       playWrongSound(preferences.soundEnabled);
       triggerHaptic('error');
     }
 
-    // Never block next question or hide keypad: show non-blocking Dynamic Island toast & immediately advance
-    showFloatingToast(answerTarget, res);
+    // Never block next question or hide keypad: show non-blocking Xiao-An reaction HUD & immediately advance
+    showFloatingToast(answerTarget, res, nextStreak);
     advanceNext(nextLogs);
   };
 
@@ -283,21 +290,27 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
     }
     if (/^[0-9]$/.test(e.key)) {
       e.preventDefault();
+      playKeyTapSound(preferences.soundEnabled, 'digit');
       setInputValue((prev) => prev + e.key);
     } else if (e.key === '.' && !inputValue.includes('.')) {
       e.preventDefault();
+      playKeyTapSound(preferences.soundEnabled, 'digit');
       setInputValue((prev) => prev + '.');
     } else if (e.key === '/' && answerTarget?.answerType === 'text' && !inputValue.includes('/')) {
       e.preventDefault();
+      playKeyTapSound(preferences.soundEnabled, 'digit');
       setInputValue((prev) => prev + '/');
     } else if (e.key === '-') {
       e.preventDefault();
+      playKeyTapSound(preferences.soundEnabled, 'digit');
       setInputValue((prev) => (prev.startsWith('-') ? prev.slice(1) : `-${prev}`));
     } else if (e.key === 'Backspace') {
       e.preventDefault();
+      playKeyTapSound(preferences.soundEnabled, 'delete');
       setInputValue((prev) => prev.slice(0, -1));
     } else if (e.key === 'Escape') {
       e.preventDefault();
+      playKeyTapSound(preferences.soundEnabled, 'delete');
       setInputValue('');
     } else if (e.key === 'Enter') {
       e.preventDefault();
@@ -383,9 +396,18 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
           </button>
         </div>
 
-        <div className="card card-blue" style={{ textAlign: 'center', padding: '24px 16px' }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)', marginBottom: 4 }}>本次正确率</div>
-          <div className="tabular" style={{ fontSize: 48, fontWeight: 800, letterSpacing: '-0.04em', color: acc >= 80 ? 'var(--good)' : acc >= 60 ? 'var(--accent)' : 'var(--bad)' }}>
+        <div className="card card-blue" style={{ textAlign: 'center', padding: '22px 16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
+            <XiaoAnMascotFx
+              mood={acc >= 80 ? 'celebrate' : 'encourage'}
+              size="lg"
+              badge={acc >= 90 ? '✦' : acc >= 80 ? '✓' : '💪'}
+            />
+          </div>
+          <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)', marginBottom: 4 }}>
+            {pickXiaoAnSettlementLine(acc)}
+          </div>
+          <div className="tabular" style={{ fontSize: 46, fontWeight: 800, letterSpacing: '-0.04em', color: acc >= 80 ? 'var(--good)' : acc >= 60 ? 'var(--accent)' : 'var(--bad)' }}>
             {acc}%
           </div>
           <div
@@ -601,48 +623,64 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
         paddingBottom: showCustomKeypad && !isTablet ? '372px' : '28px',
       }}
     >
-      {/* Non-blocking Centered Apple HUD Toast (sits right in center gaze, never blocks keypad or next question) */}
+      {/* Non-blocking Centered Apple HUD Toast with Animated 「小岸」 Companion Reaction */}
       {toast ? (
         <div
           key={toast.id}
           className={`center-hud tabular ${toast.correct ? 'center-hud--good' : 'center-hud--bad'}`}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            textAlign: 'left',
+            padding: '11px 16px 11px 13px',
+            maxWidth: 'min(90vw, 356px)',
+          }}
           role="status"
           aria-live="polite"
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-            {toast.correct ? (
-              <CheckCircle2 size={20} color="var(--good)" />
-            ) : (
-              <XCircle size={20} color="var(--bad)" />
-            )}
-            <span
-              style={{
-                fontSize: 16,
-                fontWeight: 700,
-                color: toast.correct ? 'var(--good)' : 'var(--bad)',
-              }}
-            >
-              {toast.correct ? '回答正确' : `正解 ${toast.expected}`}
-            </span>
-          </div>
-          <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', fontWeight: 500, lineHeight: 1.4 }}>
-            {toast.correct ? (
-              <>
-                {toast.prompt.length <= 22 ? `${toast.prompt} ` : ''}
-                <span style={{ whiteSpace: 'nowrap' }}>{toast.expected}</span>
-              </>
-            ) : (
-              <>
-                {toast.prompt.length <= 18 ? `${toast.prompt} · ` : ''}
-                <span style={{ whiteSpace: 'nowrap' }}>你填了 {toast.userAnswer}</span>
-              </>
-            )}
-          </div>
-          {toast.formula ? (
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
-              {toast.formula}
+          <XiaoAnMascotFx
+            mood={toast.correct ? (toast.streak >= 3 ? 'streak' : 'happy') : 'oops'}
+            size="md"
+            badge={toast.correct ? (toast.streak >= 3 ? `×${toast.streak}` : '✓') : '×'}
+          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span
+                style={{
+                  fontSize: 15.5,
+                  fontWeight: 800,
+                  color: toast.correct ? 'var(--good)' : 'var(--bad)',
+                }}
+              >
+                {toast.correct ? '回答正确' : `正解 ${toast.expected}`}
+              </span>
+              {toast.correct && toast.streak >= 2 ? (
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 800,
+                    color: '#EA580C',
+                    background: 'rgba(251, 146, 60, 0.16)',
+                    padding: '1.5px 7px',
+                    borderRadius: 999,
+                  }}
+                >
+                  🔥 连对×{toast.streak}
+                </span>
+              ) : null}
             </div>
-          ) : null}
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 600, lineHeight: 1.4 }}>
+              {toast.correct
+                ? pickXiaoAnReactionLine(true, toast.streak)
+                : `你填了 ${toast.userAnswer} · 小岸已记入错题本`}
+            </div>
+            {toast.formula ? (
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
+                {toast.formula}
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : null}
 
@@ -1134,6 +1172,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
           order={preferences.keypadOrder}
           shuffleSeed={step * 17 + activeQuestions.length}
           allowSlash={answerTarget?.answerType === 'text'}
+          soundEnabled={preferences.soundEnabled}
           onInput={handleKeypadChar}
           onToggleSign={handleToggleSign}
           onBackspace={() => setInputValue((prev) => prev.slice(0, -1))}

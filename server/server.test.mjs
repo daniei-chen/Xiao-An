@@ -60,8 +60,16 @@ test('sync server health, merge sync, portal, /app routing, and APK Range downlo
     assert.equal(relRes.status, 200);
     const relJson = await relRes.json();
     assert.equal(relJson.ok, true);
-    assert.equal(relJson.version, '0.0.2');
-    assert.equal(relJson.versionCode, 12);
+    assert.equal(relJson.version, '0.0.3');
+    assert.equal(relJson.versionCode, 13);
+    assert.match(relJson.mirrorDownloadUrl, /v0\.0\.3\/xiaoan-v0\.0\.3\.apk$/);
+
+    // 5a. Verify Nginx X-Accel-Redirect fast-path header delegation
+    const accelRes = await fetch(`${baseUrl}/download/apk`, {
+      headers: { 'X-Accel-Support': '1' },
+    });
+    assert.equal(accelRes.status, 200);
+    assert.match(accelRes.headers.get('x-accel-redirect') || '', /^\/_internal_releases\/.*0\.0\.3\.apk$/);
     assert.equal(relJson.version.endsWith('.apk'), false);
     assert.ok(relJson.sizeBytes > 100000);
     assert.equal(relJson.sha256.length, 64);
@@ -72,8 +80,8 @@ test('sync server health, merge sync, portal, /app routing, and APK Range downlo
     assert.equal(theoryRes.status, 200);
     const theoryJson = await theoryRes.json();
     assert.equal(theoryJson.ok, true);
-    assert.equal(theoryJson.count, 7);
-    assert.equal(theoryJson.cards.length, 7);
+    assert.equal(theoryJson.count, 14);
+    assert.equal(theoryJson.cards.length, 14);
     assert.ok(theoryJson.cards[0].originalQuote.length > 20);
     assert.ok(theoryJson.cards[0].plainExplain.length > 20);
     assert.ok(theoryJson.cards[0].keyDistinction.title.length > 0);

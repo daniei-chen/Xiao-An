@@ -22,11 +22,13 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  IDIOM_CONTEXT_DRILLS,
   IDIOM_GROUPS,
   IdiomEntry,
   IdiomMemoryState,
   IdiomQuizQuestion,
   IdiomReviewOutcome,
+  MistakeItem,
   PracticeRecord,
   StudyQueueScope,
   buildIdiomStudyQueue,
@@ -39,6 +41,8 @@ import {
   isIdiomWeak,
   uid,
 } from '@xingce/core';
+import { IdiomContextRunner } from '../components/IdiomContextRunner';
+import { XiaoAnMascotFx, pickXiaoAnSettlementLine } from '../components/XiaoAnMascotFx';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import {
@@ -56,7 +60,7 @@ interface IdiomStudyPageProps {
   xp: number;
   bestStreak: number;
   soundEnabled: boolean;
-  initialMode?: 'hub' | 'quiz' | 'cards';
+  initialMode?: 'hub' | 'quiz' | 'cards' | 'context';
   initialRoundSize?: number;
   initialScope?: StudyQueueScope;
   onToggleSound: () => void;
@@ -77,6 +81,7 @@ interface IdiomStudyPageProps {
   onDeleteCustomIdiom: (id: string) => void;
   onReviveIdiom: (idiomId: string) => void;
   onSavePracticeRecord: (record: PracticeRecord) => void;
+  onAddMistakes?: (mistakes: MistakeItem[]) => void;
   onBack: () => void;
 }
 
@@ -128,9 +133,12 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   onDeleteCustomIdiom,
   onReviveIdiom,
   onSavePracticeRecord,
+  onAddMistakes,
   onBack,
 }) => {
-  const [view, setView] = useState<'hub' | 'quiz' | 'cards' | 'summary'>('hub');
+  const [view, setView] = useState<'hub' | 'quiz' | 'cards' | 'context' | 'summary'>(
+    initialMode === 'context' ? 'context' : 'hub'
+  );
   const [scope, setScope] = useState<StudyQueueScope>(initialScope ?? 'smart');
   const [roundSize, setRoundSize] = useState<number>(initialRoundSize ?? 15);
   const [activeGroupIdx, setActiveGroupIdx] = useState<number | undefined>(undefined);
@@ -498,6 +506,25 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   }, [searchQuery, libFilter, progress, allIdioms, customIdioms]);
 
   // =========================================================================
+  // VIEW 0: EXAM-STYLE SENTENCE CONTEXT LOGIC FILL-IN-THE-BLANK (48 题真题语境)
+  // =========================================================================
+  if (view === 'context') {
+    return (
+      <IdiomContextRunner
+        soundEnabled={soundEnabled}
+        initialCount={initialRoundSize ?? 10}
+        onToggleSound={onToggleSound}
+        onSavePracticeRecord={onSavePracticeRecord}
+        onAddMistakes={onAddMistakes}
+        onBack={() => {
+          setView('hub');
+          scrollPageToTop(false);
+        }}
+      />
+    );
+  }
+
+  // =========================================================================
   // VIEW 1: END-OF-ROUND CELEBRATION SUMMARY
   // =========================================================================
   if (view === 'summary') {
@@ -517,7 +544,13 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
           <div style={{ width: 54 }} />
         </div>
 
-        <div className="card card-blue anim-pop" style={{ textAlign: 'center', padding: '24px 18px', borderRadius: 26 }}>
+        <div className="card card-blue anim-pop" style={{ textAlign: 'center', padding: '22px 18px', borderRadius: 26 }}>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
+            <XiaoAnMascotFx mood={acc >= 80 ? 'celebrate' : 'encourage'} size="lg" />
+          </div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', marginBottom: 6 }}>
+            {pickXiaoAnSettlementLine(acc)}
+          </div>
           <div
             style={{
               display: 'inline-flex',
@@ -1020,24 +1053,31 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
             {/* Post-Answer Instant Discrimination Card */}
             {answered ? (
               <div className="card anim-pop" style={{ padding: '14px 16px', borderRadius: 22 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <span style={{ fontSize: 15.5, fontWeight: 800, color: isCorrectPick ? 'var(--good)' : 'var(--bad)' }}>
-                    {isCorrectPick ? '✓ 辨析精准！' : `× 正确答案：${currentItem.idiom.word}`}
-                  </span>
-                  {currentItem.idiom.examTip ? (
-                    <span
-                      style={{
-                        fontSize: 11,
-                        fontWeight: 700,
-                        color: 'var(--accent)',
-                        background: 'var(--accent-soft)',
-                        padding: '2px 8px',
-                        borderRadius: 999,
-                      }}
-                    >
-                      {currentItem.idiom.examTip}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 11, marginBottom: 8 }}>
+                  <XiaoAnMascotFx
+                    mood={isCorrectPick ? (streak >= 3 ? 'streak' : 'happy') : 'oops'}
+                    size="sm"
+                    badge={isCorrectPick ? (streak >= 3 ? `×${streak}` : '✓') : '×'}
+                  />
+                  <div style={{ flex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 15.5, fontWeight: 800, color: isCorrectPick ? 'var(--good)' : 'var(--bad)' }}>
+                      {isCorrectPick ? '✓ 辨析精准！' : `× 正确答案：${currentItem.idiom.word}`}
                     </span>
-                  ) : null}
+                    {currentItem.idiom.examTip ? (
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 700,
+                          color: 'var(--accent)',
+                          background: 'var(--accent-soft)',
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                        }}
+                      >
+                        {currentItem.idiom.examTip}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
                 <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
                   <strong style={{ color: 'var(--text)' }}>{currentItem.idiom.word}：</strong>
@@ -1561,23 +1601,37 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <button
               type="button"
               className="btn btn-primary btn-pill tile-pressable"
-              style={{ padding: '13.5px 10px', fontSize: 14.5 }}
-              onClick={() => startSession('quiz', scope)}
+              style={{ padding: '13px 12px', fontSize: 14.5, width: '100%' }}
+              onClick={() => {
+                triggerHaptic('light');
+                setView('context');
+                scrollPageToTop(false);
+              }}
             >
-              <Sparkles size={16} /> 辨析闯关
+              <Sparkles size={16} /> 真题语境填空（{IDIOM_CONTEXT_DRILLS.length} 题 · 含双空陷阱）
             </button>
-            <button
-              type="button"
-              className="btn btn-pill tile-pressable"
-              style={{ padding: '13.5px 10px', fontSize: 14.5, color: 'var(--accent)' }}
-              onClick={() => startSession('cards', scope)}
-            >
-              <Layers size={16} /> 记忆卡片
-            </button>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+              <button
+                type="button"
+                className="btn btn-tonal btn-pill tile-pressable"
+                style={{ padding: '11.5px 10px', fontSize: 13.5 }}
+                onClick={() => startSession('quiz', scope)}
+              >
+                <Swords size={15} /> 释义辨析闯关
+              </button>
+              <button
+                type="button"
+                className="btn btn-pill tile-pressable"
+                style={{ padding: '11.5px 10px', fontSize: 13.5, color: 'var(--accent)' }}
+                onClick={() => startSession('cards', scope)}
+              >
+                <Layers size={15} /> 翻转记忆卡片
+              </button>
+            </div>
           </div>
         </div>
       </div>

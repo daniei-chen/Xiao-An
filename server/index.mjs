@@ -482,6 +482,7 @@ export function createSyncServer(options = {}) {
           sha256: '',
           updatedAt: Date.now(),
           downloadUrl: '/download/apk',
+          mirrorDownloadUrl: manifest.latest?.mirrorDownloadUrl || '',
           portalUrl: '/',
           webAppUrl: '/app/',
           highlights: manifest.latest?.highlights ?? [],
@@ -515,6 +516,7 @@ export function createSyncServer(options = {}) {
         sha256,
         updatedAt: apkInfo.stat.mtimeMs,
         downloadUrl: '/download/apk',
+        mirrorDownloadUrl: manifest.latest?.mirrorDownloadUrl || '',
         portalUrl: '/',
         webAppUrl: '/app/',
         highlights: manifest.latest?.highlights ?? [],
@@ -553,6 +555,23 @@ export function createSyncServer(options = {}) {
         manifest.latest?.filename === apkInfo.filename && manifest.latest?.downloadName
           ? manifest.latest.downloadName
           : `xiaoan-v${version}.apk`;
+
+      // Zero-copy kernel sendfile delegation when behind Nginx (supports full Range/206 & HTTP/2)
+      if (req.headers['x-accel-support'] === '1') {
+        const asciiName = (downloadName || 'xiaoan-latest.apk').replace(/[^a-zA-Z0-9._-]/g, '-');
+        const utf8Name = encodeURIComponent(apkInfo.filename);
+        res.writeHead(200, {
+          'Content-Type': 'application/vnd.android.package-archive',
+          'Content-Disposition': `attachment; filename="${asciiName}"; filename*=UTF-8''${utf8Name}`,
+          'Cache-Control': 'no-cache',
+          'X-Content-Type-Options': 'nosniff',
+          'Access-Control-Allow-Origin': '*',
+          'X-Accel-Redirect': `/_internal_releases/${utf8Name}`,
+        });
+        res.end();
+        return;
+      }
+
       serveApkWithRange(req, res, apkInfo, downloadName);
       return;
     }

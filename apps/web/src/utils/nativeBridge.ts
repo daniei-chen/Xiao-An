@@ -1,20 +1,35 @@
 import { ThemeMode } from '@xingce/core';
 
+export interface ApkDownloadProgressEvent {
+  status: 'connecting' | 'downloading' | 'verifying' | 'permission_required' | 'ready' | 'cancelled' | 'error';
+  progress: number;
+  downloadedBytes: number;
+  totalBytes: number;
+  speedBps: number;
+  message?: string;
+}
+
 interface XingceNativeBridge {
   setTheme?: (theme: string) => void;
   haptic?: (kind: string) => void;
   exitApp?: () => void;
+  supportsInAppUpdate?: () => boolean;
+  startApkDownload?: (primaryUrl: string, fallbackUrl: string, version: string, expectedSha256: string) => void;
+  cancelApkDownload?: () => void;
+  installDownloadedApk?: () => void;
+  openExternalUrl?: (url: string) => void;
 }
 
 declare global {
   interface Window {
     XingceNative?: XingceNativeBridge;
     __xingceHandleBack?: () => boolean;
+    __xiaoanDownloadEvent?: (ev: ApkDownloadProgressEvent) => void;
   }
 }
 
-export const APP_VERSION = '0.0.2';
-export const APP_VERSION_CODE = 12;
+export const APP_VERSION = '0.0.3';
+export const APP_VERSION_CODE = 13;
 
 // Official production portal URL baked into native Android APK builds
 const DEFAULT_OFFICIAL_PORTAL_URL = 'https://kaogong.art';
@@ -32,8 +47,10 @@ export interface RemoteReleaseInfo {
   releaseDate?: string;
   sizeText?: string;
   sizeBytes?: number;
+  sha256?: string;
   apkReady?: boolean;
   downloadUrl: string;
+  mirrorDownloadUrl?: string;
   portalUrl: string;
   highlights: string[];
 }
@@ -125,8 +142,10 @@ export async function checkRemoteRelease(timeoutMs = 5500): Promise<UpdateCheckR
       releaseDate: data.releaseDate || '',
       sizeText: data.sizeText || '',
       sizeBytes: Number(data.sizeBytes ?? 0),
+      sha256: typeof data.sha256 === 'string' ? data.sha256 : '',
       apkReady: data.apkReady !== false,
       downloadUrl: data.downloadUrl || '/download/apk',
+      mirrorDownloadUrl: typeof data.mirrorDownloadUrl === 'string' ? data.mirrorDownloadUrl : '',
       portalUrl: data.portalUrl || '/',
       highlights: Array.isArray(data.highlights) ? data.highlights : [],
     };
@@ -208,6 +227,74 @@ export function isRunningInCapacitor(): boolean {
   );
 }
 
+export function supportsNativeInAppUpdate(): boolean {
+  try {
+    if (typeof window === 'undefined') return false;
+    return Boolean(
+      window.XingceNative &&
+        typeof window.XingceNative.startApkDownload === 'function' &&
+        (typeof window.XingceNative.supportsInAppUpdate !== 'function' ||
+          window.XingceNative.supportsInAppUpdate())
+    );
+  } catch {
+    return false;
+  }
+}
+
+const downloadListeners = new Set<(ev: ApkDownloadProgressEvent) => void>();
+
+export function subscribeApkDownloadEvent(
+  listener: (ev: ApkDownloadProgressEvent) => void
+): () => void {
+  downloadListeners.add(listener);
+  return () => {
+    downloadListeners.delete(listener);
+  };
+}
+
+export function startNativeApkDownload(
+  primaryUrl: string,
+  fallbackUrl: string,
+  version: string,
+  expectedSha256 = ''
+): boolean {
+  try {
+    if (!window.XingceNative?.startApkDownload) return false;
+    window.XingceNative.startApkDownload(primaryUrl, fallbackUrl || '', version, expectedSha256 || '');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function cancelNativeApkDownload(): void {
+  try {
+    window.XingceNative?.cancelApkDownload?.();
+  } catch {
+    // ignore
+  }
+}
+
+export function installNativeDownloadedApk(): void {
+  try {
+    window.XingceNative?.installDownloadedApk?.();
+  } catch {
+    // ignore
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.__xiaoanDownloadEvent = (ev: ApkDownloadProgressEvent) => {
+    downloadListeners.forEach((fn) => {
+      try {
+        fn(ev);
+      } catch {
+        // ignore listener failure
+      }
+    });
+  };
+}
+
 export function syncNativeTheme(theme: ThemeMode): void {
   try {
     window.XingceNative?.setTheme?.(theme);
@@ -216,16 +303,17 @@ export function syncNativeTheme(theme: ThemeMode): void {
   }
 }
 
-export function triggerHaptic(kind: 'light' | 'medium' | 'success' | 'error' = 'light'): void {
+export function triggerHaptic(kind: 'key' | 'light' | 'medium' | 'success' | 'error' = 'light'): void {
   try {
     if (window.XingceNative?.haptic) {
       window.XingceNative.haptic(kind);
       return;
     }
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      if (kind === 'error') navigator.vibrate([16, 36, 16]);
+      if (kind === 'error') navigator.vibrate([24, 48, 32]);
       else if (kind === 'success') navigator.vibrate(12);
       else if (kind === 'medium') navigator.vibrate(10);
+      else if (kind === 'key') navigator.vibrate(5);
       else navigator.vibrate(6);
     }
   } catch {

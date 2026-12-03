@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Delete, Keyboard, RotateCcw, Shuffle } from 'lucide-react';
 import { KeypadOrder } from '@xingce/core';
 import { triggerHaptic } from '../utils/nativeBridge';
+import { playKeyTapSound } from '../utils/sound';
 
 interface DraggableKeypadProps {
   order: KeypadOrder;
   shuffleSeed?: number;
   allowSlash?: boolean;
+  soundEnabled?: boolean;
   scale?: number;
   offsetX?: number;
   onScaleChange?: (scale: number) => void;
@@ -121,6 +123,7 @@ export const DraggableKeypad: React.FC<DraggableKeypadProps> = ({
   order,
   shuffleSeed = 0,
   allowSlash = false,
+  soundEnabled = true,
   onInput,
   onToggleSign,
   onBackspace,
@@ -407,30 +410,33 @@ export const DraggableKeypad: React.FC<DraggableKeypadProps> = ({
         <button
           type="button"
           className="keypad-key keypad-key--fn"
-          onClick={() => {
-            triggerHaptic('light');
-            onToggleSign();
+          onPointerDown={() => {
+            playKeyTapSound(soundEnabled, 'digit');
+            triggerHaptic('key');
           }}
+          onClick={onToggleSign}
         >
           ±
         </button>
         <button
           type="button"
           className="keypad-key keypad-key--fn"
-          onClick={() => {
-            triggerHaptic('light');
-            onClear();
+          onPointerDown={() => {
+            playKeyTapSound(soundEnabled, 'delete');
+            triggerHaptic('key');
           }}
+          onClick={onClear}
         >
           清空
         </button>
         <button
           type="button"
           className="keypad-key keypad-key--fn"
-          onClick={() => {
-            triggerHaptic('light');
-            onBackspace();
+          onPointerDown={() => {
+            playKeyTapSound(soundEnabled, 'delete');
+            triggerHaptic('key');
           }}
+          onClick={onBackspace}
           aria-label="退格"
         >
           <Delete size={18} />
@@ -441,10 +447,11 @@ export const DraggableKeypad: React.FC<DraggableKeypadProps> = ({
             key={digit}
             type="button"
             className="keypad-key"
-            onClick={() => {
-              triggerHaptic('light');
-              onInput(digit);
+            onPointerDown={() => {
+              playKeyTapSound(soundEnabled, 'digit');
+              triggerHaptic('key');
             }}
+            onClick={() => onInput(digit)}
           >
             {digit}
           </button>
@@ -453,30 +460,33 @@ export const DraggableKeypad: React.FC<DraggableKeypadProps> = ({
         <button
           type="button"
           className="keypad-key"
-          onClick={() => {
-            triggerHaptic('light');
-            onInput(allowSlash ? '/' : '.');
+          onPointerDown={() => {
+            playKeyTapSound(soundEnabled, 'digit');
+            triggerHaptic('key');
           }}
+          onClick={() => onInput(allowSlash ? '/' : '.')}
         >
           {allowSlash ? '/' : '·'}
         </button>
         <button
           type="button"
           className="keypad-key"
-          onClick={() => {
-            triggerHaptic('light');
-            onInput(zeroDigit);
+          onPointerDown={() => {
+            playKeyTapSound(soundEnabled, 'digit');
+            triggerHaptic('key');
           }}
+          onClick={() => onInput(zeroDigit)}
         >
           {zeroDigit}
         </button>
         <button
           type="button"
           className="keypad-key keypad-key--submit"
-          onClick={() => {
+          onPointerDown={() => {
+            playKeyTapSound(soundEnabled, 'confirm');
             triggerHaptic('medium');
-            onSubmit();
           }}
+          onClick={onSubmit}
         >
           {submitLabel}
         </button>

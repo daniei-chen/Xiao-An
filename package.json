@@ -1,6 +1,6 @@
 {
   "name": "xiao-an-monorepo",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
   "description": "小岸 (Xiao-An) — 公考这一路，小岸陪着你（行测 + 申论全科学习 Web / Android / 液态玻璃官网）",
   "scripts": {

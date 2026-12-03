@@ -15,8 +15,10 @@ import {
 import { DraggableKeypad } from '../components/DraggableKeypad';
 import { InlineScratchpad } from '../components/InlineScratchpad';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { XiaoAnMascotFx } from '../components/XiaoAnMascotFx';
 import { useViewport } from '../hooks/useViewport';
 import { triggerHaptic } from '../utils/nativeBridge';
+import { playCorrectSound, playWrongSound } from '../utils/sound';
 
 interface OneTableCalcPageProps {
   preferences: UserPreferences;
@@ -108,7 +110,13 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
     const targetList = filledEntries.length > 0 ? filledEntries : entries;
     const correctCount = targetList.filter((e) => e.correct).length;
     const acc = Math.round((correctCount / Math.max(1, targetList.length)) * 100);
-    triggerHaptic(acc >= 70 ? 'success' : 'error');
+    if (acc >= 70) {
+      playCorrectSound(preferences.soundEnabled, acc >= 90 ? 4 : 2);
+      triggerHaptic('success');
+    } else {
+      playWrongSound(preferences.soundEnabled);
+      triggerHaptic('error');
+    }
     flashHud(
       acc >= 70,
       `答对 ${correctCount}/${targetList.length} 项 (${acc}%)`,
@@ -189,11 +197,17 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
       }}
     >
       {hud ? (
-        <div className={`center-hud ${hud.ok ? 'center-hud--good' : 'center-hud--bad'}`}>
-          <div style={{ fontSize: 15.5, fontWeight: 700, color: hud.ok ? 'var(--good)' : 'var(--accent)' }}>
-            {hud.title}
+        <div
+          className={`center-hud ${hud.ok ? 'center-hud--good' : 'center-hud--bad'}`}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 11, textAlign: 'left', padding: '11px 16px' }}
+        >
+          <XiaoAnMascotFx mood={hud.ok ? 'happy' : 'oops'} size="sm" badge={hud.ok ? '✓' : '×'} />
+          <div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: hud.ok ? 'var(--good)' : 'var(--bad)' }}>
+              {hud.title}
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{hud.sub}</div>
           </div>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{hud.sub}</div>
         </div>
       ) : null}
 
@@ -552,6 +566,7 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
         <DraggableKeypad
           floating={isTablet}
           order={preferences.keypadOrder}
+          soundEnabled={preferences.soundEnabled}
           onInput={(ch) => {
             if (!activeKey) setActiveKey('baseA');
             handleKeypadChar(ch);

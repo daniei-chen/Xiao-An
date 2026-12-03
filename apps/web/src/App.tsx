@@ -318,6 +318,7 @@ export const App: React.FC = () => {
               onDeleteCustomIdiom={store.deleteCustomIdiom}
               onReviveIdiom={store.reviveIdiom}
               onSavePracticeRecord={store.addPracticeRecord}
+              onAddMistakes={store.addMistakes}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}

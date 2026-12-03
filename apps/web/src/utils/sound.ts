@@ -23,14 +23,79 @@ function withAudioCtx(fn: (ctx: AudioContext) => void) {
   }
 }
 
-/** Crisp, bright two-note ascending chime (Apple/Duolingo style) for correct answer */
-export function playCorrectSound(enabled: boolean) {
+let keyNoiseBuffer: AudioBuffer | null = null;
+
+function getKeyNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (keyNoiseBuffer && keyNoiseBuffer.sampleRate === ctx.sampleRate) {
+    return keyNoiseBuffer;
+  }
+  const len = Math.max(1, Math.floor(ctx.sampleRate * 0.018));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    const env = Math.exp(-i / (len * 0.24));
+    data[i] = (Math.random() * 2 - 1) * env;
+  }
+  keyNoiseBuffer = buf;
+  return buf;
+}
+
+/** Crisp tactile mechanical/iOS "哒" keypad click sound (zero-latency typing feel) */
+export function playKeyTapSound(
+  enabled: boolean,
+  kind: 'digit' | 'delete' | 'confirm' = 'digit'
+) {
   if (!enabled) return;
   withAudioCtx((ctx) => {
     const now = ctx.currentTime;
+    // Tiny organic pitch variance (±3%) so rapid "哒哒哒" typing feels natural & alive
+    const jitter = 0.97 + Math.random() * 0.06;
+
+    // 1) Crisp filtered click transient
+    const noise = ctx.createBufferSource();
+    noise.buffer = getKeyNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(
+      (kind === 'delete' ? 1200 : kind === 'confirm' ? 2100 : 1750) * jitter,
+      now
+    );
+    filter.Q.setValueAtTime(2.2, now);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(kind === 'confirm' ? 0.2 : 0.15, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.016);
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.018);
+
+    // 2) Short warm mechanical "tok" body
+    const body = ctx.createOscillator();
+    const bGain = ctx.createGain();
+    body.type = 'triangle';
+    const startFreq = (kind === 'delete' ? 360 : kind === 'confirm' ? 620 : 490) * jitter;
+    body.frequency.setValueAtTime(startFreq, now);
+    body.frequency.exponentialRampToValueAtTime(startFreq * 0.48, now + 0.024);
+    bGain.gain.setValueAtTime(0.001, now);
+    bGain.gain.linearRampToValueAtTime(kind === 'confirm' ? 0.16 : 0.12, now + 0.002);
+    bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
+    body.connect(bGain);
+    bGain.connect(ctx.destination);
+    body.start(now);
+    body.stop(now + 0.028);
+  });
+}
+
+/** Crisp, bright two-note ascending chime (rises gently with streak!) for correct answer */
+export function playCorrectSound(enabled: boolean, streak = 1) {
+  if (!enabled) return;
+  withAudioCtx((ctx) => {
+    const now = ctx.currentTime;
+    const stepMul = Math.pow(1.045, Math.min(6, Math.max(0, streak - 1)));
     const notes = [
-      { freq: 880, start: 0, dur: 0.11, vol: 0.18 },
-      { freq: 1318.5, start: 0.065, dur: 0.2, vol: 0.22 },
+      { freq: 880 * stepMul, start: 0, dur: 0.11, vol: 0.19 },
+      { freq: 1318.5 * stepMul, start: 0.065, dur: 0.22, vol: 0.23 },
     ];
     for (const n of notes) {
       const osc = ctx.createOscillator();
@@ -38,7 +103,7 @@ export function playCorrectSound(enabled: boolean) {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(n.freq, now + n.start);
       gain.gain.setValueAtTime(0.001, now + n.start);
-      gain.gain.linearRampToValueAtTime(n.vol, now + n.start + 0.012);
+      gain.gain.linearRampToValueAtTime(n.vol, now + n.start + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -48,28 +113,43 @@ export function playCorrectSound(enabled: boolean) {
   });
 }
 
-/** Distinct warm two-pulse low muted thud for wrong answer (unmistakably different from correct) */
+/** Unmistakable warm punchy double-thud "噔-噔" for wrong answer */
 export function playWrongSound(enabled: boolean) {
   if (!enabled) return;
   withAudioCtx((ctx) => {
     const now = ctx.currentTime;
     const pulses = [
-      { f0: 250, f1: 185, start: 0, dur: 0.11, vol: 0.22 },
-      { f0: 195, f1: 135, start: 0.115, dur: 0.16, vol: 0.24 },
+      { f0: 275, f1: 205, start: 0, dur: 0.115, vol: 0.26 },
+      { f0: 215, f1: 145, start: 0.125, dur: 0.18, vol: 0.28 },
     ];
     for (const p of pulses) {
+      // Main woody triangle tone
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(p.f0, now + p.start);
       osc.frequency.exponentialRampToValueAtTime(p.f1, now + p.start + p.dur);
       gain.gain.setValueAtTime(0.001, now + p.start);
-      gain.gain.linearRampToValueAtTime(p.vol, now + p.start + 0.012);
+      gain.gain.linearRampToValueAtTime(p.vol, now + p.start + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.001, now + p.start + p.dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now + p.start);
-      osc.stop(now + p.start + p.dur + 0.02);
+      osc.stop(now + p.start + p.dur + 0.025);
+
+      // Subtle low sine thump so phone speakers feel the "噔-噔" punch clearly
+      const sub = ctx.createOscillator();
+      const sGain = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(p.f0 * 0.52, now + p.start);
+      sub.frequency.exponentialRampToValueAtTime(p.f1 * 0.52, now + p.start + p.dur);
+      sGain.gain.setValueAtTime(0.001, now + p.start);
+      sGain.gain.linearRampToValueAtTime(p.vol * 0.55, now + p.start + 0.01);
+      sGain.gain.exponentialRampToValueAtTime(0.001, now + p.start + p.dur);
+      sub.connect(sGain);
+      sGain.connect(ctx.destination);
+      sub.start(now + p.start);
+      sub.stop(now + p.start + p.dur + 0.025);
     }
   });
 }

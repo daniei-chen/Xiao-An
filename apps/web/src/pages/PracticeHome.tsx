@@ -51,7 +51,7 @@ export type PracticeRoute =
   | { view: 'cognitive'; initialGameId?: CognitiveGameId }
   | { view: 'number_series' }
   | { view: 'warmup' }
-  | { view: 'idioms'; initialMode?: 'hub' | 'quiz' | 'cards'; initialRoundSize?: number; initialScope?: StudyQueueScope }
+  | { view: 'idioms'; initialMode?: 'hub' | 'quiz' | 'cards' | 'context'; initialRoundSize?: number; initialScope?: StudyQueueScope }
   | { view: 'theory'; initialCardId?: string }
   | { view: 'shenlun'; initialTab?: ShenlunTab; initialPaper?: AnhuiPaperId };
 
@@ -214,10 +214,10 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     }
     return [
       {
-        title: '成语辨析 · 10词',
-        reason: idiomReason,
+        title: '真题语境填空 · 10题',
+        reason: '逻辑填空单/双空考场陷阱演练',
         badge: '5分钟',
-        action: () => onNavigate({ view: 'idioms', initialMode: 'quiz', initialRoundSize: 10 }),
+        action: () => onNavigate({ view: 'idioms', initialMode: 'context', initialRoundSize: 10 }),
       },
       {
         title: '资料速算 · 10题',
@@ -830,22 +830,30 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
           <ChevronRight size={17} color="var(--text-muted)" />
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1.25fr 1fr 1fr', gap: 7 }} onClick={(e) => e.stopPropagation()}>
           <button
             type="button"
             className="btn btn-primary btn-pill"
-            style={{ padding: '9.5px 12px', fontSize: 13 }}
-            onClick={() => onNavigate({ view: 'idioms', initialMode: 'quiz' })}
+            style={{ padding: '9.5px 8px', fontSize: 12.5 }}
+            onClick={() => onNavigate({ view: 'idioms', initialMode: 'context' })}
           >
-            百词斩辨析闯关
+            真题语境填空
           </button>
           <button
             type="button"
             className="btn btn-tonal btn-pill"
-            style={{ padding: '9.5px 12px', fontSize: 13 }}
+            style={{ padding: '9.5px 8px', fontSize: 12.5 }}
+            onClick={() => onNavigate({ view: 'idioms', initialMode: 'quiz' })}
+          >
+            词义闯关
+          </button>
+          <button
+            type="button"
+            className="btn btn-tonal btn-pill"
+            style={{ padding: '9.5px 8px', fontSize: 12.5 }}
             onClick={() => onNavigate({ view: 'idioms', initialMode: 'cards' })}
           >
-            翻转记忆卡片
+            记忆卡片
           </button>
         </div>
       </div>
@@ -978,7 +986,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
                     flexShrink: 0,
                   }}
                 >
-                  一周试办 · 有出处
+                  两周 14 篇 · 有出处
                 </span>
               </div>
               <div
