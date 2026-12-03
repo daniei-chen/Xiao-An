@@ -1,0 +1,64 @@
+<view class="page-wrap {{theme === 'dark' ? 'theme-dark' : ''}}">
+  <view style="margin-bottom: 24rpx;">
+    <view class="title-lg">考场专注</view>
+    <view class="text-muted">分模块限时 · 掌控答题节奏</view>
+  </view>
+
+  <view class="card" style="text-align: center; padding: 44rpx 28rpx;">
+    <view class="text-sec" style="font-weight: 700;">{{activeLabel}}</view>
+    <view class="tabular" style="font-size: 92rpx; font-weight: 800; margin: 20rpx 0;">{{timeDisplay}}</view>
+    <view class="text-muted">{{running ? '专注计时中' : '准备就绪'}}</view>
+
+    <input
+      class="input-box"
+      style="margin-top: 24rpx; text-align: center;"
+      placeholder="可选备注（如：2026省考资料套题）"
+      value="{{note}}"
+      bindinput="onNoteInput"
+    />
+
+    <view style="display: flex; justify-content: center; gap: 18rpx; margin-top: 28rpx;">
+      <button class="btn btn-pill" bindtap="onReset">重置</button>
+      <button class="btn btn-primary btn-pill" style="min-width: 240rpx;" bindtap="onToggleRun">
+        {{running ? '暂停' : '开始专注'}}
+      </button>
+      <button class="btn btn-pill" bindtap="onStopEarly">完成记录</button>
+    </view>
+  </view>
+
+  <view class="card">
+    <view style="font-size: 28rpx; font-weight: 700; margin-bottom: 18rpx;">行测模块计时预设</view>
+    <view style="display: grid; grid-template-columns: 1fr 1fr; gap: 14rpx;">
+      <view
+        wx:for="{{presets}}"
+        wx:key="id"
+        class="btn {{presetId === item.id ? 'btn-primary' : ''}}"
+        style="flex-direction: column; align-items: flex-start; padding: 18rpx 20rpx;"
+        data-id="{{item.id}}"
+        data-min="{{item.minutes}}"
+        data-label="{{item.label}}"
+        bindtap="onSelectPreset"
+      >
+        <text style="font-size: 26rpx; font-weight: 700;">{{item.label}}</text>
+        <text style="font-size: 21rpx; opacity: 0.7; margin-top: 4rpx;">{{item.minutes}} 分钟 · {{item.tag}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view style="font-size: 28rpx; font-weight: 700; margin-bottom: 14rpx;">最近专注记录</view>
+    <view wx:if="{{sessions.length === 0}}" class="text-muted">暂无专注记录</view>
+    <view wx:for="{{sessions}}" wx:key="id" class="row-between tabular" style="padding: 16rpx 18rpx; border-radius: 18rpx; background: var(--surface-alt); margin-bottom: 12rpx;">
+      <view>
+        <view style="font-size: 26rpx; font-weight: 700;">{{item.label}}</view>
+        <view wx:if="{{item.note}}" class="text-muted">{{item.note}}</view>
+      </view>
+      <view style="text-align: right;">
+        <view style="font-size: 26rpx; font-weight: 700;">{{item.minutesText}}</view>
+        <view style="font-size: 20rpx; color: {{item.completed ? 'var(--good)' : 'var(--text-muted)'}};">
+          {{item.completed ? '已达标' : '提前结束'}}
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

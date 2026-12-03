@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { createEmptyPayload } from '../packages/core/dist/esm/index.js';
+import { createSyncServer } from './index.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+test('sync server health, merge sync, portal, /app routing, and APK Range download', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-sync-'));
+  const { server, db } = createSyncServer({
+    dataDir: tmpDir,
+    dbPath: path.join(tmpDir, 'test.sqlite'),
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address();
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+  try {
+    // 1. Health check
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    assert.equal(healthRes.status, 200);
+    const healthJson = await healthRes.json();
+    assert.equal(healthJson.ok, true);
+    assert.equal(healthJson.appName, '小岸');
+
+    // 2. Official Website Multi-Page Routes (/, /try, /download, /changelog)
+    for (const route of ['/', '/try', '/download', '/changelog']) {
+      const portalRes = await fetch(`${baseUrl}${route}`);
+      assert.equal(portalRes.status, 200, `Route ${route} should return 200`);
+      const portalHtml = await portalRes.text();
+      assert.match(portalHtml, /公考这一路/);
+      assert.match(portalHtml, /小岸陪着你/);
+      assert.match(portalHtml, /\/download\/apk/);
+      assert.match(portalHtml, /\/app\//);
+    }
+
+    // 3. Official Website Assets
+    const mascotRes = await fetch(`${baseUrl}/portal/assets/xiaoan-mascot.jpg`, { method: 'HEAD' });
+    assert.equal(mascotRes.status, 200);
+    assert.equal(mascotRes.headers.get('content-type'), 'image/jpeg');
+
+    // 4. Web App Redirect (/app -> /app/) & Serve (/app/)
+    const redirRes = await fetch(`${baseUrl}/app`, { redirect: 'manual' });
+    assert.equal(redirRes.status, 302);
+    assert.equal(redirRes.headers.get('location'), '/app/');
+
+    const appRes = await fetch(`${baseUrl}/app/`);
+    assert.equal(appRes.status, 200);
+    const appHtml = await appRes.text();
+    assert.match(appHtml, /小岸/);
+
+    // 5. Release API & Resumable APK Range Download
+    const relRes = await fetch(`${baseUrl}/api/release`);
+    assert.equal(relRes.status, 200);
+    const relJson = await relRes.json();
+    assert.equal(relJson.ok, true);
+    assert.equal(relJson.version, '0.0.1');
+    assert.equal(relJson.versionCode, 10);
+    assert.equal(relJson.version.endsWith('.apk'), false);
+    assert.ok(relJson.sizeBytes > 100000);
+    assert.equal(relJson.sha256.length, 64);
+    assert.ok(Array.isArray(relJson.history) && relJson.history.length >= 1);
+
+    const headApk = await fetch(`${baseUrl}/download/apk`, { method: 'HEAD' });
+    assert.equal(headApk.status, 200);
+    assert.equal(headApk.headers.get('accept-ranges'), 'bytes');
+
+    const rangeApk = await fetch(`${baseUrl}/download/apk`, {
+      headers: { Range: 'bytes=0-15' },
+    });
+    assert.equal(rangeApk.status, 206);
+    const chunk = new Uint8Array(await rangeApk.arrayBuffer());
+    assert.equal(chunk.length, 16);
+    // ZIP/APK magic header PK\x03\x04
+    assert.equal(chunk[0], 0x50);
+    assert.equal(chunk[1], 0x4b);
+
+    // 6. Sync merge persistence
+    const p1 = createEmptyPayload();
+    p1.records.push({
+      id: 'rec_1',
+      timestamp: Date.now(),
+      category: 'basic_calc',
+      subType: 'div',
+      subTypeLabel: '截位直除',
+      totalCount: 10,
+      correctCount: 9,
+      durationMs: 55000,
+    });
+
+    const post1 = await fetch(`${baseUrl}/api/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: 'user_demo_01', payload: p1 }),
+    });
+    assert.equal(post1.status, 200);
+
+    const p2 = createEmptyPayload();
+    p2.focusSessions.push({
+      id: 'foc_1',
+      timestamp: Date.now(),
+      presetId: 'data_20',
+      label: '资料分析考场计时',
+      targetSeconds: 1200,
+      actualSeconds: 1200,
+      completed: true,
+    });
+
+    const post2 = await fetch(`${baseUrl}/api/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: 'user_demo_01', payload: p2 }),
+    });
+    const mergedJson = await post2.json();
+    assert.equal(mergedJson.ok, true);
+    assert.equal(mergedJson.payload.records.length, 1);
+    assert.equal(mergedJson.payload.focusSessions.length, 1);
+
+    const getRes = await fetch(`${baseUrl}/api/sync?key=user_demo_01`);
+    const getJson = await getRes.json();
+    assert.equal(getJson.payload.records[0].id, 'rec_1');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    db.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('pure-JS offline QR generator produces valid SVG & matrix for URLs', () => {
+  const code = fs.readFileSync(path.join(__dirname, 'portal', 'qr.js'), 'utf8');
+  const sandbox = { TextEncoder };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(code, sandbox);
+  const qr = sandbox.XiaoanQR;
+  assert.ok(qr && typeof qr.encodeMatrix === 'function');
+  const samples = [
+    'http://192.168.2.13:3870/download/apk',
+    'https://xiaoan.example.cn/download/apk',
+    'https://xiaoan.example.cn/app/?from=qr',
+  ];
+  for (const url of samples) {
+    const mat = qr.encodeMatrix(url);
+    assert.ok(mat.version >= 1 && mat.version <= 10);
+    assert.equal(mat.size, mat.version * 4 + 17);
+    // Top-left finder corner (0,0) must be dark, (1,1) white, (2,2) dark
+    assert.equal(mat.modules[0][0], 1);
+    assert.equal(mat.modules[1][1], 0);
+    assert.equal(mat.modules[2][2], 1);
+    const svg = qr.renderSvg(url);
+    assert.match(svg, /^<svg /);
+    assert.match(svg, /<rect /);
+  }
+});

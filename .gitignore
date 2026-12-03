@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+packages/*/dist/
+apps/web/dist/
+apps/web/android/app/src/main/assets/public/
+apps/web/android/.gradle/
+apps/web/android/build/
+apps/web/android/app/build/
+apps/web/android/local.properties
+apps/web/android/capacitor-cordova-android-plugins/
+
+# Server runtime data & databases
+server/data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+
+# Release APK binaries (distributed via GitHub Releases & kaogong.art)
+releases/*.apk
+*.apk
+*.aab
+
+# Secrets & signing keys
+.env
+.env.*
+*.pem
+*.key
+*.jks
+*.keystore
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
+AGENTS.md

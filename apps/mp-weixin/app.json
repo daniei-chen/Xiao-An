@@ -1,0 +1,33 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/focus/focus",
+    "pages/review/review",
+    "pages/profile/profile",
+    "pages/basic-calc/basic-calc",
+    "pages/data-analysis/data-analysis",
+    "pages/number-series/number-series",
+    "pages/cognitive/cognitive"
+  ],
+  "window": {
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#F6F6F7",
+    "navigationBarTitleText": "行测小助手",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F6F6F7"
+  },
+  "tabBar": {
+    "custom": true,
+    "color": "#9899A3",
+    "selectedColor": "#0A0A0B",
+    "backgroundColor": "#FFFFFF",
+    "list": [
+      { "pagePath": "pages/index/index", "text": "练习" },
+      { "pagePath": "pages/focus/focus", "text": "专注" },
+      { "pagePath": "pages/review/review", "text": "复盘" },
+      { "pagePath": "pages/profile/profile", "text": "我的" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

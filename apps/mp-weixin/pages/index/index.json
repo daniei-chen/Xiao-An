@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "行测小助手",
+  "usingComponents": {
+    "scratchpad": "/components/scratchpad/index"
+  }
+}

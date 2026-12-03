@@ -1,0 +1,101 @@
+<view class="page-wrap {{theme === 'dark' ? 'theme-dark' : ''}}">
+  <view class="row-between" style="margin-bottom: 24rpx;">
+    <view>
+      <view class="title-lg">偏好与同步</view>
+      <view class="text-muted">双主题 · 公式速查 · 服务器同步</view>
+    </view>
+    <button class="btn btn-pill" style="padding: 12rpx 24rpx; font-size: 24rpx;" bindtap="openCheatsheet">速查卡</button>
+  </view>
+
+  <view class="card">
+    <view class="row-between" style="margin-bottom: 24rpx;">
+      <view>
+        <view style="font-size: 28rpx; font-weight: 700;">OLED 纯黑夜间模式</view>
+        <view class="text-muted">高对比极简黑白切换</view>
+      </view>
+      <switch checked="{{prefs.theme === 'dark'}}" color="#0A0A0B" bindchange="onThemeSwitch" />
+    </view>
+
+    <view class="row-between" style="margin-bottom: 24rpx;">
+      <view>
+        <view style="font-size: 28rpx; font-weight: 700;">数字键盘默认排序</view>
+        <view class="text-muted">正序 123 / 倒序 789</view>
+      </view>
+      <button class="chip active" bindtap="toggleKeypadOrder">
+        {{prefs.keypadOrder === 'asc' ? '正序 123' : '倒序 789'}}
+      </button>
+    </view>
+
+    <view class="row-between">
+      <view>
+        <view style="font-size: 28rpx; font-weight: 700;">做题快速反馈</view>
+        <view class="text-muted">每题提交后立即显示公式与解析</view>
+      </view>
+      <switch checked="{{prefs.quickFeedback}}" color="#0A0A0B" bindchange="onQuickFeedbackSwitch" />
+    </view>
+  </view>
+
+  <view class="card">
+    <view style="font-size: 28rpx; font-weight: 700; margin-bottom: 10rpx;">服务器多端云同步（可选）</view>
+    <view class="text-sec" style="font-size: 23rpx; line-height: 1.5; margin-bottom: 16rpx;">
+      断网可纯本地运行；部署后端服务后填写地址与同步口令，即可与网页/Android APK 同步刷题记录与错题。
+    </view>
+    <input
+      class="input-box"
+      style="margin-bottom: 14rpx;"
+      placeholder="服务器地址（如 https://your-domain.com）"
+      value="{{prefs.serverUrl}}"
+      bindinput="onServerUrlInput"
+    />
+    <input
+      class="input-box"
+      style="margin-bottom: 18rpx;"
+      placeholder="同步口令 Sync Key（3~64位字母数字）"
+      value="{{prefs.syncKey}}"
+      bindinput="onSyncKeyInput"
+    />
+    <button class="btn btn-primary btn-pill" bindtap="onSyncNow">立即上传并合并同步</button>
+    <view wx:if="{{syncMsg}}" class="text-sec" style="margin-top: 12rpx; font-size: 23rpx;">{{syncMsg}}</view>
+  </view>
+
+  <view class="card">
+    <button class="btn" style="color: var(--bad);" bindtap="onClearRecords">清空本地刷题与错题记录</button>
+  </view>
+
+  <!-- Cheatsheet Modal -->
+  <view wx:if="{{cheatsheetOpen}}" style="position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 980; display: flex; align-items: flex-end;">
+    <view style="width: 100%; max-height: 82vh; background: var(--surface); border-radius: 36rpx 36rpx 0 0; padding: 30rpx; box-sizing: border-box; overflow-y: auto;">
+      <view class="row-between" style="margin-bottom: 20rpx;">
+        <text style="font-size: 32rpx; font-weight: 700;">高频速查卡</text>
+        <button class="chip" bindtap="closeCheatsheet">关闭</button>
+      </view>
+      <view style="display: flex; gap: 12rpx; margin-bottom: 20rpx;">
+        <button class="chip {{csTab === 'pct' ? 'active' : ''}}" data-t="pct" bindtap="setCsTab">百化分表</button>
+        <button class="chip {{csTab === 'pow' ? 'active' : ''}}" data-t="pow" bindtap="setCsTab">平方立方</button>
+        <button class="chip {{csTab === 'formula' ? 'active' : ''}}" data-t="formula" bindtap="setCsTab">核心公式</button>
+      </view>
+
+      <view wx:if="{{csTab === 'pct'}}" class="tabular" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12rpx;">
+        <view wx:for="{{pctList}}" wx:key="fraction" style="background: var(--surface-alt); padding: 14rpx; border-radius: 18rpx;">
+          <view style="font-weight: 700; font-size: 26rpx;">{{item.fraction}}</view>
+          <view class="text-sec" style="font-size: 22rpx;">{{item.percent}}</view>
+        </view>
+      </view>
+
+      <view wx:if="{{csTab === 'pow'}}" class="tabular" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12rpx;">
+        <view wx:for="{{powList}}" wx:key="base" style="background: var(--surface-alt); padding: 14rpx; border-radius: 18rpx;">
+          <view style="font-weight: 700; font-size: 24rpx;">{{item.base}}²={{item.square}}</view>
+          <view wx:if="{{item.cube}}" class="text-sec" style="font-size: 20rpx;">{{item.base}}³={{item.cube}}</view>
+        </view>
+      </view>
+
+      <view wx:if="{{csTab === 'formula'}}">
+        <view wx:for="{{formulaList}}" wx:key="id" style="background: var(--surface-alt); padding: 18rpx; border-radius: 20rpx; margin-bottom: 14rpx;">
+          <view style="font-weight: 700; font-size: 26rpx;">{{item.name}}</view>
+          <view style="font-weight: 600; font-size: 24rpx; margin: 6rpx 0;">{{item.formula}}</view>
+          <view class="text-sec" style="font-size: 22rpx;">{{item.trick}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,17 @@
+<view wx:if="{{open}}" class="sp-wrap {{theme === 'dark' ? 'sp-dark' : ''}}">
+  <canvas
+    id="scratchCanvas"
+    type="2d"
+    class="sp-canvas"
+    disable-scroll="{{true}}"
+    bindtouchstart="onTouchStart"
+    bindtouchmove="onTouchMove"
+    bindtouchend="onTouchEnd"
+  ></canvas>
+  <view class="sp-toolbar">
+    <button class="sp-btn" bindtap="onToggleWidth">{{lineWidth === 2.5 ? '细笔' : '粗笔'}}</button>
+    <button class="sp-btn" bindtap="onUndo">撤销</button>
+    <button class="sp-btn" bindtap="onClear">清空</button>
+    <button class="sp-btn sp-close" bindtap="onClose">收起</button>
+  </view>
+</view>

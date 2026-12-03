@@ -1,0 +1,17 @@
+{
+  "description": "行测小助手 - 黑白极简复刻优化版",
+  "packOptions": {
+    "ignore": []
+  },
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true
+  },
+  "compileType": "miniprogram",
+  "libVersion": "3.4.0",
+  "appid": "touristappid",
+  "projectname": "xingce-assistant-minimal"
+}

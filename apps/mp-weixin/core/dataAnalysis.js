@@ -1,0 +1,650 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.DATA_ANALYSIS_ITEMS = exports.ONE_TABLE_FIELDS = void 0;
+exports.generateOneTableInput = generateOneTableInput;
+exports.computeOneTable = computeOneTable;
+exports.gradeOneTable = gradeOneTable;
+exports.generateDataAnalysisQuestion = generateDataAnalysisQuestion;
+exports.convertQuestionToChoice = convertQuestionToChoice;
+exports.generateDataAnalysisBatch = generateDataAnalysisBatch;
+const math_js_1 = require("./math.js");
+exports.ONE_TABLE_FIELDS = [
+    { key: 'baseA', label: "基期A'", unit: '', formula: "A' = A / (1 + r₁)", group: 'ab', halfWidth: true },
+    { key: 'baseB', label: "基期B'", unit: '', formula: "B' = B / (1 + r₂)", group: 'ab', halfWidth: true },
+    { key: 'growthA', label: '增长量x1', unit: '', formula: 'x₁ = A × r₁ / (1 + r₁)', group: 'ab', halfWidth: true },
+    { key: 'growthB', label: '增长量x2', unit: '', formula: 'x₂ = B × r₂ / (1 + r₂)', group: 'ab', halfWidth: true },
+    { key: 'curShare', label: '现期比重P', unit: '%', formula: 'P = (A / B) × 100%', group: 'ratio' },
+    {
+        key: 'baseShare',
+        label: "基期比重P'",
+        unit: '%',
+        formula: "P' = (A / B) × [(1 + r₂) / (1 + r₁)] × 100%",
+        group: 'ratio',
+    },
+    {
+        key: 'shareDiff',
+        label: '两期比重差d',
+        unit: '个百分点',
+        formula: "d = P - P' = (A / B) × (r₁ - r₂) / (1 + r₁) × 100",
+        group: 'ratio',
+    },
+    {
+        key: 'ratioGrowth',
+        label: '比值增长率k',
+        unit: '%',
+        formula: 'k = (r₁ - r₂) / (1 + r₂) × 100%',
+        group: 'ratio',
+    },
+    { key: 'baseSum', label: '基期和S', unit: '', formula: "S = A' + B'", group: 'extra' },
+    { key: 'baseDiff', label: '基期差D', unit: '', formula: "D = A' - B'", group: 'extra' },
+    {
+        key: 'interYearGrowth',
+        label: '隔年增长率r',
+        unit: '%',
+        formula: 'r = r₁ + r₂ + r₁ × r₂',
+        group: 'extra',
+    },
+    {
+        key: 'sumGrowth',
+        label: 'AB和增长率r3',
+        unit: '%',
+        formula: "r₃ = (x₁ + x₂) / (A' + B') × 100%",
+        group: 'extra',
+    },
+    {
+        key: 'diffGrowth',
+        label: 'AB差增长率r4',
+        unit: '%',
+        formula: "r₄ = (x₁ - x₂) / (A' - B') × 100%",
+        group: 'extra',
+    },
+];
+function generateOneTableInput() {
+    // Ensure B is larger than A so P is in typical 20%..80% and baseDiff is reliably nonzero
+    for (let attempt = 0; attempt < 20; attempt++) {
+        const B = (0, math_js_1.randInt)(480, 990);
+        const A = (0, math_js_1.randInt)(160, Math.floor(B * 0.78));
+        const sign1 = Math.random() < 0.35 ? -1 : 1;
+        const sign2 = Math.random() < 0.3 ? -1 : 1;
+        const r1 = (0, math_js_1.roundTo)(sign1 * (0, math_js_1.randInt)(45, 345) / 10, 1);
+        const r2 = (0, math_js_1.roundTo)(sign2 * (0, math_js_1.randInt)(40, 295) / 10, 1);
+        const baseA = A / (1 + r1 / 100);
+        const baseB = B / (1 + r2 / 100);
+        if (Math.abs(baseA - baseB) > 40 && Math.abs(r1 - r2) > 3) {
+            return { A, B, r1, r2 };
+        }
+    }
+    return { A: 401, B: 723, r1: -26.3, r2: 14.0 };
+}
+function computeOneTable(input) {
+    const { A, B, r1, r2 } = input;
+    const d1 = r1 / 100;
+    const d2 = r2 / 100;
+    const denom1 = Math.abs(1 + d1) < 1e-6 ? 1e-6 : 1 + d1;
+    const denom2 = Math.abs(1 + d2) < 1e-6 ? 1e-6 : 1 + d2;
+    const baseA = A / denom1;
+    const baseB = B / denom2;
+    const growthA = A - baseA;
+    const growthB = B - baseB;
+    const curShare = B === 0 ? 0 : (A / B) * 100;
+    const baseShare = baseB === 0 ? 0 : (baseA / baseB) * 100;
+    const shareDiff = curShare - baseShare;
+    const ratioGrowth = ((d1 - d2) / denom2) * 100;
+    const baseSum = baseA + baseB;
+    const baseDiff = baseA - baseB;
+    const interYearGrowth = (d1 + d2 + d1 * d2) * 100;
+    const sumGrowth = Math.abs(baseSum) < 1e-6 ? 0 : ((growthA + growthB) / baseSum) * 100;
+    const diffGrowth = Math.abs(baseDiff) < 1e-6 ? 0 : ((growthA - growthB) / baseDiff) * 100;
+    return {
+        baseA: (0, math_js_1.roundTo)(baseA, 2),
+        baseB: (0, math_js_1.roundTo)(baseB, 2),
+        growthA: (0, math_js_1.roundTo)(growthA, 2),
+        growthB: (0, math_js_1.roundTo)(growthB, 2),
+        curShare: (0, math_js_1.roundTo)(curShare, 2),
+        baseShare: (0, math_js_1.roundTo)(baseShare, 2),
+        shareDiff: (0, math_js_1.roundTo)(shareDiff, 2),
+        ratioGrowth: (0, math_js_1.roundTo)(ratioGrowth, 2),
+        baseSum: (0, math_js_1.roundTo)(baseSum, 2),
+        baseDiff: (0, math_js_1.roundTo)(baseDiff, 2),
+        interYearGrowth: (0, math_js_1.roundTo)(interYearGrowth, 2),
+        sumGrowth: (0, math_js_1.roundTo)(sumGrowth, 2),
+        diffGrowth: (0, math_js_1.roundTo)(diffGrowth, 2),
+    };
+}
+function gradeOneTable(input, answers, tolerancePercent = 5) {
+    const expectedMap = computeOneTable(input);
+    return exports.ONE_TABLE_FIELDS.map((field) => {
+        const raw = (answers[field.key] ?? '').trim();
+        const expected = expectedMap[field.key];
+        if (!raw) {
+            return {
+                key: field.key,
+                label: field.label,
+                unit: field.unit,
+                userValue: '',
+                expected,
+                correct: false,
+                filled: false,
+            };
+        }
+        const val = Number(raw.replace(/%$/, ''));
+        if (Number.isNaN(val)) {
+            return {
+                key: field.key,
+                label: field.label,
+                unit: field.unit,
+                userValue: raw,
+                expected,
+                correct: false,
+                filled: true,
+            };
+        }
+        const allowed = Math.max(Math.abs(expected) * (tolerancePercent / 100), 0.15);
+        const correct = Math.abs(val - expected) <= allowed + 1e-9;
+        return {
+            key: field.key,
+            label: field.label,
+            unit: field.unit,
+            userValue: raw,
+            expected,
+            correct,
+            filled: true,
+        };
+    });
+}
+exports.DATA_ANALYSIS_ITEMS = [
+    { id: 'one_table', label: '一表通算', desc: '13项资料分析高频指标同屏综合训练', group: '综合' },
+    { id: 'base_period', label: '估算前期量', desc: '已知现期与增速，截位或化除为乘求基期', group: '增长相关' },
+    { id: 'growth_amount', label: '估算增长量', desc: '利用百化分 n+1 / n-1 原则快速估算增量', group: '增长相关' },
+    { id: 'percent_frac', label: '百化分计算', desc: '现期与特征百分数乘除速算转换', group: '增长相关' },
+    { id: 'growth_compare', label: '增量比大小', desc: '现期大增速大直接判，一大一小看乘积近似', group: '增长相关' },
+    { id: 'base_compare', label: '基期比大小', desc: '比较 A₁/(1+r₁) 与 A₂/(1+r₂) 大小关系', group: '增长相关' },
+    { id: 'cagr', label: '年均增长率', desc: '已知末期与初期倍数及年数估算年均增速', group: '增长相关' },
+    { id: 'frac_lt_one', label: '分数计算（分子＜分母）', desc: '比重与份额快速除法（含百分比换算）', group: '比重与平均倍数' },
+    { id: 'frac_gt_one', label: '分数计算（分子＞分母）', desc: '倍数与平均数快速直除计算', group: '比重与平均倍数' },
+    { id: 'base_share', label: '基期比重', desc: '先算现期比重再乘修正系数 (1+r₂)/(1+r₁)', group: '比重与平均倍数' },
+    { id: 'frac_compare', label: '分数比大小', desc: '横向/纵向倍率法与差分法快速比较分数', group: '比重与平均倍数' },
+    { id: 'share_diff', label: '两期比重差', desc: '判断升降方向并估算变动百分点', group: '比重与平均倍数' },
+    { id: 'avg_growth', label: '平均数增长率', desc: '利用 (r₁ - r₂)/(1 + r₂) 速算比值增速', group: '比重与平均倍数' },
+    { id: 'mix_growth', label: '混合增长率', desc: '整体增速居于部分之间且偏向基期较大侧', group: '比重与平均倍数' },
+];
+const CITIES = ['华东地区', '长三角区域', '安徽省', '江苏省', '中部省份', '重点高新区'];
+const METRICS = ['高技术制造业产值', '规上工业增加值', '社会消费品零售总额', '数字经济核心产业营收', '外贸进出口总额'];
+const SUB_METRICS = ['其中软件与信息服务业', '其中新能源汽车出口', '其中线上实物商品零售', '其中专精特新企业产值'];
+const NICE_RATES = [
+    { pct: 9.1, n: 11 },
+    { pct: 11.1, n: 9 },
+    { pct: 12.5, n: 8 },
+    { pct: 14.3, n: 7 },
+    { pct: 16.7, n: 6 },
+    { pct: 20.0, n: 5 },
+    { pct: 25.0, n: 4 },
+    { pct: 8.3, n: 12 },
+    { pct: 7.7, n: 13 },
+    { pct: 6.7, n: 15 },
+];
+function scaleNum(difficulty, easyRange, medRange, hardRange) {
+    const [min, max] = difficulty === 'easy' ? easyRange : difficulty === 'medium' ? medRange : hardRange;
+    return (0, math_js_1.randInt)(min, max);
+}
+function makeMaterial(headline, paragraph, table) {
+    return {
+        materialText: `${headline}\n${paragraph}`,
+        materialTable: table,
+    };
+}
+function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation = 'formula') {
+    const allTypes = [
+        'base_period',
+        'growth_amount',
+        'percent_frac',
+        'growth_compare',
+        'base_compare',
+        'cagr',
+        'frac_lt_one',
+        'frac_gt_one',
+        'base_share',
+        'frac_compare',
+        'share_diff',
+        'avg_growth',
+        'mix_growth',
+    ];
+    const actual = type === 'random' ? (0, math_js_1.pickRandom)(allTypes) : type;
+    const city = (0, math_js_1.pickRandom)(CITIES);
+    const metric = (0, math_js_1.pickRandom)(METRICS);
+    const subMetric = (0, math_js_1.pickRandom)(SUB_METRICS);
+    const year = 2025;
+    if (actual === 'base_period') {
+        const cur = scaleNum(difficulty, [240, 980], [1200, 9600], [10500, 88500]);
+        const neg = Math.random() < 0.3;
+        const rate = (0, math_js_1.roundTo)((neg ? -1 : 1) * (0, math_js_1.randInt)(32, 285) / 10, 1);
+        const ans = (0, math_js_1.roundTo)(cur / (1 + rate / 100), 1);
+        const mat = presentation === 'material'
+            ? makeMaterial(`${year}年${city}${metric}统计情况：`, `${year}年，${city}${metric}为${cur}亿元，同比增长${rate}%（上年同期增速为${(0, math_js_1.roundTo)(rate + 2.4, 1)}%）。\n问：${year - 1}年${city}${metric}约为多少亿元？`, {
+                title: `${city}核心指标（亿元）`,
+                headers: ['指标', `${year}年`, '同比增长'],
+                rows: [
+                    [metric, `${cur}`, `${rate}%`],
+                    ['全年固定资产投资', `${(0, math_js_1.randInt)(1100, 9500)}`, `${(0, math_js_1.roundTo)((0, math_js_1.randInt)(30, 150) / 10, 1)}%`],
+                ],
+            })
+            : undefined;
+        return {
+            id: (0, math_js_1.uid)('da'),
+            category: 'data_analysis',
+            subType: 'base_period',
+            subTypeLabel: '估算前期量',
+            prompt: presentation === 'formula' ? `现期：${cur}  增长率：${rate}%` : `求 ${year - 1} 年${metric}（基期量）`,
+            subPrompt: presentation === 'formula' ? '求基期量：？（允许误差 ±3%）' : '允许误差 ±3%',
+            materialText: mat?.materialText,
+            materialTable: mat?.materialTable,
+            answerType: 'numeric',
+            expectedValue: ans,
+            tolerancePercent: 3,
+            formula: '基期 = 现期 / (1 + r)',
+            explanation: `${cur} / (1 + ${rate}%) = ${cur} / ${(0, math_js_1.roundTo)(1 + rate / 100, 3)} ≈ ${ans}`,
+        };
+    }
+    if (actual === 'growth_amount') {
+        const cur = scaleNum(difficulty, [450, 1800], [1800, 9900], [12000, 68000]);
+        const picked = (0, math_js_1.pickRandom)(NICE_RATES);
+        const neg = Math.random() < 0.25;
+        const rate = neg ? -picked.pct : picked.pct;
+        const ans = (0, math_js_1.roundTo)((cur * (rate / 100)) / (1 + rate / 100), 1);
+        const mat = presentation === 'material'
+            ? makeMaterial(`${year}年${city}产业经济快报：`, `${year}年全年，${city}${metric}达到${cur}亿元，同比增速为${rate}%。\n问：${year}年该项指标比上年增减约多少亿元？`, {
+                title: `${city}同比变化快报`,
+                headers: ['项目', '现期总量（亿元）', '同比增速'],
+                rows: [
+                    [metric, `${cur}`, `${rate}%`],
+                    ['地区一般公共预算收入', `${(0, math_js_1.randInt)(500, 3200)}`, `${(0, math_js_1.roundTo)((0, math_js_1.randInt)(15, 95) / 10, 1)}%`],
+                ],
+            })
+            : undefined;
+        return {
+            id: (0, math_js_1.uid)('da'),
+            category: 'data_analysis',
+            subType: 'growth_amount',
+            subTypeLabel: '估算增长量',
+            prompt: presentation === 'formula' ? `现期：${cur}  增长率：${rate}%` : `求${year}年同比增长量`,
+            subPrompt: '允许误差 ±3%（减少时请带负号）',
+            materialText: mat?.materialText,
+            materialTable: mat?.materialTable,
+            answerType: 'numeric',
+            expectedValue: ans,
+            tolerancePercent: 3,
+            minAbsTolerance: 2,
+            allowNegative: true,
+            formula: '增长量 = 现期 × r / (1 + r)',
+            explanation: `|r| ≈ 1/${picked.n}，${neg ? `下降量 ≈ -${cur}/(${picked.n}-1) ≈ ${(0, math_js_1.roundTo)(-cur / (picked.n - 1), 1)}` : `增长量 ≈ ${cur}/(${picked.n}+1) ≈ ${(0, math_js_1.roundTo)(cur / (picked.n + 1), 1)}`}，精确值 ${ans}`,
+        };
+    }
+    if (actual === 'percent_frac') {
+        const picked = (0, math_js_1.pickRandom)(NICE_RATES);
+        const base = scaleNum(difficulty, [210, 880], [1100, 8900], [10200, 48900]);
+        const isDiv = Math.random() < 0.5;
+        const ans = isDiv
+            ? (0, math_js_1.roundTo)(base / (picked.pct / 100), 1)
+            : (0, math_js_1.roundTo)(base * (picked.pct / 100), 1);
+        return {
+            id: (0, math_js_1.uid)('da'),
+            category: 'data_analysis',
+            subType: 'percent_frac',
+            subTypeLabel: '百化分计算',
+            prompt: isDiv ? `${base} ÷ ${picked.pct}% =` : `${base} × ${picked.pct}% =`,
+            subPrompt: '利用百化分速算（允许误差 ±3%）',
+            answerType: 'numeric',
+            expectedValue: ans,
+            tolerancePercent: 3,
+            formula: `${picked.pct}% ≈ 1/${picked.n}`,
+            explanation: isDiv
+                ? `${base} ÷ (1/${picked.n}) ≈ ${base} × ${picked.n} = ${base * picked.n}（精确值 ${ans}）`
+                : `${base} × (1/${picked.n}) ≈ ${(0, math_js_1.roundTo)(base / picked.n, 1)}（精确值 ${ans}）`,
+        };
+    }
+    if (actual === 'growth_compare') {
+        const a1 = scaleNum(difficulty, [200, 900], [1200, 6800], [3200, 19800]);
+        const r1 = (0, math_js_1.roundTo)((0, math_js_1.randInt)(45, 280) / 10, 1);
+        const a2 = scaleNum(difficulty, [200, 900], [1200, 6800], [3200, 19800]);
+        let r2 = (0, math_js_1.roundTo)((0, math_js_1.randInt)(45, 280) / 10, 1);
+        const g1 = (a1 * (r1 / 100)) / (1 + r1 / 100);
+        let g2 = (a2 * (r2 / 100)) / (1 + r2 / 100);
+        if (Math.abs(g1 - g2) < 8) {
+            r2 = (0, math_js_1.roundTo)(r2 + 6.5, 1);
+            g2 = (a2 * (r2 / 100)) / (1 + r2 / 100);
+        }
+        const winner = g1 >= g2 ? 'A' : 'B';
+        const mat = presentation === 'material'
+            ? makeMaterial(`${year}年两项主要经济指标增长对比：`, `甲项（${metric}）现期值 ${a1} 亿元，同比增长 ${r1}%；乙项（${subMetric}）现期值 ${a2} 亿元，同比增长 ${r2}%。\n问：哪一项的同比增长量更大？`, {
+                title: '甲乙指标对比表',
+                headers: ['选项', '指标名称', '现期值', '增速'],
+                rows: [
+                    ['A · 甲项', metric, `${a1}`, `${r1}%`],
+                    ['B · 乙项', subMetric, `${a2}`, `${r2}%`],
+                ],
+            })
+            : undefined;
+        return {
+            id: (0, math_js_1.uid)('da'),
+            category: 'data_analysis',
+            subType: 'growth_compare',
+            subTypeLabel: '增量比大小',
+            prompt: presentation === 'formula' ? '比较两个量的同比增长量大小：' : '哪一项同比增长量更大？',
+            subPrompt: `A：现期 ${a1}，增速 ${r1}%  ｜  B：现期 ${a2}，增速 ${r2}%`,
+            materialText: mat?.materialText,
+            materialTable: mat?.materialTable,
+            answerType: 'choice',
+            expectedValue: winner,
+            options: [
+                { id: 'A', label: `A 更大`, sublabel: `现期 ${a1} · r=${r1}%` },
+                { id: 'B', label: `B 更大`, sublabel: `现期 ${a2} · r=${r2}%` },
+            ],
+            formula: '现期大且增速大则增量必大；一大一小可比较 现期 × r 或百化分',
+            explanation: `A 增量 = ${(0, math_js_1.roundTo)(g1, 1)}，B 增量 = ${(0, math_js_1.roundTo)(g2, 1)}，故 ${winner} 更大`,
+        };
+    }
+    if (actual === 'base_compare') {
+        const a1 = scaleNum(difficulty, [220, 950], [1100, 7500], [3500, 22000]);
+        const r1 = (0, math_js_1.roundTo)((0, math_js_1.randInt)(40, 320) / 10, 1);
+        const b1 = a1 / (1 + r1 / 100);
+        const a2 = Math.round(b1 * (1 + (0, math_js_1.randInt)(50, 260) / 1000) * (Math.random() < 0.5 ? 0.94 : 1.07));
+        let r2 = (0, math_js_1.roundTo)((0, math_js_1.randInt)(40, 320) / 10, 1);
+        let b2 = a2 / (1 + r2 / 100);
+        if (Math.abs(b1 - b2) < 10) {
+            r2 = (0, math_js_1.roundTo)(r2 + 8, 1);
+            b2 = a2 / (1 + r2 / 100);
+        }
+        const winner = b1 >= b2 ? 'A' : 'B';
+        return {
+            id: (0, math_js_1.uid)('da'),
+            category: 'data_analysis',
+            subType: 'base_compare',
+            subTypeLabel: '基期比大小',
+            prompt: '比较以下两项的基期量大小：',
+            subPrompt: `A：${a1} / (1 + ${r1}%)  ｜  B：${a2} / (1 + ${r2}%)`,
+            answerType: 'choice',
+            expectedValue: winner,
+            options: [
+                { id: 'A', label: 'A 基期更大', sublabel: `${a1} / ${(0, math_js_1.roundTo)(1 + r1 / 100, 3)}` },
+                { id: 'B', label: 'B 基期更大', sublabel: `${a2} / ${(0, math_js_1.roundTo)(1 + r2 / 100, 3)}` },
+            ],
+            formula: '直除首位或差分比较 A/(1+r)',
+            explanation: `A 基期 ≈ ${(0, math_js_1.roundTo)(b1, 1)}，B 基期 ≈ ${(0, math_js_1.roundTo)(b2, 1)}，故 ${winner} 更大`,
+        };
+    }
+    if (actual === 'cagr') {
+        const years = (0, math_js_1.pickRandom)([3, 4, 5]);
+        const trueRate = (0, math_js_1.randInt)(5, 18); // %
+        const base = scaleNum(difficulty, [100, 400], [450, 1600], [1800, 5200]);
+        const end = Math.round(base * Math.pow(1 + trueRate / 100, years));
+        const exactPct = (0, math_js_1.roundTo)((Math.pow(end / base, 1 / years) - 1) * 100, 1);
+        const mat = presentation === 'material'
+            ? makeMaterial(`${year - years}—${year}年${city}${metric}发展情况：`, `${year - years}年${city}${metric}为${base}亿元，经过连续${years}年增长，${year}年达到${end}亿元。\n问：${year - years}—${year}年均增长率约为百分之几？`)
+            : undefined;
+        return {
+            id: (0, math_js_1.uid)('da'),
+            category: 'data_analysis',
+            subType: 'cagr',
+            subTypeLabel: '年均增长率',
+            prompt: presentation === 'formula'
+                ? `初期：${base}  末期：${end}  年数 n = ${years}`
+                : `求 ${years} 年间年均增长率`,
+            subPrompt: '求年均增长率（%）（允许误差 ±5% 或 ±1.2 个百分点）',
+            materialText: mat?.materialText,
+            answerType: 'numeric',
+            expectedValue: exactPct,
+            unit: '%',
+            tolerancePercent: 5,
+            minAbsTolerance: 1.2,
+            formula: '(1 + r)ⁿ = 末期 / 初期；略小于 (末期/初期 - 1) / n',
+            explanation: `总增幅 (${end}/${base} - 1) ≈ ${(0, math_js_1.roundTo)((end / base - 1) * 100, 1)}%，除以 ${years} 得 ${(0, math_js_1.roundTo)(((end / base - 1) * 100) / years, 1)}%，代入复利真实值约 ${exactPct}%`,
+        };
+    }
+    if (actual === 'frac_lt_one' || actual === 'frac_gt_one') {
+        const isLt = actual === 'frac_lt_one';
+        const den = scaleNum(difficulty, [120, 650], [650, 4800], [2200, 18500]);
+        const num = isLt
+            ? Math.max(15, Math.round(den * ((0, math_js_1.randInt)(14, 86) / 100)))
+            : Math.round(den * ((0, math_js_1.randInt)(118, 420) / 100));
+        const pctAns = (0, math_js_1.roundTo)((num / den) * 100, 1);
+        const ratioAns = (0, math_js_1.roundTo)(num / den, 2);
+        const mat = presentation === 'material'
+            ? makeMaterial(`${year}年${city}产业结构统计：`, isLt
+                ? `${year}年${city}${metric}为${den}亿元，${subMetric}为${num}亿元。\n问：${subMetric}占${metric}的比重约为百分之几？`
+                : `${year}年${city}${metric}为${num}亿元，上年同期重点园区产值为${den}亿元。\n问：前者约为后者的多少倍？`)
+            : undefined;
+        return {
+            id: (0, math_js_1.uid)('da'),
+            category: 'data_analysis',
+            subType: actual,
+            subTypeLabel: isLt ? '分数计算（分子＜分母）' : '分数计算（分子＞分母）',
+            prompt: presentation === 'formula' ? `${num} / ${den} =` : isLt ? '求所占比重（%）' : '求倍数关系',
+            subPrompt: isLt ? '按百分比（%）填写，允许误差 ±3%' : '按小数值/倍数填写，允许误差 ±3%',
+            materialText: mat?.materialText,
+            answerType: 'numeric',
+            expectedValue: isLt ? pctAns : ratioAns,
+            unit: isLt ? '%' : '倍',
+            tolerancePercent: 3,
+            formula: isLt ? '比重 = (分子 / 分母) × 100%' : '倍数 = 分子 / 分母（截三位直除）',
+            explanation: isLt
+                ? `${num} ÷ ${den} × 100% ≈ ${pctAns}%`
+                : `${num} ÷ ${den} ≈ ${ratioAns}`,
+        };
+    }
+    if (actual === 'base_share') {
+        const B = scaleNum(difficulty, [450, 1200], [1800, 8600], [4500, 28000]);
+        const A = Math.round(B * ((0, math_js_1.randInt)(18, 68) / 100));
+        const r1 = (0, math_js_1.roundTo)((Math.random() < 0.3 ? -1 : 1) * (0, math_js_1.randInt)(40, 240) / 10, 1);
+        const r2 = (0, math_js_1.roundTo)((Math.random() < 0.3 ? -1 : 1) * (0, math_js_1.randInt)(35, 220) / 10, 1);
+        const ans = (0, math_js_1.roundTo)(((A / B) * (1 + r2 / 100) / (1 + r1 / 100)) * 100, 1);
+        const mat = presentation === 'material'
+            ? makeMaterial(`${year}年${city}工业结构公报：`, `${year}年${city}${metric}完成${B}亿元，同比增长${r2}%；${subMetric}完成${A}亿元，同比增长${r1}%。\n问：${year - 1}年${subMetric}占${metric}的比重约为百分之几？`, {
+                title: `${city}比重专项数据`,
+                headers: ['指标', '现期（亿元）', '同比增速'],
+                rows: [
+                    [subMetric, `${A}`, `${r1}%`],
+                    [metric, `${B}`, `${r2}%`],
+                ],
+            })
+            : undefined;
+        return {
+            id: (0, math_js_1.uid)('da'),
+            category: 'data_analysis',
+            subType: 'base_share',
+            subTypeLabel: '基期比重',
+            prompt: presentation === 'formula'
+                ? `A=${A}(r₁=${r1}%)  B=${B}(r₂=${r2}%)`
+                : `求 ${year - 1} 年${subMetric}占${metric}的比重（%）`,
+            subPrompt: '求基期比重（%）（允许误差 ±4%）',
+            materialText: mat?.materialText,
+            materialTable: mat?.materialTable,
+            answerType: 'numeric',
+            expectedValue: ans,
+            unit: '%',
+            tolerancePercent: 4,
+            minAbsTolerance: 0.6,
+            formula: "基期比重 = (A / B) × (1 + r₂) / (1 + r₁)",
+            explanation: `现期比重 ${(0, math_js_1.roundTo)((A / B) * 100, 2)}% × ${(0, math_js_1.roundTo)((1 + r2 / 100) / (1 + r1 / 100), 3)} ≈ ${ans}%`,
+        };
+    }
+    if (actual === 'frac_compare') {
+        const den1 = scaleNum(difficulty, [140, 680], [520, 3400], [1800, 9500]);
+        const ratio = (0, math_js_1.randInt)(22, 78) / 100;
+        const num1 = Math.round(den1 * ratio);
+        const den2 = Math.round(den1 * ((0, math_js_1.randInt)(82, 138) / 100));
+        let num2 = Math.round(den2 * (ratio + (Math.random() < 0.5 ? 0.045 : -0.045)));
+        if (num1 * den2 === num2 * den1)
+            num2 += 5;
+        const winner = num1 / den1 > num2 / den2 ? 'A' : 'B';
+        return {
+            id: (0, math_js_1.uid)('da'),
+            category: 'data_analysis',
+            subType: 'frac_compare',
+            subTypeLabel: '分数比大小',
+            prompt: '比较以下两个分数的大小：',
+            subPrompt: `A：${num1} / ${den1}  ｜  B：${num2} / ${den2}`,
+            answerType: 'choice',
+            expectedValue: winner,
+            options: [
+                { id: 'A', label: `A 更大 (${num1}/${den1})` },
+                { id: 'B', label: `B 更大 (${num2}/${den2})` },
+            ],
+            formula: '直除首位 / 横向看分子分母倍数 / 差分法',
+            explanation: `${num1}/${den1} ≈ ${(0, math_js_1.roundTo)((num1 / den1) * 100, 2)}%，${num2}/${den2} ≈ ${(0, math_js_1.roundTo)((num2 / den2) * 100, 2)}%，故 ${winner} 更大`,
+        };
+    }
+    if (actual === 'share_diff') {
+        const B = scaleNum(difficulty, [500, 1500], [1800, 8800], [5000, 29000]);
+        const A = Math.round(B * ((0, math_js_1.randInt)(22, 72) / 100));
+        const r1 = (0, math_js_1.roundTo)((0, math_js_1.randInt)(40, 260) / 10, 1);
+        let r2 = (0, math_js_1.roundTo)((0, math_js_1.randInt)(30, 240) / 10, 1);
+        if (Math.abs(r1 - r2) < 3.5)
+            r2 = (0, math_js_1.roundTo)(r1 - 6.2, 1);
+        const diff = (0, math_js_1.roundTo)(((A / B) * ((r1 - r2) / 100) / (1 + r1 / 100)) * 100, 2);
+        const mat = presentation === 'material'
+            ? makeMaterial(`${year}年${city}结构变动分析：`, `${year}年${city}${metric}为${B}亿元，同比增长${r2}%；${subMetric}为${A}亿元，同比增长${r1}%。\n问：与上年相比，${subMetric}占${metric}的比重变化了多少个百分点？（上升填正，下降填负）`)
+            : undefined;
+        return {
+            id: (0, math_js_1.uid)('da'),
+            category: 'data_analysis',
+            subType: 'share_diff',
+            subTypeLabel: '两期比重差',
+            prompt: presentation === 'formula'
+                ? `A=${A}(r₁=${r1}%)  B=${B}(r₂=${r2}%)`
+                : '求两期比重变化（个百分点）',
+            subPrompt: '上升填正数，下降填负数（允许误差 ±0.35 个百分点）',
+            materialText: mat?.materialText,
+            answerType: 'numeric',
+            expectedValue: diff,
+            unit: '个百分点',
+            tolerancePercent: 8,
+            minAbsTolerance: 0.35,
+            allowNegative: true,
+            formula: 'd = (A / B) × (r₁ - r₂) / (1 + r₁)',
+            explanation: `r₁ - r₂ = ${(0, math_js_1.roundTo)(r1 - r2, 1)}%，比重${diff >= 0 ? '上升' : '下降'}约 ${Math.abs(diff)} 个百分点`,
+        };
+    }
+    if (actual === 'avg_growth') {
+        const r1 = (0, math_js_1.roundTo)((Math.random() < 0.2 ? -1 : 1) * (0, math_js_1.randInt)(45, 290) / 10, 1);
+        const r2 = (0, math_js_1.roundTo)((Math.random() < 0.2 ? -1 : 1) * (0, math_js_1.randInt)(30, 220) / 10, 1);
+        const ans = (0, math_js_1.roundTo)(((r1 - r2) / (100 + r2)) * 100, 1);
+        const mat = presentation === 'material'
+            ? makeMaterial(`${year}年${city}行业效益公报：`, `${year}年${city}${metric}同比增长${r1}%，同期参与统计的企业数量（或产量）同比增长${r2}%。\n问：${year}年平均每家企业产值（或单价）同比增长百分之几？`)
+            : undefined;
+        return {
+            id: (0, math_js_1.uid)('da'),
+            category: 'data_analysis',
+            subType: 'avg_growth',
+            subTypeLabel: '平均数增长率',
+            prompt: presentation === 'formula'
+                ? `分子增速 r₁ = ${r1}%   分母增速 r₂ = ${r2}%`
+                : '求平均数同比增长率（%）',
+            subPrompt: '填写百分数数值（允许误差 ±5% 或 ±0.4%）',
+            materialText: mat?.materialText,
+            answerType: 'numeric',
+            expectedValue: ans,
+            unit: '%',
+            tolerancePercent: 5,
+            minAbsTolerance: 0.4,
+            allowNegative: true,
+            formula: '平均数增长率 = (r₁ - r₂) / (1 + r₂)',
+            explanation: `(${r1}% - ${r2}%) / (1 + ${r2}%) ≈ ${ans}%`,
+        };
+    }
+    // mix_growth
+    const b1 = scaleNum(difficulty, [200, 800], [600, 3500], [1500, 9000]);
+    const b2 = Math.round(b1 * ((0, math_js_1.randInt)(45, 220) / 100));
+    const r1 = (0, math_js_1.roundTo)((0, math_js_1.randInt)(40, 180) / 10, 1);
+    const r2 = (0, math_js_1.roundTo)(r1 + (0, math_js_1.randInt)(55, 165) / 10, 1);
+    const x1 = b1 * (r1 / 100);
+    const x2 = b2 * (r2 / 100);
+    const cur1 = Math.round(b1 + x1);
+    const cur2 = Math.round(b2 + x2);
+    const mixAns = (0, math_js_1.roundTo)(((cur1 + cur2 - (b1 + b2)) / (b1 + b2)) * 100, 1);
+    const mat = presentation === 'material'
+        ? makeMaterial(`${year}年上半年与下半年分阶段统计：`, `上半年${city}${metric}为${cur1}亿元，同比增长${r1}%；下半年为${cur2}亿元，同比增长${r2}%。\n问：全年${metric}同比增长率约为百分之几？`)
+        : undefined;
+    return {
+        id: (0, math_js_1.uid)('da'),
+        category: 'data_analysis',
+        subType: 'mix_growth',
+        subTypeLabel: '混合增长率',
+        prompt: presentation === 'formula'
+            ? `部分1：现期=${cur1} (r₁=${r1}%)  ｜  部分2：现期=${cur2} (r₂=${r2}%)`
+            : '求全年混合增长率（%）',
+        subPrompt: '用线段法偏向估算（允许误差 ±5% 或 ±0.5%）',
+        materialText: mat?.materialText,
+        answerType: 'numeric',
+        expectedValue: mixAns,
+        unit: '%',
+        tolerancePercent: 5,
+        minAbsTolerance: 0.5,
+        formula: '混合增速介于 r₁ 与 r₂ 之间，偏向基期量大的一侧',
+        explanation: `中间值为 ${(0, math_js_1.roundTo)((r1 + r2) / 2, 1)}%，按基期权重加权得整体增速约 ${mixAns}%`,
+    };
+}
+function buildRealisticAbcdOptions(exactValue, unit, difficulty) {
+    // Real civil service exam option spacing:
+    // easy: ~12-18% gap (first-digit truncation), medium: ~5-8% gap (2-digit), hard: ~2-3.5% gap (3-digit)
+    const stepRatio = difficulty === 'easy'
+        ? 0.14
+        : difficulty === 'medium'
+            ? 0.065
+            : 0.028;
+    const absVal = Math.abs(exactValue);
+    const decimals = unit === '个百分点' || unit === '倍' ? 2 : absVal < 100 ? 1 : 0;
+    const baseStep = Math.max(absVal * stepRatio, decimals === 2 ? 0.35 : decimals === 1 ? 0.8 : 6);
+    // Place exact answer at a random slot (0..3) and build strictly ascending distinct distractors around it
+    const correctPos = (0, math_js_1.randInt)(0, 3);
+    const exactRounded = (0, math_js_1.roundTo)(exactValue, decimals);
+    const minGap = decimals === 2 ? 0.1 : decimals === 1 ? 0.4 : 3;
+    const values = new Array(4).fill(exactRounded);
+    for (let i = correctPos - 1; i >= 0; i--) {
+        const step = Math.max(minGap, baseStep * (0.88 + Math.random() * 0.24));
+        let candidate = (0, math_js_1.roundTo)(values[i + 1] - step, decimals);
+        if (candidate >= values[i + 1])
+            candidate = (0, math_js_1.roundTo)(values[i + 1] - minGap, decimals);
+        values[i] = candidate;
+    }
+    for (let i = correctPos + 1; i < 4; i++) {
+        const step = Math.max(minGap, baseStep * (0.88 + Math.random() * 0.24));
+        let candidate = (0, math_js_1.roundTo)(values[i - 1] + step, decimals);
+        if (candidate <= values[i - 1])
+            candidate = (0, math_js_1.roundTo)(values[i - 1] + minGap, decimals);
+        values[i] = candidate;
+    }
+    const letters = ['A', 'B', 'C', 'D'];
+    const unitSuffix = unit ? (unit === '个百分点' ? ' 个百分点' : unit) : '';
+    const options = letters.map((letter, idx) => ({
+        id: letter,
+        label: `${letter}. ${values[idx]}${unitSuffix}`,
+    }));
+    return { options, answerLetter: letters[correctPos] };
+}
+function convertQuestionToChoice(question, difficulty) {
+    if (question.answerType !== 'numeric')
+        return question;
+    const numVal = Number(question.expectedValue);
+    if (Number.isNaN(numVal))
+        return question;
+    const { options, answerLetter } = buildRealisticAbcdOptions(numVal, question.unit, difficulty);
+    const gapHint = difficulty === 'easy'
+        ? '选项首位差距较大 · 适合截两位秒杀'
+        : difficulty === 'medium'
+            ? '选项次位接近 · 建议截三位直除'
+            : '选项高度接近 · 需精算或差分判断';
+    return {
+        ...question,
+        subPrompt: gapHint,
+        answerType: 'choice',
+        expectedValue: answerLetter,
+        options,
+    };
+}
+function generateDataAnalysisBatch(type, difficulty, count, presentation, answerMode = 'fill') {
+    const safeCount = Math.max(1, Math.min(50, count));
+    return Array.from({ length: safeCount }, () => {
+        const q = generateDataAnalysisQuestion(type, difficulty, presentation);
+        return answerMode === 'choice' ? convertQuestionToChoice(q, difficulty) : q;
+    });
+}

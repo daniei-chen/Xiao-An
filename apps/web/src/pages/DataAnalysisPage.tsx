@@ -1,0 +1,374 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowUpRight, ChevronLeft, X } from 'lucide-react';
+import {
+  AnswerInputMode,
+  DATA_ANALYSIS_ITEMS,
+  DataAnalysisType,
+  Difficulty,
+  MistakeItem,
+  PracticeQuestion,
+  PracticeRecord,
+  PresentationMode,
+  UserPreferences,
+  generateDataAnalysisBatch,
+} from '@xingce/core';
+import { PracticeRunner } from '../components/PracticeRunner';
+import { SegmentedControl } from '../components/SegmentedControl';
+import { registerBackHandler } from '../utils/nativeBridge';
+
+interface DataAnalysisPageProps {
+  preferences: UserPreferences;
+  initialType?: DataAnalysisType;
+  autoStart?: boolean;
+  onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
+  onOpenScratchpad: () => void;
+  onOpenCheatsheet: () => void;
+  onOpenOneTable: () => void;
+  onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
+  onBack: () => void;
+}
+
+const COMPACT_LABELS: Partial<Record<DataAnalysisType, string>> = {
+  frac_lt_one: '分子＜分母',
+  frac_gt_one: '分子＞分母',
+  avg_growth: '平均数增速',
+};
+
+export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
+  preferences,
+  initialType,
+  autoStart = false,
+  onUpdatePrefs,
+  onOpenScratchpad,
+  onOpenCheatsheet,
+  onOpenOneTable,
+  onCompleteSession,
+  onBack,
+}) => {
+  const [configuringType, setConfiguringType] = useState<DataAnalysisType | null>(null);
+  const [activeType, setActiveType] = useState<DataAnalysisType>(initialType ?? 'random');
+  const [difficulty, setDifficulty] = useState<Difficulty>('medium');
+  const [count, setCount] = useState<number>(10);
+  const [customCount, setCustomCount] = useState<string>('');
+  const [presentation, setPresentation] = useState<PresentationMode>('formula');
+  const [answerMode, setAnswerMode] = useState<AnswerInputMode>('choice');
+  const [questions, setQuestions] = useState<PracticeQuestion[] | null>(() =>
+    autoStart && initialType
+      ? generateDataAnalysisBatch(initialType, 'medium', 10, 'formula', 'choice')
+      : null
+  );
+
+  useEffect(() => {
+    if (!configuringType) return;
+    return registerBackHandler(() => {
+      setConfiguringType(null);
+      return true;
+    });
+  }, [configuringType]);
+
+  const launchDrill = (typeOverride?: DataAnalysisType) => {
+    const targetType = typeOverride ?? configuringType ?? activeType ?? 'random';
+    setActiveType(targetType);
+    setConfiguringType(null);
+    const finalCount = customCount ? Math.max(1, Math.min(50, Number(customCount) || 10)) : count;
+    setQuestions(
+      generateDataAnalysisBatch(targetType, difficulty, finalCount, presentation, answerMode)
+    );
+  };
+
+  if (questions) {
+    const itemMeta = DATA_ANALYSIS_ITEMS.find((i) => i.id === activeType);
+    return (
+      <PracticeRunner
+        title={itemMeta ? itemMeta.label : '资料分析随机专项'}
+        questions={questions}
+        preferences={preferences}
+        onUpdatePrefs={onUpdatePrefs}
+        onOpenScratchpad={onOpenScratchpad}
+        onOpenCheatsheet={onOpenCheatsheet}
+        onRestart={() => launchDrill(activeType)}
+        onComplete={onCompleteSession}
+        onExit={() => {
+          setQuestions(null);
+          setConfiguringType(null);
+        }}
+      />
+    );
+  }
+
+  const growthItems = DATA_ANALYSIS_ITEMS.filter((i) => i.group === '增长相关');
+  const ratioItems = DATA_ANALYSIS_ITEMS.filter((i) => i.group === '比重与平均倍数');
+  const activeMeta = configuringType
+    ? DATA_ANALYSIS_ITEMS.find((i) => i.id === configuringType)
+    : null;
+
+  return (
+    <div className="app-shell app-shell--no-tab" style={{ gap: 11 }}>
+      {/* iOS Subpage Header */}
+      <div className="ios-nav-bar">
+        <button type="button" className="ios-back-btn" onClick={onBack}>
+          <ChevronLeft size={21} /> 返回
+        </button>
+        <span style={{ fontSize: 16.5, fontWeight: 700, letterSpacing: '-0.02em' }}>资料分析专项</span>
+        <button
+          type="button"
+          style={{
+            border: 'none',
+            background: 'none',
+            color: 'var(--accent)',
+            fontSize: 14,
+            fontWeight: 600,
+            cursor: 'pointer',
+            padding: '4px 2px',
+          }}
+          onClick={() => setConfiguringType('random')}
+        >
+          随机抽练
+        </button>
+      </div>
+
+      {/* Preferences + One-Table (stacks on Phone, 2-col bar on Tablet) */}
+      <div className="tablet-2col" style={{ gap: 11, alignItems: 'stretch' }}>
+      {/* Compact Single-Strip Preferences */}
+      <div className="card" style={{ padding: '9px 12px', borderRadius: 18, display: 'flex', flexDirection: 'column', gap: 9 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)' }}>键盘布局</span>
+          <SegmentedControl
+            value={preferences.keypadOrder}
+            onChange={(keypadOrder) => onUpdatePrefs({ keypadOrder })}
+            style={{ width: 196 }}
+            options={[
+              { id: 'asc', label: '正序' },
+              { id: 'desc', label: '倒序' },
+              { id: 'shuffle', label: '乱序' },
+            ]}
+          />
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+            <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)' }}>触控笔</span>
+            <button
+              type="button"
+              className={`toggle-switch ${preferences.stylusMode ? 'on' : ''}`}
+              style={{ transform: 'scale(0.84)', transformOrigin: 'left center' }}
+              onClick={() => onUpdatePrefs({ stylusMode: !preferences.stylusMode })}
+              aria-label="触控笔模式"
+            >
+              <span className="toggle-thumb" />
+            </button>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+            <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)' }}>快速反馈</span>
+            <button
+              type="button"
+              className={`toggle-switch ${preferences.quickFeedback ? 'on' : ''}`}
+              style={{ transform: 'scale(0.84)', transformOrigin: 'right center' }}
+              onClick={() => onUpdatePrefs({ quickFeedback: !preferences.quickFeedback })}
+              aria-label="快速反馈"
+            >
+              <span className="toggle-thumb" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 综合 · 一表通算 (Compact Accent Card) */}
+      <button
+        type="button"
+        className="card card-blue card-interactive"
+        onClick={onOpenOneTable}
+        style={{
+          padding: '13px 16px',
+          borderRadius: 20,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          width: '100%',
+          color: 'var(--text)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span
+            style={{
+              fontSize: 11,
+              fontWeight: 700,
+              color: 'var(--accent)',
+              background: 'var(--surface-elevated)',
+              padding: '3px 8px',
+              borderRadius: 999,
+              boxShadow: 'var(--shadow-elevated)',
+            }}
+          >
+            综合
+          </span>
+          <span style={{ fontSize: 15.5, fontWeight: 700 }}>一表通算</span>
+        </div>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12.5, fontWeight: 600, color: 'var(--accent)' }}>
+          13项同屏 <ArrowUpRight size={15} />
+        </span>
+      </button>
+      </div>
+
+      {/* 增长相关 & 比重平均 (2-col side-by-side on Tablet!) */}
+      <div className="tablet-2col" style={{ gap: 12, alignItems: 'stretch' }}>
+      {/* 增长相关 — Compact 3x2 One-Screen Grid */}
+      <div className="card" style={{ padding: '12px 12px 13px', borderRadius: 22 }}>
+        <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 9, paddingLeft: 2 }}>
+          增长相关
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          {growthItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="tile-btn"
+              onClick={() => setConfiguringType(item.id as DataAnalysisType)}
+            >
+              {COMPACT_LABELS[item.id as DataAnalysisType] ?? item.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 比重与平均倍数 — Compact 3-Column One-Screen Grid */}
+      <div className="card" style={{ padding: '12px 12px 13px', borderRadius: 22 }}>
+        <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 9, paddingLeft: 2 }}>
+          比重 · 平均 · 混合
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          {ratioItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="tile-btn"
+              onClick={() => setConfiguringType(item.id as DataAnalysisType)}
+            >
+              {COMPACT_LABELS[item.id as DataAnalysisType] ?? item.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="tile-btn"
+            style={{ color: 'var(--accent)', background: 'var(--accent-soft)', boxShadow: 'none' }}
+            onClick={() => setConfiguringType('random')}
+          >
+            随机混合
+          </button>
+        </div>
+      </div>
+      </div>
+
+      {/* iOS Bottom Sheet Config Modal (Zero page hopping!) */}
+      {configuringType ? (
+        <div className="modal-backdrop" onClick={() => setConfiguringType(null)}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-grabber" />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <div>
+                <div style={{ fontSize: 17.5, fontWeight: 700 }}>
+                  {activeMeta ? activeMeta.label : '随机混合专项'}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                  {activeMeta ? activeMeta.desc : '覆盖全部 13 类资料分析高频题型'}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-icon"
+                style={{ width: 32, height: 32 }}
+                onClick={() => setConfiguringType(null)}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div>
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 7 }}>
+                  选择难度
+                </div>
+                <SegmentedControl
+                  value={difficulty}
+                  onChange={setDifficulty}
+                  options={[
+                    { id: 'easy', label: '简单' },
+                    { id: 'medium', label: '一般' },
+                    { id: 'hard', label: '困难' },
+                  ]}
+                />
+              </div>
+
+              <div>
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 7 }}>
+                  选择题量
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }} className="tabular">
+                  {[5, 10, 15, 20, 25].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      className={`tile-btn ${!customCount && count === n ? 'active' : ''}`}
+                      onClick={() => {
+                        setCustomCount('');
+                        setCount(n);
+                      }}
+                    >
+                      {n}题
+                    </button>
+                  ))}
+                  <input
+                    className="input-field tabular"
+                    type="number"
+                    min={1}
+                    max={50}
+                    placeholder="自定义"
+                    value={customCount}
+                    onChange={(e) => setCustomCount(e.target.value)}
+                    style={{ textAlign: 'center', padding: '8px 6px' }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 7 }}>
+                  作答方式（考场实战推荐四选一）
+                </div>
+                <SegmentedControl
+                  value={answerMode}
+                  onChange={setAnswerMode}
+                  options={[
+                    { id: 'choice', label: '模拟四选一 (ABCD)' },
+                    { id: 'fill', label: '手填估算数值' },
+                  ]}
+                />
+              </div>
+
+              <div>
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 7 }}>
+                  题目呈现方式
+                </div>
+                <SegmentedControl
+                  value={presentation}
+                  onChange={setPresentation}
+                  options={[
+                    { id: 'material', label: '生成文字图表' },
+                    { id: 'formula', label: '直接显示公式' },
+                  ]}
+                />
+              </div>
+
+              <button
+                type="button"
+                className="btn btn-primary btn-pill"
+                style={{ padding: 14, marginTop: 4, fontSize: 15.5 }}
+                onClick={() => launchDrill()}
+              >
+                开始答题
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+};

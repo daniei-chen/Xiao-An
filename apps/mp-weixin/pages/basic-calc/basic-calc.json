@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "基础计算练习",
+  "usingComponents": {
+    "numeric-keypad": "/components/numeric-keypad/index",
+    "scratchpad": "/components/scratchpad/index"
+  }
+}

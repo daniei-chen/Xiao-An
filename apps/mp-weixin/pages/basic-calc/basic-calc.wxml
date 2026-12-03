@@ -1,0 +1,130 @@
+<view class="page-wrap page-wrap--no-tab {{theme === 'dark' ? 'theme-dark' : ''}}" style="padding-bottom: {{inSession && !finished && currentQ.answerType !== 'choice' && !feedback ? '620rpx' : '60rpx'}};">
+  <!-- Config Mode -->
+  <block wx:if="{{!inSession}}">
+    <view class="card row-between">
+      <view style="display: flex; align-items: center; gap: 14rpx;">
+        <text style="font-size: 26rpx; font-weight: 600;">键盘排序</text>
+        <button class="chip" bindtap="toggleKeypadOrder">{{keypadOrder === 'asc' ? '正序 123' : '倒序 789'}}</button>
+      </view>
+      <view style="display: flex; align-items: center; gap: 12rpx;">
+        <text style="font-size: 26rpx; font-weight: 600;">快速反馈</text>
+        <switch checked="{{quickFeedback}}" color="#0A0A0B" bindchange="toggleQuickFeedback" />
+      </view>
+    </view>
+
+    <view class="card">
+      <view style="font-size: 28rpx; font-weight: 700; margin-bottom: 18rpx;">选择题型</view>
+      <view style="display: grid; grid-template-columns: 1fr 1fr; gap: 14rpx;">
+        <view
+          wx:for="{{types}}"
+          wx:key="id"
+          class="btn {{selectedType === item.id ? 'btn-primary' : ''}}"
+          style="flex-direction: column; align-items: flex-start; padding: 20rpx;"
+          data-id="{{item.id}}"
+          bindtap="selectType"
+        >
+          <text style="font-size: 27rpx; font-weight: 700;">{{item.label}}</text>
+          <text style="font-size: 20rpx; opacity: 0.72; margin-top: 4rpx;">{{item.desc}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view style="font-size: 28rpx; font-weight: 700; margin-bottom: 16rpx;">选择难度</view>
+      <view style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 14rpx; margin-bottom: 24rpx;">
+        <button class="chip {{difficulty === 'easy' ? 'active' : ''}}" data-d="easy" bindtap="selectDifficulty">简单</button>
+        <button class="chip {{difficulty === 'medium' ? 'active' : ''}}" data-d="medium" bindtap="selectDifficulty">一般</button>
+        <button class="chip {{difficulty === 'hard' ? 'active' : ''}}" data-d="hard" bindtap="selectDifficulty">困难</button>
+      </view>
+
+      <view style="font-size: 28rpx; font-weight: 700; margin-bottom: 16rpx;">选择题量</view>
+      <view class="tabular" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 14rpx;">
+        <button wx:for="{{[5,10,15,20,25]}}" wx:key="*this" class="chip {{!customCount && count === item ? 'active' : ''}}" data-c="{{item}}" bindtap="selectCount">{{item}}题</button>
+        <input class="input-box" type="number" placeholder="自定义" value="{{customCount}}" bindinput="onCustomCountInput" style="text-align: center; padding: 10rpx;" />
+      </view>
+    </view>
+
+    <button class="btn btn-primary btn-pill" style="padding: 26rpx;" bindtap="startSession">开始答题</button>
+  </block>
+
+  <!-- Result Summary -->
+  <block wx:elif="{{finished}}">
+    <view class="card" style="text-align: center; padding: 40rpx 28rpx;">
+      <view class="text-muted">本次正确率</view>
+      <view class="tabular" style="font-size: 80rpx; font-weight: 800; margin: 10rpx 0;">{{resultAccuracy}}%</view>
+      <view class="tabular text-sec">答对 {{resultCorrect}}/{{questions.length}} · 用时 {{resultSec}}s · {{resultPace}}</view>
+      <view style="display: flex; gap: 18rpx; justify-content: center; margin-top: 28rpx;">
+        <button class="btn btn-pill" bindtap="exitSession">返回</button>
+        <button class="btn btn-primary btn-pill" bindtap="startSession">再来一组</button>
+      </view>
+    </view>
+
+    <view wx:for="{{logs}}" wx:key="index" class="card">
+      <view class="row-between">
+        <text class="text-muted">#{{index + 1}} · {{item.question.subTypeLabel}}</text>
+        <text style="font-weight: 700; color: {{item.result.correct ? 'var(--good)' : 'var(--bad)'}};">{{item.result.correct ? '正确' : '错误'}}</text>
+      </view>
+      <view style="font-size: 30rpx; font-weight: 700; margin-top: 8rpx;">{{item.question.prompt}}</view>
+      <view class="tabular text-sec" style="margin-top: 8rpx;">作答：{{item.result.userAnswer}} ｜ 参考：{{item.result.expectedDisplay}}</view>
+      <view class="text-muted" style="margin-top: 6rpx;">{{item.question.explanation}}</view>
+    </view>
+  </block>
+
+  <!-- Active Runner -->
+  <block wx:else>
+    <view class="row-between tabular" style="margin-bottom: 20rpx;">
+      <text style="font-size: 30rpx; font-weight: 700;">{{index + 1}}/{{questions.length}}</text>
+      <view style="display: flex; align-items: center; gap: 16rpx;">
+        <button class="chip" style="padding: 8rpx 18rpx;" bindtap="openScratch">草稿纸</button>
+        <button class="chip" style="padding: 8rpx 18rpx;" bindtap="startSession">重开</button>
+        <text class="text-sec">{{timerText}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{currentQ.materialText}}" class="card" style="background: var(--surface-alt);">
+      <text style="font-size: 26rpx; line-height: 1.65;">{{currentQ.materialText}}</text>
+    </view>
+
+    <view class="card" style="text-align: center; padding: 36rpx 24rpx;">
+      <view class="tabular" style="font-size: 52rpx; font-weight: 800; word-break: break-all;">{{currentQ.prompt}}</view>
+      <view wx:if="{{currentQ.subPrompt}}" class="text-sec" style="margin-top: 12rpx;">{{currentQ.subPrompt}}</view>
+      <view wx:if="{{!isRetry}}" class="text-muted tabular" style="margin-top: 10rpx;">合格 {{pace.pass}}s · 良好 {{pace.good}}s · 优秀 {{pace.excellent}}s</view>
+
+      <view wx:if="{{currentQ.answerType === 'choice'}}" style="margin-top: 28rpx; display: flex; flex-direction: column; gap: 14rpx;">
+        <button wx:for="{{currentQ.options}}" wx:key="id" class="btn" data-id="{{item.id}}" bindtap="onChoiceTap">{{item.label}}</button>
+      </view>
+      <view wx:else class="tabular" style="margin-top: 28rpx; min-height: 92rpx; border-radius: 22rpx; border: 2rpx solid var(--border-strong); background: var(--surface-alt); display: flex; align-items: center; justify-content: center; font-size: 40rpx; font-weight: 700;">
+        <text wx:if="{{inputValue}}">{{inputValue}}</text>
+        <text wx:else class="text-muted" style="font-size: 26rpx; font-weight: 400;">请使用下方键盘作答</text>
+      </view>
+    </view>
+
+    <view wx:if="{{feedback}}" class="card" style="border-color: {{feedback.result.correct ? 'var(--good)' : 'var(--bad)'}};">
+      <view class="row-between">
+        <text style="font-weight: 700; color: {{feedback.result.correct ? 'var(--good)' : 'var(--bad)'}};">
+          {{feedback.result.correct ? '回答正确' : '答案有误或偏差超限'}}
+        </text>
+        <text class="tabular text-muted">参考：{{feedback.result.expectedDisplay}}</text>
+      </view>
+      <view class="text-sec" style="margin-top: 10rpx;">公式：{{feedback.question.formula}}</view>
+      <view style="font-size: 26rpx; margin-top: 8rpx;">{{feedback.question.explanation}}</view>
+      <button class="btn btn-primary btn-pill" style="margin-top: 20rpx;" bindtap="onNextAfterFeedback">
+        {{index + 1 >= questions.length ? '查看结算' : '下一题'}}
+      </button>
+    </view>
+
+    <numeric-keypad
+      wx:if="{{currentQ.answerType !== 'choice' && !feedback}}"
+      order="{{keypadOrder}}"
+      allowSlash="{{currentQ.answerType === 'text'}}"
+      theme="{{theme}}"
+      bindinput="onKeyInput"
+      bindtogglesign="onKeySign"
+      bindbackspace="onKeyBackspace"
+      bindclear="onKeyClear"
+      bindsubmit="onSubmitAnswer"
+    />
+  </block>
+
+  <scratchpad open="{{scratchOpen}}" theme="{{theme}}" bindclose="closeScratch" />
+</view>

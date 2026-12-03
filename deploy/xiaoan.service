@@ -1,0 +1,22 @@
+[Unit]
+Description=Xiaoan (小岸) Official Website, Web App & APK Release Server
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/xiaoan
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3870
+ExecStart=/usr/local/bin/node /opt/xiaoan/server/index.mjs
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+MemoryMax=256M
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

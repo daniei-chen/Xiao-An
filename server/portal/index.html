@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#2563EB" />
+    <meta
+      name="description"
+      content="小岸 — 公考这一路，小岸陪着你。集行测资料速算、百词斩式 686 高频成语、10 项思维能力训练、申论万能对策与安徽 A/B/C 三套卷素材于一体的纯净全科公考助手。"
+    />
+    <link rel="icon" type="image/png" href="/portal/assets/favicon.png" />
+    <link rel="apple-touch-icon" href="/portal/assets/favicon.png" />
+    <link rel="stylesheet" href="/portal/styles.css" />
+    <title>小岸 · 公考这一路，小岸陪着你</title>
+  </head>
+  <body>
+    <div class="page-backdrop" aria-hidden="true"></div>
+
+    <!-- Floating Liquid Glass Top Header -->
+    <div class="top-nav-wrap">
+      <header class="top-nav">
+        <button type="button" class="brand-link" data-nav-view="home" aria-label="返回小岸首页">
+          <img class="brand-avatar" src="/portal/assets/favicon.png" alt="小岸" />
+          <span class="brand-meta">
+            <span class="brand-name">小岸</span>
+            <span class="version-pill tabular" id="nav-version">v0.0.1</span>
+          </span>
+        </button>
+
+        <!-- Desktop / Tablet Liquid Glass Sliding Pill Capsule Navigation -->
+        <nav
+          class="liquid-capsule"
+          id="desktop-capsule-nav"
+          data-capsule-nav
+          aria-label="主页面导航"
+        >
+          <span class="capsule-pill" aria-hidden="true"></span>
+          <button type="button" class="capsule-tab is-active" data-nav-view="home">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            <span>首页</span>
+          </button>
+          <button type="button" class="capsule-tab" data-nav-view="try">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>试刷一题</span>
+          </button>
+          <button type="button" class="capsule-tab" data-nav-view="download">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>下载更新</span>
+          </button>
+          <button type="button" class="capsule-tab" data-nav-view="changelog">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span>更新日志</span>
+          </button>
+        </nav>
+
+        <div class="nav-actions">
+          <button
+            type="button"
+            class="icon-btn"
+            id="theme-toggle"
+            title="切换深浅色模式"
+            aria-label="切换深浅色模式"
+          >
+            <svg id="theme-icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+            <svg id="theme-icon-sun" style="display:none" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+          </button>
+          <a class="btn btn-secondary btn-sm nav-web-btn" href="/app/">打开网页版</a>
+          <a class="btn btn-primary btn-sm" href="/download/apk">下载 APK</a>
+        </div>
+      </header>
+    </div>
+
+    <main id="top">
+      <!-- =================================================================
+           VIEW 1: 官网首页 (/)
+           ================================================================= -->
+      <div class="portal-view is-active" data-view="home">
+        <section class="hero">
+          <div class="container">
+            <div class="hero-grid">
+              <div class="hero-copy">
+                <div class="hero-status-bar">
+                  <span class="pulse-dot" aria-hidden="true"></span>
+                  <span class="tabular" id="countdown-text">距 2027 安徽省考还有 101 天</span>
+                  <button type="button" class="exam-switch-btn" id="exam-switch-btn">切换国考</button>
+                </div>
+
+                <h1 class="hero-title">
+                  公考这一路，<br />
+                  <span class="hero-title-accent">小岸陪着你。</span><span class="hero-star" aria-hidden="true">✦</span>
+                </h1>
+
+                <p class="hero-desc">
+                  把行测速算、百词斩式高频成语、思维提速与申论安徽三套卷，装进一个安静好用的学习角落。手机与平板双端原生手感，纯本地离线优先，没有广告与焦虑弹窗，只陪你把上岸的每一步踩实。
+                </p>
+
+                <div class="hero-cta-row">
+                  <button type="button" class="btn btn-primary btn-lg" id="hero-download-btn" data-nav-view="download">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="7 10 12 15 17 10" />
+                      <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    <span>下载 Android 客户端</span>
+                    <span class="cta-sub tabular" id="hero-apk-badge">v0.0.1</span>
+                  </button>
+
+                  <a class="btn btn-secondary btn-lg" href="/app/">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <polygon points="5 3 19 12 5 21 5 3" />
+                    </svg>
+                    <span>立即打开网页版</span>
+                  </a>
+                </div>
+
+                <div class="hero-trust-strip">
+                  <span class="trust-item">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="2" width="16" height="20" rx="3"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                    手机 / 平板双端适配
+                  </span>
+                  <span class="trust-item">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    纯本地离线纯净无广告
+                  </span>
+                  <span class="trust-item">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                    客户端启动自动检测更新
+                  </span>
+                </div>
+              </div>
+
+              <!-- Living Anthropomorphic 「小岸」 Companion Stage -->
+              <div class="mascot-stage">
+                <div class="mascot-halo" aria-hidden="true"></div>
+
+                <div class="float-chip float-chip--tl" aria-hidden="true">
+                  <span class="float-chip-dot" style="background:#2563eb"></span>
+                  <span>资料速算 · 13 项一表通算</span>
+                </div>
+                <div class="float-chip float-chip--bl" aria-hidden="true">
+                  <span class="float-chip-dot" style="background:#f59e0b"></span>
+                  <span>高频成语 · 686 词百词斩记忆</span>
+                </div>
+                <div class="float-chip float-chip--br" aria-hidden="true">
+                  <span class="float-chip-dot" style="background:#16a34a"></span>
+                  <span>申论宝库 · 安徽 A/B/C 卷</span>
+                </div>
+
+                <div class="speech-bubble" id="mascot-bubble" role="status" aria-live="polite">
+                  嗨！我是小岸，今天资料分析 10 题热身了吗？✦
+                </div>
+
+                <div class="mascot-card-wrap" id="mascot-tilt-wrap">
+                  <div class="spark-layer" id="spark-layer" aria-hidden="true"></div>
+                  <div
+                    class="mascot-card"
+                    id="mascot-card"
+                    role="button"
+                    tabindex="0"
+                    aria-label="点一点小岸获取备考鼓励"
+                  >
+                    <img
+                      class="mascot-img"
+                      src="/portal/assets/xiaoan-mascot.jpg"
+                      alt="小岸拟人化形象：戴圆框眼镜、耳挂铅笔、怀抱星星的雪白小熊"
+                    />
+                  </div>
+                </div>
+
+                <div class="mascot-shadow" aria-hidden="true"></div>
+
+                <div class="mascot-interact-row">
+                  <button type="button" class="pat-btn" id="pat-mascot-btn">✦ 戳戳小岸</button>
+                  <span class="tabular" id="pat-counter">已和小岸击掌 1 次</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- BENTO FEATURE SHOWCASE -->
+        <section class="section" id="features">
+          <div class="container">
+            <div class="section-head">
+              <div class="section-eyebrow">全科备考陪伴</div>
+              <h2 class="section-title">五大核心提分模块，小岸一一陪你啃下来</h2>
+              <p class="section-sub">
+                拒绝臃肿花哨，每一处键盘手感、记忆曲线与排版样板都紧贴真实考场习惯。
+              </p>
+            </div>
+
+            <div class="bento-grid">
+              <article class="bento-card span-7">
+                <div>
+                  <span class="bento-badge">核心提分 · 行测速算</span>
+                  <h3>资料分析专项 &amp; 自由悬浮缩放键盘</h3>
+                  <p>
+                    覆盖一表通算 13 项高频指标、截位直除、基期/增长率/百化分与 18 项基础速算。内置键盘支持按住顶部自由拖拽位置、侧边缩放尺寸与正序/倒序/乱序切换，配合差异化清脆音效与震感，越刷越顺手。
+                  </p>
+                </div>
+                <div class="mini-ui">
+                  <div class="mini-calc-row">
+                    <span class="mini-calc-eq tabular">421 − 392 = <span style="color:var(--accent)">29</span></span>
+                    <span class="mini-pill-good tabular">偏差 0% · 优秀</span>
+                  </div>
+                  <div class="mini-keys tabular">
+                    <div class="mini-key">1</div>
+                    <div class="mini-key">2</div>
+                    <div class="mini-key">3</div>
+                    <div class="mini-key">4</div>
+                    <div class="mini-key">5</div>
+                    <div class="mini-key mini-key--accent">确定</div>
+                  </div>
+                </div>
+              </article>
+
+              <article class="bento-card span-5">
+                <div>
+                  <span class="bento-badge bento-badge--green">新增重磅 · 申论提分</span>
+                  <h3>申论宝库 &amp; 安徽 A/B/C 三套卷</h3>
+                  <p>
+                    20 组八维万能对策支持挖空自测，16 种高频公文还原真实答题卡排版与 1 分钟快测；独家整理安徽 A/B/C 三套卷本土案例、大作文框架与大白话转规范词。
+                  </p>
+                </div>
+                <div class="mini-ui">
+                  <div class="mini-sheet">
+                    <div class="mini-sheet-title">关于开展“绿色低碳·文明出行”的倡议书</div>
+                    <div><strong>广大市民朋友们：</strong></div>
+                    <div style="color:var(--text-secondary)">　　坚持“135”绿色出行理念，共建天蓝地绿水清的美好家园…</div>
+                    <div class="mini-sheet-sign">××市文明办 · XXXX年XX月XX日</div>
+                  </div>
+                  <div class="mini-tags">
+                    <span class="mini-tag">A卷 · 科大硅谷</span>
+                    <span class="mini-tag">B卷 · 六尺巷工作法</span>
+                    <span class="mini-tag">C卷 · 首违不罚</span>
+                  </div>
+                </div>
+              </article>
+
+              <article class="bento-card span-4">
+                <div>
+                  <span class="bento-badge bento-badge--gold">言语必背 · 686 词</span>
+                  <h3>百词斩式高频成语辨析</h3>
+                  <p>
+                    完整收录 66 组近义易混成语，艾宾浩斯遗忘曲线科学复现，做错自动重推；支持 3D 翻转卡片对比辨析与「斩!」切词爽感。
+                  </p>
+                </div>
+                <div class="mini-ui">
+                  <div class="mini-idiom-box">
+                    <div>
+                      <div style="font-size:15px;font-weight:800">大相径庭</div>
+                      <div style="font-size:12px;color:var(--text-muted)">近义易混：截然不同 · 南辕北辙</div>
+                    </div>
+                    <span class="mini-slash">斩 !</span>
+                  </div>
+                </div>
+              </article>
+
+              <article class="bento-card span-4">
+                <div>
+                  <span class="bento-badge">专注提速 · 10 项训练</span>
+                  <h3>舒尔特方格 &amp; 思维解压</h3>
+                  <p>
+                    舒尔特、滚动舒尔特支持 3×3~7×7 自选，点对即触发粉碎粒子微特效与速度破纪录播报；更有数独、24点、闪电心算与图形旋转。
+                  </p>
+                </div>
+                <div class="mini-ui">
+                  <div class="mini-schulte tabular" aria-hidden="true">
+                    <div class="mini-cell mini-cell--done">1</div>
+                    <div class="mini-cell">14</div>
+                    <div class="mini-cell mini-cell--done">2</div>
+                    <div class="mini-cell">9</div>
+                    <div class="mini-cell">21</div>
+                    <div class="mini-cell">18</div>
+                    <div class="mini-cell mini-cell--next">3</div>
+                    <div class="mini-cell">7</div>
+                    <div class="mini-cell">12</div>
+                    <div class="mini-cell">5</div>
+                  </div>
+                </div>
+              </article>
+
+              <article class="bento-card span-4">
+                <div>
+                  <span class="bento-badge">双端一体 · 极简护眼</span>
+                  <h3>手机与平板原生手感</h3>
+                  <p>
+                    平板左侧毛玻璃导航默认展开且支持一键折叠为图标栏，搭配触控笔防误触草稿板与 OLED 纯黑护眼模式，图书馆刷题更沉浸。
+                  </p>
+                </div>
+                <div class="mini-ui">
+                  <div class="mini-device-strip" aria-hidden="true">
+                    <div class="mini-tablet">
+                      <div class="mini-sidebar">
+                        <div class="mini-sb-dot mini-sb-dot--active"></div>
+                        <div class="mini-sb-dot"></div>
+                        <div class="mini-sb-dot"></div>
+                        <div class="mini-sb-dot"></div>
+                      </div>
+                      <div style="display:flex;flex-direction:column;gap:6px;justify-content:center">
+                        <div class="mini-bar" style="width:92%;height:14px;background:var(--accent-soft)"></div>
+                        <div class="mini-bar" style="width:74%"></div>
+                        <div class="mini-bar" style="width:86%"></div>
+                      </div>
+                    </div>
+                    <div class="mini-phone">
+                      <div class="mini-bar" style="width:62%;background:var(--accent-soft)"></div>
+                      <div class="mini-bar" style="width:90%"></div>
+                      <div class="mini-bar" style="width:80%;height:10px;background:var(--accent)"></div>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- WARM CLOSING CTA ON HOME -->
+        <section class="section" style="padding-top: 8px;">
+          <div class="container">
+            <div class="closing-card">
+              <img class="closing-avatar" src="/portal/assets/xiaoan-mascot.jpg" alt="小岸" />
+              <h2>道阻且长，行则将至。公考这一路，小岸陪着你。</h2>
+              <p>
+                无论是在图书馆的平板前，还是通勤路上的手机里，打开小岸，刷完这组 10 题，离上岸就又近了一步。
+              </p>
+              <div class="closing-actions">
+                <button type="button" class="btn btn-white btn-lg" data-nav-view="download">前往下载与扫码页</button>
+                <button type="button" class="btn btn-glass-white btn-lg" data-nav-view="try">先试刷 1 题体验</button>
+                <a class="btn btn-glass-white btn-lg" href="/app/">直接进入网页版</a>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- =================================================================
+           VIEW 2: 试刷一题专属页 (/try)
+           ================================================================= -->
+      <div class="portal-view" data-view="try">
+        <section class="section">
+          <div class="container">
+            <div class="section-head">
+              <div class="section-eyebrow">即刻交互体验</div>
+              <h2 class="section-title">不用下载，现在就和小岸试刷 1 题</h2>
+              <p class="section-sub">
+                在资料速算、686 高频成语和申论公文避坑之间随时切换，感受干脆利落的考场节奏。
+              </p>
+            </div>
+
+            <div class="try-card">
+              <div class="try-companion">
+                <img class="try-avatar" id="try-avatar" src="/portal/assets/xiaoan-mascot.jpg" alt="小岸陪练" />
+                <div style="font-size:15.5px;font-weight:800">小岸陪练中</div>
+                <div id="try-mascot-msg" style="font-size:13.5px;color:var(--text-secondary);line-height:1.65">
+                  选一个你拿手的模块试试手感吧！答对了我会给你点亮小星星 ✦
+                </div>
+                <div class="version-pill tabular" id="try-score-pill">本页试刷：0 题答对</div>
+              </div>
+
+              <div>
+                <div class="try-tabs" role="tablist" aria-label="试刷题型切换">
+                  <button type="button" class="try-tab active" data-try-mode="calc">资料速算</button>
+                  <button type="button" class="try-tab" data-try-mode="idiom">高频成语</button>
+                  <button type="button" class="try-tab" data-try-mode="shenlun">公文避坑</button>
+                </div>
+
+                <div class="try-question" id="try-question">加载题目中…</div>
+                <div class="try-options" id="try-options"></div>
+                <div class="try-feedback" id="try-feedback"></div>
+
+                <div class="try-footer">
+                  <button type="button" class="btn btn-soft btn-sm" id="try-next-btn">换一题 ↻</button>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <button type="button" class="btn btn-secondary btn-sm" data-nav-view="download">下载完整客户端</button>
+                    <a class="btn btn-primary btn-sm" href="/app/">去网页版开启完整训练 →</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- =================================================================
+           VIEW 3: 下载更新专属页 (/download)
+           ================================================================= -->
+      <div class="portal-view" data-view="download">
+        <section class="section">
+          <div class="container">
+            <div class="section-head">
+              <div class="section-eyebrow">官方发布通道</div>
+              <h2 class="section-title">随时回来，这里永远是最新版本</h2>
+              <p class="section-sub">
+                直链下载、SHA-256 校验与手机扫码二维码自动随服务端新包实时刷新，收藏本页永不迷路。
+              </p>
+            </div>
+
+            <div class="download-hub">
+              <div>
+                <div class="release-top">
+                  <span class="release-version-lg tabular" id="rel-version">小岸 v0.0.1</span>
+                  <span class="bento-badge bento-badge--green" id="rel-channel">最新正式版</span>
+                </div>
+
+                <div class="release-meta-row tabular">
+                  <span id="rel-date">发布日期：2026-12-03</span>
+                  <span id="rel-size">安装包大小：计算中…</span>
+                  <span id="rel-android">支持系统：Android 8.0+</span>
+                </div>
+
+                <ul class="highlights-list" id="rel-highlights">
+                  <li><span class="hl-check">✓</span><span>加载最新版本亮点中…</span></li>
+                </ul>
+
+                <div class="download-actions">
+                  <a class="btn btn-primary btn-lg" id="hub-download-btn" href="/download/apk">
+                    立即下载最新 APK
+                  </a>
+                  <a class="btn btn-secondary btn-lg" href="/app/">
+                    打开网页在线版
+                  </a>
+                  <button type="button" class="btn btn-soft btn-lg" id="copy-apk-link-btn">
+                    复制下载直链
+                  </button>
+                </div>
+
+                <div class="sha-row">
+                  <span>SHA-256 校验：</span>
+                  <code class="sha-code" id="rel-sha">加载中…</code>
+                  <button type="button" class="exam-switch-btn" id="copy-sha-btn">复制校验值</button>
+                </div>
+              </div>
+
+              <div class="qr-panel">
+                <div class="qr-mode-switch" role="tablist" aria-label="二维码用途切换">
+                  <button type="button" class="qr-mode-btn active" data-qr-mode="apk">扫码下 APK</button>
+                  <button type="button" class="qr-mode-btn" data-qr-mode="web">扫码进网页版</button>
+                </div>
+
+                <div class="qr-frame">
+                  <div id="qr-svg-host" aria-label="小岸下载二维码"></div>
+                  <img class="qr-center-icon" src="/portal/assets/favicon.png" alt="小岸图标" />
+                </div>
+
+                <div class="qr-caption" id="qr-caption">手机 / 平板扫码直接下载最新 APK</div>
+                <div class="qr-url-preview" id="qr-url-preview"></div>
+              </div>
+            </div>
+
+            <div class="guide-grid">
+              <div class="guide-card">
+                <span class="bento-badge bento-badge--green">无缝覆盖</span>
+                <h3>旧版可直接覆盖升级</h3>
+                <p>
+                  小岸安装包沿用统一签名与递增内部版本号，手机和平板覆盖安装新版时，所有刷题记录、错题本与成语记忆进度均完整保留。
+                </p>
+              </div>
+              <div class="guide-card">
+                <span class="bento-badge">启动自检</span>
+                <h3>App 每次打开自动查新版</h3>
+                <p>
+                  客户端启动时静默请求本官网 <code>/api/release</code> 接口；有新版本会自动弹窗提示更新亮点，一键直达最新 APK。
+                </p>
+              </div>
+              <div class="guide-card">
+                <span class="bento-badge bento-badge--gold">iPad / iOS</span>
+                <h3>苹果设备免安装添桌面</h3>
+                <p>
+                  iPad 或 iPhone 在 Safari 中打开 <strong>/app/</strong> 网页版，点底部「分享 → 添加到主屏幕」，即可获得近似原生的全屏沉浸刷题体验。
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- =================================================================
+           VIEW 4: 更新日志专属页 (/changelog)
+           ================================================================= -->
+      <div class="portal-view" data-view="changelog">
+        <section class="section">
+          <div class="container">
+            <div class="section-head">
+              <div class="section-eyebrow">持续演进</div>
+              <h2 class="section-title">版本更新日志</h2>
+              <p class="section-sub">每一次迭代，都是为了让公考备考的每一天更顺手一点点。</p>
+            </div>
+
+            <div class="changelog-toolbar">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <span class="version-pill tabular" id="cl-current-ver">当前最新 v0.0.1</span>
+                <span style="font-size:13.5px;color:var(--text-secondary)">
+                  与 GitHub Releases 及服务端接口实时同步
+                </span>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn btn-soft btn-sm" data-nav-view="download">前往下载页</button>
+                <a class="btn btn-primary btn-sm" href="/download/apk">下载最新 APK</a>
+              </div>
+            </div>
+
+            <div class="timeline" id="changelog-list"></div>
+
+            <div class="roadmap-card">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+                <span class="bento-badge">后续路线预告</span>
+                <strong style="font-size:15px">小岸还在持续长大 ✦</strong>
+              </div>
+              <div style="font-size:13.5px;color:var(--text-secondary);line-height:1.7">
+                后续版本将陆续开放：<strong>个人账号体系与手机/平板多端云同步</strong>、更多省份申论联考本土素材、以及更丰富的行测专项真题演练。保持联网即可在 App 启动时第一时间收到新版推送。
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-links">
+          <button type="button" class="footer-link-btn" data-nav-view="home">官网首页</button>
+          <button type="button" class="footer-link-btn" data-nav-view="try">试刷一题</button>
+          <button type="button" class="footer-link-btn" data-nav-view="download">下载更新</button>
+          <button type="button" class="footer-link-btn" data-nav-view="changelog">更新日志</button>
+          <a href="/app/">在线网页版</a>
+          <a href="/api/release" target="_blank" rel="noopener">发布 JSON 接口</a>
+        </div>
+        <div>小岸 · 公考这一路，小岸陪着你 · 纯净离线优先 · 无广告</div>
+      </div>
+    </footer>
+
+    <!-- Mobile Floating Liquid Glass Bottom Capsule Tab Bar (iOS 26 / HyperOS Style) -->
+    <div class="mobile-dock-wrap">
+      <nav
+        class="liquid-capsule mobile-dock"
+        id="mobile-capsule-nav"
+        data-capsule-nav
+        aria-label="移动端悬浮胶囊导航"
+      >
+        <span class="capsule-pill" aria-hidden="true"></span>
+        <button type="button" class="capsule-tab is-active" data-nav-view="home">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          <span>首页</span>
+        </button>
+        <button type="button" class="capsule-tab" data-nav-view="try">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>试刷</span>
+        </button>
+        <button type="button" class="capsule-tab" data-nav-view="download">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>下载</span>
+        </button>
+        <button type="button" class="capsule-tab" data-nav-view="changelog">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>日志</span>
+        </button>
+      </nav>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="/portal/qr.js"></script>
+    <script src="/portal/app.js"></script>
+  </body>
+</html>

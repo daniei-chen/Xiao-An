@@ -1,0 +1,111 @@
+.tab-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(20rpx + env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  padding: 0 32rpx;
+  pointer-events: none;
+  z-index: 900;
+}
+
+.pill-bar {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 680rpx;
+  height: 118rpx;
+  padding: 10rpx;
+  box-sizing: border-box;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(24px);
+  border: 1rpx solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 18rpx 48rpx rgba(0, 0, 0, 0.14);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  position: relative;
+}
+
+.tab-dark .pill-bar {
+  background: rgba(22, 22, 26, 0.86);
+  border: 1rpx solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 20rpx 56rpx rgba(0, 0, 0, 0.72);
+}
+
+.pill-indicator {
+  position: absolute;
+  top: 10rpx;
+  bottom: 10rpx;
+  left: 10rpx;
+  border-radius: 999rpx;
+  background: rgba(0, 0, 0, 0.08);
+  border: 1rpx solid rgba(255, 255, 255, 0.5);
+  transition: transform 0.32s cubic-bezier(0.28, 1.28, 0.5, 1), background 0.15s ease;
+  pointer-events: none;
+}
+
+.pill-indicator.dragging {
+  background: rgba(0, 0, 0, 0.14);
+  transition: transform 0.03s linear;
+}
+
+.tab-dark .pill-indicator {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1rpx solid rgba(255, 255, 255, 0.18);
+}
+
+.tab-dark .pill-indicator.dragging {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.tab-item {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #9899a3;
+}
+
+.tab-item.active {
+  color: #0a0a0b;
+}
+
+.tab-dark .tab-item.active {
+  color: #f5f5f7;
+}
+
+.tab-icon {
+  font-size: 34rpx;
+  line-height: 1.1;
+}
+
+.tab-text {
+  font-size: 21rpx;
+  font-weight: 600;
+  margin-top: 4rpx;
+}
+
+.tab-badge {
+  position: absolute;
+  top: 10rpx;
+  right: 28rpx;
+  min-width: 28rpx;
+  height: 28rpx;
+  padding: 0 8rpx;
+  border-radius: 999rpx;
+  background: #0a0a0b;
+  color: #ffffff;
+  font-size: 18rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tab-dark .tab-badge {
+  background: #ffffff;
+  color: #000000;
+}

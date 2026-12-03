@@ -1,0 +1,26 @@
+<view class="tab-wrap {{theme === 'dark' ? 'tab-dark' : ''}}">
+  <view
+    id="pillBar"
+    class="pill-bar"
+    bindtouchstart="onTouchStart"
+    bindtouchmove="onTouchMove"
+    bindtouchend="onTouchEnd"
+    bindtouchcancel="onTouchCancel"
+  >
+    <view
+      class="pill-indicator {{dragging ? 'dragging' : ''}}"
+      style="width: calc(25% - 8rpx); transform: translateX({{pillPos * 100}}%) scale({{dragging ? 1.04 : 1}});"
+    ></view>
+    <view
+      wx:for="{{list}}"
+      wx:key="pagePath"
+      class="tab-item {{(dragging ? roundPos : selected) === index ? 'active' : ''}}"
+      data-index="{{index}}"
+      data-path="{{item.pagePath}}"
+      bindtap="onTapTab"
+    >
+      <text class="tab-icon">{{item.icon}}</text>
+      <text class="tab-text">{{item.text}}</text>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,83 @@
+<view class="page-wrap {{theme === 'dark' ? 'theme-dark' : ''}}">
+  <view class="row-between" style="margin-bottom: 24rpx;">
+    <view>
+      <view class="title-lg">错题复盘</view>
+      <view class="text-muted">7日趋势 · 薄弱排行 · 错题重刷</view>
+    </view>
+    <button wx:if="{{retryCount > 0}}" class="btn btn-primary btn-pill" style="padding: 14rpx 26rpx; font-size: 24rpx;" bindtap="startRetry">
+      重练错题 ({{retryCount}})
+    </button>
+  </view>
+
+  <view class="tabular" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16rpx; margin-bottom: 24rpx;">
+    <view class="card" style="margin-bottom: 0;">
+      <view class="text-muted">累计做题</view>
+      <view style="font-size: 46rpx; font-weight: 800; margin-top: 6rpx;">{{summary.totalQuestions}}</view>
+    </view>
+    <view class="card" style="margin-bottom: 0;">
+      <view class="text-muted">总体正确率</view>
+      <view style="font-size: 46rpx; font-weight: 800; margin-top: 6rpx;">{{summary.overallAccuracy}}%</view>
+    </view>
+    <view class="card" style="margin-bottom: 0;">
+      <view class="text-muted">单题均耗</view>
+      <view style="font-size: 46rpx; font-weight: 800; margin-top: 6rpx;">{{summary.avgSecPerQuestion}}s</view>
+    </view>
+    <view class="card" style="margin-bottom: 0;">
+      <view class="text-muted">累计专注</view>
+      <view style="font-size: 46rpx; font-weight: 800; margin-top: 6rpx;">{{summary.totalFocusMinutes}}m</view>
+    </view>
+  </view>
+
+  <!-- 7-day trend bar view -->
+  <view class="card">
+    <view style="font-size: 28rpx; font-weight: 700; margin-bottom: 18rpx;">近 7 日正确率曲线</view>
+    <view class="tabular" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 10rpx; align-items: end; height: 170rpx;">
+      <view wx:for="{{trends}}" wx:key="dateLabel" style="display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%;">
+        <text style="font-size: 18rpx; color: var(--text-muted); margin-bottom: 6rpx;">{{item.questions > 0 ? item.accuracy + '%' : '-'}}</text>
+        <view style="width: 28rpx; border-radius: 999rpx; background: {{item.questions > 0 ? 'var(--accent)' : 'var(--surface-alt)'}}; height: {{item.questions > 0 ? (item.accuracy < 12 ? 12 : item.accuracy) : 8}}rpx;"></view>
+        <text style="font-size: 18rpx; color: var(--text-muted); margin-top: 8rpx;">{{item.dateLabel}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- Weakness Ranking -->
+  <view wx:if="{{weakness.length > 0}}" class="card">
+    <view style="font-size: 28rpx; font-weight: 700; margin-bottom: 14rpx;">专项薄弱排行</view>
+    <view wx:for="{{weakness}}" wx:key="subType" class="row-between tabular" style="padding: 14rpx 18rpx; border-radius: 16rpx; background: var(--surface-alt); margin-bottom: 10rpx; font-size: 24rpx;">
+      <text style="font-weight: 700;">{{item.label}}</text>
+      <text class="text-sec">正确率 {{item.accuracy}}% · {{item.avgSec}}s</text>
+    </view>
+  </view>
+
+  <!-- Mistakes -->
+  <view class="card">
+    <view class="row-between" style="margin-bottom: 18rpx;">
+      <text style="font-size: 28rpx; font-weight: 700;">错题本 ({{filteredMistakes.length}})</text>
+      <view style="display: flex; gap: 10rpx;">
+        <button class="chip {{filter === 'active' ? 'active' : ''}}" data-f="active" bindtap="setFilter">未掌握</button>
+        <button class="chip {{filter === 'mastered' ? 'active' : ''}}" data-f="mastered" bindtap="setFilter">已掌握</button>
+        <button class="chip {{filter === 'all' ? 'active' : ''}}" data-f="all" bindtap="setFilter">全部</button>
+      </view>
+    </view>
+
+    <view wx:if="{{filteredMistakes.length === 0}}" class="text-muted" style="text-align: center; padding: 30rpx 0;">
+      暂无符合条件的错题
+    </view>
+
+    <view wx:for="{{filteredMistakes}}" wx:key="id" style="padding: 20rpx; border-radius: 22rpx; background: var(--surface-alt); border: 1rpx solid var(--border); margin-bottom: 14rpx;">
+      <view class="row-between">
+        <text class="text-muted" style="font-weight: 700;">{{item.subTypeLabel}}</text>
+        <button class="chip {{item.mastered ? 'active' : ''}}" style="padding: 6rpx 16rpx; font-size: 20rpx;" data-id="{{item.id}}" bindtap="toggleMastered">
+          {{item.mastered ? '已掌握' : '标为掌握'}}
+        </button>
+      </view>
+      <view style="font-size: 28rpx; font-weight: 700; margin-top: 10rpx;">{{item.prompt}}</view>
+      <view class="tabular" style="font-size: 24rpx; margin-top: 8rpx;">
+        <text style="color: var(--bad);">错填：{{item.userAnswer}}</text>
+        <text> ｜ </text>
+        <text style="color: var(--good);">正解：{{item.expectedAnswer}}</text>
+      </view>
+      <view class="text-sec" style="font-size: 22rpx; margin-top: 8rpx;">{{item.explanation}}</view>
+    </view>
+  </view>
+</view>

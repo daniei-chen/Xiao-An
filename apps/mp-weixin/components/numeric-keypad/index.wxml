@@ -1,0 +1,33 @@
+<view class="kp-dock {{theme === 'dark' ? 'kp-dark' : ''}}">
+  <view class="kp-card" style="transform: translateX({{offsetX}}px); width: {{cardWidth}}%;">
+    <view
+      class="kp-handle"
+      catchtouchstart="onDragStart"
+      catchtouchmove="onDragMove"
+      catchtouchend="onDragEnd"
+      bindtap="onHandleTap"
+    >
+      <text>::: 上下拖调大小 · 左右拖调位置 · 双击恢复</text>
+    </view>
+
+    <view class="kp-grid tabular">
+      <button class="kp-key kp-fn" style="height: {{keyH}}rpx;" bindtap="onToggleSign">±</button>
+      <button class="kp-key kp-fn" style="height: {{keyH}}rpx;" bindtap="onClear">清空</button>
+      <button class="kp-key kp-fn" style="height: {{keyH}}rpx;" bindtap="onBackspace">⌫</button>
+
+      <block wx:for="{{digits}}" wx:key="*this">
+        <button class="kp-key" style="height: {{keyH}}rpx;" data-val="{{item}}" bindtap="onInput">{{item}}</button>
+      </block>
+
+      <button class="kp-key" style="height: {{keyH}}rpx;" data-val="{{allowSlash ? '/' : '.'}}" bindtap="onInput">{{allowSlash ? '/' : '·'}}</button>
+      <button class="kp-key" style="height: {{keyH}}rpx;" data-val="0" bindtap="onInput">0</button>
+      <button class="kp-key kp-submit" style="height: {{keyH}}rpx;" bindtap="onSubmit">{{submitLabel}}</button>
+    </view>
+
+    <view class="kp-foot">
+      <button class="kp-mini" bindtap="shiftLeft">← 靠左</button>
+      <text class="kp-order">{{order === 'asc' ? '123 正序' : '789 倒序'}}</text>
+      <button class="kp-mini" bindtap="shiftRight">靠右 →</button>
+    </view>
+  </view>
+</view>

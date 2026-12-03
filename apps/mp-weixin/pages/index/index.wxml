@@ -1,0 +1,77 @@
+<view class="page-wrap {{theme === 'dark' ? 'theme-dark' : ''}}">
+  <view class="row-between" style="margin-bottom: 24rpx;">
+    <view>
+      <view class="title-lg">行测小助手</view>
+      <view class="text-muted tabular" style="margin-top: 4rpx;">今日 {{stats.todayQuestions}} 题 · 正确率 {{stats.overallAccuracy}}%</view>
+    </view>
+    <view style="display: flex; gap: 14rpx;">
+      <button class="chip" bindtap="openScratchpad">草稿</button>
+      <button class="chip" bindtap="toggleTheme">{{theme === 'dark' ? '亮白' : '纯黑'}}</button>
+    </view>
+  </view>
+
+  <view class="card tabular" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12rpx; padding: 22rpx 24rpx;">
+    <view>
+      <view class="text-muted">今日做题</view>
+      <view style="font-size: 36rpx; font-weight: 800; margin-top: 4rpx;">{{stats.todayQuestions}}</view>
+    </view>
+    <view>
+      <view class="text-muted">单题均耗</view>
+      <view style="font-size: 36rpx; font-weight: 800; margin-top: 4rpx;">{{stats.avgSecPerQuestion}}s</view>
+    </view>
+    <view>
+      <view class="text-muted">待刷错题</view>
+      <view style="font-size: 36rpx; font-weight: 800; margin-top: 4rpx;">{{stats.activeMistakesCount}}</view>
+    </view>
+  </view>
+
+  <!-- 1. 基础计算练习 -->
+  <view class="card row-between" bindtap="goBasicCalc">
+    <view>
+      <view style="font-size: 32rpx; font-weight: 700;">基础计算练习</view>
+      <view class="text-sec" style="margin-top: 6rpx;">训练加减乘除与截位直除，打好数资基础</view>
+    </view>
+    <text class="text-muted" style="font-size: 34rpx;">›</text>
+  </view>
+
+  <!-- 2. 资料分析专项 (可展开) -->
+  <view class="card" style="padding: 0; overflow: hidden;">
+    <view class="row-between" style="padding: 28rpx;" bindtap="toggleDa">
+      <view>
+        <view style="font-size: 32rpx; font-weight: 700;">资料分析专项</view>
+        <view class="text-sec" style="margin-top: 6rpx;">一表通算与高频公式文字图表双模练习</view>
+      </view>
+      <text class="text-muted" style="font-size: 28rpx;">{{daExpanded ? '▲' : '▼'}}</text>
+    </view>
+    <view wx:if="{{daExpanded}}" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16rpx; padding: 18rpx 24rpx 24rpx; background: var(--surface-alt); border-top: 1rpx solid var(--border);">
+      <view class="btn" style="flex-direction: column; align-items: flex-start; padding: 20rpx;" bindtap="goOneTable">
+        <text style="font-size: 28rpx; font-weight: 700;">综合 · 一表通算</text>
+        <text class="text-muted" style="font-size: 20rpx; margin-top: 4rpx;">13项指标 / 随机自定义</text>
+      </view>
+      <view class="btn" style="flex-direction: column; align-items: flex-start; padding: 20rpx;" bindtap="goDataAnalysis">
+        <text style="font-size: 28rpx; font-weight: 700;">专项填空与比大小</text>
+        <text class="text-muted" style="font-size: 20rpx; margin-top: 4rpx;">增长 / 比重 / 平均</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 3. 思维能力训练 -->
+  <view class="card row-between" bindtap="goCognitive">
+    <view>
+      <view style="font-size: 32rpx; font-weight: 700;">思维能力训练</view>
+      <view class="text-sec" style="margin-top: 6rpx;">舒尔特、数独、24点、闪电心算等10项训练</view>
+    </view>
+    <text class="text-muted" style="font-size: 34rpx;">›</text>
+  </view>
+
+  <!-- 4. 数字推理训练 -->
+  <view class="card row-between" bindtap="goNumberSeries">
+    <view>
+      <view style="font-size: 32rpx; font-weight: 700;">数字推理训练</view>
+      <view class="text-sec" style="margin-top: 6rpx;">基础、多级、幂次、图形等10类数列规律</view>
+    </view>
+    <text class="text-muted" style="font-size: 34rpx;">›</text>
+  </view>
+
+  <scratchpad open="{{scratchOpen}}" theme="{{theme}}" bindclose="closeScratchpad" />
+</view>

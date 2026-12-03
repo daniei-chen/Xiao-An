@@ -1,0 +1,1052 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BookOpen,
+  CheckCircle2,
+  ChevronLeft,
+  PenTool,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  XCircle,
+} from 'lucide-react';
+import {
+  GradeResult,
+  MistakeItem,
+  NBackLevel,
+  PracticeQuestion,
+  PracticeRecord,
+  UserPreferences,
+  evaluatePace,
+  getPaceThresholds,
+  gradeAnswer,
+  uid,
+} from '@xingce/core';
+import { DraggableKeypad } from './DraggableKeypad';
+import { GraphicSeriesSvg } from './GraphicSeriesSvg';
+import { InlineScratchpad } from './InlineScratchpad';
+import { useViewport } from '../hooks/useViewport';
+import { playCorrectSound, playStageChime, playWrongSound } from '../utils/sound';
+import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
+
+interface PracticeRunnerProps {
+  title: string;
+  questions: PracticeQuestion[];
+  preferences: UserPreferences;
+  showPaceBenchmark?: boolean;
+  nBack?: NBackLevel;
+  onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
+  onOpenScratchpad: () => void;
+  onOpenCheatsheet: () => void;
+  onRestart: () => void;
+  onComplete: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
+  onExit: () => void;
+}
+
+interface AnswerLogItem {
+  question: PracticeQuestion;
+  result: GradeResult;
+}
+
+function formatHms(ms: number): string {
+  const totalSec = Math.floor(ms / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return `${h}:${m}:${s}`;
+}
+
+export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
+  title,
+  questions,
+  preferences,
+  showPaceBenchmark = false,
+  nBack = 0,
+  onUpdatePrefs,
+  onOpenScratchpad,
+  onOpenCheatsheet,
+  onRestart,
+  onComplete,
+  onExit,
+}) => {
+  const [activeQuestions, setActiveQuestions] = useState<PracticeQuestion[]>(questions);
+  const [step, setStep] = useState(0);
+  const { isTablet, isWideTablet } = useViewport();
+  const [showQuickFrac, setShowQuickFrac] = useState(true);
+  const [inputValue, setInputValue] = useState('');
+  const [useNativeKeyboard, setUseNativeKeyboard] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [finished, setFinished] = useState(false);
+  const [logs, setLogs] = useState<AnswerLogItem[]>([]);
+  const [streak, setStreak] = useState(0);
+  const [toast, setToast] = useState<{
+    id: number;
+    correct: boolean;
+    prompt: string;
+    expected: string;
+    userAnswer: string;
+    formula?: string;
+  } | null>(null);
+
+  const startTimeRef = useRef<number>(Date.now());
+  const nativeInputRef = useRef<HTMLInputElement>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setActiveQuestions(questions);
+  }, [questions]);
+
+  useEffect(() => {
+    startTimeRef.current = Date.now();
+    setStep(0);
+    setInputValue('');
+    setElapsedMs(0);
+    setFinished(false);
+    setLogs([]);
+    setStreak(0);
+    setToast(null);
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, [activeQuestions, nBack]);
+
+  useEffect(() => {
+    if (finished) return;
+    const id = window.setInterval(() => {
+      setElapsedMs(Date.now() - startTimeRef.current);
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [finished, activeQuestions]);
+
+  const totalSteps = activeQuestions.length + nBack;
+  const isMemorizeOnly = nBack > 0 && step < nBack;
+  const displayQuestion = step < activeQuestions.length ? activeQuestions[step] : null;
+  const targetAnswerIdx = step - nBack;
+  const answerTarget =
+    targetAnswerIdx >= 0 && targetAnswerIdx < activeQuestions.length
+      ? activeQuestions[targetAnswerIdx]
+      : null;
+  const current = displayQuestion ?? answerTarget;
+  const thresholds = useMemo(
+    () => getPaceThresholds(activeQuestions.length),
+    [activeQuestions.length]
+  );
+
+  const finalizeSession = (finalLogs: AnswerLogItem[], totalDurationMs: number) => {
+    setFinished(true);
+    const correctCount = finalLogs.filter((l) => l.result.correct).length;
+    const firstQ = activeQuestions[0];
+    const record: PracticeRecord = {
+      id: uid('rec'),
+      timestamp: Date.now(),
+      category: firstQ.category,
+      subType: firstQ.subType,
+      subTypeLabel: nBack > 0 ? `${title} (${nBack}-back)` : title,
+      totalCount: activeQuestions.length,
+      correctCount,
+      durationMs: totalDurationMs,
+      paceGrade: showPaceBenchmark
+        ? evaluatePace(totalDurationMs, activeQuestions.length)
+        : undefined,
+    };
+    const mistakes: MistakeItem[] = finalLogs
+      .filter((l) => !l.result.correct)
+      .map((l) => ({
+        id: uid('mis'),
+        timestamp: Date.now(),
+        category: l.question.category,
+        subType: l.question.subType,
+        subTypeLabel: l.question.subTypeLabel,
+        prompt: l.question.prompt,
+        materialText: l.question.materialText,
+        userAnswer: l.result.userAnswer,
+        expectedAnswer: l.result.expectedDisplay,
+        formula: l.question.formula,
+        explanation: l.question.explanation,
+        mastered: false,
+        questionSnapshot: l.question,
+      }));
+    onComplete(record, mistakes);
+  };
+
+  const showFloatingToast = (question: PracticeQuestion, result: GradeResult) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    const toastId = Date.now();
+    setToast({
+      id: toastId,
+      correct: result.correct,
+      prompt: question.prompt,
+      expected: result.expectedDisplay,
+      userAnswer: result.userAnswer,
+      formula: preferences.quickFeedback ? question.formula : undefined,
+    });
+    const duration = result.correct
+      ? preferences.quickFeedback
+        ? 1450
+        : 950
+      : preferences.quickFeedback
+        ? 2500
+        : 1850;
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast((cur) => (cur && cur.id === toastId ? null : cur));
+    }, duration);
+  };
+
+  const advanceNext = (nextLogs: AnswerLogItem[]) => {
+    setInputValue('');
+    if (step + 1 >= totalSteps) {
+      playStageChime(preferences.soundEnabled);
+      finalizeSession(nextLogs, Date.now() - startTimeRef.current);
+    } else {
+      setStep((i) => i + 1);
+    }
+  };
+
+  const handleSubmit = (overrideValue?: string) => {
+    if (isMemorizeOnly) {
+      advanceNext(logs);
+      return;
+    }
+    if (!answerTarget) return;
+    const raw = overrideValue ?? inputValue;
+    if (!raw.trim()) return;
+    const tolMul =
+      preferences.toleranceScale === 'strict'
+        ? 0.5
+        : preferences.toleranceScale === 'relaxed'
+          ? 1.6
+          : 1;
+    const res = gradeAnswer(answerTarget, raw, tolMul);
+    const nextLogs = [...logs, { question: answerTarget, result: res }];
+    setLogs(nextLogs);
+
+    if (res.correct) {
+      setStreak((s) => s + 1);
+      playCorrectSound(preferences.soundEnabled);
+      triggerHaptic('success');
+    } else {
+      setStreak(0);
+      playWrongSound(preferences.soundEnabled);
+      triggerHaptic('error');
+    }
+
+    // Never block next question or hide keypad: show non-blocking Dynamic Island toast & immediately advance
+    showFloatingToast(answerTarget, res);
+    advanceNext(nextLogs);
+  };
+
+  // Physical keyboard support (PC / iPad Magic Keyboard)
+  useEffect(() => {
+    if (finished || useNativeKeyboard) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+
+      if (isMemorizeOnly) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleSubmit();
+        }
+        return;
+      }
+      if (answerTarget?.answerType === 'choice') {
+        const up = e.key.toUpperCase();
+        const numMap: Record<string, string> = { '1': 'A', '2': 'B', '3': 'C', '4': 'D' };
+        const chosen = numMap[e.key] ?? up;
+        if (answerTarget.options?.some((o) => o.id.toUpperCase() === chosen)) {
+          e.preventDefault();
+          handleSubmit(chosen);
+        }
+        return;
+      }
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        setInputValue((prev) => prev + e.key);
+      } else if (e.key === '.' && !inputValue.includes('.')) {
+        e.preventDefault();
+        setInputValue((prev) => prev + '.');
+      } else if (e.key === '/' && answerTarget?.answerType === 'text' && !inputValue.includes('/')) {
+        e.preventDefault();
+        setInputValue((prev) => prev + '/');
+      } else if (e.key === '-') {
+        e.preventDefault();
+        setInputValue((prev) => (prev.startsWith('-') ? prev.slice(1) : `-${prev}`));
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        setInputValue((prev) => prev.slice(0, -1));
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        setInputValue('');
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        handleSubmit();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  useEffect(() => {
+    if (finished) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    }
+  }, [finished]);
+
+  useEffect(() => {
+    return registerBackHandler(() => {
+      onExit();
+      return true;
+    });
+  }, [onExit]);
+
+  const handleKeypadChar = (ch: string) => {
+    if (ch === '.' && inputValue.includes('.')) return;
+    if (ch === '/' && inputValue.includes('/')) return;
+    setInputValue((prev) => prev + ch);
+  };
+
+  const handleToggleSign = () => {
+    setInputValue((prev) => (prev.startsWith('-') ? prev.slice(1) : `-${prev}`));
+  };
+
+  if (!current) return null;
+
+  if (finished) {
+    const correctCount = logs.filter((l) => l.result.correct).length;
+    const wrongQuestions = logs.filter((l) => !l.result.correct).map((l) => l.question);
+    const acc = Math.round((correctCount / Math.max(1, activeQuestions.length)) * 100);
+    const pace = showPaceBenchmark ? evaluatePace(elapsedMs, activeQuestions.length) : null;
+    return (
+      <div className="app-shell app-shell--no-tab">
+        <div className="ios-nav-bar">
+          <button type="button" className="ios-back-btn" onClick={onExit}>
+            <ChevronLeft size={20} /> 返回
+          </button>
+          <span style={{ fontWeight: 700, fontSize: 16 }}>{title} · 结算</span>
+          <button type="button" className="btn btn-icon" style={{ width: 34, height: 34 }} onClick={onRestart} title="再来一组">
+            <RotateCcw size={15} />
+          </button>
+        </div>
+
+        <div className="card card-blue" style={{ textAlign: 'center', padding: '24px 16px' }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)', marginBottom: 4 }}>本次正确率</div>
+          <div className="tabular" style={{ fontSize: 48, fontWeight: 800, letterSpacing: '-0.04em', color: acc >= 80 ? 'var(--good)' : acc >= 60 ? 'var(--accent)' : 'var(--bad)' }}>
+            {acc}%
+          </div>
+          <div
+            className="tabular"
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              gap: 16,
+              marginTop: 10,
+              fontSize: 13,
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <span>
+              答对 {correctCount}/{activeQuestions.length}
+            </span>
+            <span>总耗时 {Math.round(elapsedMs / 100) / 10}s</span>
+            {pace ? <span>节奏：{pace}</span> : null}
+          </div>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 18, flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-pill" onClick={onExit}>
+              返回列表
+            </button>
+            {wrongQuestions.length > 0 ? (
+              <button
+                type="button"
+                className="btn btn-pill"
+                style={{ background: 'rgba(255,59,48,0.12)', color: 'var(--bad)', boxShadow: 'none', border: 'none' }}
+                onClick={() => setActiveQuestions(wrongQuestions)}
+              >
+                立即重刷 {wrongQuestions.length} 道错题
+              </button>
+            ) : null}
+            <button type="button" className="btn btn-primary btn-pill" onClick={onRestart}>
+              再来一组
+            </button>
+          </div>
+        </div>
+
+        <div className="tablet-2col" style={{ gap: 9 }}>
+          {logs.map((item, idx) => {
+            const showSubType =
+              item.question.subTypeLabel &&
+              item.question.subTypeLabel !== title &&
+              !title.includes(item.question.subTypeLabel);
+            const showExplanation =
+              item.question.category !== 'basic_calc' && Boolean(item.question.explanation);
+            return (
+              <div
+                key={item.question.id}
+                className="card"
+                style={{ padding: '12px 14px', borderRadius: 20 }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                    <span
+                      className="tabular"
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        color: 'var(--text-muted)',
+                        background: 'var(--surface-alt)',
+                        padding: '2px 7px',
+                        borderRadius: 999,
+                        flexShrink: 0,
+                      }}
+                    >
+                      #{idx + 1}
+                    </span>
+                    <span
+                      className="tabular"
+                      style={{
+                        fontSize: 15.5,
+                        fontWeight: 700,
+                        color: 'var(--text)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {item.question.prompt}
+                    </span>
+                    {showSubType ? (
+                      <span style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>
+                        {item.question.subTypeLabel}
+                      </span>
+                    ) : null}
+                  </div>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: item.result.correct ? 'var(--good)' : 'var(--bad)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 3.5,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {item.result.correct ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                    {item.result.correct ? '正确' : '错误'}
+                  </span>
+                </div>
+
+                <div
+                  className="tabular"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '4px 10px',
+                    fontSize: 13,
+                    color: 'var(--text-secondary)',
+                    marginTop: 7,
+                  }}
+                >
+                  <span>
+                    作答：
+                    <strong style={{ color: item.result.correct ? 'var(--text)' : 'var(--bad)' }}>
+                      {item.result.userAnswer}
+                    </strong>
+                  </span>
+                  <span>
+                    答案：<strong style={{ color: 'var(--accent)' }}>{item.result.expectedDisplay}</strong>
+                  </span>
+                  {item.result.deviationPercent !== null ? (
+                    <span
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        color: item.result.deviationPercent === 0 ? 'var(--good)' : 'var(--text-muted)',
+                        background:
+                          item.result.deviationPercent === 0
+                            ? 'rgba(52, 199, 89, 0.12)'
+                            : 'var(--surface-alt)',
+                        padding: '1.5px 7px',
+                        borderRadius: 999,
+                      }}
+                    >
+                      偏差 {item.result.deviationPercent}%
+                    </span>
+                  ) : null}
+                </div>
+
+                {showExplanation ? (
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6, lineHeight: 1.45 }}>
+                    {item.question.explanation}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  const showCustomKeypad =
+    !isMemorizeOnly &&
+    answerTarget !== null &&
+    answerTarget.answerType !== 'choice' &&
+    !useNativeKeyboard;
+
+  const navSub =
+    nBack > 0
+      ? `${nBack}-back 记忆运算`
+      : current.subTypeLabel !== title
+        ? current.subTypeLabel
+        : null;
+
+  return (
+    <div
+      className="app-shell app-shell--no-tab"
+      style={{
+        paddingBottom: showCustomKeypad && !isTablet ? '372px' : '28px',
+      }}
+    >
+      {/* Non-blocking Centered Apple HUD Toast (sits right in center gaze, never blocks keypad or next question) */}
+      {toast ? (
+        <div
+          key={toast.id}
+          className={`center-hud tabular ${toast.correct ? 'center-hud--good' : 'center-hud--bad'}`}
+          role="status"
+          aria-live="polite"
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+            {toast.correct ? (
+              <CheckCircle2 size={20} color="var(--good)" />
+            ) : (
+              <XCircle size={20} color="var(--bad)" />
+            )}
+            <span
+              style={{
+                fontSize: 16,
+                fontWeight: 700,
+                color: toast.correct ? 'var(--good)' : 'var(--bad)',
+              }}
+            >
+              {toast.correct ? '回答正确' : `正解 ${toast.expected}`}
+            </span>
+          </div>
+          <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', fontWeight: 500, lineHeight: 1.4 }}>
+            {toast.correct ? (
+              <>
+                {toast.prompt.length <= 22 ? `${toast.prompt} ` : ''}
+                <span style={{ whiteSpace: 'nowrap' }}>{toast.expected}</span>
+              </>
+            ) : (
+              <>
+                {toast.prompt.length <= 18 ? `${toast.prompt} · ` : ''}
+                <span style={{ whiteSpace: 'nowrap' }}>你填了 {toast.userAnswer}</span>
+              </>
+            )}
+          </div>
+          {toast.formula ? (
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
+              {toast.formula}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="ios-nav-bar">
+        <button type="button" className="ios-back-btn" onClick={onExit}>
+          <ChevronLeft size={20} /> 返回
+        </button>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ fontSize: 15.5, fontWeight: 700, letterSpacing: '-0.015em' }}>{title}</div>
+          {navSub ? <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{navSub}</div> : null}
+        </div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button
+            type="button"
+            className="btn btn-icon"
+            style={{
+              width: 34,
+              height: 34,
+              color: preferences.soundEnabled ? 'var(--accent)' : 'var(--text-muted)',
+            }}
+            onClick={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
+            title={preferences.soundEnabled ? '关闭答题音效' : '开启答题音效'}
+          >
+            {preferences.soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+          </button>
+          <button type="button" className="btn btn-icon" style={{ width: 34, height: 34 }} onClick={onOpenCheatsheet} title="公式速查">
+            <BookOpen size={15} />
+          </button>
+          <button type="button" className="btn btn-icon" style={{ width: 34, height: 34 }} onClick={onOpenScratchpad} title="手写草稿">
+            <PenTool size={15} />
+          </button>
+        </div>
+      </div>
+
+      {/* Progress & Timer bar */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '0 2px' }}>
+        <div
+          className="tabular"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            fontSize: 14,
+            color: 'var(--text-secondary)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span
+              style={{
+                fontWeight: 700,
+                color: 'var(--accent)',
+                background: 'var(--accent-soft)',
+                padding: '3px 10px',
+                borderRadius: 999,
+                fontSize: 13,
+              }}
+            >
+              {Math.min(step + 1, totalSteps)} / {totalSteps}
+            </span>
+            {streak >= 2 ? (
+              <span
+                key={streak}
+                className="anim-pop"
+                style={{
+                  fontWeight: 700,
+                  color: 'var(--good)',
+                  background: 'rgba(52, 199, 89, 0.13)',
+                  padding: '3px 9px',
+                  borderRadius: 999,
+                  fontSize: 12,
+                }}
+              >
+                连对 ×{streak}
+              </span>
+            ) : null}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button
+              type="button"
+              className="chip"
+              style={{ padding: '4px 11px', fontSize: 11.5 }}
+              onClick={onRestart}
+            >
+              重开
+            </button>
+            <span style={{ fontWeight: 600, color: 'var(--text)' }}>{formatHms(elapsedMs)}</span>
+          </div>
+        </div>
+        <div
+          style={{
+            height: 4,
+            width: '100%',
+            borderRadius: 999,
+            background: 'var(--surface-alt)',
+            overflow: 'hidden',
+          }}
+        >
+          <div
+            style={{
+              height: '100%',
+              width: `${((step + 1) / Math.max(1, totalSteps)) * 100}%`,
+              borderRadius: 999,
+              background: 'var(--accent)',
+              transition: 'width 0.25s cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Main Practice Body: Single column on Phone, Split-Screen Question + Stylus/Keypad Workspace on Tablet */}
+      <div className={isWideTablet ? 'tablet-split' : undefined} style={!isWideTablet ? { display: 'flex', flexDirection: 'column', gap: 14 } : undefined}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+      {/* Material text / table when presentation === material */}
+      {displayQuestion?.materialText ? (
+        <div className="card" style={{ padding: 14 }}>
+          <div style={{ fontSize: 13.5, lineHeight: 1.65, whiteSpace: 'pre-line' }}>
+            {displayQuestion.materialText}
+          </div>
+          {displayQuestion.materialTable ? (
+            <div style={{ overflowX: 'auto', marginTop: 10 }}>
+              <table
+                className="tabular"
+                style={{
+                  width: '100%',
+                  borderCollapse: 'collapse',
+                  fontSize: 12,
+                  background: 'var(--surface-elevated)',
+                  borderRadius: 10,
+                  overflow: 'hidden',
+                }}
+              >
+                <thead>
+                  <tr>
+                    {displayQuestion.materialTable.headers.map((h) => (
+                      <th
+                        key={h}
+                        style={{
+                          textAlign: 'left',
+                          padding: '7px 8px',
+                          borderBottom: '1px solid var(--border)',
+                          color: 'var(--text-secondary)',
+                        }}
+                      >
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {displayQuestion.materialTable.rows.map((row, rIdx) => (
+                    <tr key={rIdx}>
+                      {row.map((cell, cIdx) => (
+                        <td
+                          key={cIdx}
+                          style={{
+                            padding: '7px 8px',
+                            borderBottom: '1px solid var(--border)',
+                          }}
+                        >
+                          {cell}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Question Card */}
+      <div className="card" style={{ padding: isWideTablet ? '28px 22px' : '22px 16px', textAlign: 'center' }}>
+        {nBack > 0 ? (
+          <div
+            style={{
+              display: 'inline-block',
+              fontSize: 12,
+              fontWeight: 600,
+              color: 'var(--accent)',
+              background: 'var(--surface-elevated)',
+              padding: '4px 12px',
+              borderRadius: 999,
+              marginBottom: 12,
+              boxShadow: 'var(--shadow-elevated)',
+            }}
+          >
+            {isMemorizeOnly
+              ? `第 ${step + 1} 题 · 心算并记住答案（暂不作答）`
+              : displayQuestion
+                ? `请填写【第 ${targetAnswerIdx + 1} 题】答案，并同时记住本题`
+                : `回忆收尾 · 请填写【第 ${targetAnswerIdx + 1} 题】答案`}
+          </div>
+        ) : null}
+
+        <div
+          className="tabular"
+          style={{
+            fontSize: (displayQuestion?.prompt.length ?? 0) > 18 ? (isWideTablet ? 22 : 20) : isWideTablet ? 40 : 34,
+            fontWeight: 700,
+            letterSpacing: '-0.025em',
+            lineHeight: 1.35,
+            wordBreak: 'break-word',
+          }}
+        >
+          {displayQuestion ? displayQuestion.prompt : `回忆第 ${targetAnswerIdx + 1} 题答案`}
+        </div>
+
+        {displayQuestion?.graphic ? <GraphicSeriesSvg diagram={displayQuestion.graphic} /> : null}
+
+        {displayQuestion?.subPrompt ? (
+          <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 10 }}>
+            {displayQuestion.subPrompt}
+          </div>
+        ) : null}
+
+        {showPaceBenchmark && nBack === 0 ? (
+          <div className="tabular" style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 8 }}>
+            合格 {thresholds.pass}s · 良好 {thresholds.good}s · 优秀 {thresholds.excellent}s
+          </div>
+        ) : null}
+
+        {/* Answer Area */}
+        {isMemorizeOnly ? (
+          <button
+            type="button"
+            className="btn btn-primary btn-pill"
+            style={{ width: '100%', marginTop: 22, padding: 13 }}
+            onClick={() => handleSubmit()}
+          >
+            已记住，显示下一题
+          </button>
+        ) : answerTarget?.answerType === 'choice' && answerTarget.options ? (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: answerTarget.options.length === 4 ? '1fr 1fr' : '1fr',
+              gap: 10,
+              marginTop: 18,
+            }}
+            className="tabular"
+          >
+            {answerTarget.options.map((opt) => {
+              const isFour = answerTarget.options!.length === 4;
+              const prefix = `${opt.id}. `;
+              const cleanVal = opt.label.startsWith(prefix) ? opt.label.slice(prefix.length) : opt.label;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className="btn"
+                  style={{
+                    justifyContent: isFour ? 'flex-start' : 'space-between',
+                    padding: isFour ? '13px 13px' : '14px 16px',
+                    borderRadius: 16,
+                    fontSize: 15,
+                    gap: 10,
+                  }}
+                  onClick={() => handleSubmit(opt.id)}
+                >
+                  {isFour ? (
+                    <>
+                      <span
+                        style={{
+                          width: 26,
+                          height: 26,
+                          borderRadius: 999,
+                          background: 'var(--accent-soft)',
+                          color: 'var(--accent)',
+                          fontSize: 13,
+                          fontWeight: 800,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {opt.id}
+                      </span>
+                      <span style={{ fontWeight: 700, fontSize: 15.5, color: 'var(--text)' }}>
+                        {cleanVal}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span style={{ fontWeight: 700 }}>{opt.label}</span>
+                      {opt.sublabel ? (
+                        <span className="tabular" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                          {opt.sublabel}
+                        </span>
+                      ) : null}
+                    </>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div style={{ marginTop: 18 }}>
+            {useNativeKeyboard ? (
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input
+                  ref={nativeInputRef}
+                  className="input-field tabular"
+                  autoFocus
+                  inputMode={answerTarget?.answerType === 'text' ? 'text' : 'decimal'}
+                  placeholder="输入答案后回车提交"
+                  value={inputValue}
+                  onChange={(e) => setInputValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSubmit();
+                  }}
+                />
+                <button type="button" className="btn btn-primary" onClick={() => handleSubmit()}>
+                  确定
+                </button>
+              </div>
+            ) : (
+              <div
+                onClick={() => {
+                  setUseNativeKeyboard(true);
+                  setTimeout(() => nativeInputRef.current?.focus(), 40);
+                }}
+                className="tabular"
+                style={{
+                  minHeight: 56,
+                  borderRadius: 18,
+                  border: '1.5px solid rgba(0, 122, 255, 0.35)',
+                  background: 'var(--surface-elevated)',
+                  boxShadow: '0 0 0 3px var(--accent-soft)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 24,
+                  fontWeight: 700,
+                  color: 'var(--accent)',
+                  cursor: 'pointer',
+                  padding: '0 16px',
+                }}
+              >
+                {inputValue ? (
+                  <span>
+                    {inputValue}
+                    {answerTarget?.unit ? (
+                      <span style={{ fontSize: 14, marginLeft: 4, color: 'var(--text-secondary)' }}>
+                        {answerTarget.unit}
+                      </span>
+                    ) : null}
+                  </span>
+                ) : (
+                  <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)' }}>
+                    {nBack > 0
+                      ? `输入第 ${targetAnswerIdx + 1} 题答案`
+                      : isTablet
+                        ? '使用悬浮键盘作答（顶栏可拖动 · 两侧可缩放）'
+                        : '使用下方键盘作答，或点此切换系统键盘'}
+                  </span>
+                )}
+              </div>
+            )}
+            {useNativeKeyboard ? (
+              <button
+                type="button"
+                className="chip"
+                style={{ marginTop: 10 }}
+                onClick={() => setUseNativeKeyboard(false)}
+              >
+                切回速算数字键盘
+              </button>
+            ) : null}
+          </div>
+        )}
+      </div>
+
+      {/* Tablet-only Left Pane Cockpit: Live Session Metrics + Pocket Fraction Strip */}
+      {isWideTablet ? (
+        <div className="card" style={{ padding: '14px 16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)' }}>本组实时节奏</span>
+            <button
+              type="button"
+              onClick={() => setShowQuickFrac((v) => !v)}
+              style={{
+                border: 'none',
+                background: 'none',
+                color: 'var(--accent)',
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+                padding: 0,
+              }}
+            >
+              {showQuickFrac ? '收起百化分' : '展开百化分'}
+            </button>
+          </div>
+          <div className="tabular" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+            <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '10px 8px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
+              <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>
+                {logs.filter((l) => l.result.correct).length}/{logs.length}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>已答对</div>
+            </div>
+            <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '10px 8px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
+              <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--accent)' }}>
+                {logs.length > 0 ? `${Math.round((logs.filter((l) => l.result.correct).length / logs.length) * 100)}%` : '--'}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>实时正确率</div>
+            </div>
+            <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '10px 8px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
+              <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>
+                {logs.length > 0 ? `${(elapsedMs / 1000 / logs.length).toFixed(1)}s` : '--'}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>均题耗时</div>
+            </div>
+          </div>
+          {showQuickFrac ? (
+            <div
+              className="tabular"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(4, 1fr)',
+                gap: 6,
+                marginTop: 10,
+                paddingTop: 10,
+                borderTop: '0.5px solid var(--border)',
+              }}
+            >
+              {[
+                ['1/6', '16.7%'],
+                ['1/7', '14.3%'],
+                ['1/8', '12.5%'],
+                ['1/9', '11.1%'],
+                ['1/11', '9.1%'],
+                ['1/12', '8.3%'],
+                ['1/13', '7.7%'],
+                ['1/14', '7.1%'],
+              ].map(([f, p]) => (
+                <div
+                  key={f}
+                  style={{
+                    background: 'var(--surface-elevated)',
+                    borderRadius: 10,
+                    padding: '5px 4px',
+                    textAlign: 'center',
+                    fontSize: 11.5,
+                  }}
+                >
+                  <strong style={{ color: 'var(--accent)' }}>{f}</strong>
+                  <span style={{ color: 'var(--text-muted)', marginLeft: 4 }}>{p}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+        </div>
+
+        {/* Tablet Landscape Right Pane: Spacious Embedded Dot-Grid Stylus Scratchpad */}
+        {isWideTablet ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+            <InlineScratchpad
+              theme={preferences.theme}
+              stylusMode={preferences.stylusMode}
+              onToggleStylus={() => onUpdatePrefs({ stylusMode: !preferences.stylusMode })}
+              resetSignal={current.id}
+              minHeight={showCustomKeypad ? 265 : 460}
+            />
+          </div>
+        ) : null}
+      </div>
+
+      {showCustomKeypad ? (
+        <DraggableKeypad
+          floating={isTablet}
+          order={preferences.keypadOrder}
+          shuffleSeed={step * 17 + activeQuestions.length}
+          allowSlash={answerTarget?.answerType === 'text'}
+          onInput={handleKeypadChar}
+          onToggleSign={handleToggleSign}
+          onBackspace={() => setInputValue((prev) => prev.slice(0, -1))}
+          onClear={() => setInputValue('')}
+          onSubmit={() => handleSubmit()}
+          onToggleNativeKeyboard={() => setUseNativeKeyboard(true)}
+          onCycleOrder={() => {
+            const next =
+              preferences.keypadOrder === 'asc'
+                ? 'desc'
+                : preferences.keypadOrder === 'desc'
+                  ? 'shuffle'
+                  : 'asc';
+            onUpdatePrefs({ keypadOrder: next });
+          }}
+        />
+      ) : null}
+    </div>
+  );
+};

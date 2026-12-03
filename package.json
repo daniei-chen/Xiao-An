@@ -1,0 +1,22 @@
+{
+  "name": "xiao-an-monorepo",
+  "version": "0.0.1",
+  "private": true,
+  "description": "小岸 (Xiao-An) — 公考这一路，小岸陪着你（行测 + 申论全科学习 Web / Android / 液态玻璃官网）",
+  "scripts": {
+    "build:core": "npm --workspace=@xingce/core run build",
+    "test:core": "npm --workspace=@xingce/core run test",
+    "dev:server": "node server/index.mjs",
+    "dev:web": "npm --workspace=@xingce/web run dev",
+    "build:web": "npm run build:core && npm --workspace=@xingce/web run build",
+    "sync:mp": "npm run build:core && node scripts/sync-mp-core.mjs",
+    "build:apk": "npm run build:web && npm --workspace=@xingce/web run android:build"
+  },
+  "workspaces": [
+    "packages/core",
+    "apps/web"
+  ],
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}
