@@ -17,6 +17,12 @@ export interface IdiomQuizQuestion {
   clueText: string;
   options: IdiomQuizOption[];
   siblings: IdiomEntry[];
+  /** true = 自检重抽 5 次仍超阈值，已放宽后返回（题目仍是 1 个正确项，仅干扰项区分度下降）。 */
+  relaxed?: boolean;
+  /** 实际自检轮数（1 = 首次即通过）。 */
+  selfCheckAttempts?: number;
+  /** 干扰项释义与题干的最高相似度（0..1，保留三位小数）。 */
+  maxDistractorOverlap?: number;
 }
 
 export interface IdiomRankInfo {
@@ -98,16 +104,142 @@ export function getIdiomsByGroup(groupIndex: number): IdiomEntry[] {
   );
 }
 
-/** Get close sibling idioms from the same subGroup or group for side-by-side discrimination. */
+/* ------------------------------------------------------------------ *
+ * 干扰项闸门：区分「真同义」与「可辨析的近义词」
+ * ------------------------------------------------------------------ */
+
+/**
+ * 释义相似度阈值：> 该值判为真同义，禁止作为干扰项。
+ * 题干就是目标词自己的释义，真同义干扰项的释义同样能套进题干 → 一道题出现多个正确项。
+ */
+export const IDIOM_SYNONYM_SIMILARITY_THRESHOLD = 0.5;
+
+/** 相似度落在 (该值, 0.5] 区间才算「可辨析近义」，优先出题；低于该值属同组但释义差异明显。 */
+export const IDIOM_DISCRIMINABLE_MIN_SIMILARITY = 0.2;
+
+/**
+ * 审计确认的同义对：两侧释义可互相套进同一题干，绝不能同时出现在同一道题里。
+ * 目标或干扰项抽到任一侧时，另一侧必须被剔除/重抽。
+ */
+export const IDIOM_SYNONYM_BLACKLIST: ReadonlyArray<readonly [string, string]> = [
+  ['互为表里', '相为表里'],
+  ['玉圭金臬', '金科玉律'],
+  ['良莠不齐', '鱼龙混杂'],
+  ['门庭冷落', '门可罗雀'],
+  ['蔚为大观', '洋洋大观'],
+  ['持之以恒', '久久为功'],
+];
+
+/** 释义里的辨析/用法括注：「（侧重…）」「（多含…）」「（多用于…）」「（一般不…）」等。 */
+const EXPLANATION_NOTE_REGEX = /[（(][^（）()]*[）)]/g;
+
+/** 同义词索引：归一化词形 → 同义伙伴集合。 */
+const IDIOM_SYNONYM_PARTNER_INDEX: ReadonlyMap<string, ReadonlySet<string>> = (() => {
+  const index = new Map<string, Set<string>>();
+  for (const [left, right] of IDIOM_SYNONYM_BLACKLIST) {
+    const a = normalizeIdiomWord(left);
+    const b = normalizeIdiomWord(right);
+    if (!index.has(a)) index.set(a, new Set());
+    if (!index.has(b)) index.set(b, new Set());
+    index.get(a)!.add(b);
+    index.get(b)!.add(a);
+  }
+  return index;
+})();
+
+/** 与给定词互为同义、不能同题出现的词（返回归一化词形）。 */
+export function getIdiomSynonymPartners(word: string): string[] {
+  const partners = IDIOM_SYNONYM_PARTNER_INDEX.get(normalizeIdiomWord(word));
+  return partners ? [...partners] : [];
+}
+
+/** 两个词是否属于审计确认的同义对。 */
+export function isSynonymBlacklistedPair(left: string, right: string): boolean {
+  return (
+    IDIOM_SYNONYM_PARTNER_INDEX.get(normalizeIdiomWord(left))?.has(normalizeIdiomWord(right)) ?? false
+  );
+}
+
+/** 归一化释义：剥掉辨析/用法括注与全部标点空格，只留纯释义汉字。 */
+export function normalizeIdiomExplanation(explanation: string): string {
+  if (!explanation) return '';
+  return explanation.replace(EXPLANATION_NOTE_REGEX, '').replace(/[^\u4e00-\u9fa5]/g, '');
+}
+
+/** 释义的汉字二元组集合（单字释义退化为单字集合）。 */
+export function idiomExplanationBigrams(explanation: string): Set<string> {
+  const text = normalizeIdiomExplanation(explanation);
+  const grams = new Set<string>();
+  if (!text) return grams;
+  if (text.length === 1) {
+    grams.add(text);
+    return grams;
+  }
+  for (let i = 0; i + 1 < text.length; i += 1) grams.add(text.slice(i, i + 2));
+  return grams;
+}
+
+/**
+ * 释义相似度（0..1，纯函数、可单测）：
+ *   Dice   = 2|A∩B| / (|A|+|B|)     —— 二元组整体重合
+ *   覆盖率 = |A∩B| / min(|A|, |B|)   —— 短释义被整段包含（同义改写的常见形态）
+ *   相似度 = max(Dice, 覆盖率)
+ * 取较大值，避免「一方释义写得更长」把真同义的相似度稀释到阈值以下。
+ */
+export function idiomExplanationSimilarity(left: string, right: string): number {
+  const a = idiomExplanationBigrams(left);
+  const b = idiomExplanationBigrams(right);
+  if (a.size === 0 || b.size === 0) return 0;
+  let overlap = 0;
+  for (const gram of a) {
+    if (b.has(gram)) overlap += 1;
+  }
+  if (overlap === 0) return 0;
+  const dice = (2 * overlap) / (a.size + b.size);
+  const cover = overlap / Math.min(a.size, b.size);
+  return Math.min(1, Math.max(dice, cover));
+}
+
+/** 按归一化词形去重，保序。 */
+function dedupeIdiomsByWord(entries: readonly IdiomEntry[]): IdiomEntry[] {
+  const seen = new Set<string>();
+  const out: IdiomEntry[] = [];
+  for (const entry of entries) {
+    const key = normalizeIdiomWord(entry.word) || entry.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(entry);
+  }
+  return out;
+}
+
+/**
+ * Get close sibling idioms from the same subGroup or group for side-by-side discrimination.
+ *
+ * 相似度闸门（题干即目标词释义，故同义者会变成第二个正确项）：
+ * - 相似度 > 0.5：真同义，一律剔除，且黑名单同义对整对互斥；
+ * - 相似度 (0.2, 0.5]：可辨析近义，按相似度降序优先输出（越接近越有辨析价值）；
+ * - 相似度 ≤ 0.2：同组但释义差异明显，仅在可辨析近义不足时补足，绝不回退到真同义。
+ */
 export function getSiblingIdioms(
   target: IdiomEntry,
   maxCount = 5,
   customIdioms?: IdiomEntry[]
 ): IdiomEntry[] {
+  const limit = Math.max(0, maxCount);
+  if (limit === 0) return [];
+  const targetKey = normalizeIdiomWord(target.word);
+  const synonymPartners = new Set(getIdiomSynonymPartners(target.word));
+  const blocked = (entry: IdiomEntry): boolean =>
+    entry.id === target.id ||
+    normalizeIdiomWord(entry.word) === targetKey ||
+    synonymPartners.has(normalizeIdiomWord(entry.word));
+
   if (target.isCustom) {
-    const others = (customIdioms ?? []).filter((e) => e.id !== target.id);
-    return others.slice(0, maxCount);
+    const others = (customIdioms ?? []).filter((entry) => !blocked(entry));
+    return dedupeIdiomsByWord(others).slice(0, limit);
   }
+
   const sameSub = IDIOM_LIBRARY.filter(
     (e) => e.id !== target.id && e.groupIndex === target.groupIndex && e.subGroup === target.subGroup
   );
@@ -117,7 +249,26 @@ export function getSiblingIdioms(
       e.groupIndex === target.groupIndex &&
       e.subGroup !== target.subGroup
   );
-  return [...sameSub, ...sameGroup].slice(0, maxCount);
+
+  const scored = dedupeIdiomsByWord([...sameSub, ...sameGroup])
+    .filter((entry) => !blocked(entry))
+    .map((entry) => ({
+      entry,
+      similarity: idiomExplanationSimilarity(target.explanation, entry.explanation),
+    }));
+
+  const discriminable = scored
+    .filter(
+      (item) =>
+        item.similarity > IDIOM_DISCRIMINABLE_MIN_SIMILARITY &&
+        item.similarity <= IDIOM_SYNONYM_SIMILARITY_THRESHOLD
+    )
+    .sort((x, y) => y.similarity - x.similarity);
+  const backup = scored
+    .filter((item) => item.similarity <= IDIOM_DISCRIMINABLE_MIN_SIMILARITY)
+    .sort((x, y) => y.similarity - x.similarity);
+
+  return [...discriminable, ...backup].slice(0, limit).map((item) => item.entry);
 }
 
 /**
@@ -399,46 +550,233 @@ export function buildIdiomStudyQueue(
   return shuffleArray(picked);
 }
 
-/** Mask the target word itself if it appears inside its explanation so quiz clues never leak the answer. */
-function buildMaskedClue(target: IdiomEntry): string {
-  let clue = target.explanation.trim();
+/**
+ * Mask the target word inside its explanation to build the stem.
+ * - 先剥掉「（侧重…）」「（多含…）」「（多用于…）」「（一般不…）」这类辨析/用法括注，
+ *   否则题干直接把辨析答案（用法、感情色彩、主语范围）写给答题者；
+ * - 再把目标词本身替换成 ____，并去掉「同“xxx”/也作“xxx”」这类异形提示。
+ */
+export function buildMaskedClue(target: IdiomEntry): string {
+  const raw = (target.explanation ?? '').trim();
+  if (!raw) return '（ ____ ）。';
+
+  // 1) 剥离括注；极少数释义几乎全靠括注承载时退回原文，保证题干仍有信息量
+  const withoutNotes = raw.replace(EXPLANATION_NOTE_REGEX, '').replace(/\s+/g, '');
+  let clue = withoutNotes.replace(/[^\u4e00-\u9fa5]/g, '').length >= 4 ? withoutNotes : raw;
+
+  // 2) 先剥「同“xxx”“yyy”/也作“xxx”」异形提示，再打码；
+  //    顺序反了会把目标词也包进引号里打码，留下「“（ ____ ）。」这类残句。
+  clue = clue.replace(/[同也]作?(?:[“"][^”"]+[”"])+/g, '');
+  if (clue.replace(/[^\u4e00-\u9fa5]/g, '').length === 0) clue = raw;
+
+  // 3) 目标词自身必须打码
   const escaped = target.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   clue = clue.replace(new RegExp(escaped, 'g'), '（ ____ ）');
-  // Also mask explicit "同“xxx”" / "也作“xxx”" alternate spellings containing 2+ shared chars
-  clue = clue.replace(/[同也]作?[“"]([^”"]+)[”"]/g, '').trim();
-  // Trim trailing empty punctuation
-  clue = clue.replace(/[。；;，,]+$/, '') + '。';
-  return clue;
+
+  // 4) 压缩空标点，统一句号
+  clue = clue.replace(/[。；;，,]{2,}/g, '。').replace(/[。；;，,\s]+$/, '');
+  return `${clue}。`;
 }
+
+/** 自检最多重抽轮数：超过即放宽阈值返回，并在结果上标记 relaxed。 */
+const MAX_QUIZ_SELF_CHECK_ATTEMPTS = 5;
+
+/** 远干扰项组距下限：目标词有 tone 时要求同 tone 且组距 ≥ 2。 */
+const FAR_DISTRACTOR_MIN_GROUP_DISTANCE_WITH_TONE = 2;
+
+/** 远干扰项组距下限：目标词无 tone（绝大多数词）时退化为组距 ≥ 3。 */
+const FAR_DISTRACTOR_MIN_GROUP_DISTANCE = 3;
+
+/**
+ * 远干扰项组距抖动：同层候选按「组距 + random × 抖动」排序取样。
+ * 组距是硬下限（≥2 / ≥3），抖动让最近的两三档组距之间随机切换，
+ * 避免每次都死死取 ±3 组，也避免纯随机抽到跨越几十组的无关主题。
+ */
+const FAR_DISTRACTOR_DISTANCE_JITTER = 2.5;
+
+/**
+ * 受控抽取远干扰项：不再是 730 词全库纯随机（会出现「源远流长」配「越俎代庖」这类一眼排除的组合）。
+ * 分层降级（前一层取不满才走下一层）：
+ * 1. 同 tone + 组距 ≥ 2 + subGroup 不同；
+ * 2. 组距 ≥ 3 + subGroup 不同（无 tone 词的主路径，占 700/730）；
+ * 3. 组距 ≥ 3；
+ * 4. 任意未用词（题库极小/同 tone 词极少时兜底）。
+ * 每层内按组距就近加权取样，把跨度收在同主题邻域；相似度闸门与黑名单始终生效。
+ */
+function pickFarDistractors(
+  target: IdiomEntry,
+  count: number,
+  isTaken: (entry: IdiomEntry) => boolean,
+  customIdioms?: IdiomEntry[]
+): IdiomEntry[] {
+  if (count <= 0) return [];
+  const groupDistance = (entry: IdiomEntry) => Math.abs(entry.groupIndex - target.groupIndex);
+  const distinctSubGroup = (entry: IdiomEntry) => entry.subGroup !== target.subGroup;
+  const notSynonymous = (entry: IdiomEntry) =>
+    idiomExplanationSimilarity(target.explanation, entry.explanation) <=
+      IDIOM_SYNONYM_SIMILARITY_THRESHOLD && !isSynonymBlacklistedPair(target.word, entry.word);
+
+  const tiers: Array<(entry: IdiomEntry) => boolean> = [];
+  if (target.tone) {
+    tiers.push(
+      (entry) =>
+        entry.tone === target.tone &&
+        groupDistance(entry) >= FAR_DISTRACTOR_MIN_GROUP_DISTANCE_WITH_TONE &&
+        distinctSubGroup(entry)
+    );
+  }
+  tiers.push(
+    (entry) => groupDistance(entry) >= FAR_DISTRACTOR_MIN_GROUP_DISTANCE && distinctSubGroup(entry)
+  );
+  tiers.push((entry) => groupDistance(entry) >= FAR_DISTRACTOR_MIN_GROUP_DISTANCE);
+  tiers.push(() => true);
+
+  const pool = getAllIdioms(customIdioms).filter((entry) => !isTaken(entry));
+  const picked: IdiomEntry[] = [];
+  for (const matches of tiers) {
+    if (picked.length >= count) break;
+    const pickedWords = new Set(picked.map((entry) => normalizeIdiomWord(entry.word)));
+    // 同层内按「组距 + 抖动」排序：优先近邻主题，但同距候选随机化，避免每次都抽同一批词
+    const candidates = pool
+      .filter(
+        (entry) =>
+          !picked.includes(entry) &&
+          !pickedWords.has(normalizeIdiomWord(entry.word)) &&
+          matches(entry) &&
+          notSynonymous(entry)
+      )
+      .map((entry) => ({
+        entry,
+        weight: groupDistance(entry) + Math.random() * FAR_DISTRACTOR_DISTANCE_JITTER,
+      }))
+      .sort((x, y) => x.weight - y.weight);
+    for (const { entry: candidate } of candidates) {
+      if (picked.length >= count) break;
+      picked.push(candidate);
+    }
+  }
+
+  // 兜底：题库过小时放宽相似度，但仍守住黑名单同义对，避免重新造出多个正确项
+  if (picked.length < count) {
+    const pickedWords = new Set(picked.map((entry) => normalizeIdiomWord(entry.word)));
+    const leftovers = shuffleArray(
+      pool.filter(
+        (entry) =>
+          !picked.includes(entry) &&
+          !pickedWords.has(normalizeIdiomWord(entry.word)) &&
+          !isSynonymBlacklistedPair(target.word, entry.word)
+      )
+    );
+    for (const candidate of leftovers) {
+      if (picked.length >= count) break;
+      picked.push(candidate);
+    }
+  }
+  return picked;
+}
+
+/** 组一次选项：2 个近义干扰项（过闸门）+ 补足远干扰项，选项顺序打乱。 */
+function assembleIdiomQuiz(
+  target: IdiomEntry,
+  customIdioms?: IdiomEntry[]
+): { options: IdiomQuizOption[]; siblings: IdiomEntry[]; distractors: IdiomEntry[] } {
+  const siblings = getSiblingIdioms(target, 6, customIdioms);
+  const usedIds = new Set<string>();
+  const usedWords = new Set<string>([normalizeIdiomWord(target.word)]);
+  const chosenWords: string[] = [];
+  const usable = (entry: IdiomEntry): boolean =>
+    entry.id !== target.id &&
+    !usedIds.has(entry.id) &&
+    !usedWords.has(normalizeIdiomWord(entry.word)) &&
+    !isSynonymBlacklistedPair(target.word, entry.word) &&
+    !chosenWords.some((word) => isSynonymBlacklistedPair(word, entry.word)) &&
+    idiomExplanationSimilarity(target.explanation, entry.explanation) <=
+      IDIOM_SYNONYM_SIMILARITY_THRESHOLD;
+
+  const closeDistractors: IdiomEntry[] = [];
+  for (const sibling of shuffleArray(siblings)) {
+    if (closeDistractors.length >= 2) break;
+    if (!usable(sibling)) continue;
+    closeDistractors.push(sibling);
+    usedIds.add(sibling.id);
+    usedWords.add(normalizeIdiomWord(sibling.word));
+    chosenWords.push(sibling.word);
+  }
+
+  const farDistractors = pickFarDistractors(
+    target,
+    3 - closeDistractors.length,
+    (entry) => !usable(entry),
+    customIdioms
+  );
+
+  const distractors = [...closeDistractors, ...farDistractors];
+  const options = shuffleArray<IdiomQuizOption>([
+    { idiom: target, isCorrect: true },
+    ...distractors.map((idiom) => ({ idiom, isCorrect: false })),
+  ]);
+  return { options, siblings, distractors };
+}
+
+/** 干扰项释义与题干的最高重叠度（题干里的 ____ 与括注在归一化时已被清掉）。 */
+function maxDistractorClueOverlap(
+  distractors: readonly IdiomEntry[],
+  clueText: string
+): number {
+  let max = 0;
+  for (const distractor of distractors) {
+    const overlap = idiomExplanationSimilarity(distractor.explanation, clueText);
+    if (overlap > max) max = overlap;
+  }
+  return max;
+}
+
+const roundSimilarity = (value: number): number => Math.round(value * 1000) / 1000;
 
 /**
  * Generate a real Civil Service Exam Logic-Fill 4-choice discrimination question:
- * - Picks 2 close confusable distractors from the SAME group/subGroup + 1 distractor from another group.
+ * - 近义干扰项取自同组，但必须过相似度闸门（> 0.5 的真同义被剔除，黑名单同义对互斥）；
+ * - 其余由受控远干扰项补足（同 tone + 组距 ≥ 2，或组距 ≥ 3），不再全库纯随机；
+ * - 出题后自检每个干扰项释义与题干的重叠度，超阈值就重抽（最多 5 轮），超过则放宽并标记 relaxed。
  */
 export function generateIdiomQuizQuestion(
   target: IdiomEntry,
   customIdioms?: IdiomEntry[]
 ): IdiomQuizQuestion {
-  const siblings = getSiblingIdioms(target, 6, customIdioms);
-  const closeDistractors = shuffleArray(siblings).slice(0, 2);
-  const usedIds = new Set<string>([target.id, ...closeDistractors.map((d) => d.id)]);
+  const clueText = buildMaskedClue(target);
+  let best: { options: IdiomQuizOption[]; siblings: IdiomEntry[]; overlap: number } | null = null;
+  let attempts = 0;
 
-  const allPool = getAllIdioms(customIdioms);
-  const otherPool = allPool.filter((e) => !usedIds.has(e.id));
-  const extraCount = 3 - closeDistractors.length;
-  const farDistractors = shuffleArray(otherPool).slice(0, extraCount);
+  for (let attempt = 1; attempt <= MAX_QUIZ_SELF_CHECK_ATTEMPTS; attempt += 1) {
+    attempts = attempt;
+    const assembled = assembleIdiomQuiz(target, customIdioms);
+    const overlap = maxDistractorClueOverlap(assembled.distractors, clueText);
+    if (!best || overlap < best.overlap) {
+      best = { options: assembled.options, siblings: assembled.siblings, overlap };
+    }
+    if (overlap <= IDIOM_SYNONYM_SIMILARITY_THRESHOLD) {
+      return {
+        target,
+        clueText,
+        options: assembled.options,
+        siblings: assembled.siblings.slice(0, 4),
+        relaxed: false,
+        selfCheckAttempts: attempt,
+        maxDistractorOverlap: roundSimilarity(overlap),
+      };
+    }
+  }
 
-  const options: IdiomQuizOption[] = shuffleArray([
-    { idiom: target, isCorrect: true },
-    ...closeDistractors.map((idiom) => ({ idiom, isCorrect: false })),
-    ...farDistractors.map((idiom) => ({ idiom, isCorrect: false })),
-  ]);
-
+  // 5 轮仍未达标：返回重叠度最低的一版并标记放宽，保证答题流程不中断
+  const fallback = best!;
   return {
     target,
-    clueText: buildMaskedClue(target),
-    options,
-    siblings: siblings.slice(0, 4),
+    clueText,
+    options: fallback.options,
+    siblings: fallback.siblings.slice(0, 4),
+    relaxed: true,
+    selfCheckAttempts: attempts,
+    maxDistractorOverlap: roundSimilarity(fallback.overlap),
   };
 }
 
