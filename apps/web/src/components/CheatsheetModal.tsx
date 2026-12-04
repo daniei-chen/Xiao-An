@@ -33,7 +33,9 @@ function buildFlashDeck(kind: 'pct' | 'pow' | 'formula'): FlashCardItem[] {
           backMain: `${p.fraction}  ≈  ${p.percent}`,
           backTip:
             isUnit && denomNum > 1
-              ? `增长量速算：正增长 ÷ ${denomNum + 1}，负增长 ÷ ${denomNum - 1}`
+              ? `增长量速算：正增长 ÷ ${denomNum + 1}，负增长 ÷ ${denomNum - 1}${
+                  p.note ? ` · ${p.note}` : ''
+                }`
               : p.note ?? '资料分析高频特征数字',
         };
       })

@@ -1106,4 +1106,73 @@ test('讲义专题挖空数索引与真实数据逐项一致（lectureMeta 不�
   assert.equal(sum, MARK_LECTURE_META.totalBlanks, '索引合计必须等于 totalBlanks');
 });
 
+/* ============================================================================
+ * 回归：随机题生成器的非法入参必须显式报错，合法路径保持原样
+ * ============================================================================
+ * 三条缺陷的共同点是「非法入参静默产出残缺结构」，其中舒尔特超大尺寸还会先分配
+ * 再崩溃（65536 → RangeError，46341 → OOM 杀进程），所以断言里绝不真的构造大数组，
+ * 只验证调用会抛错。
+ * ========================================================================== */
+test('回归：百化分 note 真实性 + 数独/闪电心算/舒尔特对非法入参必须抛错，合法路径不变', async () => {
+  const { createSchulteGrid, createFlashMathRound } = await import('../dist/esm/index.js');
+
+  // 1. 1/11 的 note 曾写「9.09% 与 1/9 互为倒数镜像」：1/9 × 1/11 = 1/99 ≠ 1，属错知识。
+  const eleventh = PERCENT_FRACTIONS.find((item) => item.fraction === '1/11');
+  const ninth = PERCENT_FRACTIONS.find((item) => item.fraction === '1/9');
+  assert.ok(eleventh?.note, '1/11 必须保留 note');
+  assert.ok(!eleventh.note.includes('互为倒数'), `note 不得再声称互为倒数：${eleventh.note}`);
+  assert.ok(!eleventh.note.includes('镜像'), `note 不得再声称镜像：${eleventh.note}`);
+  assert.ok(Math.abs(eleventh.decimal * 100 - 9.0909) < 0.001, '1/11 ≈ 9.09% 必须成立');
+  assert.ok(
+    eleventh.note.includes('9.09') && eleventh.note.includes('11.1'),
+    `note 里的数字必须对应 1/11（9.09%）与 1/9（11.1%）：${eleventh.note}`
+  );
+  assert.ok(ninth.decimal > eleventh.decimal, '1/9 必须大于 1/11，note 的大小比较方向才成立');
+
+  // 2. 非法数独尺寸曾返回 puzzle 25 / solution 9 的残缺题（5）或一道没有空格的题（3）。
+  for (const bad of [5, 7, 3]) {
+    assert.throws(
+      () => createSudokuPuzzle(bad),
+      /createSudokuPuzzle: size 必须是 4 \/ 6 \/ 9/,
+      `createSudokuPuzzle(${bad}) 必须抛错并写明合法取值`
+    );
+  }
+
+  // 3. length=0 曾返回 { numbers: [NaN], answer: NaN }（对空数组写 numbers[0] 撑出 NaN）。
+  for (const bad of [0, 2.5, -1]) {
+    assert.throws(
+      () => createFlashMathRound(bad, 35),
+      /createFlashMathRound: length 必须是 ≥1 的整数/,
+      `createFlashMathRound(${bad}, 35) 必须抛错`
+    );
+  }
+
+  // 4. 超大/非整数尺寸：只断言抛错，不能触发真实分配（46341 会 OOM 杀进程）。
+  for (const bad of [65536, 46341, -3, 2.5, 0, 21]) {
+    assert.throws(
+      () => createSchulteGrid(bad),
+      /createSchulteGrid: size 必须是 1 到 20 的整数/,
+      `createSchulteGrid(${bad}) 必须抛错且先校验再分配`
+    );
+  }
+
+  // 5. 反向夹具：4/6/9 数独、7 阶舒尔特、5 步闪电心算必须照旧工作。
+  for (const size of [4, 6, 9]) {
+    const p = createSudokuPuzzle(size);
+    assert.equal(p.puzzle.length, size * size);
+    assert.equal(p.solution.length, size * size);
+    assert.ok(p.puzzle.every((v) => Number.isInteger(v) && v >= 0 && v <= size), `size=${size} 的 puzzle 出现非法格`);
+    assert.ok(p.solution.every((v) => Number.isInteger(v) && v >= 1 && v <= size), `size=${size} 的 solution 出现非法格`);
+    assert.ok(p.puzzle.includes(0), `size=${size} 的题面至少要有一个空格`);
+  }
+
+  const grid = createSchulteGrid(7);
+  assert.equal(grid.length, 49);
+  assert.deepEqual([...grid].sort((a, b) => a - b), Array.from({ length: 49 }, (_, i) => i + 1));
+
+  const round = createFlashMathRound(5, 35);
+  assert.equal(round.numbers.length, 5);
+  assert.equal(round.answer, round.numbers.reduce((acc, n) => acc + n, 0));
+  assert.ok(round.numbers[0] > 0, '首项必须为正');
+});
 

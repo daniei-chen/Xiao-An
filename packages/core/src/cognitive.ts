@@ -31,7 +31,16 @@ export function shuffleArray<T>(arr: readonly T[]): T[] {
 }
 
 // 1 & 2. Schulte grid
+// 上限必须显式存在：size*size 越过数组长度上限会抛 RangeError，再大一点直接 OOM 杀进程。
+// 校验必须先于 Array.from，否则分配已经发生。UI 最多用到 7，这里留出余量取 20。
+const SCHULTE_GRID_MAX_SIZE = 20;
+
 export function createSchulteGrid(size: number): number[] {
+  if (!Number.isInteger(size) || size < 1 || size > SCHULTE_GRID_MAX_SIZE) {
+    throw new Error(
+      `createSchulteGrid: size 必须是 1 到 ${SCHULTE_GRID_MAX_SIZE} 的整数，收到 ${size}`
+    );
+  }
   return shuffleArray(Array.from({ length: size * size }, (_, i) => i + 1));
 }
 
@@ -193,7 +202,14 @@ function countSudokuSolutions(
   return count;
 }
 
+const SUDOKU_ALLOWED_SIZES = [4, 6, 9] as const;
+
 export function createSudokuPuzzle(size: 4 | 6 | 9 = 6): SudokuPuzzle {
+  // 类型只管编译期；mp-weixin 里是同逻辑的纯 JS 副本，运行时必须自己把关。
+  // 非法尺寸会生成 puzzle 与 solution 长度不一致的残缺题（size=5 时 puzzle 25、solution 9）。
+  if (!SUDOKU_ALLOWED_SIZES.includes(size)) {
+    throw new Error(`createSudokuPuzzle: size 必须是 4 / 6 / 9，收到 ${size}`);
+  }
   const boxRows = size === 4 ? 2 : size === 6 ? 2 : 3;
   const boxCols = size === 4 ? 2 : size === 6 ? 3 : 3;
   const solution = generateSolvedBoard(size, boxRows, boxCols);
@@ -342,6 +358,11 @@ export function createFlashMathRound(length = 5, maxVal = 35): {
   numbers: number[];
   answer: number;
 } {
+  // length=0 时 numbers[0] 会把 Math.abs(undefined)=NaN 写进空数组并把它撑成长度 1，
+  // 出题端拿到一道 NaN 题；这里显式拒绝而不是返回残缺结构。
+  if (!Number.isInteger(length) || length < 1) {
+    throw new Error(`createFlashMathRound: length 必须是 ≥1 的整数，收到 ${length}`);
+  }
   const numbers = Array.from({ length }, () => {
     const sign = Math.random() < 0.25 ? -1 : 1;
     return sign * randInt(3, maxVal);

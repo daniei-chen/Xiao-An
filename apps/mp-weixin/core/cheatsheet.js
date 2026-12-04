@@ -12,7 +12,7 @@ exports.PERCENT_FRACTIONS = [
     { fraction: '1/8', percent: '12.5%', decimal: 0.125 },
     { fraction: '1/9', percent: '11.1%', decimal: 1 / 9 },
     { fraction: '1/10', percent: '10%', decimal: 0.1 },
-    { fraction: '1/11', percent: '9.1%', decimal: 1 / 11, note: '9.09% 与 1/9 互为倒数镜像' },
+    { fraction: '1/11', percent: '9.1%', decimal: 1 / 11, note: '9.0909% 循环；与 1/9（11.1%）分母相邻易混，分母 11 比 9 大' },
     { fraction: '1/12', percent: '8.3%', decimal: 1 / 12 },
     { fraction: '1/13', percent: '7.7%', decimal: 1 / 13 },
     { fraction: '1/14', percent: '7.1%', decimal: 1 / 14 },
