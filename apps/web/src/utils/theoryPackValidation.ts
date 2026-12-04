@@ -12,7 +12,7 @@ import type { PoliticalTheoryCard } from '@xingce/core';
 
 const VALID_SCOPES = ['基础概念', '近期文件', '安徽补充'];
 const VALID_AUDIT = ['已核验', '待复核'];
-/** 内置 22 篇；留足时政补卡的空间，同时挡住把接口打歪造成的异常大包。 */
+/** 内置 24 篇（与 contentStats.theoryCards 同源，勿手写数字）；留足时政补卡的空间，同时挡住把接口打歪造成的异常大包。 */
 const MAX_CARDS = 400;
 
 export interface TheoryPackCheck {
