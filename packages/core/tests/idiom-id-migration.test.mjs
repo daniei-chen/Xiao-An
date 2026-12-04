@@ -5,8 +5,11 @@ import {
   LEGACY_IDIOM_ID_ALIASES,
   buildIdiomStudyQueue,
   computeIdiomSummary,
+  createEmptyPayload,
   migratePayload,
   normalizeIdiomProgress,
+  mergeSyncPayloads,
+  mergeSyncPayloadsWithStats,
 } from '../dist/esm/index.js';
 
 /* ============================================================================
@@ -138,3 +141,62 @@ test('存档迁移（migratePayload）同样归一 idiomProgress', () => {
   assert.equal(migrated.idiomProgress[NEW_BAI].idiomId, NEW_BAI);
   assert.equal(migrated.idiomProgress[NEW_BAI].seenCount, 9);
 });
+
+test('合并路径归一：两台设备一侧用旧 id、一侧用新 id，合并后只留新 id 且掌握度不降级', () => {
+  const legacy = createEmptyPayload();
+  legacy.idiomProgress = {
+    [OLD_SHI]: idiomState(OLD_SHI, { level: 4, seenCount: 8, correctCount: 6, wrongCount: 2, lastSeenAt: LAST_SEEN, nextReviewAt: NEXT_REVIEW }),
+  };
+  const fresh = createEmptyPayload();
+  fresh.idiomProgress = {
+    [NEW_SHI]: idiomState(NEW_SHI, { level: 2, seenCount: 1, correctCount: 1, wrongCount: 0, lastSeenAt: NEXT_REVIEW, nextReviewAt: NEXT_REVIEW + 86_400_000 }),
+  };
+  for (const merged of [mergeSyncPayloads(legacy, fresh), mergeSyncPayloads(fresh, legacy)]) {
+    assert.deepEqual(Object.keys(merged.idiomProgress), [NEW_SHI], '合并后只允许新 id，旧 id 不得残留');
+    const state = merged.idiomProgress[NEW_SHI];
+    assert.equal(state.level, 4, 'level 取两边较大值，不能因为新版本只复习过一次就退回 2');
+    assert.equal(state.seenCount, 8, 'seenCount 取两边较大值');
+    assert.equal(state.correctCount, 6);
+    assert.equal(state.wrongCount, 2);
+    assert.equal(state.lastSeenAt, NEXT_REVIEW, 'lastSeenAt 取更近的');
+    assert.equal(state.nextReviewAt, NEXT_REVIEW + 86_400_000, 'nextReviewAt 跟最近一次复习');
+  }
+});
+
+test('反向夹具：合并路径若不再归一，这条必须红（旧 id 会残留、level 会降级）', () => {
+  const legacy = createEmptyPayload();
+  legacy.idiomProgress = { [OLD_BAI]: idiomState(OLD_BAI, { level: 3, seenCount: 5, lastSeenAt: LAST_SEEN }) };
+  const fresh = createEmptyPayload();
+  fresh.idiomProgress = { [NEW_BAI]: idiomState(NEW_BAI, { level: 1, seenCount: 1, lastSeenAt: NEXT_REVIEW }) };
+  const merged = mergeSyncPayloads(legacy, fresh);
+  assert.equal(Object.keys(merged.idiomProgress).length, 1, '两个键并存说明合并路径没归一');
+  assert.equal(merged.idiomProgress[NEW_BAI].level, 3, 'level 被新版本拉回 1 说明取 max 没生效');
+});
+
+test('clamp 口径：客户端合并自己的存档时未来水位截到 now 仍按水位过滤（防时钟回拨撤销清空）', () => {
+  const now = Date.now();
+  const day = 86_400_000;
+  const makeRecord = (id, timestamp) => ({
+    id,
+    timestamp,
+    totalCount: 1,
+    correctCount: 1,
+    durationMs: 1000,
+  });
+  const clearedLocal = createEmptyPayload();
+  clearedLocal.resetAt = now + 180_000; // 设备时钟快了 3 分钟时点了清空
+  const cloud = createEmptyPayload();
+  cloud.records = [makeRecord('old_1', now - day), makeRecord('old_2', now - 2 * day)];
+  const clamped = mergeSyncPayloadsWithStats(clearedLocal, cloud, { localResetAt: 'clamp' });
+  assert.ok(clamped.payload.resetAt > 0, 'clamp 口径下水位不得被归 0（否则清空被静默撤销）');
+  assert.ok(clamped.payload.resetAt <= now, '水位必须截到 now 以内');
+  assert.equal(clamped.payload.records.length, 0, '旧记录不得复活');
+  assert.equal(clamped.dropped.records, 0, 'clamp 是按水位过滤，不是按上限截断');
+
+  // 对照组：同一份数据走默认 strict（远端/导入路径）必须归 0 且保留全部记录
+  const strict = mergeSyncPayloadsWithStats(clearedLocal, cloud);
+  assert.equal(strict.payload.resetAt, 0, 'strict 口径下未来水位必须归 0（防一票清空）');
+  assert.equal(strict.payload.records.length, 2, 'strict 口径下记录一条不少');
+});
+
+
