@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/check-section-names.mjs && tsc -b && vite build",
+    "build": "node scripts/check-copy.mjs && node scripts/check-section-names.mjs && tsc -b && vite build",
     "check:copy": "node scripts/check-section-names.mjs",
     "preview": "vite preview",
     "android:sync": "npx cap sync android",

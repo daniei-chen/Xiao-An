@@ -1956,6 +1956,141 @@ html[data-theme="dark"] .toast {
   gap: 10px;
 }
 
+/* 站内邀请码申请表单（零后端：复用 POST /api/feedback） */
+.invite-form {
+  grid-column: 1 / -1;
+  padding: 20px 22px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  scroll-margin-top: 96px;
+}
+
+.invite-form.is-flash {
+  animation: invite-flash 1.4s ease;
+}
+
+@keyframes invite-flash {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  30% {
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+}
+
+.invite-form-head h3 {
+  margin: 0 0 6px;
+  font-size: 15.5px;
+  font-weight: 800;
+}
+
+.invite-form-head p {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  line-height: 1.65;
+}
+
+.invite-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
+.invite-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.invite-field label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.invite-field em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.invite-field input,
+.invite-field select {
+  width: 100%;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.invite-field input::placeholder {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.invite-field input:focus,
+.invite-field select:focus {
+  outline: none;
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.invite-field input[aria-invalid='true'],
+.invite-field select[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+
+.invite-form-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.invite-form-hint {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.invite-form-hint.is-bad {
+  color: var(--bad);
+}
+
+.invite-form-hint.is-good {
+  color: var(--good);
+}
+
+.invite-form-done {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--good-soft);
+  color: var(--good);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+@media (max-width: 720px) {
+  .invite-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .invite-form.is-flash {
+    animation: none;
+  }
+}
+
 .footer-invite {
   margin-bottom: 6px;
   font-size: 13px;

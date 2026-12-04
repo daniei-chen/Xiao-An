@@ -4,9 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#2563EB" />
+    <!-- copy-scope:meta — meta/og 文案由 apps/web/scripts/check-copy.mjs 白名单守卫，改字先改 copy-claims.json -->
     <meta
       name="description"
-      content="小岸 — 公考这一路，小岸陪着你。集行测资料速算、147道逻辑填空与730高频成语防重词库、马克2026-2027政治理论蓝字填空讲义（55专题1824处考点）、申论安徽A/B/C三套卷与跨设备云同步于一体的纯净备考助手。"
+      content="小岸 — 公考这一路，小岸陪着你。147 道逻辑填空（50 道 2022–2026 安徽省考可核真题 + 97 道自编进阶题，题干已逐题对过卷面）、730 词零重复高频成语、马克政治理论蓝字填空讲义（55 专题 1,824 处考点，时政覆盖至 2026 年 3 月）、申论安徽 A/B/C 三套卷与跨设备云同步。"
     />
     <link rel="canonical" href="https://kaogong.art/" />
     <meta property="og:type" content="website" />
@@ -14,8 +15,9 @@
     <meta property="og:title" content="小岸 · 公考这一路，小岸陪着你" />
     <meta
       property="og:description"
-      content="每天 3 / 5 / 10 分钟的公考备考助手：行测资料速算、147 道逻辑填空、730 高频成语、马克政治理论蓝字填空讲义、申论安徽 A/B/C 三套卷。手机 / 平板双端，纯本地离线优先。"
+      content="每天 3 / 5 / 10 分钟的公考备考助手：行测资料速算、147 道逻辑填空（50 道安徽省考可核真题 + 97 道自编题；题干已逐题对过卷面，2022–2024 的 30 道答案已核对，2025/2026 的 20 道答案待核）、730 词高频成语、马克政治理论蓝字填空讲义（时政覆盖至 2026 年 3 月）、申论安徽 A/B/C 三套卷。手机 / 平板双端，纯本地离线优先。"
     />
+    <!-- /copy-scope:meta -->
     <meta property="og:url" content="https://kaogong.art/" />
     <meta property="og:image" content="https://kaogong.art/portal/assets/xiaoan-mascot.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -91,13 +93,14 @@
            VIEW 1: 官网首页 (/)
            ================================================================= -->
       <div class="portal-view is-active" data-view="home">
+        <!-- copy-scope:hero -->
         <section class="hero">
           <div class="container">
             <div class="hero-grid">
               <div class="hero-copy">
                 <div class="hero-status-bar">
                   <span class="pulse-dot" aria-hidden="true"></span>
-                  <span class="tabular" id="countdown-text">距 2027 安徽省考(预计) 100 天</span>
+                  <span class="tabular" id="countdown-text" data-copy-skip>距 2027 安徽省考(预计) 100 天</span>
                   <button type="button" class="exam-switch-btn" id="exam-switch-btn">切换国考</button>
                 </div>
 
@@ -155,14 +158,14 @@
                 </div>
                 <div class="float-chip float-chip--bl" aria-hidden="true">
                   <span class="float-chip-dot" style="background:#f59e0b"></span>
-                  <span>言语理解与表达 · 147 道逻辑填空 + 730 词成语</span>
+                  <span>言语理解与表达 · 147 道逻辑填空（50 可核真题 + 97 自编）</span>
                 </div>
                 <div class="float-chip float-chip--br" aria-hidden="true">
                   <span class="float-chip-dot" style="background:#16a34a"></span>
-                  <span>马克讲义 · 蓝字填空 · 55 专题 1,824 处考点</span>
+                  <span>马克讲义 · 蓝字填空 · 55 专题 1,824 处 · 时政覆盖至 2026 年 3 月</span>
                 </div>
 
-                <div class="speech-bubble" id="mascot-bubble" role="status" aria-live="polite">
+                <div class="speech-bubble" id="mascot-bubble" role="status" aria-live="polite" data-copy-skip>
                   嗨！我是小岸，今天资料分析 10 题热身了吗？✦
                 </div>
 
@@ -193,19 +196,21 @@
 
                 <div class="mascot-interact-row">
                   <button type="button" class="pat-btn" id="pat-mascot-btn">✦ 戳戳小岸</button>
-                  <span class="tabular" id="pat-counter">已和小岸击掌 1 次</span>
+                  <span class="tabular" id="pat-counter" data-copy-skip>已和小岸击掌 1 次</span>
                 </div>
               </div>
             </div>
           </div>
         </section>
+        <!-- /copy-scope:hero -->
 
         <!-- BENTO FEATURE SHOWCASE -->
+        <!-- copy-scope:bento -->
         <section class="section" id="features">
           <div class="container">
             <div class="section-head">
               <div class="section-eyebrow">全科备考陪伴</div>
-              <h2 class="section-title">五大核心提分模块，小岸一一陪你啃下来</h2>
+              <h2 class="section-title">五大核心自检板块，小岸一一陪你啃下来</h2>
               <p class="section-sub">
                 拒绝臃肿花哨，每一处键盘手感、记忆曲线与排版样板都紧贴真实考场习惯。
               </p>
@@ -214,7 +219,7 @@
             <div class="bento-grid">
               <article class="bento-card span-7">
                 <div>
-                  <span class="bento-badge">核心提分 · 行测速算</span>
+                  <span class="bento-badge">核心板块 · 行测速算</span>
                   <h3>资料分析专项 &amp; 自由悬浮缩放键盘</h3>
                   <p>
                     覆盖一表通算 13 项高频指标、截位直除、基期/增长率/百化分与 18 项基础速算（含考场进阶难度）。自由悬浮缩放键盘按下即触发清脆「哒哒哒」敲击音与轻触震感，搭配拟人化「小岸」正误互动动画，越刷越上头。
@@ -223,7 +228,7 @@
                 <div class="mini-ui">
                   <div class="mini-calc-row">
                     <span class="mini-calc-eq tabular">421 − 392 = <span style="color:var(--accent)">29</span></span>
-                    <span class="mini-pill-good tabular">偏差 0% · 优秀</span>
+                    <span class="mini-pill-good tabular" data-copy-skip>偏差 0% · 优秀</span>
                   </div>
                   <div class="mini-keys tabular">
                     <div class="mini-key">1</div>
@@ -238,7 +243,7 @@
 
               <article class="bento-card span-5">
                 <div>
-                  <span class="bento-badge bento-badge--green">新增重磅 · 申论提分</span>
+                  <span class="bento-badge bento-badge--green">新增重磅 · 申论素材</span>
                   <h3>申论宝库 &amp; 安徽 A/B/C 三套卷</h3>
                   <p>
                     20 组八维万能对策支持填空自测，16 种高频公文还原真实答题卡排版与 1 分钟快测；独家整理安徽 A/B/C 三套卷本土案例、大作文框架与大白话转规范词。
@@ -248,7 +253,7 @@
                   <div class="mini-sheet">
                     <div class="mini-sheet-title">关于开展“绿色低碳·文明出行”的倡议书</div>
                     <div><strong>广大市民朋友们：</strong></div>
-                    <div style="color:var(--text-secondary)">　　坚持“135”绿色出行理念，共建天蓝地绿水清的美好家园…</div>
+                    <div data-copy-skip style="color:var(--text-secondary)">　　坚持“135”绿色出行理念，共建天蓝地绿水清的美好家园…</div>
                     <div class="mini-sheet-sign">××市文明办 · XXXX年XX月XX日</div>
                   </div>
                   <div class="mini-tags">
@@ -261,10 +266,10 @@
 
               <article class="bento-card span-4">
                 <div>
-                  <span class="bento-badge bento-badge--gold">言语理解与表达 · 147 道逻辑填空 + 730 词成语</span>
-                  <h3>逻辑填空 · 真题语境 &amp; 近似词辨析与防重补录</h3>
+                  <span class="bento-badge bento-badge--gold">言语理解与表达 · 147 道逻辑填空（50 可核真题 + 97 自编）</span>
+                  <h3>逻辑填空 · 可核真题语境 &amp; 近似词辨析与防重补录</h3>
                   <p>
-                    收录 147 道逻辑填空（含 50 道 2022–2026 安徽省考真题 + 97 道自编进阶题），选完即展示「近似易混词辨析」与未收录新词一键补录；70 组 730 个零重复高频成语叠加实时全库查重，艾宾浩斯科学复现。
+                    收录 147 道逻辑填空 = 50 道 2022–2026 安徽省考可核真题 + 97 道自编进阶题：50 道可核真题的题干已逐题与卷面核对，其中 2022–2024 的 30 道答案也已核对，2025/2026 的 20 道答案待核。选完即展示「近似易混词辨析」与未收录新词一键补录；70 组 730 个零重复高频成语叠加实时全库查重。
                   </p>
                 </div>
                 <div class="mini-ui">
@@ -283,7 +288,7 @@
                   <span class="bento-badge">重磅新增 · 政治理论蓝字填空</span>
                   <h3>马克 2026–2027 讲义 &amp; 原文对照卡</h3>
                   <p>
-                    完整收录马克 14 大部分（含《政治经济学》选学 + 15 题随堂测）、55 专题、1,824 处考点——点一下翻出答案、再点隐藏；搭配原文对照卡与跨设备账号云同步。
+                    完整收录马克 14 大部分（含《政治经济学》选学 + 15 题随堂测）、55 专题、1,824 处考点——点一下翻出答案、再点隐藏；时政素材覆盖至 2026 年 3 月，搭配原文对照卡与跨设备账号云同步。
                   </p>
                 </div>
                 <div class="mini-ui">
@@ -337,7 +342,10 @@
           </div>
         </section>
 
+        <!-- /copy-scope:bento -->
+
         <!-- INVITE-ONLY REGISTRATION (home) — 只解释注册门槛，不阻断任何使用 -->
+        <!-- copy-scope:invite -->
         <section class="section" id="invite" style="padding-top: 8px;">
           <div class="container">
             <div class="invite-card">
@@ -365,13 +373,69 @@
                 </li>
                 <li>
                   <strong>邀请码怎么拿</strong>
-                  小红书搜「<a class="invite-link" href="https://www.xiaohongshu.com/user/profile/9695957250" target="_blank" rel="noopener">9695957250</a>」私信小岸，
-                  或发邮件到 <a class="invite-link" href="mailto:2421@qq.com">2421@qq.com</a>。
+                  在最下面的申请表单里留一个微信或邮箱，说明你从哪儿看到小岸。
+                  <a class="invite-link" href="#invite-apply" data-scroll-to="invite-apply">去填申请 →</a>
                 </li>
               </ul>
+
+              <!-- 站内邀请码申请：复用 POST /api/feedback，零后端改动；字段拼成 [邀请码申请][渠道] 联系方式 -->
+              <form class="invite-form" id="invite-apply" novalidate>
+                <div class="invite-form-head">
+                  <h3>想要邀请码，就在这儿留个联系方式</h3>
+                  <p>
+                    邀请码只是内测人数闸门，不是功能闸门——不注册也能用全部功能。
+                    填完发给我们，我们会尽快通过微信或邮箱联系你。
+                  </p>
+                </div>
+                <div class="invite-form-grid">
+                  <div class="invite-field">
+                    <label for="invite-nickname">怎么称呼你<em>（选填）</em></label>
+                    <input
+                      id="invite-nickname"
+                      name="nickname"
+                      type="text"
+                      maxlength="20"
+                      autocomplete="nickname"
+                      placeholder="小明"
+                    />
+                  </div>
+                  <div class="invite-field">
+                    <label for="invite-contact">联系方式<em>（微信或邮箱，必填）</em></label>
+                    <input
+                      id="invite-contact"
+                      name="contact"
+                      type="text"
+                      maxlength="60"
+                      required
+                      autocomplete="off"
+                      placeholder="微信号 / 邮箱"
+                      aria-describedby="invite-hint"
+                    />
+                  </div>
+                  <div class="invite-field">
+                    <label for="invite-channel">从哪儿看到小岸</label>
+                    <select id="invite-channel" name="channel" required>
+                      <option value="">请选择</option>
+                      <option value="小红书">小红书</option>
+                      <option value="知乎">知乎</option>
+                      <option value="抖音">抖音</option>
+                      <option value="B站">B站</option>
+                      <option value="备考群">备考群</option>
+                      <option value="朋友推荐">朋友推荐</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="invite-form-foot">
+                  <button type="submit" class="btn btn-primary btn-sm" id="invite-submit">提交申请</button>
+                  <span class="invite-form-hint" id="invite-hint" role="status" aria-live="polite">
+                    联系方式必填；微信或邮箱都行，写清楚就能联系到你。
+                  </span>
+                </div>
+              </form>
             </div>
           </div>
         </section>
+        <!-- /copy-scope:invite -->
 
         <!-- WARM CLOSING CTA ON HOME -->
         <section class="section" style="padding-top: 8px;">
@@ -383,7 +447,7 @@
               </picture>
               <h2>道阻且长，行则将至。公考这一路，小岸陪着你。</h2>
               <p>
-                无论是在图书馆的平板前，还是通勤路上的手机里，打开小岸，刷完这组 10 题，离上岸就又近了一步。
+                无论是在图书馆的平板前，还是通勤路上的手机里，打开小岸，刷完这组 10 题，今天的进度就往前挪了一格。
               </p>
               <div class="closing-actions">
                 <button type="button" class="btn btn-white btn-lg" data-nav-view="download">前往下载与扫码页</button>
@@ -437,7 +501,7 @@
                   <button type="button" class="btn btn-soft btn-sm" id="try-next-btn">换一题 ↻</button>
                   <div style="display:flex;gap:8px;flex-wrap:wrap">
                     <button type="button" class="btn btn-secondary btn-sm" data-nav-view="download">下载完整客户端</button>
-                    <a class="btn btn-primary btn-sm" href="/app/">去网页版开启完整训练 →</a>
+                    <a class="btn btn-primary btn-sm" href="/app/">去网页版做题 →</a>
                   </div>
                 </div>
               </div>
@@ -454,7 +518,7 @@
           <div class="container">
             <div class="section-head">
               <div class="section-eyebrow">官方发布通道</div>
-              <h2 class="section-title">随时回来，这里永远是最新版本</h2>
+              <h2 class="section-title">版本信息以服务端当前发布为准</h2>
               <p class="section-sub">
                 直链下载、SHA-256 校验与手机扫码二维码自动随服务端新包实时刷新，收藏本页永不迷路。
               </p>
@@ -523,8 +587,7 @@
                 </p>
               </div>
               <div class="invite-note-actions">
-                <a class="btn btn-primary btn-sm" href="https://www.xiaohongshu.com/user/profile/9695957250" target="_blank" rel="noopener">小红书私信要码</a>
-                <a class="btn btn-secondary btn-sm" href="mailto:2421@qq.com?subject=小岸邀请码申请">发邮件申请</a>
+                <a class="btn btn-primary btn-sm" href="/#invite-apply" data-scroll-to="invite-apply">站内申请邀请码</a>
               </div>
             </div>
 
@@ -588,7 +651,7 @@
                 <strong style="font-size:15px">小岸还在持续长大 ✦</strong>
               </div>
               <div style="font-size:13.5px;color:var(--text-secondary);line-height:1.7">
-                后续版本将陆续开放：<strong>微信一键登录（服务器配置后启用）</strong>、更多省份申论联考本土素材、以及更丰富的行测专项真题演练。保持联网即可在 App 启动时第一时间收到新版推送。
+                后续版本将陆续开放：<strong>微信一键登录（服务器配置后启用）</strong>、更多省份申论联考本土素材，以及更丰富的行测专项可核真题。保持联网即可在 App 启动时收到新版推送。
               </div>
             </div>
           </div>
@@ -598,6 +661,7 @@
 
     <footer class="site-footer">
       <div class="container">
+        <!-- copy-scope:footer -->
         <div class="footer-links">
           <button type="button" class="footer-link-btn" data-nav-view="home">官网首页</button>
           <button type="button" class="footer-link-btn" data-nav-view="try">试刷一题</button>
@@ -607,12 +671,11 @@
           <a href="/api/release" target="_blank" rel="noopener">发布 JSON 接口</a>
         </div>
         <div class="footer-invite">
-          内测邀请码：小红书
-          <a href="https://www.xiaohongshu.com/user/profile/9695957250" target="_blank" rel="noopener">9695957250</a>
-          · 邮箱 <a href="mailto:2421@qq.com">2421@qq.com</a>
+          内测邀请码：<a href="/#invite-apply" data-scroll-to="invite-apply">在官网填申请表单</a>
           · 不注册也能用全部功能
         </div>
         <div>小岸 · 公考这一路，小岸陪着你 · 纯净离线优先 · 无广告</div>
+        <!-- /copy-scope:footer -->
       </div>
     </footer>
 

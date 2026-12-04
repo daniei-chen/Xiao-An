@@ -731,4 +731,135 @@
   }
 
   hydrateRelease();
+
+  // =========================================================================
+  // 8. INVITE APPLICATION FORM (reuses POST /api/feedback, zero backend change)
+  // =========================================================================
+  function goInviteApply() {
+    const changed = activeView !== 'home';
+    if (changed) navigateView('home', true);
+    const target = document.getElementById('invite-apply');
+    if (!target) return;
+    window.requestAnimationFrame(() => {
+      // 刚切回首页时 navigateView 已经发起过一次平滑滚动，这里改成立即定位，避免两次动画打架
+      target.scrollIntoView({ behavior: changed ? 'auto' : 'smooth', block: 'start' });
+      target.classList.add('is-flash');
+      window.setTimeout(() => target.classList.remove('is-flash'), 1600);
+    });
+  }
+
+  document.querySelectorAll('[data-scroll-to="invite-apply"]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      goInviteApply();
+    });
+  });
+
+  const inviteForm = document.getElementById('invite-apply');
+  if (inviteForm) {
+    const inviteNick = document.getElementById('invite-nickname');
+    const inviteContact = document.getElementById('invite-contact');
+    const inviteChannel = document.getElementById('invite-channel');
+    const inviteHint = document.getElementById('invite-hint');
+    const inviteSubmit = document.getElementById('invite-submit');
+    let inviteSending = false;
+
+    function setInviteHint(text, tone) {
+      if (!inviteHint) return;
+      inviteHint.textContent = text;
+      inviteHint.classList.toggle('is-bad', tone === 'bad');
+      inviteHint.classList.toggle('is-good', tone === 'good');
+    }
+
+    function markInviteField(el, bad) {
+      if (el) el.setAttribute('aria-invalid', bad ? 'true' : 'false');
+    }
+
+    function readInviteForm() {
+      if (!inviteContact || !inviteChannel) return null;
+      const contact = (inviteContact.value || '').trim();
+      const channel = inviteChannel.value;
+      const nickname = ((inviteNick && inviteNick.value) || '').trim().slice(0, 20);
+
+      if (!channel) {
+        setInviteHint('请先选一下你从哪儿看到小岸。', 'bad');
+        inviteChannel.focus();
+        return null;
+      }
+      // 联系方式必填：4–60 字，且至少含一个字母或数字（纯标点/空格不算）
+      if (contact.length < 4 || contact.length > 60) {
+        markInviteField(inviteContact, true);
+        setInviteHint('联系方式请填 4 到 60 个字（微信或邮箱）。', 'bad');
+        inviteContact.focus();
+        return null;
+      }
+      if (!/[\p{L}\p{N}]/u.test(contact)) {
+        markInviteField(inviteContact, true);
+        setInviteHint('联系方式里至少要有一个字母或数字。', 'bad');
+        inviteContact.focus();
+        return null;
+      }
+      markInviteField(inviteContact, false);
+      return { contact, channel, nickname };
+    }
+
+    // 用户开始改表单时把红色提示收回去，别让错误信息一直挂着
+    const INVITE_HINT_IDLE = '联系方式必填；微信或邮箱都行，写清楚就能联系到你。';
+    [inviteContact, inviteChannel].forEach((el) => {
+      if (!el) return;
+      const reset = () => {
+        markInviteField(el, false);
+        setInviteHint(INVITE_HINT_IDLE);
+      };
+      el.addEventListener('input', reset);
+      el.addEventListener('change', reset);
+    });
+
+    inviteForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (inviteSending) return;
+
+      const data = readInviteForm();
+      if (!data) return;
+
+      // 管理后台按 message 前缀归堆：中文渠道名 + 联系方式，称呼可选附在尾部
+      let message = `[邀请码申请][${data.channel}] ${data.contact}`;
+      if (data.nickname) message += ` ｜ 称呼：${data.nickname}`;
+
+      inviteSending = true;
+      inviteSubmit.disabled = true;
+      inviteSubmit.textContent = '提交中…';
+      setInviteHint('正在提交，请稍等…');
+
+      try {
+        const res = await fetch('/api/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: 'suggestion', message, appVersion: 'portal' }),
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok || payload.ok === false) {
+          if (res.status === 429) throw new Error('提交有点频繁，过一会儿再试。');
+          throw new Error(payload.error || '提交失败，请稍后再试。');
+        }
+        inviteForm.innerHTML =
+          '<p class="invite-form-done" role="status">已收到，我们会尽快联系你</p>';
+        showToast('邀请码申请已提交');
+      } catch (err) {
+        inviteSubmit.disabled = false;
+        inviteSubmit.textContent = '提交申请';
+        setInviteHint(
+          err && err.message ? err.message : '网络不太顺，请稍后再试。',
+          'bad'
+        );
+      } finally {
+        inviteSending = false;
+      }
+    });
+  }
+
+  // 深链（/#invite-apply）落地时直接滚到申请表
+  if ((window.location.hash || '') === '#invite-apply') {
+    window.requestAnimationFrame(() => goInviteApply());
+  }
 })();
