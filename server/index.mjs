@@ -40,6 +40,8 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.apk': 'application/vnd.android.package-archive',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'text/xml; charset=utf-8',
 };
 
 const shaCache = new Map();
@@ -138,6 +140,27 @@ function verifyPassword(password, salt, expectedHash) {
   }
 }
 
+// ===== 内测邀请码：8 位，去掉易混字符 0/O/1/I/L，展示与存储格式为 XXXX-XXXX =====
+const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+function normalizeInviteCode(raw) {
+  const cleaned = String(raw || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+  if (cleaned.length !== 8) return null;
+  return `${cleaned.slice(0, 4)}-${cleaned.slice(4)}`;
+}
+
+function generateInviteCode() {
+  let out = '';
+  while (out.length < 8) {
+    const byte = crypto.randomInt(0, 256);
+    if (byte >= 248) continue; // 31 * 8 = 248，丢弃尾部避免取模偏差
+    out += INVITE_ALPHABET[byte % INVITE_ALPHABET.length];
+  }
+  return `${out.slice(0, 4)}-${out.slice(4)}`;
+}
+
 function sanitizeUsername(raw) {
   const cleaned = String(raw || '').trim().toLowerCase();
   if (!/^[a-z0-9_]{3,24}$/.test(cleaned)) return null;
@@ -185,6 +208,11 @@ function createProfileStore(dataDir, dbPath) {
   const SESSION_TTL_MS = 30 * 24 * 3600_000;
   if (DatabaseSync) {
     const db = new DatabaseSync(dbPath);
+    // WAL + busy_timeout：读不再阻塞写，并发写会等待而不是直接抛 SQLITE_BUSY；
+    // synchronous=NORMAL 是 WAL 的标准搭配（断电最多丢最后一条事务，不会损坏库文件）。
+    db.exec('PRAGMA journal_mode = WAL;');
+    db.exec('PRAGMA busy_timeout = 5000;');
+    db.exec('PRAGMA synchronous = NORMAL;');
     db.exec(`
       CREATE TABLE IF NOT EXISTS sync_profiles (
         sync_key TEXT PRIMARY KEY,
@@ -199,6 +227,9 @@ function createProfileStore(dataDir, dbPath) {
         message TEXT NOT NULL,
         app_version TEXT,
         version_code INTEGER,
+        status TEXT NOT NULL DEFAULT 'open',
+        admin_note TEXT,
+        handled_at INTEGER,
         created_at INTEGER NOT NULL
       );
       CREATE TABLE IF NOT EXISTS users (
@@ -211,6 +242,7 @@ function createProfileStore(dataDir, dbPath) {
         avatar_preset TEXT,
         auth_provider TEXT NOT NULL DEFAULT 'account',
         wechat_openid TEXT UNIQUE,
+        compliant INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL
       );
@@ -220,7 +252,47 @@ function createProfileStore(dataDir, dbPath) {
         created_at INTEGER NOT NULL,
         expires_at INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS invite_codes (
+        code TEXT PRIMARY KEY,
+        max_uses INTEGER NOT NULL DEFAULT 1,
+        used_count INTEGER NOT NULL DEFAULT 0,
+        note TEXT,
+        expires_at INTEGER,
+        disabled INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL
+      );
     `);
+    // 旧库升级：补列（已存在则忽略）
+    for (const ddl of [
+      'ALTER TABLE users ADD COLUMN invite_code TEXT;',
+      'ALTER TABLE users ADD COLUMN compliant INTEGER NOT NULL DEFAULT 0;',
+      "ALTER TABLE feedback_entries ADD COLUMN status TEXT NOT NULL DEFAULT 'open';",
+      'ALTER TABLE feedback_entries ADD COLUMN admin_note TEXT;',
+      'ALTER TABLE feedback_entries ADD COLUMN handled_at INTEGER;',
+    ]) {
+      try {
+        db.exec(ddl);
+      } catch {
+        // column already exists
+      }
+    }
+    // ===== 合规标记：一次性回填（v0.0.7 修复）=====
+    // v0.0.6 这里每次启动都跑 `UPDATE users SET compliant = 1 WHERE compliant = 0`，
+    // 会把管理员在后台「取消合规」的结果在重启后重新置 1，等于手动取消无效。
+    // 现在加两条限制：
+    //   ① 只补「邀请码制度上线前」的老账号（invite_code IS NULL）；凭邀请码注册的账号由注册路由直接写 compliant=1。
+    //   ② 整段回填只执行一次，用 meta 表记标记 —— 只做 ① 不够：老账号正是 invite_code IS NULL 的那一批，
+    //      它们被管理员手动取消后再重启，翻回旧条件仍然会被重新置 1。② 才是真正修掉「重启即还原」的那一条。
+    db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);');
+    const COMPLIANT_BACKFILL_KEY = 'migration:compliant_backfill_v1';
+    const backfillMark = db.prepare('SELECT value FROM meta WHERE key = ?').get(COMPLIANT_BACKFILL_KEY);
+    if (!backfillMark) {
+      db.exec('UPDATE users SET compliant = 1 WHERE invite_code IS NULL AND compliant = 0;');
+      db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)').run(
+        COMPLIANT_BACKFILL_KEY,
+        String(Date.now())
+      );
+    }
     const selectStmt = db.prepare('SELECT payload_json, updated_at FROM sync_profiles WHERE sync_key = ?');
     const upsertStmt = db.prepare(`
       INSERT INTO sync_profiles (sync_key, payload_json, updated_at)
@@ -235,13 +307,16 @@ function createProfileStore(dataDir, dbPath) {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const countFeedbackStmt = db.prepare('SELECT COUNT(*) as total FROM feedback_entries');
+    const listFeedbackStmt = db.prepare(
+      'SELECT * FROM feedback_entries ORDER BY created_at DESC, rowid DESC LIMIT ?'
+    );
     const selectUserByUsernameStmt = db.prepare('SELECT * FROM users WHERE username = ?');
     const selectUserByIdStmt = db.prepare('SELECT * FROM users WHERE id = ?');
     const selectUserByWechatStmt = db.prepare('SELECT * FROM users WHERE wechat_openid = ?');
     const countUsersStmt = db.prepare('SELECT COUNT(*) as total FROM users');
     const insertUserStmt = db.prepare(`
-      INSERT INTO users (id, username, password_hash, password_salt, nickname, avatar_url, avatar_preset, auth_provider, wechat_openid, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO users (id, username, password_hash, password_salt, nickname, avatar_url, avatar_preset, auth_provider, wechat_openid, invite_code, compliant, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const updateUserProfileStmt = db.prepare(`
       UPDATE users SET nickname = ?, avatar_url = ?, avatar_preset = ?, updated_at = ? WHERE id = ?
@@ -252,6 +327,43 @@ function createProfileStore(dataDir, dbPath) {
     const selectSessionStmt = db.prepare('SELECT user_id, expires_at FROM user_sessions WHERE token_hash = ?');
     const deleteSessionStmt = db.prepare('DELETE FROM user_sessions WHERE token_hash = ?');
     const pruneSessionsStmt = db.prepare('DELETE FROM user_sessions WHERE expires_at < ?');
+    // ===== 内测邀请码 & 账号注销 =====
+    const selectInviteStmt = db.prepare('SELECT * FROM invite_codes WHERE code = ?');
+    const consumeInviteStmt = db.prepare(`
+      UPDATE invite_codes
+      SET used_count = used_count + 1
+      WHERE code = ? AND disabled = 0 AND used_count < max_uses
+        AND (expires_at IS NULL OR expires_at > ?)
+    `);
+    const listInvitesStmt = db.prepare('SELECT * FROM invite_codes ORDER BY created_at DESC LIMIT ?');
+    const insertInviteStmt = db.prepare(`
+      INSERT INTO invite_codes (code, max_uses, used_count, note, expires_at, disabled, created_at)
+      VALUES (?, ?, 0, ?, ?, 0, ?)
+    `);
+    const disableInviteStmt = db.prepare('UPDATE invite_codes SET disabled = ? WHERE code = ?');
+    const listUsersStmt = db.prepare(
+      'SELECT id, username, nickname, auth_provider, invite_code, created_at, updated_at FROM users ORDER BY created_at DESC LIMIT ?'
+    );
+    const deleteUserStmt = db.prepare('DELETE FROM users WHERE id = ?');
+    const deleteUserSessionsStmt = db.prepare('DELETE FROM user_sessions WHERE user_id = ?');
+    const deleteUserPayloadStmt = db.prepare('DELETE FROM sync_profiles WHERE sync_key = ?');
+    // ===== 管理后台：用户（含云端数据概况）、反馈处理、统计 =====
+    const listUsersAdminStmt = db.prepare(`
+      SELECT u.id, u.username, u.nickname, u.auth_provider, u.invite_code, u.compliant,
+             u.created_at, u.updated_at,
+             p.updated_at AS sync_at, length(p.payload_json) AS sync_bytes
+      FROM users u
+      LEFT JOIN sync_profiles p ON p.sync_key = ('user:' || u.id)
+      ORDER BY u.created_at DESC
+      LIMIT ?
+    `);
+    const setUserCompliantStmt = db.prepare('UPDATE users SET compliant = ?, updated_at = ? WHERE id = ?');
+    const listFeedbackAdminStmt = db.prepare(
+      'SELECT * FROM feedback_entries ORDER BY created_at DESC, rowid DESC LIMIT ?'
+    );
+    const updateFeedbackStmt = db.prepare(
+      'UPDATE feedback_entries SET status = ?, admin_note = ?, handled_at = ? WHERE id = ?'
+    );
 
     return {
       engine: 'sqlite',
@@ -290,6 +402,8 @@ function createProfileStore(dataDir, dbPath) {
           user.avatar_preset ?? 'bear-default',
           user.auth_provider ?? 'account',
           user.wechat_openid ?? null,
+          user.invite_code ?? null,
+          user.compliant ? 1 : 0,
           user.created_at,
           user.updated_at
         );
@@ -342,6 +456,143 @@ function createProfileStore(dataDir, dbPath) {
         const row = countFeedbackStmt.get();
         return row ? row.total : 0;
       },
+      listFeedback(limit = 50) {
+        return listFeedbackStmt.all(limit).map((row) => ({
+          id: row.id,
+          kind: row.kind,
+          targetId: row.target_id ?? undefined,
+          targetTitle: row.target_title ?? undefined,
+          message: row.message,
+          appVersion: row.app_version ?? undefined,
+          versionCode: row.version_code ?? undefined,
+          createdAt: row.created_at,
+        }));
+      },
+      findInviteCode(code) {
+        return selectInviteStmt.get(code) ?? null;
+      },
+      consumeInviteCode(code, nowMs = Date.now()) {
+        const info = consumeInviteStmt.run(code, nowMs);
+        return Number(info.changes) === 1;
+      },
+      listInviteCodes(limit = 100) {
+        return listInvitesStmt.all(limit).map((row) => ({
+          code: row.code,
+          maxUses: row.max_uses,
+          usedCount: row.used_count,
+          note: row.note ?? '',
+          expiresAt: row.expires_at ?? null,
+          disabled: Boolean(row.disabled),
+          createdAt: row.created_at,
+        }));
+      },
+      createInviteCode(entry) {
+        insertInviteStmt.run(
+          entry.code,
+          entry.maxUses,
+          entry.note ?? null,
+          entry.expiresAt ?? null,
+          entry.createdAt
+        );
+        return selectInviteStmt.get(entry.code) ?? null;
+      },
+      setInviteCodeDisabled(code, disabled) {
+        return Number(disableInviteStmt.run(disabled ? 1 : 0, code).changes) === 1;
+      },
+      listUsers(limit = 100) {
+        return listUsersStmt.all(limit).map((row) => ({
+          id: row.id,
+          username: row.username ?? undefined,
+          nickname: row.nickname,
+          authProvider: row.auth_provider,
+          inviteCode: row.invite_code ?? undefined,
+          createdAt: row.created_at,
+          updatedAt: row.updated_at,
+        }));
+      },
+      deleteUser(userId) {
+        deleteUserSessionsStmt.run(userId);
+        deleteUserPayloadStmt.run(`user:${userId}`);
+        return Number(deleteUserStmt.run(userId).changes) === 1;
+      },
+      listUsersAdmin(limit = 200) {
+        return listUsersAdminStmt.all(limit).map((row) => ({
+          id: row.id,
+          username: row.username ?? undefined,
+          nickname: row.nickname,
+          authProvider: row.auth_provider,
+          inviteCode: row.invite_code ?? undefined,
+          compliant: Boolean(row.compliant),
+          createdAt: row.created_at,
+          updatedAt: row.updated_at,
+          syncedAt: row.sync_at ?? null,
+          syncBytes: Number(row.sync_bytes ?? 0),
+        }));
+      },
+      setUserCompliant(userId, compliant) {
+        return Number(setUserCompliantStmt.run(compliant ? 1 : 0, Date.now(), userId).changes) === 1;
+      },
+      listFeedbackAdmin(limit = 200) {
+        return listFeedbackAdminStmt.all(limit).map((row) => ({
+          id: row.id,
+          kind: row.kind,
+          targetId: row.target_id ?? undefined,
+          targetTitle: row.target_title ?? undefined,
+          message: row.message,
+          appVersion: row.app_version ?? undefined,
+          versionCode: row.version_code ?? undefined,
+          status: row.status || 'open',
+          adminNote: row.admin_note ?? '',
+          handledAt: row.handled_at ?? null,
+          createdAt: row.created_at,
+        }));
+      },
+      updateFeedback(id, patch) {
+        const cur = db.prepare('SELECT * FROM feedback_entries WHERE id = ?').get(id);
+        if (!cur) return null;
+        const status = patch.status === undefined ? cur.status || 'open' : String(patch.status);
+        const note =
+          patch.adminNote === undefined ? cur.admin_note ?? null : String(patch.adminNote).slice(0, 500);
+        const handledAt =
+          patch.handledAt === undefined
+            ? cur.handled_at ?? null
+            : patch.handledAt === null
+              ? null
+              : Number(patch.handledAt);
+        updateFeedbackStmt.run(status, note, handledAt, id);
+        const row = db.prepare('SELECT * FROM feedback_entries WHERE id = ?').get(id);
+        return {
+          id: row.id,
+          kind: row.kind,
+          message: row.message,
+          status: row.status || 'open',
+          adminNote: row.admin_note ?? '',
+          handledAt: row.handled_at ?? null,
+          createdAt: row.created_at,
+        };
+      },
+      adminStats() {
+        const users = db.prepare('SELECT compliant, created_at FROM users').all();
+        const feedback = db.prepare('SELECT status, created_at FROM feedback_entries').all();
+        const syncs = db.prepare('SELECT updated_at, length(payload_json) AS bytes FROM sync_profiles').all();
+        const invites = db.prepare('SELECT max_uses, used_count, disabled FROM invite_codes').all();
+        const now = Date.now();
+        return {
+          usersTotal: users.length,
+          usersCompliant: users.filter((u) => Boolean(u.compliant)).length,
+          invitesTotal: invites.length,
+          invitesAvailable: invites.filter((c) => !c.disabled && Number(c.used_count) < Number(c.max_uses)).length,
+          invitesUsed: invites.reduce((s, c) => s + Number(c.used_count), 0),
+          feedbackTotal: feedback.length,
+          feedbackOpen: feedback.filter((x) => (x.status || 'open') === 'open').length,
+          syncProfiles: syncs.length,
+          syncBytes: syncs.reduce((s, x) => s + Number(x.bytes || 0), 0),
+          userCreatedAt: users.map((u) => u.created_at),
+          feedbackCreatedAt: feedback.map((x) => x.created_at),
+          syncUpdatedAt: syncs.map((x) => x.updated_at),
+          now,
+        };
+      },
       close() {
         db.close();
       },
@@ -353,9 +604,11 @@ function createProfileStore(dataDir, dbPath) {
   const feedbackJsonPath = path.join(dataDir, 'feedback_entries.json');
   const usersJsonPath = path.join(dataDir, 'users.json');
   const sessionsJsonPath = path.join(dataDir, 'user_sessions.json');
+  const invitesJsonPath = path.join(dataDir, 'invite_codes.json');
   const map = new Map();
   const usersMap = new Map();
   const sessionsMap = new Map();
+  const invitesMap = new Map();
   let feedbackList = [];
   if (fs.existsSync(jsonPath)) {
     try {
@@ -385,11 +638,57 @@ function createProfileStore(dataDir, dbPath) {
       // start fresh
     }
   }
+  // 合规回填：与 SQLite 引擎同语义 —— 只执行一次，且只补邀请码制度上线前的老账号（无 invite_code）。
+  // 不再每次启动把所有 compliant=0 的账号重新置 1，否则后台「取消合规」重启后失效。
+  const metaJsonPath = path.join(dataDir, 'meta.json');
+  const COMPLIANT_BACKFILL_KEY = 'migration:compliant_backfill_v1';
+  let storeMeta = {};
+  if (fs.existsSync(metaJsonPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(metaJsonPath, 'utf8'));
+      if (parsed && typeof parsed === 'object') storeMeta = parsed;
+    } catch {
+      storeMeta = {};
+    }
+  }
+  if (!storeMeta[COMPLIANT_BACKFILL_KEY]) {
+    let changed = false;
+    for (const [id, u] of usersMap.entries()) {
+      if (!u.compliant && (u.invite_code === null || u.invite_code === undefined)) {
+        usersMap.set(id, { ...u, compliant: 1 });
+        changed = true;
+      }
+    }
+    // flushUsers / flushFile 都是在下方才用 const 定义的（此时仍在 TDZ），这里不能调用它们，
+    // 否则 JSON 引擎（无 node:sqlite 的环境）首次回填老账号会直接 ReferenceError 起不来。
+    // 因此做一次与 flushFile 等价的原子写：先写 .tmp 再 rename。
+    if (changed) {
+      const tmpUsersPath = `${usersJsonPath}.tmp`;
+      fs.writeFileSync(tmpUsersPath, JSON.stringify(Object.fromEntries(usersMap.entries())), 'utf8');
+      fs.renameSync(tmpUsersPath, usersJsonPath);
+    }
+    storeMeta[COMPLIANT_BACKFILL_KEY] = String(Date.now());
+    try {
+      fs.writeFileSync(metaJsonPath, JSON.stringify(storeMeta));
+    } catch {
+      // 标记写入失败时最多再回填一次，不会造成数据损坏
+    }
+  }
   if (fs.existsSync(sessionsJsonPath)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(sessionsJsonPath, 'utf8'));
       for (const [k, v] of Object.entries(parsed || {})) {
         sessionsMap.set(k, v);
+      }
+    } catch {
+      // start fresh
+    }
+  }
+  if (fs.existsSync(invitesJsonPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(invitesJsonPath, 'utf8'));
+      for (const [k, v] of Object.entries(parsed || {})) {
+        invitesMap.set(k, v);
       }
     } catch {
       // start fresh
@@ -404,6 +703,7 @@ function createProfileStore(dataDir, dbPath) {
   const flushFeedback = () => flushFile(feedbackJsonPath, feedbackList);
   const flushUsers = () => flushFile(usersJsonPath, Object.fromEntries(usersMap.entries()));
   const flushSessions = () => flushFile(sessionsJsonPath, Object.fromEntries(sessionsMap.entries()));
+  const flushInvites = () => flushFile(invitesJsonPath, Object.fromEntries(invitesMap.entries()));
 
   return {
     engine: 'json',
@@ -436,7 +736,7 @@ function createProfileStore(dataDir, dbPath) {
       return null;
     },
     createUser(user) {
-      usersMap.set(user.id, { ...user });
+      usersMap.set(user.id, { ...user, compliant: user.compliant ? 1 : 0 });
       flushUsers();
       return usersMap.get(user.id);
     },
@@ -489,6 +789,161 @@ function createProfileStore(dataDir, dbPath) {
     countFeedback() {
       return feedbackList.length;
     },
+    listFeedback(limit = 50) {
+      return feedbackList.slice(0, limit);
+    },
+    findInviteCode(code) {
+      return invitesMap.get(code) ?? null;
+    },
+    consumeInviteCode(code, nowMs = Date.now()) {
+      const cur = invitesMap.get(code);
+      if (!cur || cur.disabled) return false;
+      if (cur.used_count >= cur.max_uses) return false;
+      if (cur.expires_at != null && cur.expires_at <= nowMs) return false;
+      invitesMap.set(code, { ...cur, used_count: cur.used_count + 1 });
+      flushInvites();
+      return true;
+    },
+    listInviteCodes(limit = 100) {
+      return [...invitesMap.values()]
+        .sort((a, b) => b.created_at - a.created_at)
+        .slice(0, limit)
+        .map((row) => ({
+          code: row.code,
+          maxUses: row.max_uses,
+          usedCount: row.used_count,
+          note: row.note ?? '',
+          expiresAt: row.expires_at ?? null,
+          disabled: Boolean(row.disabled),
+          createdAt: row.created_at,
+        }));
+    },
+    createInviteCode(entry) {
+      const row = {
+        code: entry.code,
+        max_uses: entry.maxUses,
+        used_count: 0,
+        note: entry.note ?? null,
+        expires_at: entry.expiresAt ?? null,
+        disabled: 0,
+        created_at: entry.createdAt,
+      };
+      invitesMap.set(entry.code, row);
+      flushInvites();
+      return row;
+    },
+    setInviteCodeDisabled(code, disabled) {
+      const cur = invitesMap.get(code);
+      if (!cur) return false;
+      invitesMap.set(code, { ...cur, disabled: disabled ? 1 : 0 });
+      flushInvites();
+      return true;
+    },
+    listUsers(limit = 100) {
+      return [...usersMap.values()]
+        .sort((a, b) => b.created_at - a.created_at)
+        .slice(0, limit)
+        .map((u) => ({
+          id: u.id,
+          username: u.username ?? undefined,
+          nickname: u.nickname,
+          authProvider: u.auth_provider ?? 'account',
+          inviteCode: u.invite_code ?? undefined,
+          createdAt: u.created_at,
+          updatedAt: u.updated_at,
+        }));
+    },
+    deleteUser(userId) {
+      for (const [k, s] of sessionsMap.entries()) {
+        if (s.user_id === userId) sessionsMap.delete(k);
+      }
+      flushSessions();
+      map.delete(`user:${userId}`);
+      flush();
+      return usersMap.delete(userId);
+    },
+    listUsersAdmin(limit = 200) {
+      return [...usersMap.values()]
+        .sort((a, b) => b.created_at - a.created_at)
+        .slice(0, limit)
+        .map((u) => {
+          const p = map.get(`user:${u.id}`);
+          return {
+            id: u.id,
+            username: u.username ?? undefined,
+            nickname: u.nickname,
+            authProvider: u.auth_provider ?? 'account',
+            inviteCode: u.invite_code ?? undefined,
+            compliant: Boolean(u.compliant),
+            createdAt: u.created_at,
+            updatedAt: u.updated_at,
+            syncedAt: p ? p.updatedAt ?? null : null,
+            syncBytes: p ? JSON.stringify(p).length : 0,
+          };
+        });
+    },
+    setUserCompliant(userId, compliant) {
+      const cur = usersMap.get(userId);
+      if (!cur) return false;
+      usersMap.set(userId, { ...cur, compliant: compliant ? 1 : 0, updated_at: Date.now() });
+      flushUsers();
+      return true;
+    },
+    listFeedbackAdmin(limit = 200) {
+      return feedbackList.slice(0, limit).map((e) => ({
+        id: e.id,
+        kind: e.kind,
+        targetId: e.targetId ?? undefined,
+        targetTitle: e.targetTitle ?? undefined,
+        message: e.message,
+        appVersion: e.appVersion ?? undefined,
+        versionCode: e.versionCode ?? undefined,
+        status: e.status || 'open',
+        adminNote: e.adminNote ?? '',
+        handledAt: e.handledAt ?? null,
+        createdAt: e.createdAt,
+      }));
+    },
+    updateFeedback(id, patch) {
+      const idx = feedbackList.findIndex((e) => e.id === id);
+      if (idx < 0) return null;
+      const cur = feedbackList[idx];
+      const next = {
+        ...cur,
+        status: patch.status === undefined ? cur.status || 'open' : String(patch.status),
+        adminNote:
+          patch.adminNote === undefined ? cur.adminNote ?? '' : String(patch.adminNote).slice(0, 500),
+        handledAt:
+          patch.handledAt === undefined
+            ? cur.handledAt ?? null
+            : patch.handledAt === null
+              ? null
+              : Number(patch.handledAt),
+      };
+      feedbackList[idx] = next;
+      flushFeedback();
+      return next;
+    },
+    adminStats() {
+      const users = [...usersMap.values()];
+      const invites = [...invitesMap.values()];
+      const syncs = [...map.entries()].map(([k, v]) => ({ key: k, updatedAt: v?.updatedAt ?? 0 }));
+      return {
+        usersTotal: users.length,
+        usersCompliant: users.filter((u) => Boolean(u.compliant)).length,
+        invitesTotal: invites.length,
+        invitesAvailable: invites.filter((c) => !c.disabled && c.used_count < c.max_uses).length,
+        invitesUsed: invites.reduce((s, c) => s + Number(c.used_count), 0),
+        feedbackTotal: feedbackList.length,
+        feedbackOpen: feedbackList.filter((x) => (x.status || 'open') === 'open').length,
+        syncProfiles: syncs.length,
+        syncBytes: [...map.values()].reduce((s, v) => s + JSON.stringify(v).length, 0),
+        userCreatedAt: users.map((u) => u.created_at),
+        feedbackCreatedAt: feedbackList.map((x) => x.createdAt),
+        syncUpdatedAt: syncs.map((x) => x.updatedAt),
+        now: Date.now(),
+      };
+    },
     close() {
       // no-op
     },
@@ -503,14 +958,169 @@ function sanitizeSyncKey(raw) {
   return cleaned;
 }
 
-function sendJson(res, status, data) {
+// ===== Lightweight in-memory rate limiting (single process, zero dependency) =====
+const DEFAULT_RATE_LIMITS = {
+  loginPerIp: { max: 20, windowMs: 10 * 60_000 },
+  loginPerAccount: { max: 8, windowMs: 15 * 60_000 },
+  registerPerIp: { max: 10, windowMs: 60 * 60_000 },
+  feedbackPerIp: { max: 30, windowMs: 60 * 60_000 },
+  syncPerIp: { max: 120, windowMs: 60_000 },
+};
+
+// ===== 管理后台会话：登录后发 HttpOnly Cookie（8 小时），同时返回 token 供脚本使用 =====
+const ADMIN_SESSION_TTL_MS = 8 * 3600_000;
+const ADMIN_SESSION_COOKIE = 'xiaoan_admin_session';
+
+function createAdminSessionStore() {
+  const sessions = new Map();
+  const prune = (now) => {
+    for (const [k, s] of sessions) {
+      if (s.expiresAt <= now) sessions.delete(k);
+    }
+  };
+  return {
+    create(username) {
+      const now = Date.now();
+      prune(now);
+      const token = crypto.randomBytes(32).toString('base64url');
+      sessions.set(hashToken(token), { username, createdAt: now, expiresAt: now + ADMIN_SESSION_TTL_MS });
+      return { token, expiresAt: now + ADMIN_SESSION_TTL_MS };
+    },
+    resolve(token) {
+      if (!token) return null;
+      const key = hashToken(token);
+      const s = sessions.get(key);
+      if (!s) return null;
+      if (s.expiresAt <= Date.now()) {
+        sessions.delete(key);
+        return null;
+      }
+      return s;
+    },
+    revoke(token) {
+      if (token) sessions.delete(hashToken(token));
+    },
+    size() {
+      prune(Date.now());
+      return sessions.size;
+    },
+  };
+}
+
+function readCookie(req, name) {
+  const raw = String(req.headers.cookie || '');
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx < 0) continue;
+    if (part.slice(0, idx).trim() === name) {
+      try {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        return '';
+      }
+    }
+  }
+  return '';
+}
+
+function isHttpsRequest(req) {
+  return (
+    String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https' ||
+    Boolean(req.socket && req.socket.encrypted)
+  );
+}
+
+// 近 N 天按天计数（服务端本地时区的自然日）
+function buildDailySeries(timestamps, days, nowMs) {
+  const dayMs = 24 * 3600_000;
+  const startOfToday = new Date(nowMs);
+  startOfToday.setHours(0, 0, 0, 0);
+  const start = startOfToday.getTime() - (days - 1) * dayMs;
+  const buckets = new Array(days).fill(0);
+  for (const raw of timestamps || []) {
+    const t = Number(raw);
+    if (!Number.isFinite(t) || t < start) continue;
+    const idx = Math.min(days - 1, Math.floor((t - start) / dayMs));
+    if (idx >= 0) buckets[idx] += 1;
+  }
+  return { start, buckets };
+}
+
+function createRateLimiter() {
+  const buckets = new Map();
+  function prune(now) {
+    for (const [key, entry] of buckets) {
+      if (entry.resetAt <= now) buckets.delete(key);
+    }
+  }
+  return {
+    check(key, maxHits, windowMs) {
+      const now = Date.now();
+      if (buckets.size > 4096) prune(now);
+      const entry = buckets.get(key);
+      if (!entry || entry.resetAt <= now) {
+        buckets.set(key, { hits: 1, resetAt: now + windowMs });
+        return { allowed: true, remaining: maxHits - 1, retryAfterSec: 0 };
+      }
+      entry.hits += 1;
+      if (entry.hits > maxHits) {
+        return {
+          allowed: false,
+          remaining: 0,
+          retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)),
+        };
+      }
+      return { allowed: true, remaining: maxHits - entry.hits, retryAfterSec: 0 };
+    },
+    // Read-only lock probe used before verifying a password, so a locked account is
+    // rejected even when the submitted password happens to be correct.
+    peek(key, maxHits) {
+      const now = Date.now();
+      const entry = buckets.get(key);
+      if (!entry || entry.resetAt <= now) return { locked: false, retryAfterSec: 0 };
+      if (entry.hits >= maxHits) {
+        return { locked: true, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
+      }
+      return { locked: false, retryAfterSec: 0 };
+    },
+    reset(key) {
+      buckets.delete(key);
+    },
+    size() {
+      return buckets.size;
+    },
+  };
+}
+
+// Behind Nginx: X-Real-IP is overwritten by the proxy, and the last X-Forwarded-For entry is
+// the address Nginx appended. Anything a client sends itself comes first and is not trusted.
+function getClientIp(req) {
+  const realIp = String(req.headers['x-real-ip'] || '').trim();
+  if (realIp) return realIp;
+  const forwarded = String(req.headers['x-forwarded-for'] || '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (forwarded.length > 0) return forwarded[forwarded.length - 1];
+  return req.socket?.remoteAddress || 'unknown';
+}
+
+function safeTokenEquals(a, b) {
+  const bufA = Buffer.from(String(a || ''), 'utf8');
+  const bufB = Buffer.from(String(b || ''), 'utf8');
+  if (bufA.length === 0 || bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function sendJson(res, status, data, extraHeaders = {}) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-cache',
     'X-Content-Type-Options': 'nosniff',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, HEAD, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Key, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Key, X-Admin-Token, Authorization',
+    ...extraHeaders,
   });
   res.end(JSON.stringify(data));
 }
@@ -665,12 +1275,97 @@ export function createSyncServer(options = {}) {
   const dataDir = options.dataDir ?? path.join(__dirname, 'data');
   const webDistDir = options.webDistDir ?? defaultWebDist;
   const portalDir = options.portalDir ?? defaultPortalDir;
+  const adminDir = options.adminDir ?? path.join(__dirname, 'admin');
   const releasesDir = options.releasesDir ?? defaultReleasesDir;
   const manifestPath = options.manifestPath ?? defaultReleasesManifest;
   const dbPath = options.dbPath ?? path.join(dataDir, 'xingce.sqlite');
+  const adminToken = String(options.adminToken ?? process.env.ADMIN_TOKEN ?? '').trim();
+  const adminUsername =
+    String(options.adminUsername ?? process.env.ADMIN_USERNAME ?? 'admin').trim() || 'admin';
+  // 形如 salt:hash（scrypt，与用户密码同一套算法）；也可直接给明文 ADMIN_PASSWORD
+  const adminPasswordHash = String(
+    options.adminPasswordHash ?? process.env.ADMIN_PASSWORD_HASH ?? ''
+  ).trim();
+  const adminPasswordPlain = String(
+    options.adminPassword ?? process.env.ADMIN_PASSWORD ?? ''
+  ).trim();
+  const adminSessions = createAdminSessionStore();
+  const adminConfigured = () => adminToken.length >= 16 || adminPasswordHash.length > 0 || adminPasswordPlain.length > 0;
+
+  // 认证优先级：Cookie 会话 → Bearer/X-Admin-Token（会话 token 或 ADMIN_TOKEN）
+  function adminAuthenticate(req) {
+    const cookieToken = readCookie(req, ADMIN_SESSION_COOKIE);
+    if (cookieToken) {
+      const s = adminSessions.resolve(cookieToken);
+      if (s) return { ok: true, via: 'session', fromCookie: true, username: s.username, expiresAt: s.expiresAt };
+    }
+    const bearer = extractBearerToken(req);
+    const headerToken = String(req.headers['x-admin-token'] || '').trim();
+    for (const candidate of [bearer, headerToken]) {
+      if (!candidate) continue;
+      const s = adminSessions.resolve(candidate);
+      if (s) return { ok: true, via: 'session', fromCookie: false, username: s.username, expiresAt: s.expiresAt };
+      if (adminToken.length >= 16 && safeTokenEquals(candidate, adminToken)) {
+        return { ok: true, via: 'token', fromCookie: false, username: 'token' };
+      }
+    }
+    return { ok: false };
+  }
+
+  function verifyAdminPassword(password) {
+    if (adminPasswordHash) {
+      const [salt, hash] = adminPasswordHash.split(':');
+      return Boolean(salt && hash) && verifyPassword(password, salt, hash);
+    }
+    if (adminPasswordPlain) return safeTokenEquals(password, adminPasswordPlain);
+    return false;
+  }
+  const accessLog = options.accessLog ?? false;
+  const rateLimits = { ...DEFAULT_RATE_LIMITS, ...(options.rateLimits ?? {}) };
+  const limiter = createRateLimiter();
   const store = createProfileStore(dataDir, dbPath);
 
+  // 发布清单与实际安装包是否一致：manifest 声明的版本与 releases/ 里 APK 文件名版本不符时，
+  // /api/release 仍会报旧版本，客户端检测不到更新。这里统一暴露给 /api/health 与启动日志。
+  function getReleaseStatus() {
+    const manifest = readReleaseManifest(manifestPath);
+    const apkInfo = resolveLatestApk(releasesDir, manifest);
+    const declaredVersion = manifest.latest?.version
+      ? String(manifest.latest.version).replace(/^v/i, '')
+      : '';
+    const fileVersion = apkInfo ? extractVersionFromFilename(apkInfo.filename, '') : '';
+    return {
+      manifest,
+      apkInfo,
+      declaredVersion,
+      fileVersion,
+      mismatch: Boolean(declaredVersion && fileVersion && declaredVersion !== fileVersion),
+    };
+  }
+
   const server = http.createServer(async (req, res) => {
+    const startedAt = Date.now();
+    if (accessLog) {
+      res.on('finish', () => {
+        const rawPath = String(req.url || '/')
+          .split('?')[0]
+          .replace(/[\x00-\x1F\x7F]/g, '?')
+          .slice(0, 200);
+        console.log(
+          '[xiaoan-server] ' +
+            new Date().toISOString() +
+            ' ' +
+            req.method +
+            ' ' +
+            rawPath +
+            ' ' +
+            res.statusCode +
+            ' ' +
+            (Date.now() - startedAt) +
+            'ms'
+        );
+      });
+    }
     try {
       let url;
       try {
@@ -685,25 +1380,33 @@ export function createSyncServer(options = {}) {
         res.writeHead(204, {
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, PATCH, HEAD, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Key, Authorization',
+          'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Key, X-Admin-Token, Authorization',
         });
         res.end();
         return;
       }
 
       if (pathname === '/api/health' && (req.method === 'GET' || req.method === 'HEAD')) {
-        const manifest = readReleaseManifest(manifestPath);
+        const status = getReleaseStatus();
+        const manifest = status.manifest;
         sendJson(res, 200, {
           ok: true,
           service: 'xiaoan-server',
           appName: manifest.appName || '小岸',
-          version: manifest.latest?.version || '0.0.4',
+          version: manifest.latest?.version || '0.0.6',
           storageEngine: store.engine,
           profiles: store.count(),
           users: store.countUsers(),
           feedbackCount: store.countFeedback(),
           theoryPackVersion: THEORY_PACK_VERSION,
           wechatConfigured: Boolean(process.env.WECHAT_APP_ID && process.env.WECHAT_APP_SECRET),
+          apkReady: Boolean(status.apkInfo),
+          apkVersion: status.fileVersion || null,
+          releaseMismatch: status.mismatch,
+          adminFeedbackConfigured: adminToken.length >= 16,
+          adminLoginConfigured: adminPasswordHash.length > 0 || adminPasswordPlain.length > 0,
+          adminSessions: adminSessions.size(),
+          rateLimitBuckets: limiter.size(),
           now: Date.now(),
         });
         return;
@@ -826,7 +1529,40 @@ export function createSyncServer(options = {}) {
 
       if (pathname === '/api/auth/register' && req.method === 'POST') {
         try {
+          const ipCheck = limiter.check(
+            `register:ip:${getClientIp(req)}`,
+            rateLimits.registerPerIp.max,
+            rateLimits.registerPerIp.windowMs
+          );
+          if (!ipCheck.allowed) {
+            sendJson(
+              res,
+              429,
+              { ok: false, error: '注册请求过于频繁，请稍后再试', retryAfterSec: ipCheck.retryAfterSec },
+              { 'Retry-After': String(ipCheck.retryAfterSec) }
+            );
+            return;
+          }
           const body = await readJsonBody(req);
+          // 内测期：注册必须凭邀请码，先校验邀请码再校验账号名，避免无码者枚举已注册账号
+          const inviteCode = normalizeInviteCode(body.inviteCode);
+          if (!inviteCode) {
+            sendJson(res, 400, {
+              ok: false,
+              error: '注册需要邀请码（8 位，形如 ABCD-EFGH），请向小岸管理员索取',
+            });
+            return;
+          }
+          const invite = store.findInviteCode(inviteCode);
+          if (
+            !invite ||
+            invite.disabled ||
+            Number(invite.used_count) >= Number(invite.max_uses) ||
+            (invite.expires_at != null && Number(invite.expires_at) <= Date.now())
+          ) {
+            sendJson(res, 403, { ok: false, error: '邀请码无效、已用完或已过期' });
+            return;
+          }
           const username = sanitizeUsername(body.username);
           const password = String(body.password || '');
           if (!username) {
@@ -858,9 +1594,18 @@ export function createSyncServer(options = {}) {
             avatar_preset: sanitizeAvatarPreset(body.avatarPreset),
             auth_provider: 'account',
             wechat_openid: null,
+            invite_code: inviteCode,
+            // 凭有效邀请码注册即视为合规
+            compliant: 1,
             created_at: now,
             updated_at: now,
           });
+          // 占用名额与建号之间若有并发，第二次占用会失败：回滚刚建的用户，保证「一个名额一个号」
+          if (!store.consumeInviteCode(inviteCode)) {
+            store.deleteUser(user.id);
+            sendJson(res, 403, { ok: false, error: '邀请码刚刚被用完，请换一个邀请码重试' });
+            return;
+          }
           const key = userSyncKey(user.id);
           const initialPayload = body.payload
             ? mergeSyncPayloads(createEmptyPayload(), body.payload)
@@ -883,6 +1628,20 @@ export function createSyncServer(options = {}) {
 
       if (pathname === '/api/auth/login' && req.method === 'POST') {
         try {
+          const ipCheck = limiter.check(
+            `login:ip:${getClientIp(req)}`,
+            rateLimits.loginPerIp.max,
+            rateLimits.loginPerIp.windowMs
+          );
+          if (!ipCheck.allowed) {
+            sendJson(
+              res,
+              429,
+              { ok: false, error: '登录尝试过于频繁，请稍后再试', retryAfterSec: ipCheck.retryAfterSec },
+              { 'Retry-After': String(ipCheck.retryAfterSec) }
+            );
+            return;
+          }
           const body = await readJsonBody(req);
           const username = sanitizeUsername(body.username);
           const password = String(body.password || '');
@@ -890,11 +1649,28 @@ export function createSyncServer(options = {}) {
             sendJson(res, 400, { ok: false, error: '请输入账号名和密码' });
             return;
           }
+          const accountKey = `login:acct:${username}`;
+          const lock = limiter.peek(accountKey, rateLimits.loginPerAccount.max);
+          if (lock.locked) {
+            sendJson(
+              res,
+              429,
+              { ok: false, error: '该账号登录失败次数过多，请稍后再试', retryAfterSec: lock.retryAfterSec },
+              { 'Retry-After': String(lock.retryAfterSec) }
+            );
+            return;
+          }
           const user = store.findUserByUsername(username);
           if (!user || !verifyPassword(password, user.password_salt, user.password_hash)) {
+            limiter.check(
+              accountKey,
+              rateLimits.loginPerAccount.max,
+              rateLimits.loginPerAccount.windowMs
+            );
             sendJson(res, 401, { ok: false, error: '账号或密码不正确' });
             return;
           }
+          limiter.reset(accountKey);
           const key = userSyncKey(user.id);
           const serverPayload = store.get(key) ?? createEmptyPayload();
           const merged = body.payload
@@ -920,6 +1696,29 @@ export function createSyncServer(options = {}) {
         const token = extractBearerToken(req);
         if (token) store.revokeSession(token);
         sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      // 账号注销：删除用户、会话与云端同步数据（本机数据由客户端自行保留）
+      if (pathname === '/api/auth/delete-account' && req.method === 'POST') {
+        const token = extractBearerToken(req);
+        const user = store.resolveSession(token);
+        if (!user) {
+          sendJson(res, 401, { ok: false, error: '登录态已失效，请重新登录' });
+          return;
+        }
+        try {
+          const body = await readJsonBody(req, 16 * 1024);
+          const password = String(body.password || '');
+          if (user.password_hash && !verifyPassword(password, user.password_salt, user.password_hash)) {
+            sendJson(res, 401, { ok: false, error: '密码不正确，账号未注销' });
+            return;
+          }
+          store.deleteUser(user.id);
+          sendJson(res, 200, { ok: true, deleted: true });
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '注销失败' });
+        }
         return;
       }
 
@@ -1040,8 +1839,404 @@ export function createSyncServer(options = {}) {
         return;
       }
 
+      // ===== 管理后台登录 / 登出 =====
+      if (pathname === '/api/admin/login' && req.method === 'POST') {
+        if (!adminPasswordHash && !adminPasswordPlain) {
+          sendJson(res, 503, {
+            ok: false,
+            configured: false,
+            error: '服务器尚未配置管理员密码（ADMIN_PASSWORD_HASH），后台登录不可用',
+          });
+          return;
+        }
+        const ipCheck = limiter.check(`adminlogin:ip:${getClientIp(req)}`, 10, 15 * 60_000);
+        if (!ipCheck.allowed) {
+          sendJson(
+            res,
+            429,
+            { ok: false, error: '登录尝试过于频繁，请稍后再试', retryAfterSec: ipCheck.retryAfterSec },
+            { 'Retry-After': String(ipCheck.retryAfterSec) }
+          );
+          return;
+        }
+        try {
+          const body = await readJsonBody(req, 8 * 1024);
+          const username = String(body.username || '').trim();
+          const password = String(body.password || '');
+          // 账号名与密码都用常量时间比较，避免逐字符探测
+          const okUser = safeTokenEquals(username, adminUsername);
+          const okPass = verifyAdminPassword(password);
+          if (!okUser || !okPass) {
+            sendJson(res, 401, { ok: false, error: '账号或密码不正确' });
+            return;
+          }
+          limiter.reset(`adminlogin:ip:${getClientIp(req)}`);
+          const session = adminSessions.create(adminUsername);
+          const secure = isHttpsRequest(req) ? '; Secure' : '';
+          sendJson(
+            res,
+            200,
+            {
+              ok: true,
+              username: adminUsername,
+              token: session.token,
+              expiresAt: session.expiresAt,
+            },
+            {
+              'Set-Cookie':
+                `${ADMIN_SESSION_COOKIE}=${session.token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${Math.floor(
+                  ADMIN_SESSION_TTL_MS / 1000
+                )}${secure}`,
+            }
+          );
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '登录失败' });
+        }
+        return;
+      }
+
+      if (pathname === '/api/admin/logout' && req.method === 'POST') {
+        const token = readCookie(req, ADMIN_SESSION_COOKIE) || extractBearerToken(req);
+        adminSessions.revoke(token);
+        sendJson(
+          res,
+          200,
+          { ok: true },
+          { 'Set-Cookie': `${ADMIN_SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0` }
+        );
+        return;
+      }
+
+      // ===== 管理后台 API：账号密码会话（Cookie/Bearer）或 ADMIN_TOKEN =====
+      if (pathname.startsWith('/api/admin/')) {
+        if (!adminConfigured()) {
+          sendJson(res, 503, {
+            ok: false,
+            configured: false,
+            error: '服务器尚未配置管理员口令（ADMIN_PASSWORD_HASH 或 ADMIN_TOKEN），管理后台不可用',
+          });
+          return;
+        }
+        const auth = adminAuthenticate(req);
+        if (!auth.ok) {
+          sendJson(res, 401, { ok: false, error: '登录已失效，请重新登录' });
+          return;
+        }
+        // Cookie 会话下的写操作要求自定义头，阻断跨站表单伪造
+        if (auth.fromCookie && req.method !== 'GET' && String(req.headers['x-admin-request'] || '') !== '1') {
+          sendJson(res, 403, { ok: false, error: '缺少 X-Admin-Request 请求头（跨站保护）' });
+          return;
+        }
+
+        if (pathname === '/api/admin/session' && req.method === 'GET') {
+          sendJson(res, 200, {
+            ok: true,
+            username: auth.username,
+            via: auth.via,
+            expiresAt: auth.expiresAt ?? null,
+            loginConfigured: adminPasswordHash.length > 0 || adminPasswordPlain.length > 0,
+          });
+          return;
+        }
+
+        if (pathname === '/api/admin/overview' && req.method === 'GET') {
+          const stats = store.adminStats();
+          const now = stats.now || Date.now();
+          const days = 7;
+          const reg = buildDailySeries(stats.userCreatedAt, days, now);
+          const fb = buildDailySeries(stats.feedbackCreatedAt, days, now);
+          const sy = buildDailySeries(stats.syncUpdatedAt, days, now);
+          const release = getReleaseStatus();
+          sendJson(res, 200, {
+            ok: true,
+            now,
+            seriesStart: reg.start,
+            days,
+            users: {
+              total: stats.usersTotal,
+              compliant: stats.usersCompliant,
+              nonCompliant: stats.usersTotal - stats.usersCompliant,
+            },
+            invites: {
+              total: stats.invitesTotal,
+              available: stats.invitesAvailable,
+              used: stats.invitesUsed,
+            },
+            feedback: { total: stats.feedbackTotal, open: stats.feedbackOpen },
+            sync: { profiles: stats.syncProfiles, bytes: stats.syncBytes },
+            trends: {
+              registrations: reg.buckets,
+              feedback: fb.buckets,
+              syncs: sy.buckets,
+            },
+            system: {
+              version: release.manifest.latest?.version || '0.0.6',
+              versionCode: Number(release.manifest.latest?.versionCode ?? 16),
+              apkReady: Boolean(release.apkInfo),
+              apkVersion: release.fileVersion || null,
+              apkBytes: release.apkInfo ? release.apkInfo.stat.size : 0,
+              releaseMismatch: release.mismatch,
+              storageEngine: store.engine,
+              rateLimitBuckets: limiter.size(),
+              adminSessions: adminSessions.size(),
+              wechatConfigured: Boolean(process.env.WECHAT_APP_ID && process.env.WECHAT_APP_SECRET),
+            },
+          });
+          return;
+        }
+
+        if (pathname === '/api/admin/invites' && req.method === 'GET') {
+          const limitRaw = Number(url.searchParams.get('limit') || 100);
+          const limit = Number.isFinite(limitRaw)
+            ? Math.min(500, Math.max(1, Math.trunc(limitRaw)))
+            : 100;
+          sendJson(res, 200, { ok: true, codes: store.listInviteCodes(limit) });
+          return;
+        }
+
+        if (pathname === '/api/admin/invites' && req.method === 'POST') {
+          try {
+            const body = await readJsonBody(req, 64 * 1024);
+            const countRaw = Number(body.count ?? 1);
+            const count = Number.isFinite(countRaw)
+              ? Math.min(50, Math.max(1, Math.trunc(countRaw)))
+              : 1;
+            const maxUsesRaw = Number(body.maxUses ?? 1);
+            const maxUses = Number.isFinite(maxUsesRaw)
+              ? Math.min(500, Math.max(1, Math.trunc(maxUsesRaw)))
+              : 1;
+            const note = String(body.note || '').trim().slice(0, 120);
+            const daysRaw = Number(body.expiresInDays ?? 0);
+            const days = Number.isFinite(daysRaw)
+              ? Math.min(3650, Math.max(0, Math.trunc(daysRaw)))
+              : 0;
+            const now = Date.now();
+            const expiresAt = days > 0 ? now + days * 24 * 3600_000 : null;
+            const created = [];
+            for (let i = 0; i < count; i += 1) {
+              let code = null;
+              for (let attempt = 0; attempt < 8; attempt += 1) {
+                const candidate = generateInviteCode();
+                if (!store.findInviteCode(candidate)) {
+                  code = candidate;
+                  break;
+                }
+              }
+              if (!code) continue;
+              const row = store.createInviteCode({ code, maxUses, note, expiresAt, createdAt: now });
+              if (row) {
+                created.push({
+                  code,
+                  maxUses,
+                  usedCount: 0,
+                  note,
+                  expiresAt,
+                  disabled: false,
+                  createdAt: now,
+                });
+              }
+            }
+            if (created.length === 0) {
+              sendJson(res, 500, { ok: false, error: '生成邀请码失败，请重试' });
+              return;
+            }
+            sendJson(res, 200, { ok: true, codes: created });
+          } catch (err) {
+            sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '创建邀请码失败' });
+          }
+          return;
+        }
+
+        if (pathname === '/api/admin/invites' && req.method === 'PATCH') {
+          try {
+            const body = await readJsonBody(req, 16 * 1024);
+            const code = normalizeInviteCode(body.code);
+            if (!code) {
+              sendJson(res, 400, { ok: false, error: '邀请码格式不正确' });
+              return;
+            }
+            const disabled = Boolean(body.disabled);
+            if (!store.setInviteCodeDisabled(code, disabled)) {
+              sendJson(res, 404, { ok: false, error: '邀请码不存在' });
+              return;
+            }
+            sendJson(res, 200, { ok: true, code, disabled });
+          } catch (err) {
+            sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '更新邀请码失败' });
+          }
+          return;
+        }
+
+        if (pathname === '/api/admin/users' && req.method === 'GET') {
+          const limitRaw = Number(url.searchParams.get('limit') || 200);
+          const limit = Number.isFinite(limitRaw)
+            ? Math.min(500, Math.max(1, Math.trunc(limitRaw)))
+            : 200;
+          const q = String(url.searchParams.get('q') || '').trim().toLowerCase();
+          const compliantFilter = url.searchParams.get('compliant');
+          let users = store.listUsersAdmin(limit);
+          if (q) {
+            users = users.filter(
+              (u) =>
+                String(u.username || '').toLowerCase().includes(q) ||
+                String(u.nickname || '').toLowerCase().includes(q) ||
+                String(u.inviteCode || '').toLowerCase().includes(q)
+            );
+          }
+          if (compliantFilter === '1' || compliantFilter === '0') {
+            const want = compliantFilter === '1';
+            users = users.filter((u) => u.compliant === want);
+          }
+          sendJson(res, 200, { ok: true, total: store.countUsers(), users });
+          return;
+        }
+
+        if (pathname === '/api/admin/users' && req.method === 'PATCH') {
+          try {
+            const body = await readJsonBody(req, 16 * 1024);
+            const id = String(body.id || '').trim();
+            if (!id) {
+              sendJson(res, 400, { ok: false, error: '缺少用户 id' });
+              return;
+            }
+            if (body.compliant === undefined) {
+              sendJson(res, 400, { ok: false, error: '没有可更新的字段' });
+              return;
+            }
+            const compliant = Boolean(body.compliant);
+            if (!store.setUserCompliant(id, compliant)) {
+              sendJson(res, 404, { ok: false, error: '用户不存在' });
+              return;
+            }
+            sendJson(res, 200, { ok: true, id, compliant });
+          } catch (err) {
+            sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '更新失败' });
+          }
+          return;
+        }
+
+        if (pathname === '/api/admin/users' && req.method === 'DELETE') {
+          try {
+            const body = await readJsonBody(req, 16 * 1024);
+            const id = String(body.id || '').trim();
+            const confirmUsername = String(body.confirmUsername || '').trim();
+            const target = store.findUserById(id);
+            if (!target) {
+              sendJson(res, 404, { ok: false, error: '用户不存在' });
+              return;
+            }
+            // 删除是不可逆操作：必须回填该账号名确认
+            if (!confirmUsername || confirmUsername !== (target.username || '')) {
+              sendJson(res, 400, { ok: false, error: '请输入正确的账号名以确认删除' });
+              return;
+            }
+            store.deleteUser(id);
+            sendJson(res, 200, { ok: true, deleted: true, id });
+          } catch (err) {
+            sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '删除失败' });
+          }
+          return;
+        }
+
+        if (pathname === '/api/admin/feedback' && req.method === 'GET') {
+          const limitRaw = Number(url.searchParams.get('limit') || 200);
+          const limit = Number.isFinite(limitRaw)
+            ? Math.min(500, Math.max(1, Math.trunc(limitRaw)))
+            : 200;
+          const kind = String(url.searchParams.get('kind') || '').trim();
+          const status = String(url.searchParams.get('status') || '').trim();
+          let entries = store.listFeedbackAdmin(limit);
+          if (kind) entries = entries.filter((e) => e.kind === kind);
+          if (status) entries = entries.filter((e) => e.status === status);
+          sendJson(res, 200, {
+            ok: true,
+            total: store.countFeedback(),
+            entries,
+          });
+          return;
+        }
+
+        if (pathname === '/api/admin/feedback' && req.method === 'PATCH') {
+          try {
+            const body = await readJsonBody(req, 32 * 1024);
+            const id = String(body.id || '').trim();
+            if (!id) {
+              sendJson(res, 400, { ok: false, error: '缺少反馈 id' });
+              return;
+            }
+            const patch = {};
+            if (body.status !== undefined) {
+              const s = String(body.status);
+              if (!['open', 'handled'].includes(s)) {
+                sendJson(res, 400, { ok: false, error: '状态只能是 open 或 handled' });
+                return;
+              }
+              patch.status = s;
+              patch.handledAt = s === 'handled' ? Date.now() : null;
+            }
+            if (body.adminNote !== undefined) {
+              patch.adminNote = String(body.adminNote).slice(0, 500);
+            }
+            const updated = store.updateFeedback(id, patch);
+            if (!updated) {
+              sendJson(res, 404, { ok: false, error: '反馈不存在' });
+              return;
+            }
+            sendJson(res, 200, { ok: true, entry: updated });
+          } catch (err) {
+            sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '更新失败' });
+          }
+          return;
+        }
+
+        sendJson(res, 404, { ok: false, error: '未知的管理后台接口' });
+        return;
+      }
+
+      // 管理员读取反馈列表（账号密码会话或 ADMIN_TOKEN）
+      if (pathname === '/api/feedback' && req.method === 'GET') {
+        if (!adminConfigured()) {
+          sendJson(res, 503, {
+            ok: false,
+            configured: false,
+            error: '服务器尚未配置管理员口令，暂时无法读取反馈列表',
+          });
+          return;
+        }
+        const auth = adminAuthenticate(req);
+        if (!auth.ok) {
+          sendJson(res, 401, { ok: false, error: '登录已失效，请重新登录' });
+          return;
+        }
+        const limitRaw = Number(url.searchParams.get('limit') || 50);
+        const limit = Number.isFinite(limitRaw)
+          ? Math.min(200, Math.max(1, Math.trunc(limitRaw)))
+          : 50;
+        sendJson(res, 200, {
+          ok: true,
+          total: store.countFeedback(),
+          limit,
+          entries: store.listFeedback(limit),
+        });
+        return;
+      }
+
       if (pathname === '/api/feedback' && req.method === 'POST') {
         try {
+          const fbCheck = limiter.check(
+            `feedback:ip:${getClientIp(req)}`,
+            rateLimits.feedbackPerIp.max,
+            rateLimits.feedbackPerIp.windowMs
+          );
+          if (!fbCheck.allowed) {
+            sendJson(
+              res,
+              429,
+              { ok: false, error: '反馈提交过于频繁，请稍后再试', retryAfterSec: fbCheck.retryAfterSec },
+              { 'Retry-After': String(fbCheck.retryAfterSec) }
+            );
+            return;
+          }
           const body = await readJsonBody(req, 64 * 1024);
           const rawKind = String(body.kind || 'suggestion').trim();
           const kind = ['errata', 'suggestion', 'bug'].includes(rawKind) ? rawKind : 'suggestion';
@@ -1069,10 +2264,9 @@ export function createSyncServer(options = {}) {
       }
 
       if (pathname === '/api/release' && (req.method === 'GET' || req.method === 'HEAD')) {
-        const manifest = readReleaseManifest(manifestPath);
-        const apkInfo = resolveLatestApk(releasesDir, manifest);
-        const declaredVersion = manifest.latest?.version || '0.0.4';
-        const versionCode = Number(manifest.latest?.versionCode ?? 14);
+        const { manifest, apkInfo } = getReleaseStatus();
+        const declaredVersion = manifest.latest?.version || '0.0.6';
+        const versionCode = Number(manifest.latest?.versionCode ?? 16);
         const forceUpdate = Boolean(manifest.latest?.forceUpdate);
 
         if (!apkInfo) {
@@ -1106,7 +2300,7 @@ export function createSyncServer(options = {}) {
 
         const version = manifest.latest?.version
           ? String(manifest.latest.version).replace(/^v/i, '')
-          : extractVersionFromFilename(apkInfo.filename, '0.0.4');
+          : extractVersionFromFilename(apkInfo.filename, '0.0.6');
         const downloadName = manifest.latest?.downloadName || `xiaoan-v${version}.apk`;
         const sha256 = getFileSha256(apkInfo.fullPath, apkInfo.stat.size, apkInfo.stat.mtimeMs);
         sendJson(res, 200, {
@@ -1165,7 +2359,7 @@ export function createSyncServer(options = {}) {
         }
         const version = extractVersionFromFilename(
           apkInfo.filename,
-          manifest.latest?.version || '0.0.4'
+          manifest.latest?.version || '0.0.6'
         );
         const downloadName =
           manifest.latest?.filename === apkInfo.filename && manifest.latest?.downloadName
@@ -1193,6 +2387,20 @@ export function createSyncServer(options = {}) {
       }
 
       if (pathname === '/api/sync' && req.method === 'GET') {
+        const syncCheck = limiter.check(
+          `sync:ip:${getClientIp(req)}`,
+          rateLimits.syncPerIp.max,
+          rateLimits.syncPerIp.windowMs
+        );
+        if (!syncCheck.allowed) {
+          sendJson(
+            res,
+            429,
+            { ok: false, error: '同步请求过于频繁，请稍后再试', retryAfterSec: syncCheck.retryAfterSec },
+            { 'Retry-After': String(syncCheck.retryAfterSec) }
+          );
+          return;
+        }
         const key = sanitizeSyncKey(url.searchParams.get('key') || req.headers['x-sync-key']);
         if (!key) {
           sendJson(res, 400, { ok: false, error: 'Invalid syncKey (3-64 chars: a-zA-Z0-9_-)' });
@@ -1205,6 +2413,20 @@ export function createSyncServer(options = {}) {
 
       if (pathname === '/api/sync' && req.method === 'POST') {
         try {
+          const syncCheck = limiter.check(
+            `sync:ip:${getClientIp(req)}`,
+            rateLimits.syncPerIp.max,
+            rateLimits.syncPerIp.windowMs
+          );
+          if (!syncCheck.allowed) {
+            sendJson(
+              res,
+              429,
+              { ok: false, error: '同步请求过于频繁，请稍后再试', retryAfterSec: syncCheck.retryAfterSec },
+              { 'Retry-After': String(syncCheck.retryAfterSec) }
+            );
+            return;
+          }
           const body = await readJsonBody(req);
           const key = sanitizeSyncKey(body.key || req.headers['x-sync-key']);
           if (!key) {
@@ -1266,6 +2488,23 @@ export function createSyncServer(options = {}) {
         }
       }
 
+      // 管理后台静态资源（/admin/ 下的 index.html / admin.css / admin.js）
+      if (pathname.startsWith('/admin') && (req.method === 'GET' || req.method === 'HEAD')) {
+        const subPath = pathname.slice('/admin'.length) || '/index.html';
+        const requested = subPath === '/' ? '/index.html' : subPath;
+        const target = resolveSafeFile(adminDir, requested);
+        if (target === INVALID_URI) {
+          sendJson(res, 400, { ok: false, error: 'Invalid URL encoding in /admin path' });
+          return;
+        }
+        if (target && fs.existsSync(target) && fs.statSync(target).isFile()) {
+          serveStaticFile(req, res, target, 'no-cache');
+          return;
+        }
+        sendJson(res, 404, { ok: false, error: 'Not found' });
+        return;
+      }
+
       // Official website portal static assets (/portal/*)
       if (pathname.startsWith('/portal/') && (req.method === 'GET' || req.method === 'HEAD')) {
         const subPath = pathname.slice('/portal'.length);
@@ -1307,6 +2546,18 @@ export function createSyncServer(options = {}) {
         }
       }
 
+      // SEO 基础文件（robots.txt / sitemap.xml），由官网目录提供
+      if (
+        (pathname === '/robots.txt' || pathname === '/sitemap.xml') &&
+        (req.method === 'GET' || req.method === 'HEAD')
+      ) {
+        const seoFile = path.join(portalDir, pathname.slice(1));
+        if (fs.existsSync(seoFile) && fs.statSync(seoFile).isFile()) {
+          serveStaticFile(req, res, seoFile, 'public, max-age=3600');
+          return;
+        }
+      }
+
       sendJson(res, 404, {
         ok: false,
         error: 'Not found. Visit / for 小岸官网 or /app/ for 小岸在线版.',
@@ -1321,13 +2572,26 @@ export function createSyncServer(options = {}) {
     }
   });
 
-  return { server, db: store };
+  return { server, db: store, getReleaseStatus };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 3870);
   const host = process.env.HOST || '0.0.0.0';
-  const { server } = createSyncServer();
+  const accessLog = process.env.ACCESS_LOG !== 'off';
+  const { server, getReleaseStatus } = createSyncServer({ accessLog });
+  const releaseStatus = getReleaseStatus();
+  if (releaseStatus.mismatch) {
+    console.warn(
+      '[xiaoan-server] ⚠️ releases.json 声明版本 ' +
+        releaseStatus.declaredVersion +
+        ' 与实际安装包 ' +
+        releaseStatus.apkInfo.filename +
+        '（' +
+        releaseStatus.fileVersion +
+        '）不一致，客户端检测不到更新，请同步更新 server/releases.json'
+    );
+  }
   server.listen(port, host, () => {
     console.log(`小岸 官网 · 在线版 · 发布服务 listening on http://${host}:${port}`);
     console.log(`  官网首页: http://localhost:${port}/`);

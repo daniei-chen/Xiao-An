@@ -39,6 +39,7 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import { playRecordBreakSound, playStageChime, playTilePopSound, playWrongSound } from '../utils/sound';
+import { stableOptionOrder } from '../utils/optionOrder';
 
 export type ShenlunTab = 'countermeasures' | 'formats' | 'anhui' | 'saved';
 
@@ -337,16 +338,17 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                   {cur.question}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginTop: 16 }}>
-                  {cur.options.map((opt, idx) => {
+                  {stableOptionOrder(cur.options.length, cur.id).map((realIdx, dispIdx) => {
+                    const opt = cur.options[realIdx];
                     const answered = fqPicked !== null;
-                    const isRight = idx === cur.answerIndex;
-                    const isWrong = answered && fqPicked === idx && !isRight;
+                    const isRight = realIdx === cur.answerIndex;
+                    const isWrong = answered && fqPicked === realIdx && !isRight;
                     return (
                       <button
-                        key={idx}
+                        key={realIdx}
                         type="button"
                         disabled={answered}
-                        onClick={() => pickFormatAnswer(idx)}
+                        onClick={() => pickFormatAnswer(realIdx)}
                         className={`btn tile-pressable ${isWrong ? 'anim-shake' : ''}`}
                         style={{
                           justifyContent: 'space-between',
@@ -370,7 +372,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                         }}
                       >
                         <span>
-                          <strong>{String.fromCharCode(65 + idx)}.</strong> {opt}
+                          <strong>{String.fromCharCode(65 + dispIdx)}.</strong> {opt}
                         </span>
                         {answered && isRight ? <CheckCircle2 size={16} /> : null}
                         {isWrong ? <XCircle size={16} /> : null}
@@ -484,7 +486,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                 }}
               >
                 {clozeMode ? <EyeOff size={13} /> : <Eye size={13} />}
-                {clozeMode ? '挖空自测中' : '开启挖空背诵'}
+                {clozeMode ? '填空自测中' : '开启填空背诵'}
               </button>
             </div>
 

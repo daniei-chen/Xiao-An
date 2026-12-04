@@ -102,10 +102,8 @@ export function TabletSidebar<T extends string>({
         {profile && onJumpProfile ? (
           <button
             type="button"
-            className="tablet-tool-item"
+            className="tablet-tool-item tablet-account-item"
             style={{
-              padding: collapsed ? '6px' : '7px 10px',
-              justifyContent: collapsed ? 'center' : 'flex-start',
               background: 'var(--surface-elevated)',
               boxShadow: 'var(--shadow-elevated)',
             }}
@@ -119,20 +117,13 @@ export function TabletSidebar<T extends string>({
               size={26}
               ring={isSignedIn}
             />
-            <span
-              className="tablet-tool-label"
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'flex-start',
-                lineHeight: 1.2,
-                minWidth: 0,
-              }}
-            >
-              <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 118 }}>
-                {profile.nickname}
-              </span>
-              <span style={{ fontSize: 10, color: isSignedIn ? 'var(--good)' : 'var(--text-muted)' }}>
+            {/* 收起态也要显示全名（昵称），只隐藏副标题；展开态两行都显示 */}
+            <span className="tablet-account-text">
+              <span className="tablet-account-name">{profile.nickname}</span>
+              <span
+                className="tablet-account-sub"
+                style={{ color: isSignedIn ? 'var(--good)' : 'var(--text-muted)' }}
+              >
                 {isSignedIn ? '● 已开启云同步' : '点此登录云同步'}
               </span>
             </span>

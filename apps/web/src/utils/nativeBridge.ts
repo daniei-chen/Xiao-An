@@ -1,4 +1,5 @@
 import { ThemeMode } from '@xingce/core';
+import { validateTheoryPack } from './theoryPackValidation';
 
 export interface ApkDownloadProgressEvent {
   status: 'connecting' | 'downloading' | 'verifying' | 'permission_required' | 'ready' | 'cancelled' | 'error';
@@ -28,8 +29,8 @@ declare global {
   }
 }
 
-export const APP_VERSION = '0.0.4';
-export const APP_VERSION_CODE = 14;
+export const APP_VERSION = '0.0.6';
+export const APP_VERSION_CODE = 16;
 
 // Official production portal URL baked into native Android APK builds
 const DEFAULT_OFFICIAL_PORTAL_URL = 'https://kaogong.art';
@@ -160,7 +161,7 @@ export async function checkRemoteRelease(timeoutMs = 5500): Promise<UpdateCheckR
 
 export async function fetchRemoteTheoryPack<T>(
   timeoutMs = 4500
-): Promise<{ ok: boolean; version?: string; cards?: T[] }> {
+): Promise<{ ok: boolean; version?: string; cards?: T[]; reason?: string }> {
   const portalOrigin = getOfficialPortalOrigin();
   if (!portalOrigin) return { ok: false };
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -171,10 +172,15 @@ export async function fetchRemoteTheoryPack<T>(
       signal: controller?.signal,
     });
     const data = await res.json();
-    if (!res.ok || !data?.ok || !Array.isArray(data.cards) || data.cards.length === 0) {
-      return { ok: false };
+    if (!res.ok || !data?.ok) {
+      return { ok: false, reason: 'http' };
     }
-    return { ok: true, version: String(data.version || ''), cards: data.cards as T[] };
+    // 结构校验不通过就整包拒收 —— 调用方必须保留本地内置包，绝不覆盖
+    const check = validateTheoryPack(data.cards);
+    if (!check.ok) {
+      return { ok: false, reason: check.reason ?? 'invalid' };
+    }
+    return { ok: true, version: String(data.version || ''), cards: check.cards as T[] };
   } catch {
     return { ok: false };
   } finally {

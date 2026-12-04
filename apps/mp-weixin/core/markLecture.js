@@ -6,13 +6,7 @@
  * for interactive tap-to-reveal / tap-to-hide cloze memorization.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.POL_ECON_QUIZZES = exports.MARK_LECTURE_PARTS = exports.MARK_LECTURE_META = void 0;
-exports.MARK_LECTURE_META = {
-    version: '2026.12.mark-v1',
-    partCount: 14,
-    topicCount: 55,
-    totalBlanks: 1824,
-};
+exports.POL_ECON_QUIZZES = exports.MARK_LECTURE_PARTS = void 0;
 exports.MARK_LECTURE_PARTS = [
     {
         "id": "part_01",

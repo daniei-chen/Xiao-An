@@ -31,13 +31,6 @@ export interface LecturePracticeQuiz {
   explanation: string;
 }
 
-export const MARK_LECTURE_META = {
-  version: '2026.12.mark-v1',
-  partCount: 14,
-  topicCount: 55,
-  totalBlanks: 1824,
-} as const;
-
 export const MARK_LECTURE_PARTS: MarkLecturePart[] = [
   {
     "id": "part_01",

@@ -11,3 +11,5 @@ export * from './idiomContextDrills.js';
 export * from './shenlun.js';
 export * from './theory.js';
 export * from './markLecture.js';
+export * from './lectureMeta.js';
+export * from './contentStats.js';

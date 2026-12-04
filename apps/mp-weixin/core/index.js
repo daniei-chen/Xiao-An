@@ -27,3 +27,5 @@ __exportStar(require("./idiomContextDrills.js"), exports);
 __exportStar(require("./shenlun.js"), exports);
 __exportStar(require("./theory.js"), exports);
 __exportStar(require("./markLecture.js"), exports);
+__exportStar(require("./lectureMeta.js"), exports);
+__exportStar(require("./contentStats.js"), exports);

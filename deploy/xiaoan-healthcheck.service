@@ -1,0 +1,17 @@
+[Unit]
+Description=Xiaoan (小岸) health probe - 5 minute interval
+Documentation=file:/opt/xiaoan/deploy/RUNBOOK-v0.0.7.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+# systemd 会自动创建并 chown /var/lib/xiaoan-healthcheck
+StateDirectory=xiaoan-healthcheck
+# 前缀 "-" 表示文件缺失也不报错；webhook 地址只放这里，不写进 unit
+EnvironmentFile=-/etc/xiaoan-healthcheck.env
+ExecStart=/opt/xiaoan/deploy/healthcheck.sh
+TimeoutStartSec=60
+Nice=10

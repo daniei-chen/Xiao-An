@@ -73,7 +73,7 @@
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/assets/preview-theory-card.png" alt="政治理论每日精选卡片" width="100%" /><br />
+      <img src="docs/assets/preview-theory-card.png" alt="政治理论原文对照卡" width="100%" /><br />
       <sub><strong>政治理论精选（两周 14 篇）</strong> · 原文依据与说明严格区隔 + 区别对照 + 回忆小测</sub>
     </td>
     <td width="50%" align="center">
@@ -115,25 +115,25 @@
     <td width="50%" valign="top">
       <h3>📝 申论提分宝库（安徽 A/B/C + 4 张公文底牌）</h3>
       <ul>
-        <li><strong>提出对策积累</strong>：4 步审题踩分框架 + 20 组八维万能对策，支持关键词搜索与<strong>一键挖空回忆模式</strong>。</li>
+        <li><strong>提出对策积累</strong>：4 步审题踩分框架 + 20 组八维万能对策，支持关键词搜索与<strong>一键填空回忆模式</strong>。</li>
         <li><strong>16 种考场公文格式 + 4 张 10 秒判定底牌</strong>：覆盖标准全格式、讲话发言、调研方案与简报提纲，附拟真答题卡样板与 <strong>16 题</strong>避坑快测。</li>
-        <li><strong>安徽三套卷专属库</strong>：A 卷（省市综合）/ B 卷（县乡基层）/ C 卷（行政执法）本土案例、金句、大作文模板与 <strong>34 组</strong>大白话转规范词。</li>
+        <li><strong>安徽三套卷专属库</strong>：A 卷（省市综合）/ B 卷（县乡基层）/ C 卷（行政执法）本土案例、金句、大作文模板与 <strong>46 组</strong>大白话转规范词。</li>
       </ul>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>⚔️ 106 题真题语境填空 &amp; 730 词防重成语库</h3>
+      <h3>⚔️ 147 题逻辑填空（真题语境）&amp; 730 词防重成语库</h3>
       <ul>
-        <li><strong>106 道真题级语境填空（含 58 道 2022–2026 安徽省考真题）</strong>：选完即展示<strong>「近似易混词辨析」</strong>与未收录 4 字词一键补录，错题自动沉淀入错题本。</li>
+        <li><strong>147 道真题级逻辑填空（含 50 道 2022–2026 安徽省考真题 + 97 道自编进阶题）</strong>：选完即展示<strong>「近似易混词辨析」</strong>与未收录 4 字词一键补录，错题自动沉淀入错题本。</li>
         <li>完整收录 <strong>70 组共 730 个</strong>零重复高频近义易混成语，支持随时 <strong>「+ 补充个人词条」实时全库查重</strong>，杜绝重复收录并融入艾宾浩斯复习。</li>
-        <li>首页重构为<strong>「推荐 / 行测速算 / 言语逻辑 / 政治理论 / 申论思维」</strong>五类液态玻璃切换，一屏直达无滚动疲劳。</li>
+        <li>首页重构为<strong>「推荐 / 行测速算 / 言语理解与表达 / 政治理论 / 申论思维」</strong>五类液态玻璃切换，一屏直达无滚动疲劳。</li>
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🧭 马克蓝字挖空讲义 · 22 篇理论精选 &amp; 账号云同步</h3>
+      <h3>🧭 马克蓝字填空讲义 · 原文对照卡 &amp; 账号云同步</h3>
       <ul>
-        <li><strong>马克 2026–2027 政治理论讲义（55 专题 / 1,824 蓝字挖空）</strong>：完整收录 14 部分（含《政治经济学》选学 + 15 题随堂测），点一下翻出蓝字答案、再点隐藏；另含 <strong>22 篇</strong>原文对照精选卡（<code>/api/content/theory</code>）。</li>
+        <li><strong>马克 2026–2027 政治理论讲义（55 专题 / 1,824 处考点）</strong>：完整收录 14 部分（含《政治经济学》选学 + 15 题随堂测），点一下翻出答案、再点隐藏；另含 <strong>原文对照卡</strong>（<code>/api/content/theory</code>）。</li>
         <li><strong>个人头像昵称自定义 &amp; 跨设备云同步</strong>：支持相册裁剪上传头像 / 6 款预设头像、小岸账号注册登录跨设备无损云同步，并内置标准微信 OAuth 2.0 后端接口（配置环境变量即可启用）。</li>
         <li><strong>真 IPv4 优先直连原生更新器</strong>：Android 端内置直连 Socket+TLS IPv4 优先下载引擎，强制域名白名单与 64 位 SHA-256 校验（弹窗明示校验码）。</li>
       </ul>

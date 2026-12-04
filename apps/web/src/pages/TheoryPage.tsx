@@ -35,6 +35,7 @@ import {
 import { XiaoAnMascotFx } from '../components/XiaoAnMascotFx';
 import { scrollPageToTop } from '../utils/scroll';
 import { playCorrectSound, playStageChime, playWrongSound } from '../utils/sound';
+import { stableOptionOrder } from '../utils/optionOrder';
 
 const MarkLectureReader = lazy(() =>
   import('../components/MarkLectureReader').then((m) => ({ default: m.MarkLectureReader }))
@@ -98,13 +99,20 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
   const handleSyncPack = async (silent = true) => {
     if (!silent) setSyncState('syncing');
     const res = await fetchRemoteTheoryPack<PoliticalTheoryCard>();
-    if (res.ok && res.cards && res.cards.length > 0) {
-      setCards(res.cards);
-      if (res.version) setPackVersion(res.version);
-      setSyncState('synced');
-    } else if (!silent) {
-      setSyncState('local');
+    // 不可达、包不完整、结构不对 —— 一律保留本地内置包，不做任何覆盖
+    if (!res.ok || !res.cards || res.cards.length === 0) {
+      if (!silent) setSyncState('local');
+      return;
     }
+    // 版本相同说明内容一致，跳过整包替换（省一次全量 diff 与重渲染）
+    const nextVersion = res.version || packVersion;
+    if (nextVersion === packVersion) {
+      setSyncState('synced');
+      return;
+    }
+    setCards(res.cards);
+    setPackVersion(nextVersion);
+    setSyncState('synced');
   };
 
   useEffect(() => {
@@ -383,17 +391,18 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
                       {qIdx + 1}. {q.question}
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                      {q.options.map((opt, oIdx) => {
-                        const isPicked = picked === oIdx;
-                        const isRight = oIdx === q.answerIndex;
+                      {stableOptionOrder(q.options.length, `${activeCard.id}#${qIdx}`).map((realIdx, dispIdx) => {
+                        const opt = q.options[realIdx];
+                        const isPicked = picked === realIdx;
+                        const isRight = realIdx === q.answerIndex;
                         const showGreen = answered && isRight;
                         const showRed = answered && isPicked && !isRight;
                         return (
                           <button
-                            key={oIdx}
+                            key={realIdx}
                             type="button"
                             disabled={answered}
-                            onClick={() => handleSelectQuiz(activeCard, qIdx, oIdx)}
+                            onClick={() => handleSelectQuiz(activeCard, qIdx, realIdx)}
                             className="btn"
                             style={{
                               justifyContent: 'space-between',
@@ -417,7 +426,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
                             }}
                           >
                             <span>
-                              {String.fromCharCode(65 + oIdx)}. {opt}
+                              {String.fromCharCode(65 + dispIdx)}. {opt}
                             </span>
                             {showGreen ? <CheckCircle2 size={15} /> : null}
                             {showRed ? <XCircle size={15} /> : null}
@@ -601,8 +610,8 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
         value={section}
         onChange={(v) => setSection(v as 'lecture' | 'cards')}
         options={[
-          { id: 'lecture', label: '马克讲义·蓝字挖空 (55专题)' },
-          { id: 'cards', label: `精选原文卡 (${cards.length}篇)` },
+          { id: 'lecture', label: '马克讲义 · 蓝字填空' },
+          { id: 'cards', label: `原文对照卡 (${cards.length}篇)` },
         ]}
       />
 
@@ -610,7 +619,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
         <Suspense
           fallback={
             <div className="card" style={{ textAlign: 'center', padding: '32px 16px', fontSize: 13.5, color: 'var(--text-muted)' }}>
-              正在载入马克专题讲义与 1,824 处蓝字考点…
+              正在载入马克专题讲义与 1,824 处考点…
             </div>
           }
         >
@@ -646,7 +655,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
                     <Compass size={19} />
                   </span>
                   <div>
-                    <div style={{ fontSize: 16, fontWeight: 800 }}>原文对照精选 · 共 {cards.length} 篇</div>
+                    <div style={{ fontSize: 16, fontWeight: 800 }}>原文对照卡 · 共 {cards.length} 篇</div>
                     <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
                       标注出处与原文限定 · {syncState === 'synced' ? `已联网校验 ${packVersion}` : `本地离线包 ${packVersion}`}
                     </div>

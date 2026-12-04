@@ -187,7 +187,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
             timestamp: Date.now(),
             category: 'idioms',
             subType: 'idiom_context',
-            subTypeLabel: `语境填空·${w.drill.tag}`,
+            subTypeLabel: `逻辑填空·${w.drill.tag}`,
             prompt: w.drill.sentence,
             userAnswer: w.drill.options[w.pickedIndex] ?? '未选',
             expectedAnswer: w.drill.options[w.drill.answerIndex],
@@ -218,7 +218,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
           <button type="button" className="ios-back-btn" onClick={onBack}>
             <ChevronLeft size={21} /> 返回成语库
           </button>
-          <span style={{ fontWeight: 700, fontSize: 16 }}>真题语境填空 · 结算</span>
+          <span style={{ fontWeight: 700, fontSize: 16 }}>逻辑填空 · 真题语境 · 结算</span>
           <button type="button" className="btn btn-icon" style={{ width: 34, height: 34 }} onClick={() => startBatch()}>
             <RotateCcw size={15} />
           </button>
@@ -303,7 +303,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
         <button type="button" className="ios-back-btn" onClick={onBack}>
           <ChevronLeft size={21} /> 返回
         </button>
-        <span style={{ fontWeight: 700, fontSize: 16 }}>真题语境填空</span>
+        <span style={{ fontWeight: 700, fontSize: 16 }}>逻辑填空 · 真题语境</span>
         <button
           type="button"
           className="btn btn-icon"

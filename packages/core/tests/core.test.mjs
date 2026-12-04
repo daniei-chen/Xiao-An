@@ -5,6 +5,7 @@ import {
   ANHUI_PAPER_PROFILES,
   BASIC_CALC_TYPES,
   COGNITIVE_GAMES,
+  CONTENT_STATS,
   CORE_FORMULAS,
   DATA_ANALYSIS_ITEMS,
   DEFAULT_CUSTOM_CALC,
@@ -161,7 +162,7 @@ test('cognitive puzzles: sudoku, 24-point, bulls&cows, shape rotation', () => {
   assert.equal(shape.options.filter((o) => o.isMatch).length, 1);
 });
 
-test('cheatsheet and storage merge + review stats', () => {
+test('cheatsheet constants available; storage merge keeps a lossless UNION of records + mistakes', () => {
   assert.ok(PERCENT_FRACTIONS.length >= 20);
   assert.ok(CORE_FORMULAS.length >= 8);
 
@@ -205,6 +206,249 @@ test('cheatsheet and storage merge + review stats', () => {
   assert.ok(formatMistakesForExport(merged.mistakes).includes('基期比重'));
   const warmup = generateDailyWarmupBatch();
   assert.equal(warmup.length, 10);
+
+  // 并集契约（显式）：两端各自的收藏都要保留，任何一侧都不能丢
+  const pA = createEmptyPayload();
+  pA.shenlunSavedIds = ['sl_a'];
+  const pB = createEmptyPayload();
+  pB.shenlunSavedIds = ['sl_b'];
+  assert.deepEqual([...mergeSyncPayloads(pA, pB).shenlunSavedIds].sort(), ['sl_a', 'sl_b']);
+  assert.deepEqual([...mergeSyncPayloads(pB, pA).shenlunSavedIds].sort(), ['sl_a', 'sl_b']);
+});
+
+/* ============================================================================
+ * 云同步「清空水位」resetAt 契约（与技术负责人对齐，2026-12-04）
+ * ============================================================================
+ * 只用单一水位 resetAt:number（毫秒），不用逐条墓碑——shenlunSavedIds 是纯 id 数组、
+ * 没有时间戳，墓碑无法与「重新收藏」区分，会永久压制。
+ *
+ *   resetAt = T  ⇒  「T 之前产生的学习数据视为已删除」
+ *   被过滤的集合与判定字段：records / mistakes / focusSessions / cognitiveScores /
+ *     mockExams → timestamp；idiomProgress → lastSeenAt；theoryProgress → lastReadAt；
+ *     lectureProgress → lastStudiedAt。保留条件统一为「该字段 >= resetAt」。
+ *   不过滤：customIdioms / shenlunSavedIds / shenlunMasteredIds（清空明确保留它们）。
+ *   合并取 resetAt = max(local, remote)，单调不减。
+ *   双方都缺省/0 时，输出必须与今天的并集逐字段一致（回归红线）。
+ *   已知不解：idiomXp / idiomBestStreak 仍是 Math.max，不随清空归零（与今天一致，非回归）。
+ *   → 由此产生客户端义务（T7 锁定）：clearLocalRecords 必须保留 shenlunMasteredIds /
+ *     idiomXp / idiomBestStreak，否则「本地清空 → 同步后被云端复活」。
+ *
+ * T1（并集保留）由上面那条 «lossless UNION» 用例承担，此处不重复。
+ * T2 / T3 / T4 是删除语义的三根支柱；T3 尤其关键——它证明离线设备的旧数据
+ * 不能把水位拉回 0，只测 T2 会漏掉这个真实场景。
+ * ========================================================================== */
+
+const RESET_T = 1_800_000_000_000;
+
+const makeRecord = (id, timestamp) => ({
+  id,
+  timestamp,
+  category: 'basic_calc',
+  subType: 'div',
+  subTypeLabel: '截位直除',
+  totalCount: 10,
+  correctCount: 9,
+  durationMs: 50000,
+});
+
+test('resetAt T2：清空后旧记录不复活，水位写回输出（两种入参顺序都要成立）', () => {
+  const existing = createEmptyPayload();
+  existing.records = [
+    makeRecord('r1', RESET_T - 3000),
+    makeRecord('r2', RESET_T - 2000),
+    makeRecord('r3', RESET_T - 1000),
+  ];
+  const cleared = createEmptyPayload();
+  cleared.records = [];
+  cleared.resetAt = RESET_T;
+
+  for (const merged of [mergeSyncPayloads(existing, cleared), mergeSyncPayloads(cleared, existing)]) {
+    assert.equal(merged.records.length, 0, '清空前产生的 3 条记录不得复活');
+    assert.equal(merged.resetAt, RESET_T, '合并后必须带出水位');
+  }
+});
+
+test('resetAt T2b：其余六个集合同样按各自时间字段过滤（不只 records）', () => {
+  const old = RESET_T - 1000;
+  const existing = createEmptyPayload();
+  existing.records = [makeRecord('r_old', old)];
+  existing.mistakes = [
+    {
+      id: 'm_old',
+      timestamp: old,
+      category: 'data_analysis',
+      subType: 'base',
+      subTypeLabel: '基期',
+      prompt: 'p',
+      userAnswer: '1',
+      expectedAnswer: '2',
+      formula: 'f',
+      explanation: 'e',
+      mastered: false,
+    },
+  ];
+  existing.focusSessions = [
+    { id: 'f_old', timestamp: old, presetId: 'data_20', label: 'x', targetSeconds: 600, actualSeconds: 600, completed: true },
+  ];
+  existing.cognitiveScores = [{ id: 'c_old', timestamp: old, gameId: 'sudoku', score: 80 }];
+  existing.mockExams = [{ id: 'k_old', timestamp: old, name: '模考', totalScore: 100 }];
+  existing.idiomProgress = {
+    i_old: { idiomId: 'i_old', seenCount: 1, correctCount: 1, wrongCount: 0, level: 1, lastSeenAt: old, nextReviewAt: 0 },
+  };
+  existing.theoryProgress = {
+    th_old: { cardId: 'th_old', readCount: 1, lastReadAt: old, saved: false },
+  };
+  existing.lectureProgress = {
+    t_old: { topicId: 't_old', revealedCount: 1, totalBlanks: 5, lastStudiedAt: old, mastered: false },
+  };
+
+  const cleared = createEmptyPayload();
+  cleared.resetAt = RESET_T;
+  const merged = mergeSyncPayloads(existing, cleared);
+
+  assert.equal(merged.records.length, 0, 'records 未按 timestamp 过滤');
+  assert.equal(merged.mistakes.length, 0, 'mistakes 未按 timestamp 过滤');
+  assert.equal(merged.focusSessions.length, 0, 'focusSessions 未按 timestamp 过滤');
+  assert.equal(merged.cognitiveScores.length, 0, 'cognitiveScores 未按 timestamp 过滤');
+  assert.equal(merged.mockExams.length, 0, 'mockExams 未按 timestamp 过滤');
+  assert.deepEqual(Object.keys(merged.idiomProgress ?? {}), [], 'idiomProgress 未按 lastSeenAt 过滤');
+  assert.deepEqual(Object.keys(merged.theoryProgress ?? {}), [], 'theoryProgress 未按 lastReadAt 过滤');
+  assert.deepEqual(Object.keys(merged.lectureProgress ?? {}), [], 'lectureProgress 未按 lastStudiedAt 过滤');
+});
+
+test('resetAt T3：离线设备回传旧数据不得把水位拉回 0（关键用例）', () => {
+  const stamps = [RESET_T - 3000, RESET_T - 2000, RESET_T - 1000];
+  const ids = ['r1', 'r2', 'r3'];
+
+  // 云上最新状态：已经清空过，水位 T
+  const cloud = createEmptyPayload();
+  cloud.records = stamps.map((ts, i) => makeRecord(ids[i], ts));
+  cloud.resetAt = RESET_T;
+
+  // 一台离线设备：水位仍是 0，且本地还留着清空前的 3 条记录
+  const offline = createEmptyPayload();
+  offline.records = stamps.map((ts, i) => makeRecord(ids[i], ts));
+
+  for (const merged of [mergeSyncPayloads(cloud, offline), mergeSyncPayloads(offline, cloud)]) {
+    assert.equal(merged.records.length, 0, '离线设备的上传让已清空的记录复活了');
+    assert.equal(merged.resetAt, RESET_T, '水位必须单调不减，不能被 incoming 的 0 拉回去');
+  }
+});
+
+test('resetAt T4：清空之后新增的记录要保留下来', () => {
+  const cleared = createEmptyPayload();
+  cleared.records = [];
+  cleared.resetAt = RESET_T;
+
+  const fresh = createEmptyPayload();
+  fresh.records = [makeRecord('after_clear', RESET_T + 1000)];
+
+  for (const merged of [mergeSyncPayloads(cleared, fresh), mergeSyncPayloads(fresh, cleared)]) {
+    assert.equal(merged.records.length, 1, '水位之后的新记录被误删了');
+    assert.equal(merged.records[0].id, 'after_clear');
+    assert.equal(merged.resetAt, RESET_T);
+  }
+});
+
+test('resetAt T5：双方都没有水位时，输出与今天的并集逐字段一致（回归红线）', () => {
+  const a = createEmptyPayload();
+  a.records = [makeRecord('a1', 1000)];
+  a.shenlunSavedIds = ['s1'];
+  a.idiomXp = 7;
+  const b = createEmptyPayload();
+  b.records = [makeRecord('b1', 2000)];
+  b.shenlunSavedIds = ['s2'];
+  b.idiomXp = 3;
+  b.idiomBestStreak = 4;
+
+  const merged = mergeSyncPayloads(a, b);
+
+  // 除新增的 resetAt 外，输出字段集合不能有任何增删
+  const shape = (p) => Object.keys(p).filter((k) => k !== 'resetAt').sort();
+  assert.deepEqual(shape(merged), shape(createEmptyPayload()), '输出字段集合发生变化（resetAt 以外不应增删字段）');
+
+  assert.equal(merged.resetAt ?? 0, 0, '双方都没有水位时 resetAt 必须为 0 或缺失');
+  assert.deepEqual(merged.records.map((r) => r.id).sort(), ['a1', 'b1']);
+  assert.deepEqual([...merged.shenlunSavedIds].sort(), ['s1', 's2']);
+  assert.equal(merged.idiomXp, 7);
+  assert.equal(merged.idiomBestStreak, 4);
+});
+
+test('resetAt T6：清空不影响个人词条与申论收藏', () => {
+  const old = RESET_T - 5000;
+  const existing = createEmptyPayload();
+  existing.customIdioms = [
+    {
+      id: 'custom_old',
+      groupIndex: 0,
+      groupTitle: '个人记忆清单',
+      subGroup: '我的摘录',
+      word: '有的放矢',
+      explanation: '词汇创建时间早于水位',
+      isCustom: true,
+      createdAt: old,
+    },
+  ];
+  existing.shenlunSavedIds = ['sl_1', 'sl_2'];
+  existing.shenlunMasteredIds = ['sl_1'];
+  existing.records = [makeRecord('r_old', old)];
+
+  const cleared = createEmptyPayload();
+  cleared.resetAt = RESET_T;
+  const merged = mergeSyncPayloads(existing, cleared);
+
+  assert.equal(merged.records.length, 0, '前置条件：记录应被清空');
+  assert.deepEqual(
+    (merged.customIdioms ?? []).map((i) => i.id),
+    ['custom_old'],
+    '个人词条即使 createdAt < resetAt 也必须保留（清空不删个人词条）'
+  );
+  assert.deepEqual([...merged.shenlunSavedIds].sort(), ['sl_1', 'sl_2'], '申论收藏不得被清空');
+  assert.deepEqual([...merged.shenlunMasteredIds].sort(), ['sl_1'], '申论已掌握不得被清空');
+});
+
+test('resetAt T7：清空保留项契约——无时间戳的三项不随水位归零（客户端必须同样保留）', () => {
+  const existing = createEmptyPayload();
+  existing.idiomXp = 520;
+  existing.idiomBestStreak = 17;
+  existing.shenlunMasteredIds = ['sl_1', 'sl_2'];
+  existing.records = [makeRecord('r_old', RESET_T - 1000)];
+
+  const cleared = createEmptyPayload();
+  cleared.resetAt = RESET_T;
+
+  for (const merged of [mergeSyncPayloads(existing, cleared), mergeSyncPayloads(cleared, existing)]) {
+    assert.equal(merged.records.length, 0, '前置条件：记录应被清空');
+    // 这三项没有时间戳，水位管不到，合并永远是取最大 / 并集。
+    // 客户端 clearLocalRecords 若把它们清成 0 / 空数组，下一次同步必然被云端原样带回来，
+    // 用户看到的就是「我明明清空了，经验值和已掌握又回来了」。
+    assert.equal(merged.idiomXp, 520, 'idiomXp 会被云端 max 复活 → 客户端不得清空它');
+    assert.equal(merged.idiomBestStreak, 17, 'idiomBestStreak 会被云端 max 复活 → 客户端不得清空它');
+    assert.deepEqual(
+      [...merged.shenlunMasteredIds].sort(),
+      ['sl_1', 'sl_2'],
+      '申论已掌握会被并集复活 → 客户端不得清空它'
+    );
+  }
+});
+
+test('resetAt T8：非法水位（字符串 / null / NaN / Infinity / 负数）归一为 0，不过滤也不落 NaN', () => {
+  const existing = createEmptyPayload();
+  existing.records = [makeRecord('r_keep', RESET_T - 1000)];
+
+  for (const bad of ['abc', null, undefined, Number.NaN, Number.POSITIVE_INFINITY, -1, 0]) {
+    const dirty = createEmptyPayload();
+    dirty.resetAt = bad;
+    const merged = mergeSyncPayloads(existing, dirty);
+    assert.equal(merged.resetAt, 0, `非法水位 ${String(bad)} 必须归一为 0（否则落库变成 null）`);
+    assert.equal(merged.records.length, 1, `非法水位 ${String(bad)} 不得触发过滤：宁可少删，不能误删`);
+  }
+
+  // 合法水位不受加固影响
+  const good = createEmptyPayload();
+  good.resetAt = RESET_T;
+  assert.equal(mergeSyncPayloads(existing, good).records.length, 0, '合法水位仍必须过滤');
+  assert.equal(mergeSyncPayloads(existing, good).resetAt, RESET_T, '合法水位必须原样带出');
 });
 
 test('stress test: ABCD choice options are always strictly unique & ascending, tolerance scale & one-table zero guards hold', () => {
@@ -329,11 +573,63 @@ test('shenlun library: countermeasures, 16 official formats, Anhui A/B/C materia
   const quiz = buildDocFormatQuizBatch(16);
   assert.equal(quiz.length, 16);
   assert.ok(DOC_FORMAT_QUIZ.length >= 16);
-  assert.equal(FORMAL_TERM_PAIRS.length, 34);
+  assert.equal(FORMAL_TERM_PAIRS.length, 46);
   assert.equal(SHENLUN_FORMAT_QUICK_RULES.length, 4);
   for (const q of quiz) {
     assert.ok(q.answerIndex >= 0 && q.answerIndex < q.options.length);
   }
+});
+
+/**
+ * 答案位置防回归。
+ *
+ * 背景：理论卡小测与申论公文格式小测曾经 answerIndex 一律写 0（答案永远是 A），
+ * 做题的人三题就能摸出规律，等于白送分。本轮已把正确项打散到四个位置。
+ *
+ * 这里只锁「四个位置都至少出现过一次」，不锁具体分布——新增题目可以自由编排，
+ * 但不能再整体塌回 A。具体次数会打印在失败信息里，便于定位。
+ */
+test('quiz answer keys never collapse to one position (theory cards / doc formats / pol-econ)', () => {
+  const assertSpread = (items, label) => {
+    assert.ok(items.length >= 10, `${label} 题量过少（${items.length} 道），不足以判断分布`);
+    const counts = [0, 0, 0, 0];
+    for (const q of items) {
+      assert.ok(
+        Number.isInteger(q.answerIndex) && q.answerIndex >= 0 && q.answerIndex < 4,
+        `${label} 的 answerIndex 越界：${q.answerIndex}`
+      );
+      counts[q.answerIndex] += 1;
+    }
+    const missing = counts.map((c, i) => (c === 0 ? 'ABCD'[i] : null)).filter(Boolean);
+    assert.deepEqual(
+      missing,
+      [],
+      `${label} 的答案位置塌陷，缺少 ${missing.join('/')}；当前分布 A/B/C/D = ${counts.join('/')}。` +
+        ' 新增题目时请把正确项打散到四个位置。'
+    );
+  };
+
+  assertSpread(
+    POLITICAL_THEORY_CARDS.flatMap((card) => card.quizzes),
+    '政治理论精选卡小测'
+  );
+  assertSpread(DOC_FORMAT_QUIZ, '申论公文格式小测');
+  assertSpread(POL_ECON_QUIZZES, '政治经济学小测');
+});
+
+test('content stats mirror the real built-in libraries (first-screen bundle guard)', () => {
+  assert.equal(CONTENT_STATS.logicFillDrills, IDIOM_CONTEXT_DRILLS.length);
+  assert.equal(
+    CONTENT_STATS.anhuiDrills,
+    IDIOM_CONTEXT_DRILLS.filter((d) => d.tag === '安徽真题').length
+  );
+  assert.equal(CONTENT_STATS.idiomGroups, IDIOM_GROUPS.length);
+  assert.equal(CONTENT_STATS.idioms, IDIOM_LIBRARY.length);
+  assert.equal(CONTENT_STATS.shenlunCountermeasures, SHENLUN_COUNTERMEASURES.length);
+  assert.equal(CONTENT_STATS.officialDocFormats, OFFICIAL_DOC_FORMATS.length);
+  assert.equal(CONTENT_STATS.anhuiCaseMaterials, ANHUI_CASE_MATERIALS.length);
+  assert.equal(CONTENT_STATS.formalTermPairs, FORMAL_TERM_PAIRS.length);
+  assert.equal(CONTENT_STATS.theoryCards, POLITICAL_THEORY_CARDS.length);
 });
 
 test('P0 grading & puzzle regression fixes: full-width/units, equivalent fractions, near-zero suppression, Bulls&Cows duplicates, positive-only ABCD', () => {
@@ -423,24 +719,51 @@ test('custom idioms, separate quiz/card tracking, political theory pack, backup 
   assert.equal(cardRes.nextState.independentCorrectCount, 1);
   assert.equal(cardRes.nextState.selfRatedCount, 1);
 
-  // Political theory curated pack (22 verified cards)
-  assert.equal(THEORY_PACK_VERSION, '2026.12.w3');
-  assert.equal(POLITICAL_THEORY_CARDS.length, 22);
+  // 政治理论精选包：只锁「版本号格式 + 对外公布数一致 + 内容不缩水 + id 唯一」，
+  // 不写死具体张数，教研补卡（22 → 25 → …）无需回来改测试。
+  assert.match(
+    THEORY_PACK_VERSION,
+    /^\d{4}\.\d{2}\.w\d+$/,
+    `THEORY_PACK_VERSION 应形如 2026.12.w4，实际：${THEORY_PACK_VERSION}`
+  );
+  assert.equal(
+    POLITICAL_THEORY_CARDS.length,
+    CONTENT_STATS.theoryCards,
+    '政治理论卡片数与 contentStats.theoryCards 不一致（首页会显示过期数字）'
+  );
+  assert.ok(
+    POLITICAL_THEORY_CARDS.length >= 22,
+    `政治理论卡片不得少于 22 张（内容不得缩水），实际 ${POLITICAL_THEORY_CARDS.length}`
+  );
+  const theoryCardIds = new Set();
   for (const card of POLITICAL_THEORY_CARDS) {
     assert.ok(card.sourceName && card.originalQuote && card.plainExplain);
     assert.ok(card.quizzes.length >= 1);
+    assert.ok(!theoryCardIds.has(card.id), `政治理论卡片 id 重复：${card.id}`);
+    theoryCardIds.add(card.id);
   }
 
-  // Real exam context logic-fill drills (106 drills including 48 Anhui real exam drills & similar words)
-  assert.equal(IDIOM_CONTEXT_DRILLS.length, 106);
+  // Real exam context logic-fill drills (147 drills: 49 Anhui real exam + 48 hand-crafted + 40 expansion + 10 extension)
+  // 用下限 + CONTENT_STATS 镜像断言，不写死精确数字：补题不该让测试变红，删题仍然会被拦住。
+  assert.ok(IDIOM_CONTEXT_DRILLS.length >= 140, `逻辑填空题量异常偏少：${IDIOM_CONTEXT_DRILLS.length}`);
   const anhuiBatch = buildIdiomContextBatch('安徽真题', 20);
   assert.equal(anhuiBatch.length, 20);
   const dualBatch = buildIdiomContextBatch('双空综合', 10);
   assert.equal(dualBatch.length, 10);
+  const drillIds = new Set();
   for (const d of IDIOM_CONTEXT_DRILLS) {
     assert.equal(d.options.length, 4, `Drill ${d.id} must have 4 options`);
     assert.ok(d.answerIndex >= 0 && d.answerIndex < 4, `Drill ${d.id} answerIndex out of range`);
     assert.ok(d.analysis.length > 0, `Drill ${d.id} missing analysis`);
+    assert.ok(d.keyPoint && d.keyPoint.length > 0, `Drill ${d.id} missing keyPoint`);
+    assert.ok(d.sentence.includes('______'), `Drill ${d.id} sentence must contain a blank`);
+    assert.equal(new Set(d.options).size, 4, `Drill ${d.id} has duplicate options`);
+    assert.ok(!drillIds.has(d.id), `Duplicate drill id ${d.id}`);
+    drillIds.add(d.id);
+  }
+  // Every expansion category must be able to supply a full 10-question batch
+  for (const tag of ['语境逻辑', '对象与搭配', '感情色彩', '双空综合']) {
+    assert.equal(buildIdiomContextBatch(tag, 10).length, 10, `Category ${tag} cannot fill a batch`);
   }
   const simCheck = getSimilarWordsForDrill(anhuiBatch[0], custom);
   assert.ok(Array.isArray(simCheck.comparisons) && simCheck.comparisons.length >= 1);

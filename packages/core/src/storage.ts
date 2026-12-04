@@ -40,6 +40,7 @@ export function createEmptyPayload(): SyncPayload {
   return {
     version: 3,
     updatedAt: 0,
+    resetAt: 0,
     profile: { ...DEFAULT_PROFILE },
     preferences: { ...DEFAULT_PREFERENCES },
     records: [],
@@ -209,6 +210,11 @@ export function sanitizeImportedPayload(raw: unknown): SyncPayload | null {
     ...base,
     version: typeof obj.version === 'number' && Number.isFinite(obj.version) ? obj.version : base.version,
     updatedAt: typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : Date.now(),
+    // 删除水位：clamp 到当前时间，防止被手工改过/时钟超前的 JSON 一票清空全部历史
+    resetAt:
+      typeof obj.resetAt === 'number' && Number.isFinite(obj.resetAt) && obj.resetAt > 0
+        ? Math.min(obj.resetAt, Date.now())
+        : 0,
     preferences:
       obj.preferences && typeof obj.preferences === 'object' && !Array.isArray(obj.preferences)
         ? { ...DEFAULT_PREFERENCES, ...(obj.preferences as Partial<UserPreferences>) }
@@ -252,28 +258,77 @@ export function sanitizeImportedPayload(raw: unknown): SyncPayload | null {
   };
 }
 
+/**
+ * 无损合并本地与云端存档。
+ *
+ * 删除语义（v0.0.7）：唯一的判定依据是单调水位 `resetAt`——`resetAt = T` 表示
+ * 「T 之前产生的学习数据视为已删除」。不用逐条墓碑，因为 shenlunSavedIds 是纯 id
+ * 数组、没有时间戳，墓碑无法与「重新收藏」区分，会永久压制。
+ * 过滤条件统一为「集合自身的时间字段 >= resetAt」，且必须在 mergeXxx 之前过滤，
+ * 否则 mergeById 的 slice 截断会把清空后新产生的记录挤掉。
+ *
+ * 客户端义务（否则必然出现「本地清空了、同步后又复活」）：`clearLocalRecords` 必须与本函数
+ * 保持同一套保留口径——除 customIdioms / shenlunSavedIds 外，还要保留 shenlunMasteredIds、
+ * idiomXp、idiomBestStreak。这三项没有时间戳，水位管不到，合并永远是并集 / 取最大；
+ * 客户端一旦把它们清成空数组 / 0，下一次同步就会被云端原样带回来。
+ */
+function toResetWatermark(value: unknown): number {
+  // 非法值一律按 0（不过滤）处理：宁可少删，也不能因为脏数据误删，或让过滤静默失效。
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+}
+
 export function mergeSyncPayloads(local: SyncPayload, remote: SyncPayload): SyncPayload {
   const useRemotePrefs = (remote.updatedAt ?? 0) > (local.updatedAt ?? 0);
-  const mergedMistakes = mergeMistakes(local.mistakes ?? [], remote.mistakes ?? []);
+  // 删除水位：单调不减。任一侧清空过，另一侧的旧数据都不能复活。
+  // 服务端 /api/account/sync 与 /api/sync 都不对入参做 sanitizeImportedPayload，脏值直达这里，
+  // 所以必须自己挡住：字符串 / null / NaN / Infinity 会让 Math.max 得到 NaN → 过滤静默失效，
+  // JSON 落库还会变成 null。
+  const resetAt = Math.max(toResetWatermark(local.resetAt), toResetWatermark(remote.resetAt));
+  // 必须在 mergeById 之前过滤：它内部有 slice 截断，先合并再过滤会把「清空后新产生的记录」挤掉。
+  const keep = <T extends { timestamp?: number }>(items: T[]): T[] =>
+    resetAt > 0 ? items.filter((x) => (x.timestamp ?? 0) >= resetAt) : items;
+  const keepMap = <T>(map: Record<string, T>, readTs: (v: T) => number): Record<string, T> => {
+    if (resetAt <= 0) return map;
+    const out: Record<string, T> = {};
+    for (const [key, value] of Object.entries(map)) {
+      if (readTs(value) >= resetAt) out[key] = value;
+    }
+    return out;
+  };
+  const mergedMistakes = mergeMistakes(keep(local.mistakes ?? []), keep(remote.mistakes ?? []));
   return {
     version: Math.max(local.version ?? 3, remote.version ?? 3),
     updatedAt: Math.max(local.updatedAt ?? 0, remote.updatedAt ?? 0, Date.now()),
+    resetAt,
     profile: mergeProfile(local.profile, remote.profile),
     preferences: useRemotePrefs
       ? { ...DEFAULT_PREFERENCES, ...local.preferences, ...remote.preferences }
       : { ...DEFAULT_PREFERENCES, ...remote.preferences, ...local.preferences },
-    records: mergeById<PracticeRecord>(local.records ?? [], remote.records ?? [], 600),
+    records: mergeById<PracticeRecord>(keep(local.records ?? []), keep(remote.records ?? []), 600),
     mistakes: mergedMistakes,
-    focusSessions: mergeById<FocusSession>(local.focusSessions ?? [], remote.focusSessions ?? [], 300),
+    focusSessions: mergeById<FocusSession>(
+      keep(local.focusSessions ?? []),
+      keep(remote.focusSessions ?? []),
+      300
+    ),
     cognitiveScores: mergeById<CognitiveScore>(
-      local.cognitiveScores ?? [],
-      remote.cognitiveScores ?? [],
+      keep(local.cognitiveScores ?? []),
+      keep(remote.cognitiveScores ?? []),
       400
     ),
-    mockExams: mergeById<MockExamEntry>(local.mockExams ?? [], remote.mockExams ?? [], 120),
-    idiomProgress: mergeIdiomProgress(local.idiomProgress ?? {}, remote.idiomProgress ?? {}),
+    mockExams: mergeById<MockExamEntry>(
+      keep(local.mockExams ?? []),
+      keep(remote.mockExams ?? []),
+      120
+    ),
+    idiomProgress: keepMap(
+      mergeIdiomProgress(local.idiomProgress ?? {}, remote.idiomProgress ?? {}),
+      (v) => v.lastSeenAt ?? 0
+    ),
     idiomXp: Math.max(local.idiomXp ?? 0, remote.idiomXp ?? 0),
     idiomBestStreak: Math.max(local.idiomBestStreak ?? 0, remote.idiomBestStreak ?? 0),
+    // customIdioms / shenlunSavedIds / shenlunMasteredIds 刻意不参与水位过滤：
+    // 「清空学习记录」明确保留个人词条与申论收藏，删掉它们是数据损失而不是清理。
     customIdioms: mergeCustomIdioms(local.customIdioms ?? [], remote.customIdioms ?? []),
     shenlunSavedIds: Array.from(
       new Set([...(local.shenlunSavedIds ?? []), ...(remote.shenlunSavedIds ?? [])])
@@ -281,8 +336,14 @@ export function mergeSyncPayloads(local: SyncPayload, remote: SyncPayload): Sync
     shenlunMasteredIds: Array.from(
       new Set([...(local.shenlunMasteredIds ?? []), ...(remote.shenlunMasteredIds ?? [])])
     ),
-    theoryProgress: mergeTheoryProgress(local.theoryProgress ?? {}, remote.theoryProgress ?? {}),
-    lectureProgress: mergeLectureProgress(local.lectureProgress ?? {}, remote.lectureProgress ?? {}),
+    theoryProgress: keepMap(
+      mergeTheoryProgress(local.theoryProgress ?? {}, remote.theoryProgress ?? {}),
+      (v) => v.lastReadAt ?? 0
+    ),
+    lectureProgress: keepMap(
+      mergeLectureProgress(local.lectureProgress ?? {}, remote.lectureProgress ?? {}),
+      (v) => v.lastStudiedAt ?? 0
+    ),
   };
 }
 
@@ -650,7 +711,7 @@ export function computeWeeklyGrowthSnapshot(
     highlights.push(`近 7 天成语积累：${parts.join('，')}`);
   }
   if (theoryReadThisWeek > 0) {
-    highlights.push(`近 7 天学习了 ${theoryReadThisWeek} 篇政治理论精选卡`);
+    highlights.push(`近 7 天学习了 ${theoryReadThisWeek} 篇原文对照卡`);
   }
   if (focusMinutesThisWeek > 0) {
     highlights.push(`近 7 天累计专注 ${focusMinutesThisWeek} 分钟`);

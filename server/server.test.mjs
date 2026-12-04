@@ -5,16 +5,18 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { createEmptyPayload } from '../packages/core/dist/esm/index.js';
+import { POLITICAL_THEORY_CARDS, createEmptyPayload } from '../packages/core/dist/esm/index.js';
 import { createSyncServer } from './index.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 test('sync server health, merge sync, portal, /app routing, and APK Range download', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-sync-'));
+  const adminToken = 'xiaoan_admin_token_for_tests_2027';
   const { server, db } = createSyncServer({
     dataDir: tmpDir,
     dbPath: path.join(tmpDir, 'test.sqlite'),
+    adminToken,
   });
 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -60,28 +62,35 @@ test('sync server health, merge sync, portal, /app routing, and APK Range downlo
     assert.equal(relRes.status, 200);
     const relJson = await relRes.json();
     assert.equal(relJson.ok, true);
-    assert.equal(relJson.version, '0.0.4');
-    assert.equal(relJson.versionCode, 14);
-    assert.match(relJson.mirrorDownloadUrl, /v0\.0\.4\/xiaoan-v0\.0\.4\.apk$/);
+    assert.equal(relJson.version, '0.0.6');
+    assert.equal(relJson.versionCode, 16);
+    assert.match(relJson.mirrorDownloadUrl, /v0\.0\.6\/xiaoan-v0\.0\.6\.apk$/);
 
     // 5a. Verify Nginx X-Accel-Redirect fast-path header delegation
     const accelRes = await fetch(`${baseUrl}/download/apk`, {
       headers: { 'X-Accel-Support': '1' },
     });
     assert.equal(accelRes.status, 200);
-    assert.match(accelRes.headers.get('x-accel-redirect') || '', /^\/_internal_releases\/.*0\.0\.4\.apk$/);
+    assert.match(accelRes.headers.get('x-accel-redirect') || '', /^\/_internal_releases\/.*0\.0\.6\.apk$/);
     assert.equal(relJson.version.endsWith('.apk'), false);
     assert.ok(relJson.sizeBytes > 100000);
     assert.equal(relJson.sha256.length, 64);
     assert.ok(Array.isArray(relJson.history) && relJson.history.length >= 2);
 
-    // 5b. Curated Political Theory Pack API (22 verified cards)
+    // 5b. Curated Political Theory Pack API
+    // 不写死张数：教研补卡（22 → 25 → …）只需改题库，不必回来改测试。
+    // 真正要守的是「服务端下发的数量与 core 题库一致」+「内容字段完整」。
     const theoryRes = await fetch(`${baseUrl}/api/content/theory`);
     assert.equal(theoryRes.status, 200);
     const theoryJson = await theoryRes.json();
     assert.equal(theoryJson.ok, true);
-    assert.equal(theoryJson.count, 22);
-    assert.equal(theoryJson.cards.length, 22);
+    assert.equal(theoryJson.count, theoryJson.cards.length, 'count 与 cards.length 不一致');
+    assert.equal(
+      theoryJson.cards.length,
+      POLITICAL_THEORY_CARDS.length,
+      '服务端下发的政治理论卡片数必须与 core 题库一致'
+    );
+    assert.ok(theoryJson.cards.length >= 22, `理论卡片不得少于 22 张，实际 ${theoryJson.cards.length}`);
     assert.ok(theoryJson.cards[0].originalQuote.length > 20);
     assert.ok(theoryJson.cards[0].plainExplain.length > 20);
     assert.ok(theoryJson.cards[0].keyDistinction.title.length > 0);
@@ -199,6 +208,17 @@ test('sync server health, merge sync, portal, /app routing, and APK Range downlo
     });
     assert.equal(wxCbUnconfigured.status, 501);
 
+    // 内测期：注册必须凭邀请码，先用管理接口生成
+    const seedInvites = await fetch(`${baseUrl}/api/admin/invites`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+      body: JSON.stringify({ count: 2, maxUses: 1, note: 'test seed' }),
+    });
+    assert.equal(seedInvites.status, 200);
+    const seedInviteJson = await seedInvites.json();
+    assert.equal(seedInviteJson.codes.length, 2);
+    assert.match(seedInviteJson.codes[0].code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+
     const regPayload = createEmptyPayload();
     regPayload.records.push({
       id: 'acc_rec_1',
@@ -218,6 +238,7 @@ test('sync server health, merge sync, portal, /app routing, and APK Range downlo
         password: 'password123',
         nickname: '陈陈上岸',
         avatarPreset: 'bear-scholar',
+        inviteCode: seedInviteJson.codes[0].code,
         payload: regPayload,
       }),
     });
@@ -232,7 +253,11 @@ test('sync server health, merge sync, portal, /app routing, and APK Range downlo
     const dupReg = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: 'chen_2027', password: 'password123' }),
+      body: JSON.stringify({
+        username: 'chen_2027',
+        password: 'password123',
+        inviteCode: seedInviteJson.codes[1].code,
+      }),
     });
     assert.equal(dupReg.status, 409);
 
@@ -288,6 +313,506 @@ test('sync server health, merge sync, portal, /app routing, and APK Range downlo
   }
 });
 
+test('hardening: auth rate limiting, admin feedback listing, SEO files, and release mismatch flag', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-hardening-'));
+  const releasesDir = path.join(tmpDir, 'releases');
+  fs.mkdirSync(releasesDir, { recursive: true });
+  fs.writeFileSync(path.join(releasesDir, '小岸-v1.2.3.apk'), Buffer.alloc(2048, 7));
+  const manifestPath = path.join(tmpDir, 'releases.json');
+  fs.writeFileSync(
+    manifestPath,
+    JSON.stringify({
+      appName: '小岸',
+      latest: { version: '9.9.9', versionCode: 99, filename: '小岸-v9.9.9.apk' },
+      history: [],
+    }),
+    'utf8'
+  );
+
+  const adminToken = 'xiaoan_admin_token_for_tests_2027';
+  const { server, db } = createSyncServer({
+    dataDir: tmpDir,
+    dbPath: path.join(tmpDir, 'test.sqlite'),
+    releasesDir,
+    manifestPath,
+    adminToken,
+    rateLimits: {
+      loginPerAccount: { max: 3, windowMs: 60_000 },
+    },
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address();
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+  const postJson = (route, body) =>
+    fetch(`${baseUrl}${route}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const login = (username, password) => postJson('/api/auth/login', { username, password });
+
+  try {
+    // 1. Health exposes the release mismatch (manifest says 9.9.9, APK on disk is 1.2.3)
+    const health = await (await fetch(`${baseUrl}/api/health`)).json();
+    assert.equal(health.ok, true);
+    assert.equal(health.apkReady, true);
+    assert.equal(health.apkVersion, '1.2.3');
+    assert.equal(health.releaseMismatch, true);
+    assert.equal(health.adminFeedbackConfigured, true);
+
+    // 内测期：注册必须凭邀请码
+    const seed = await fetch(`${baseUrl}/api/admin/invites`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+      body: JSON.stringify({ count: 2, maxUses: 1 }),
+    });
+    const seedJson = await seed.json();
+    assert.equal(seedJson.codes.length, 2);
+
+    // 2. Per-account login lockout after 3 failed attempts
+    const reg = await postJson('/api/auth/register', {
+      username: 'rate_locked',
+      password: 'correct-horse-2027',
+      inviteCode: seedJson.codes[0].code,
+    });
+    assert.equal(reg.status, 200);
+    for (let i = 0; i < 3; i += 1) {
+      const wrong = await login('rate_locked', 'wrong-password');
+      assert.equal(wrong.status, 401);
+    }
+    const locked = await login('rate_locked', 'correct-horse-2027');
+    assert.equal(locked.status, 429);
+    const lockedJson = await locked.json();
+    assert.equal(lockedJson.ok, false);
+    assert.ok(lockedJson.retryAfterSec >= 1);
+    assert.ok(Number(locked.headers.get('retry-after')) >= 1);
+
+    // 3. A successful login resets the failure counter
+    await postJson('/api/auth/register', {
+      username: 'rate_resets',
+      password: 'correct-horse-2027',
+      inviteCode: seedJson.codes[1].code,
+    });
+    for (let i = 0; i < 2; i += 1) {
+      const wrong = await login('rate_resets', 'wrong-password');
+      assert.equal(wrong.status, 401);
+    }
+    const okLogin = await login('rate_resets', 'correct-horse-2027');
+    assert.equal(okLogin.status, 200);
+    const afterReset = await login('rate_resets', 'wrong-password');
+    assert.equal(afterReset.status, 401);
+
+    // 4. Feedback listing requires the admin token
+    for (const message of ['第一条勘误：成语释义有误', '第二条建议：希望增加安徽真题']) {
+      const fb = await postJson('/api/feedback', { kind: 'errata', message });
+      assert.equal(fb.status, 200);
+    }
+    const noToken = await fetch(`${baseUrl}/api/feedback`);
+    assert.equal(noToken.status, 401);
+    const badToken = await fetch(`${baseUrl}/api/feedback`, {
+      headers: { 'X-Admin-Token': 'wrong-token-value-1234567890' },
+    });
+    assert.equal(badToken.status, 401);
+    const listed = await fetch(`${baseUrl}/api/feedback`, {
+      headers: { 'X-Admin-Token': adminToken },
+    });
+    assert.equal(listed.status, 200);
+    const listedJson = await listed.json();
+    assert.equal(listedJson.ok, true);
+    assert.equal(listedJson.total, 2);
+    assert.equal(listedJson.entries.length, 2);
+    assert.equal(listedJson.entries[0].message, '第二条建议：希望增加安徽真题');
+    const limited = await fetch(`${baseUrl}/api/feedback?limit=1`, {
+      headers: { 'X-Admin-Token': adminToken },
+    });
+    const limitedJson = await limited.json();
+    assert.equal(limitedJson.entries.length, 1);
+
+    // 5. SEO files are served from the portal directory
+    const robots = await fetch(`${baseUrl}/robots.txt`);
+    assert.equal(robots.status, 200);
+    assert.match(await robots.text(), /Sitemap:/);
+    const sitemap = await fetch(`${baseUrl}/sitemap.xml`);
+    assert.equal(sitemap.status, 200);
+    assert.match(await sitemap.text(), /<urlset/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    db.close();
+  }
+});
+
+test('invite-only registration, admin invite management, and account deletion', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-invite-'));
+  const adminToken = 'xiaoan_admin_token_for_invites_2027';
+  const { server, db } = createSyncServer({
+    dataDir: tmpDir,
+    dbPath: path.join(tmpDir, 'test.sqlite'),
+    adminToken,
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address();
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+  const postJson = (route, body, headers = {}) =>
+    fetch(`${baseUrl}${route}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+
+  try {
+    // 1. 管理接口未配置口令时不可用（另起一个没口令的服务实例验证）
+    {
+      const noTokenDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-invite-noadmin-'));
+      const bare = createSyncServer({
+        dataDir: noTokenDir,
+        dbPath: path.join(noTokenDir, 'test.sqlite'),
+      });
+      await new Promise((resolve) => bare.server.listen(0, '127.0.0.1', resolve));
+      const bareUrl = `http://127.0.0.1:${bare.server.address().port}`;
+      const denied = await fetch(`${bareUrl}/api/admin/invites`);
+      assert.equal(denied.status, 503);
+      await new Promise((resolve) => bare.server.close(resolve));
+      bare.db.close();
+      fs.rmSync(noTokenDir, { recursive: true, force: true });
+    }
+
+    // 2. 没有邀请码 / 邀请码格式错误 / 邀请码不存在 → 都不能注册
+    const noCode = await postJson('/api/auth/register', {
+      username: 'nocode_user',
+      password: 'pw-123456',
+    });
+    assert.equal(noCode.status, 400);
+    assert.match((await noCode.json()).error, /邀请码/);
+
+    const badFormat = await postJson('/api/auth/register', {
+      username: 'badfmt_user',
+      password: 'pw-123456',
+      inviteCode: 'ABC',
+    });
+    assert.equal(badFormat.status, 400);
+
+    const unknownCode = await postJson('/api/auth/register', {
+      username: 'unknown_user',
+      password: 'pw-123456',
+      inviteCode: 'ZZZZ-ZZZZ',
+    });
+    assert.equal(unknownCode.status, 403);
+
+    // 3. 管理接口：口令错误 401，正确才可生成
+    const wrongToken = await fetch(`${baseUrl}/api/admin/invites`, {
+      headers: { 'X-Admin-Token': 'not-the-admin-token-value' },
+    });
+    assert.equal(wrongToken.status, 401);
+
+    const created = await fetch(`${baseUrl}/api/admin/invites`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+      body: JSON.stringify({ count: 2, maxUses: 1, note: '老同学', expiresInDays: 0 }),
+    });
+    assert.equal(created.status, 200);
+    const createdJson = await created.json();
+    assert.equal(createdJson.codes.length, 2);
+    const [singleUse, secondCode] = createdJson.codes.map((c) => c.code);
+    for (const c of createdJson.codes) {
+      assert.match(c.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+      assert.equal(c.maxUses, 1);
+      assert.equal(c.usedCount, 0);
+      assert.equal(c.note, '老同学');
+    }
+
+    // 4. 单次码：第一次注册成功，第二次（另一个账号）被拒
+    const okReg = await postJson('/api/auth/register', {
+      username: 'invite_user_a',
+      password: 'pw-123456',
+      nickname: '小李',
+      inviteCode: singleUse,
+    });
+    assert.equal(okReg.status, 200);
+    const okRegJson = await okReg.json();
+    assert.ok(okRegJson.token);
+
+    const reuse = await postJson('/api/auth/register', {
+      username: 'invite_user_b',
+      password: 'pw-123456',
+      inviteCode: singleUse,
+    });
+    assert.equal(reuse.status, 403);
+
+    // 大小写与连字符容错：abcd-efgh 形式同样可用
+    const lower = await postJson('/api/auth/register', {
+      username: 'invite_user_c',
+      password: 'pw-123456',
+      inviteCode: secondCode.toLowerCase().replace('-', ''),
+    });
+    assert.equal(lower.status, 200);
+
+    // 5. 列表反映用量；停用后不可用
+    const listed = await fetch(`${baseUrl}/api/admin/invites`, {
+      headers: { 'X-Admin-Token': adminToken },
+    });
+    const listedJson = await listed.json();
+    assert.equal(listedJson.codes.length, 2);
+    assert.equal(listedJson.codes.find((c) => c.code === singleUse).usedCount, 1);
+
+    const multi = await fetch(`${baseUrl}/api/admin/invites`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+      body: JSON.stringify({ count: 1, maxUses: 5 }),
+    });
+    const multiCode = (await multi.json()).codes[0].code;
+
+    const disableRes = await fetch(`${baseUrl}/api/admin/invites`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+      body: JSON.stringify({ code: multiCode, disabled: true }),
+    });
+    assert.equal(disableRes.status, 200);
+    const blocked = await postJson('/api/auth/register', {
+      username: 'invite_user_d',
+      password: 'pw-123456',
+      inviteCode: multiCode,
+    });
+    assert.equal(blocked.status, 403);
+
+    // 6. 账号注销：密码错误不删，正确才删；删完登录态与账号都失效
+    const wrongPw = await postJson(
+      '/api/auth/delete-account',
+      { password: 'wrong-password' },
+      { Authorization: `Bearer ${okRegJson.token}` }
+    );
+    assert.equal(wrongPw.status, 401);
+
+    const stillThere = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${okRegJson.token}` },
+    });
+    assert.equal(stillThere.status, 200);
+
+    const deleted = await postJson(
+      '/api/auth/delete-account',
+      { password: 'pw-123456' },
+      { Authorization: `Bearer ${okRegJson.token}` }
+    );
+    assert.equal(deleted.status, 200);
+    assert.equal((await deleted.json()).deleted, true);
+
+    const meAfter = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${okRegJson.token}` },
+    });
+    assert.equal(meAfter.status, 401);
+
+    const loginAfter = await postJson('/api/auth/login', {
+      username: 'invite_user_a',
+      password: 'pw-123456',
+    });
+    assert.equal(loginAfter.status, 401);
+
+    // 7. 用户列表里不再有被注销的账号
+    const users = await fetch(`${baseUrl}/api/admin/users`, {
+      headers: { 'X-Admin-Token': adminToken },
+    });
+    const usersJson = await users.json();
+    assert.equal(usersJson.users.some((u) => u.username === 'invite_user_a'), false);
+    assert.equal(usersJson.users.some((u) => u.username === 'invite_user_c'), true);
+
+    // 8. 管理后台页面可访问，且 robots.txt 屏蔽 /admin
+    const adminPage = await fetch(`${baseUrl}/admin`);
+    assert.equal(adminPage.status, 200);
+    assert.match(await adminPage.text(), /管理后台/);
+    const robots = await fetch(`${baseUrl}/robots.txt`);
+    assert.match(await robots.text(), /Disallow: \/admin/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    db.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('admin backend: password login session, overview, compliant users, feedback handling, static assets', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-admin-'));
+  const adminToken = 'xiaoan_admin_token_for_backend_tests_2027';
+  const { server, db } = createSyncServer({
+    dataDir: tmpDir,
+    dbPath: path.join(tmpDir, 'test.sqlite'),
+    adminToken,
+    adminUsername: 'admin',
+    adminPassword: 'pw-admin-2027',
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const postJson = (route, body, headers = {}) =>
+    fetch(`${baseUrl}${route}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+
+  try {
+    // 1. 登录前：管理接口一律 401
+    const before = await fetch(`${baseUrl}/api/admin/overview`);
+    assert.equal(before.status, 401);
+
+    // 2. 密码错误 / 账号名错误都拒绝，且不区分是哪一个错
+    const wrongPass = await postJson('/api/admin/login', { username: 'admin', password: 'nope' });
+    assert.equal(wrongPass.status, 401);
+    const wrongUser = await postJson('/api/admin/login', { username: 'root', password: 'pw-admin-2027' });
+    assert.equal(wrongUser.status, 401);
+
+    // 3. 正确账号密码 → 200 + 会话 Cookie + token
+    const login = await postJson('/api/admin/login', { username: 'admin', password: 'pw-admin-2027' });
+    assert.equal(login.status, 200);
+    const loginJson = await login.json();
+    assert.equal(loginJson.ok, true);
+    assert.equal(loginJson.username, 'admin');
+    assert.ok(loginJson.token && loginJson.token.length >= 24);
+    const setCookie = login.headers.get('set-cookie') || '';
+    assert.match(setCookie, /xiaoan_admin_session=/);
+    assert.match(setCookie, /HttpOnly/);
+    assert.match(setCookie, /SameSite=Strict/);
+    const cookie = setCookie.split(';')[0];
+
+    // 4. Cookie 会话可读概览；Bearer token 同样可用
+    const overview = await fetch(`${baseUrl}/api/admin/overview`, { headers: { Cookie: cookie } });
+    assert.equal(overview.status, 200);
+    const ov = await overview.json();
+    assert.equal(ov.ok, true);
+    assert.equal(ov.days, 7);
+    assert.equal(ov.trends.registrations.length, 7);
+    assert.equal(ov.users.total, 0);
+    assert.equal(ov.system.storageEngine, 'sqlite');
+    const viaToken = await fetch(`${baseUrl}/api/admin/session`, {
+      headers: { Authorization: `Bearer ${loginJson.token}` },
+    });
+    assert.equal(viaToken.status, 200);
+    assert.equal((await viaToken.json()).username, 'admin');
+
+    // 5. 造一个老账号（无邀请码）+ 一个新账号（有邀请码），两者都应自动合规
+    const invite = await fetch(`${baseUrl}/api/admin/invites`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+      body: JSON.stringify({ count: 1, maxUses: 1, note: 'admin test' }),
+    });
+    const code = (await invite.json()).codes[0].code;
+    const reg = await postJson('/api/auth/register', {
+      username: 'newbie_01',
+      password: 'pw-123456',
+      nickname: '新同学',
+      inviteCode: code,
+    });
+    assert.equal(reg.status, 200);
+
+    // 6. 用户列表：带邀请码的账号合规，可按关键词搜索
+    const users = await fetch(`${baseUrl}/api/admin/users?q=newbie`, { headers: { Cookie: cookie } });
+    const usersJson = await users.json();
+    assert.equal(usersJson.users.length, 1);
+    assert.equal(usersJson.users[0].username, 'newbie_01');
+    assert.equal(usersJson.users[0].compliant, true);
+    assert.equal(usersJson.users[0].inviteCode, code);
+
+    // 7. 取消合规 → 403 无合规账号筛选为空 → 恢复合规
+    const targetId = usersJson.users[0].id;
+    const unmark = await fetch(`${baseUrl}/api/admin/users`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Admin-Request': '1' },
+      body: JSON.stringify({ id: targetId, compliant: false }),
+    });
+    assert.equal(unmark.status, 200);
+    const nonCompliant = await fetch(`${baseUrl}/api/admin/users?compliant=0`, { headers: { Cookie: cookie } });
+    assert.equal((await nonCompliant.json()).users.length, 1);
+    const mark = await fetch(`${baseUrl}/api/admin/users`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Admin-Request': '1' },
+      body: JSON.stringify({ id: targetId, compliant: true }),
+    });
+    assert.equal(mark.status, 200);
+
+    // 8. Cookie 会话下的写操作缺少 X-Admin-Request 头 → 403（跨站保护）
+    const noHeader = await fetch(`${baseUrl}/api/admin/users`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ id: targetId, compliant: false }),
+    });
+    assert.equal(noHeader.status, 403);
+
+    // 9. 反馈：提交 → 列表（open）→ 标记已处理并写备注 → 筛选 handled
+    for (const message of ['成语释义疑似有误', '希望增加安徽真题解析']) {
+      const fb = await postJson('/api/feedback', { kind: 'errata', message });
+      assert.equal(fb.status, 200);
+    }
+    const openList = await fetch(`${baseUrl}/api/admin/feedback?status=open`, { headers: { Cookie: cookie } });
+    const openJson = await openList.json();
+    assert.equal(openJson.entries.length, 2);
+    const fbId = openJson.entries[0].id;
+    const handled = await fetch(`${baseUrl}/api/admin/feedback`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Admin-Request': '1' },
+      body: JSON.stringify({ id: fbId, status: 'handled', adminNote: '已核对，下版修正' }),
+    });
+    assert.equal(handled.status, 200);
+    const handledJson = await handled.json();
+    assert.equal(handledJson.entry.status, 'handled');
+    assert.equal(handledJson.entry.adminNote, '已核对，下版修正');
+    assert.ok(handledJson.entry.handledAt > 0);
+    const handledList = await fetch(`${baseUrl}/api/admin/feedback?status=handled`, { headers: { Cookie: cookie } });
+    assert.equal((await handledList.json()).entries.length, 1);
+
+    // 10. 概览里的反馈待处理数应为 1
+    const ov2 = await (await fetch(`${baseUrl}/api/admin/overview`, { headers: { Cookie: cookie } })).json();
+    assert.equal(ov2.feedback.total, 2);
+    assert.equal(ov2.feedback.open, 1);
+    assert.equal(ov2.users.total, 1);
+    assert.equal(ov2.users.compliant, 1);
+
+    // 11. 删除用户必须回填账号名；填对才删
+    const wrongConfirm = await fetch(`${baseUrl}/api/admin/users`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Admin-Request': '1' },
+      body: JSON.stringify({ id: targetId, confirmUsername: 'someone_else' }),
+    });
+    assert.equal(wrongConfirm.status, 400);
+    const del = await fetch(`${baseUrl}/api/admin/users`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Admin-Request': '1' },
+      body: JSON.stringify({ id: targetId, confirmUsername: 'newbie_01' }),
+    });
+    assert.equal(del.status, 200);
+    const afterDel = await (await fetch(`${baseUrl}/api/admin/overview`, { headers: { Cookie: cookie } })).json();
+    assert.equal(afterDel.users.total, 0);
+
+    // 12. 登出后 Cookie 失效
+    const logout = await fetch(`${baseUrl}/api/admin/logout`, {
+      method: 'POST',
+      headers: { Cookie: cookie, 'X-Admin-Request': '1' },
+    });
+    assert.equal(logout.status, 200);
+    const afterLogout = await fetch(`${baseUrl}/api/admin/overview`, { headers: { Cookie: cookie } });
+    assert.equal(afterLogout.status, 401);
+
+    // 13. 后台静态资源可访问，且 /admin 下的子路径不会越界
+    const css = await fetch(`${baseUrl}/admin/admin.css`);
+    assert.equal(css.status, 200);
+    assert.match(css.headers.get('content-type') || '', /text\/css/);
+    const js = await fetch(`${baseUrl}/admin/admin.js`);
+    assert.equal(js.status, 200);
+    // 越界路径一律 404，绝不能读到 adminDir 之外的任何文件
+    for (const bad of [
+      '/admin/..%2f..%2fserver%2findex.mjs',
+      '/admin/%2e%2e/%2e%2e/server/index.mjs',
+      '/admin/../server/index.mjs',
+    ]) {
+      const res = await fetch(`${baseUrl}${bad}`);
+      assert.equal(res.status, 404, `Traversal ${bad} must not be served`);
+      assert.equal((await res.text()).includes('createSyncServer'), false);
+    }
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    db.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('pure-JS offline QR generator produces valid SVG & matrix for URLs', () => {
   const code = fs.readFileSync(path.join(__dirname, 'portal', 'qr.js'), 'utf8');
   const sandbox = { TextEncoder };
@@ -312,5 +837,203 @@ test('pure-JS offline QR generator produces valid SVG & matrix for URLs', () => 
     const svg = qr.renderSvg(url);
     assert.match(svg, /^<svg /);
     assert.match(svg, /<rect /);
+  }
+});
+
+test('v0.0.7 regression: 取消合规重启后保持（一次性回填）+ 清空水位在 /api/account/sync 生效', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-v007-'));
+  const dbPath = path.join(tmpDir, 'test.sqlite');
+  const adminToken = 'xiaoan_admin_token_for_v007_regression_2027';
+  // 与 server/index.mjs 里的迁移标记同名：改名或删掉这条标记，本测试必须失败提醒
+  const COMPLIANT_BACKFILL_KEY = 'migration:compliant_backfill_v1';
+
+  const boot = async () => {
+    const created = createSyncServer({ dataDir: tmpDir, dbPath, adminToken });
+    await new Promise((resolve) => created.server.listen(0, '127.0.0.1', resolve));
+    return { ...created, baseUrl: `http://127.0.0.1:${created.server.address().port}` };
+  };
+  const shutdown = async (inst) => {
+    if (!inst) return;
+    inst.server.closeAllConnections?.();
+    await new Promise((resolve) => inst.server.close(resolve));
+    inst.db.close();
+  };
+  const adminHeaders = { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken };
+  const listUsers = async (inst, query = '') =>
+    (await fetch(`${inst.baseUrl}/api/admin/users${query}`, { headers: { 'X-Admin-Token': adminToken } })).json();
+  const setCompliant = (inst, id, compliant) =>
+    fetch(`${inst.baseUrl}/api/admin/users`, {
+      method: 'PATCH',
+      headers: adminHeaders,
+      body: JSON.stringify({ id, compliant }),
+    });
+
+  let inst = await boot();
+  try {
+    // ===== A. 清空水位 resetAt 在 /api/account/sync 生效 =====
+    const seed = await fetch(`${inst.baseUrl}/api/admin/invites`, {
+      method: 'POST',
+      headers: adminHeaders,
+      body: JSON.stringify({ count: 1, maxUses: 1, note: 'v0.0.7 regression' }),
+    });
+    assert.equal(seed.status, 200);
+    const inviteCode = (await seed.json()).codes[0].code;
+
+    const reg = await fetch(`${inst.baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'v007watermark',
+        password: 'pw-9f2c1a4b',
+        nickname: '水位回归',
+        inviteCode,
+      }),
+    });
+    assert.equal(reg.status, 200);
+    const regJson = await reg.json();
+    const userId = regJson.user.id;
+    const authHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${regJson.token}` };
+    const syncPost = (payload) =>
+      fetch(`${inst.baseUrl}/api/account/sync`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ payload }),
+      });
+
+    const T = Date.now();
+    const makeRecord = (id, timestamp) => ({
+      id,
+      timestamp,
+      category: 'basic_calc',
+      subType: 'div',
+      subTypeLabel: '截位直除',
+      totalCount: 10,
+      correctCount: 9,
+      durationMs: 50000,
+    });
+    const makeMistake = (id, timestamp) => ({
+      id,
+      timestamp,
+      category: 'data_analysis',
+      subType: 'base',
+      subTypeLabel: '基期',
+      prompt: 'p',
+      userAnswer: '1',
+      expectedAnswer: '2',
+      formula: 'f',
+      explanation: 'e',
+      mastered: false,
+    });
+    const makeFocus = (id, timestamp) => ({
+      id,
+      timestamp,
+      presetId: 'data_20',
+      label: '资料分析考场计时',
+      targetSeconds: 1200,
+      actualSeconds: 1200,
+      completed: true,
+    });
+
+    // 第 1 次同步：云端落下「清空前」的数据
+    const before = createEmptyPayload();
+    before.records = [makeRecord('r1', T - 3000), makeRecord('r2', T - 2000), makeRecord('r3', T - 1000)];
+    before.mistakes = [makeMistake('m_old', T - 2000)];
+    before.focusSessions = [makeFocus('f_old', T - 2000)];
+    const firstRes = await syncPost(before);
+    assert.equal(firstRes.status, 200);
+    const firstJson = await firstRes.json();
+    assert.equal(firstJson.payload.records.length, 3);
+    assert.equal(firstJson.payload.mistakes.length, 1);
+    assert.equal(firstJson.payload.focusSessions.length, 1);
+
+    // 第 2 次同步：客户端「清空并同步到云端」——只带水位、不带数据
+    const cleared = createEmptyPayload();
+    cleared.resetAt = T;
+    const secondRes = await syncPost(cleared);
+    assert.equal(secondRes.status, 200);
+    const secondJson = await secondRes.json();
+    assert.equal(secondJson.payload.records.length, 0, '清空后记录被云端复活');
+    assert.equal(secondJson.payload.mistakes.length, 0, '清空后错题被云端复活');
+    assert.equal(secondJson.payload.focusSessions.length, 0, '清空后专注历史被云端复活');
+    assert.equal(secondJson.payload.resetAt, T, '水位必须写回响应');
+
+    // 落库验证：重新拉取同样不含已清记录
+    const pulled = await (await fetch(`${inst.baseUrl}/api/account/sync`, { headers: authHeaders })).json();
+    assert.equal(pulled.payload.records.length, 0, '已清记录仍在云端库里');
+    assert.equal(pulled.payload.resetAt, T, '水位没有落库');
+
+    // 清空之后新产生的记录必须保留（不能被合并的 slice 截断挤掉）
+    const afterClear = createEmptyPayload();
+    afterClear.resetAt = T;
+    afterClear.records = [makeRecord('after_clear', T + 1000)];
+    const thirdJson = await (await syncPost(afterClear)).json();
+    assert.deepEqual(thirdJson.payload.records.map((r) => r.id), ['after_clear']);
+
+    // 离线设备回传旧数据（不带水位）不得把水位拉回 0
+    const offline = createEmptyPayload();
+    offline.records = [makeRecord('r1', T - 3000), makeRecord('r2', T - 2000)];
+    const fourthJson = await (await syncPost(offline)).json();
+    assert.deepEqual(fourthJson.payload.records.map((r) => r.id), ['after_clear'], '离线旧设备让已清记录复活');
+    assert.equal(fourthJson.payload.resetAt, T, '水位被离线设备拉回 0');
+
+    // ===== B. 后台「取消合规」重启后必须保持 =====
+    const me0 = (await listUsers(inst)).users.find((u) => u.id === userId);
+    assert.equal(me0.compliant, true, '凭邀请码注册的账号应自动合规');
+
+    const unmark = await setCompliant(inst, userId, false);
+    assert.equal(unmark.status, 200);
+    assert.equal((await listUsers(inst, '?compliant=0')).users.length, 1);
+
+    await shutdown(inst);
+    inst = await boot();
+    const meAfterRestart = (await listUsers(inst)).users.find((u) => u.id === userId);
+    assert.equal(meAfterRestart.compliant, false, '重启后「取消合规」被还原（v0.0.6 缺陷回归）');
+    assert.equal((await listUsers(inst, '?compliant=1')).users.length, 0);
+
+    // ===== C. 一次性回填语义（需 node:sqlite 直接改测试库；生产即 SQLite 引擎）=====
+    let DatabaseSync = null;
+    try {
+      ({ DatabaseSync } = await import('node:sqlite'));
+    } catch {
+      DatabaseSync = null;
+    }
+    if (DatabaseSync) {
+      await shutdown(inst);
+      inst = null;
+      const raw = new DatabaseSync(dbPath);
+      const now = Date.now();
+      raw
+        .prepare(
+          `INSERT INTO users (id, username, password_hash, password_salt, nickname, auth_provider, invite_code, compliant, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 'account', NULL, 0, ?, ?)`
+        )
+        .run('legacy_user_1', 'legacy_2026', 'x', 'y', '邀请码制度上线前的老账号', now, now);
+      // 抹掉一次性标记，模拟「这条迁移从未跑过」：下一次启动应当回填老账号
+      raw.prepare('DELETE FROM meta WHERE key = ?').run(COMPLIANT_BACKFILL_KEY);
+      raw.close();
+
+      inst = await boot();
+      const afterBackfill = (await listUsers(inst)).users;
+      assert.equal(
+        afterBackfill.find((u) => u.id === 'legacy_user_1').compliant,
+        true,
+        '邀请码制度上线前的老账号应被回填为合规'
+      );
+      assert.equal(
+        afterBackfill.find((u) => u.id === userId).compliant,
+        false,
+        '回填不得波及已被管理员取消合规的账号'
+      );
+
+      // 再取消老账号的合规，重启后必须保持（标记已存在 → 回填不再执行）
+      assert.equal((await setCompliant(inst, 'legacy_user_1', false)).status, 200);
+      await shutdown(inst);
+      inst = await boot();
+      const legacyAfterRestart = (await listUsers(inst)).users.find((u) => u.id === 'legacy_user_1');
+      assert.equal(legacyAfterRestart.compliant, false, '老账号取消合规后重启被还原');
+    }
+  } finally {
+    await shutdown(inst);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

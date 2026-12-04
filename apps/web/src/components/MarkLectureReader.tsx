@@ -404,7 +404,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
             </button>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span className="tabular" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent)', background: 'var(--surface-elevated)', padding: '4px 10px', borderRadius: 999 }}>
-                P.{topic.page} · {totalBlanks} 处蓝字考点
+                P.{topic.page} · {totalBlanks} 处考点
               </span>
               <button
                 type="button"
@@ -443,8 +443,8 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
               onChange={(v) => setReadMode(v as 'cloze' | 'highlight')}
               style={{ width: 210 }}
               options={[
-                { id: 'cloze', label: '蓝字挖空背诵' },
-                { id: 'highlight', label: '原文蓝字精读' },
+                { id: 'cloze', label: '填空背诵' },
+                { id: 'highlight', label: '原文精读' },
               ]}
             />
             {readMode === 'cloze' ? (
@@ -523,7 +523,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
                     className={`mark-cloze-btn ${isOpen ? 'mark-cloze-btn--revealed' : 'mark-cloze-btn--hidden'}`}
                     onClick={() => toggleBlank(key)}
                     aria-pressed={isOpen}
-                    title={isOpen ? '再点一下隐藏答案' : '点击翻出蓝字考点'}
+                    title={isOpen ? '再点一下隐藏答案' : '点击翻出考点'}
                   >
                     {seg.text}
                   </button>
@@ -635,10 +635,10 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>
               <Sparkles size={16} color="var(--accent)" />
-              马克 2026–2027 政治理论讲义 · 蓝字挖空版
+              马克 2026–2027 政治理论讲义 · 蓝字填空版
             </div>
             <div className="tabular" style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>
-              完整收录 {MARK_LECTURE_META.partCount} 大部分（含《政治经济学》选学）· {MARK_LECTURE_META.topicCount} 专题 · {MARK_LECTURE_META.totalBlanks} 处蓝字重点挖空
+              完整收录 {MARK_LECTURE_META.partCount} 大部分（含《政治经济学》选学）· {MARK_LECTURE_META.topicCount} 专题 · {MARK_LECTURE_META.totalBlanks} 处考点
             </div>
           </div>
           <button
@@ -662,7 +662,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
             <div style={{ fontSize: 16.5, fontWeight: 800, color: '#0055EE' }}>
               {totalRevealedBlanks}/{MARK_LECTURE_META.totalBlanks}
             </div>
-            <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>蓝字考点已翻</div>
+            <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>考点已翻</div>
           </div>
           <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '8px 6px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
             <div style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--good)' }}>
@@ -683,7 +683,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
         <input
           className="input-field"
           style={{ paddingLeft: 36, paddingTop: 9, paddingBottom: 9, fontSize: 13.5 }}
-          placeholder="搜索专题或蓝字考点（如：新质生产力、十五五、剩余价值、中央经济工作会议）"
+          placeholder="搜索专题或考点（如：新质生产力、十五五、剩余价值、中央经济工作会议）"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
@@ -750,7 +750,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
                     {q ? `${part.partLabel} · ` : ''}{topic.topicLabel}
                   </span>
                   <div className="tabular" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5 }}>
-                    <span style={{ color: '#0055EE', fontWeight: 700 }}>{topic.blankCount} 处蓝字</span>
+                    <span style={{ color: '#0055EE', fontWeight: 700 }}>{topic.blankCount} 处考点</span>
                     {st?.mastered ? (
                       <span style={{ color: 'var(--good)', fontWeight: 700 }}>✓ 已掌握</span>
                     ) : null}

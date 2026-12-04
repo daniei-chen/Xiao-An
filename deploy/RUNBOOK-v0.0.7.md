@@ -1,0 +1,337 @@
+# 小岸 v0.0.7 部署运行手册（运维侧）
+
+> 状态：**草案，未执行**。本文件只落盘在仓库 `deploy/` 下，未部署、未连生产、未改任何线上数据。
+> 任何一步上生产前，必须先拿到陈陈的明确授权。
+
+---
+
+## 0 一页速览（结论先行）
+
+| 项 | 结论 |
+|---|---|
+| 部署顺序 | ① 前端校验 → ② 时政补卡 → ③ APK，**不可调换、不可合并** |
+| 为什么必须这个顺序 | ① 是"替换静态产物、无需重启、秒级回滚"；② 是"改 core dist、必须重启、影响所有在线用户下次打开"。先上可秒回滚的那一步，才有资格动第二步 |
+| 顺序的盲点 | ① **只对 Web/在线版生效**；APK 里的前端不会因服务端更新而变。0.0.6 客户端在本轮拿不到校验，所以 ② 的安全性不来自 ①，而来自"包本身合法"（§4.4 的本地校验命令必跑） |
+| 备份 | 严格需要 2 份整站 + 1 份 dist 目录 + 数据库快照；见 §5 |
+| 当前阻断项 | `packages/core/tests/core.test.mjs:443` 仍断言 `2026.12.w3` 与 22 篇，而 `theory.ts:3` 已是 `2026.12.w4`、25 篇 → **按当前工作区，这条测试会失败**（静态读码判定，本轮未运行）。不修就不能发 |
+| 不可逆点 | 只有 ③ 一个：APK 装上去就降不回来（同包名低 versionCode 不允许覆盖安装） |
+
+---
+
+## 1 事实基线（全部来自代码，不依赖记忆）
+
+| 项 | 值 | 依据 |
+|---|---|---|
+| 服务 | systemd `xiaoan.service`，`127.0.0.1:3870` | `deploy/xiaoan.service` |
+| 站点根 | `/opt/xiaoan`（**不是 git 仓库**） | 交接文档 §2.4 |
+| 前端产物 | `/opt/xiaoan/apps/web/dist` | `server/index.mjs:24`（`rootDir=..`） |
+| 官网静态 | `/opt/xiaoan/server/portal` | `server/index.mjs:25` |
+| 发版清单 | `/opt/xiaoan/server/releases.json` | `server/index.mjs:27` |
+| APK 目录 | `/opt/xiaoan/releases` | `server/index.mjs:26` |
+| 数据库 | `/opt/xiaoan/server/data/xingce.sqlite`（WAL） | `server/index.mjs:1268` |
+| 理论包来源 | `packages/core/dist` 的 `POLITICAL_THEORY_CARDS` 常量 | `server/index.mjs:9, 1821-1823` |
+
+### 三条决定顺序的机制事实
+
+1. **`/app/` 的 `index.html` 是 `no-cache`，`/assets/*` 是 `immutable` 一年**（`server/index.mjs:2461-2466`）。所以替换 `dist` 后，Web 用户下次打开就是新前端；`serveStaticFile` 每次请求读盘，**改静态文件不需要重启服务**。→ ① 可秒级回滚。
+2. **理论包不在客户端落盘**：`TheoryPage.tsx:78` 只是 `useState(POLITICAL_THEORY_CARDS)`，每次进页面 `handleSyncPack`（`:122`）用 `cache:"no-store"` 重拉；校验不过就整包拒收、继续用内置（`:102`）。→ ② 出错**不会污染用户设备**，而是"服务端错多久，在线用户下次打开就错多久"。回滚 = 服务端文件还原。
+3. **`/api/content/theory` 的卡片是启动时 import 的模块常量**。改内容必须 `npm run build:core` + 拷 `dist` + **`systemctl restart xiaoan.service`**；不重启不生效。→ ② 必然带一次短暂重启（约 0.3 秒），这就是它比 ① 重的原因。
+
+---
+
+## 2 监控探活方案（可与 v0.0.7 解耦，先上线）
+
+### 2.1 已交付文件（只落盘，未安装）
+
+| 文件 | 作用 |
+|---|---|
+| `deploy/healthcheck.sh` | 探活主脚本：oneshot，跑完即退 |
+| `deploy/xiaoan-healthcheck.service` | systemd oneshot 单元 |
+| `deploy/xiaoan-healthcheck.timer` | 每 5 分钟触发 |
+
+已本地验证：`bash -n` 语法通过、**行尾为 LF**（CRLF 对 0 处）；失败路径（连续 1 次不告警、第 2 次才告警一次、`fails`/`alerted` 状态正确、退出码 1）、成功路径与恢复通知（`alerted=0` 归零、退出码 0）均实跑通过。
+
+### 2.2 判定口径
+
+| 判定 | 条件 | 处理 |
+|---|---|---|
+| 健康 | HTTP 200 且响应体含 `"ok":true` | 清计数 |
+| 宕机告警 | 连续 2 次不健康（约 10 分钟） | 只发 1 次，恢复后再发 1 次 |
+| 警告（不告警） | `"apkReady":false` 或 `"releaseMismatch":true` | 只写日志：服务活着但发版通道异常 |
+
+为什么这样切：探活走 `https://kaogong.art/api/health` 会穿过 **nginx + 证书 + Node + SQLite**（该接口里有 `store.count()` 真实读库），一次请求覆盖整条链路；把 `apkReady`/`releaseMismatch` 降级为警告，是因为部署窗口内它们短暂为 false 属正常，不该半夜叫醒人。
+
+### 2.3 资源占用（对照 4C / 3.6G / 已用 2G）
+
+- 常驻进程：**0**（`Type=oneshot`）。
+- 单次峰值：bash + curl 约 **5–8 MB**，持续 0.2–8 秒，每 5 分钟一次 → 平均占用可忽略。
+- 状态文件：2 个小文件（各 1 字节），位于 systemd 自动创建的 `/var/lib/xiaoan-healthcheck`。
+- 新增依赖：**0**（只用系统 curl + bash）。
+
+### 2.4 必须知道的一个盲点（这也是为什么不能只做本机脚本）
+
+本机脚本只能发现"**服务挂了但机器还活着**"。如果整机宕机、磁盘满、网络断，**脚本自己也不会跑**，于是它一声不响——恰恰是最严重的那种故障。
+
+所以按故障面拆成两层，陈陈按需选：
+
+| 方案 | 能发现 | 成本 | 代价 |
+|---|---|---|---|
+| A 本机 systemd timer（已交付） | 服务/DB/nginx 单点故障；能看 `apkReady`、`releaseMismatch` | 0 元、0 依赖、10 分钟接入 | 整机失联时静默 |
+| B 云厂商站点拨测（外部探针） | **整机失联**、域名/证书异常 | 通常有免费额度，零服务器资源 | 只能判断 HTTP 200，看不到发版字段 |
+| A+B 叠加 | 两层都覆盖 | 仍近 0 元 | A 的告警可能与 B 重复，需接受偶尔两条 |
+
+我的建议是 **A+B**，因为两者漏掉的故障面不重叠；只做 A 会漏掉最严重的一类。但这属于选型，**不替陈陈定**。
+
+### 2.5 通知渠道（给候选，不替你选）
+
+| 渠道 | 接入成本 | 手机可达性 | 备注 |
+|---|---|---|---|
+| 企业微信群机器人 | 建群 → 复制 webhook，5 分钟 | 好（微信内） | 脚本内置 `ALERT_WEBHOOK_KIND=wecom`，**首选**；只有自己也要拉一个人进群才不别扭 |
+| 飞书群机器人 | 同上 | 好（飞书 App） | 内置 `feishu` |
+| Server酱 / 同类推送 | 注册取 key，10 分钟 | 好（个人微信） | 需改 3 行（其 API 用 query 参数），或直接用 `raw` 模式 |
+| 邮件 SMTP | 服务器要装 MTA | 差（易进垃圾箱） | **不推荐**：为发一条"服务挂了"引入 MTA 是新依赖 |
+| 云监控自带告警（微信/短信） | 控制台勾选 | 好 | 走方案 B 时免费自带，可与 A 共用同一渠道 |
+
+接入方式（不写死任何人）：
+
+```bash
+# /etc/xiaoan-healthcheck.env （root 600；systemd 以 root 读取后注入进程，故 600 也能被 ubuntu 服务读到）
+ALERT_WEBHOOK_URL="<你选定的 webhook 地址>"
+ALERT_WEBHOOK_KIND="wecom"   # wecom | feishu | raw
+# FAIL_THRESHOLD=2           # 连续几次才告警，默认 2
+```
+
+留空 `ALERT_WEBHOOK_URL` 时脚本**只写日志不发送**，所以可以先装、后配渠道，不会报错。
+
+### 2.6 上线步骤与验证（授权后执行）
+
+```bash
+sudo install -m 755 /opt/xiaoan/deploy/healthcheck.sh /opt/xiaoan/deploy/healthcheck.sh
+sudo install -m 644 /opt/xiaoan/deploy/xiaoan-healthcheck.service /etc/systemd/system/
+sudo install -m 644 /opt/xiaoan/deploy/xiaoan-healthcheck.timer   /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start xiaoan-healthcheck.service      # 先手动跑一次看日志
+journalctl -u xiaoan-healthcheck -n 30 --no-pager   # 应出现「正常 apkReady=1 releaseMismatch=0」
+sudo systemctl enable --now xiaoan-healthcheck.timer
+systemctl list-timers | grep xiaoan-healthcheck     # 确认 NEXT 有值
+```
+
+回滚：`sudo systemctl disable --now xiaoan-healthcheck.timer` 即彻底停止；删掉两个 unit 文件、`daemon-reload` 后无任何残留。脚本不改任何线上数据。
+
+---
+
+## 3 部署前门禁（本地跑，不碰生产）
+
+```powershell
+# 工作目录：D:\AI\Gemini\小岸\行测小助手
+npm run build:core                              # 改 core 后必跑
+node --test packages/core/tests/core.test.mjs   # 当前预期：红（见下）
+node --test server/server.test.mjs
+npm run build:web
+```
+
+**当前已知红灯（必须先修）**：
+
+| 位置 | 现状 | 冲突 |
+|---|---|---|
+| `packages/core/src/theory.ts:3` | `THEORY_PACK_VERSION = '2026.12.w4'`，25 篇卡片 | — |
+| `packages/core/tests/core.test.mjs:443` | 断言 `'2026.12.w3'`，且断言 `POLITICAL_THEORY_CARDS.length === 22` | 与上一行直接冲突 |
+
+→ 这两条不改成新版本号与新篇数，`core.test.mjs` 不可能绿；而硬约束要求"改完必须跑测试"。**这是 ① 之前的第一件事，不是部署步骤。**
+
+**部署前记录基线**（部署后要对比，否则无法证明"确实生效"）：
+
+```bash
+curl -s https://kaogong.art/app/ | grep -oE 'index-[A-Za-z0-9_-]+\.js'   # 记下入口 hash
+curl -s https://kaogong.art/api/content/theory | head -c 300              # 记下 version 与 count
+curl -s https://kaogong.art/api/health                                     # 记下 theoryPackVersion / apkReady
+```
+
+---
+
+## 4 部署顺序预案
+
+### 4.0 总览与回滚点
+
+| 步 | 内容 | 改哪里 | 需要重启 | 影响面 | 回滚耗时 | 回滚动作 |
+|---|---|---|---|---|---|---|
+| ① | 云端理论包完整性校验（**纯前端**） | `apps/web/dist` | 否 | Web/在线版立即；APK 不受影响 | **≤ 30 秒** | 还原 `dist` 目录 |
+| ② | 时政补卡 + 答案重排（**服务端侧内容**） | `packages/core/dist` | **是（约 0.3s）** | 所有在线客户端下次打开 | **≈ 1 分钟** | 还原 core dist + 重启 |
+| ③ | 申论答案重排（**在 APK 里**） | `releases/` + `releases.json` | 否 | 只有更新到新 APK 的用户 | 下载入口分钟级；**已装用户不可逆** | 还原 APK + `latest` 回 0.0.6 |
+
+### 4.1 步骤 ①：先上「云端理论包完整性校验」
+
+**为什么必须排第一**：这是唯一一步"改坏了 30 秒能退回"的动作。它先把客户端对坏包的拦截能力铺到 Web 端，同时**不改动任何内容**（`/api/content/theory` 的 version 与 count 都应保持不变），所以这一步是纯降风险的。反过来说：如果在没有这一步的状态下先推 ②，一旦包有问题，你手上没有任何客户端侧的缓冲，只能靠服务端改回去——而服务端此刻正是"没有暂存、没有灰度、改一次全员生效"的通道。
+
+**动作**（只替换静态产物）：
+
+```bash
+# 授权后，在服务器上执行。注意：不要加 --delete
+# --delete 会删掉旧的 index-XXXX.js，已打开的旧页面再拉 chunk 就是 404
+sudo rsync -a /tmp/xiaoan-web-dist/ /opt/xiaoan/apps/web/dist/
+```
+
+`rsync` 若未安装，用 `tar` 解包覆盖（同样不删除旧文件）：`sudo tar -xf /tmp/xiaoan-web-dist.tar -C /opt/xiaoan/apps/web/dist --no-same-owner`。
+
+**验证**：
+
+```bash
+curl -s https://kaogong.art/app/ | grep -oE 'index-[A-Za-z0-9_-]+\.js'  # 必须与基线不同
+curl -s https://kaogong.art/api/health                                       # 仍 200、ok:true
+curl -s https://kaogong.art/api/content/theory | head -c 300                 # version/count 仍是旧值
+# 浏览器硬刷 /app/ → 理论页能打开、卡片数不变、申论页正常
+```
+
+**回滚点**：`sudo rsync -a --delete /opt/xiaoan-web-dist.pre-v0.0.7/ /opt/xiaoan/apps/web/dist/`（或 `cp -a` 覆盖）。**无需重启**，30 秒内生效。
+
+**决策点**：此处若 Web 端任何异常 → 直接回滚，**不要继续 ②**。
+
+### 4.2 步骤 ②：再推「时政补卡 + 答案重排」
+
+**为什么排在 ① 之后、且必须先备份**：这一步会让所有在线用户下一次打开就拿到新内容。理论包不落盘（§1 事实 2），所以"坏多久错多久"，回滚只能靠文件还原。此时 ① 已上线并验证，等于你有一个"已知良好"的基线可退。
+
+**动作**：
+
+```bash
+# 1) 本地已 build:core（门禁里跑过），把 core dist 与 server 需要的文件送上去
+sudo rsync -a packages/core/dist/            /opt/xiaoan/packages/core/dist/
+sudo rsync -a server/ /opt/xiaoan/server/ --exclude data --exclude node_modules
+# 2) 重启才能生效（模块常量在启动时加载）
+sudo systemctl restart xiaoan.service
+sudo systemctl is-active xiaoan.service          # active
+journalctl -u xiaoan -n 50 --no-pager | grep -i mismatch   # 应无 releases.json 不一致告警
+```
+
+> ⚠️ `--exclude data` 不能省：本地 `server/data/` 是测试库，拷上去会覆盖生产数据（交接文档 §7.5）。
+
+**验证**：
+
+```bash
+curl -s https://kaogong.art/api/health | grep -o '"theoryPackVersion":"[^"]*"'   # 应为新版本
+curl -s https://kaogong.art/api/content/theory | head -c 300                       # count 应为 25
+```
+客户端侧：Web 打开理论页 → 看到新增时政卡；申论页 → 答案顺序正确、无空白。
+
+**回滚点**：`sudo rsync -a /opt/xiaoan.bak-<s2>/packages/core/dist/ /opt/xiaoan/packages/core/dist/ && sudo systemctl restart xiaoan.service` → 内容回到旧包。**数据库不受影响**（补卡是代码常量，不写表），所以这一步回滚不需要碰 `xingce.sqlite`。
+
+**部署窗口注意**：重启会造成 0.3 秒不可用。若探活 timer 已上线，先在窗口内 `sudo systemctl stop xiaoan-healthcheck.timer`，操作完再 `start` 并手动跑一次，避免误报。
+
+### 4.3 步骤 ③：APK 发版（含申论答案重排）
+
+**为什么必须最后**：它把 ① 的校验和申论重排一起打进包里；若先发 APK 再改服务端内容，APK 里的"预期答案"会和线上服务端的补卡版本错位，出问题时你不知道是包错了还是内容错了。
+
+**动作**：
+
+```bash
+# 前置：preflight（签名 SHA-256 固定值 / versionCode 递增 / 文件名与 releases.json 一致 / highlights+history 已写）
+# 再执行发布：deploy/publish-apk.sh <apk>
+```
+
+> ⚠️ 现有 `deploy/publish-apk.sh` 会先 `rm -f "$RELEASES_DIR"/*.apk` 再拷贝。执行前必须先把 `/opt/xiaoan/releases/` 整目录留一份（§5），否则旧包被删、回滚无源。这也是我建议改成"原子替换 + 保留 3 个历史包"的原因（本轮未改，仅记录）。
+
+**验证**：`curl -s https://kaogong.art/api/release` → `versionCode=17`、`sha256` 与本地包一致、`forceUpdate=false`；`curl -sI https://kaogong.art/download/apk` → 200 且 `Content-Length` 等于本地文件大小；**真机覆盖安装一次**（0.0.6 → 0.0.7），确认本地学习记录仍在、更新弹窗正常。
+
+**回滚点**：还原 `releases/` + 把 `releases.json` 的 `latest` 改回 0.0.6 → `/api/release` 立刻回旧版，新装用户拿到旧包。**但已装 17 的用户无法降级**（Android 同包名低 versionCode 不允许覆盖安装）——这是全流程唯一不可逆的一步，所以它前面的 preflight 和真机验证不能省。
+
+### 4.4 ② 的门禁：包本身必须合法（不依赖 ① 的保护）
+
+因为 0.0.6 客户端没有校验（§0 盲点），② 的安全性只能靠"发之前先验包"。本地 dist 已含新数据（实测 `w4` / 25 篇），跑一次结构核对：
+
+```powershell
+cd D:\AI\Gemini\小岸\行测小助手\packages\core
+node --input-type=module -e "import('./dist/esm/index.js').then(m=>{const c=m.POLITICAL_THEORY_CARDS;console.log('version='+m.THEORY_PACK_VERSION+' count='+c.length);const bad=c.filter(x=>!x.id||!x.title||!x.originalQuote||!x.plainExplain||!x.keyDistinction||!Array.isArray(x.quizzes)||!x.quizzes.length);console.log('bad_cards='+bad.length);console.log('dup_ids='+(c.length-new Set(c.map(x=>x.id)).size))})"
+```
+
+期望：`count=25`、`bad_cards=0`、`dup_ids=0`。任一项不符 → **不要执行 ②**。
+
+（说明：这是服务端侧门禁，规则与前端 `apps/web/src/utils/theoryPackValidation.ts` 手工对齐；若技术负责人愿意把校验函数下沉到 `packages/core`，两边就能共用一份、彻底消除漂移。本轮不动代码。）
+
+### 4.5 中断容错
+
+| 停在 | 状态 | 处置 |
+|---|---|---|
+| 只做完 ① | 安全：Web 已有校验，内容未变 | 可长期停留，不必赶 ② |
+| ① ② 完成、③ 未发 | 可用但最需盯：APK 用户有新内容、无校验 | 建议 48 小时内发 ③，或直接回滚 ② |
+| 想跳过 ① 直接 ② | 不做 | 没有秒级回退基线的全量内容推送 |
+
+---
+
+## 5 备份清单
+
+### 5.1 现状
+
+| 备份 | 类型 | 缺什么 |
+|---|---|---|
+| `/opt/xiaoan.bak-20261204-144039` | 0.0.6 部署前整站 | 无数据库独立快照 |
+| `/opt/xiaoan.bak-20261204-151747` | 后台改造前整站 | 同上 |
+
+两份都是"**改动前**"类型，没有一份是"**改动后、已验证良好**"类型。这是个小缺口：出事故时你只能退回上一个旧版本，没有"退回到今天上午那个确认好用的状态"这个选项。
+
+### 5.2 这一版应新增（按执行顺序）
+
+| # | 时机 | 建议路径 | 用途 |
+|---|---|---|---|
+| 1 | ① 之前 | `/opt/xiaoan.bak-<TS>-pre-v0.0.7-s1` | ① 的整站回滚点 |
+| 2 | ① 之前 | `/opt/xiaoan-web-dist.pre-v0.0.7`（目录，不打包） | ① 的**秒级**回滚点，比解 tar 快 |
+| 3 | ① 验证通过、② 之前 | `/opt/xiaoan.bak-<TS>-pre-v0.0.7-s2` | **② 的唯一回滚点**，且是"已验证良好"状态 |
+| 4 | ② 之前 | `/opt/xiaoan-backups/xingce-<TS>-pre-s2.sqlite` | 数据库独立快照（② 不写库，但兜住窗口内的正常写入） |
+| 5 | ③ 之前 | `/opt/xiaoan-releases.pre-v0.0.7/`（目录副本） | publish 脚本会 `rm *.apk`，先留旧包 |
+| 6 | ③ 之前 | `/opt/xiaoan-backups/xingce-<TS>-pre-apk.sqlite` | 发版窗口内的数据保险 |
+
+`<TS>` 格式 `YYYYMMDD-HHMMSS`（北京时间），与现有两份同构。
+
+**命名理由**：前缀沿用 `/opt/xiaoan.bak-<YYYYMMDD>-<HHMMSS>`（现有两份就是这个形状，将来写脚本按 glob 清理不会漏），后缀 `-pre-v0.0.7-s1/s2` 补语义——现有两份没有语义，一个月后没人分得清哪份是干嘛的。
+
+**如果只允许新增一份**：加 **#3 `-pre-v0.0.7-s2`**。理由：① 的回滚点可以退化成 #2 那个目录副本（① 只动 `dist`，成本几乎为零），而 ② 是"推全量内容 + 必须重启"，没有 #3 就等于没有退路。
+
+### 5.3 怎么做（不要用 cp 拷 sqlite）
+
+```bash
+TS=$(date +%Y%m%d-%H%M%S)
+
+# 1) 整站备份（排除数据库目录，避免 tar 到一半 WAL 还在写）
+sudo tar -czf /opt/xiaoan.bak-$TS-pre-v0.0.7-s1.tar.gz \
+     -C /opt --exclude=xiaoan/server/data --exclude=xiaoan/apps/web/node_modules xiaoan
+
+# 2) 数据库一致性快照（VACUUM INTO 是原子快照；WAL 模型下 cp/rsync 热拷可能拿到半写状态）
+sudo mkdir -p /opt/xiaoan-backups
+sudo node --input-type=module -e "
+  import { DatabaseSync } from 'node:sqlite';
+  const db = new DatabaseSync('/opt/xiaoan/server/data/xingce.sqlite');
+  db.exec(\"VACUUM INTO '/opt/xiaoan-backups/xingce-$TS-pre-s2.sqlite'\");
+  console.log('integrity_check=' + db.prepare('PRAGMA integrity_check').get().integrity_check);
+"
+
+# 3) 校验备份真的可读（不做这步等于没备份）
+sudo tar -tzf /opt/xiaoan.bak-$TS-pre-v0.0.7-s1.tar.gz | grep -E 'server/index.mjs|apps/web/dist/index.html|server/releases.json'
+sudo du -sh /opt/xiaoan.bak-*.tar.gz /opt/xiaoan-backups/
+
+# 4) 权限收紧：备份里有 scrypt 密码哈希和同步档案
+sudo chmod 600 /opt/xiaoan.bak-$TS-pre-v0.0.7-s1.tar.gz /opt/xiaoan-backups/*.sqlite
+```
+
+> 说明：`$TS` 由外层 shell 展开后写进 SQL 字符串（JS 里的单引号不影响 shell 展开），所以不需要 `export`。若觉得一行式容易出错，让后端/技术负责人把它固化成 `server/backup.mjs` 更稳——那属于代码改动，本轮不落。
+
+### 5.4 保留与异地
+
+| 项 | 建议 |
+|---|---|
+| 保留 | 整站备份保留最近 3 次；`-pre-v0.0.7-*` 这类"版本边界"备份**永久保留**（每份几十 MB 量级，先 `du -sh` 实测再定） |
+| 磁盘 | 当前 59G 用 26G（46%），新增 3–6 份不构成压力；先量后定，别猜 |
+| 异地 | **备份和站点在同一块盘上，盘坏则一起没**。至少把 `-pre-v0.0.7-s2` 那份拉回本地（`scp` 一条命令）；是否上传云存储由陈陈定（涉及数据存放位置） |
+
+---
+
+## 6 明确不做
+
+- 不在部署窗口用 `cp` / `rsync` 热拷 `xingce.sqlite`（WAL 下可能不一致）。
+- 不用 `rsync --delete` 覆盖 `apps/web/dist`（会删旧 chunk，已打开的页面 404）。
+- 不在 ① 之前构建 APK（那样包里没有校验，等于把 ① 白做）。
+- 不在同一窗口顺手改 `releases.json` 之外的东西（一次只验证一件事）。
+- 不在 ③ 之前删 `releases/` 里的旧包。
+
+---
+
+## 7 授权边界
+
+以下动作全部需要陈陈逐条明确授权，本文件只描述不执行：部署 ①②③、`systemctl restart`、写 `/opt` 任何路径、安装 healthcheck timer、改 `/etc/xiaoan-healthcheck.env`、`VACUUM INTO` 到服务器磁盘。

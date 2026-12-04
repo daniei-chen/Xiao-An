@@ -1,0 +1,12 @@
+[Unit]
+Description=Xiaoan (小岸) health probe timer - every 5 minutes
+
+[Timer]
+OnBootSec=3min
+OnActiveSec=3min
+OnUnitActiveSec=5min
+AccuracySec=20s
+Unit=xiaoan-healthcheck.service
+
+[Install]
+WantedBy=timers.target

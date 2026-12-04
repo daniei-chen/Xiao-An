@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>小岸 · 管理后台</title>
+<link rel="stylesheet" href="/admin/admin.css" />
+</head>
+<body>
+<div class="page-backdrop"></div>
+
+<!-- ============ 登录 ============ -->
+<section class="login-wrap" id="loginView">
+  <div class="login-card">
+    <img class="login-mascot" src="/portal/assets/xiaoan-mascot.webp" alt="小岸" />
+    <h1 class="login-title">小岸 · 管理后台</h1>
+    <p class="login-sub">内测邀请码 · 用户 · 反馈消息 · 系统</p>
+    <form class="login-form" id="loginForm" autocomplete="on">
+      <label class="field">管理员账号
+        <input id="loginUser" name="username" type="text" autocomplete="username" placeholder="admin" required />
+      </label>
+      <label class="field">密码
+        <input id="loginPass" name="password" type="password" autocomplete="current-password" placeholder="请输入管理员密码" required />
+      </label>
+      <button class="btn btn-primary btn-block" id="loginBtn" type="submit">登录后台</button>
+      <div class="msg hidden" id="loginMsg"></div>
+    </form>
+  </div>
+</section>
+
+<!-- ============ 后台主体 ============ -->
+<div class="app hidden" id="appView">
+  <header class="topbar">
+    <div class="brand">
+      <img src="/portal/assets/xiaoan-mascot.webp" alt="小岸" />
+      <span class="brand-name">小岸</span>
+      <span class="brand-tag">管理后台</span>
+    </div>
+    <div class="topbar-spacer"></div>
+    <span class="who" id="whoami"></span>
+    <button class="btn btn-secondary btn-sm" id="themeBtn" type="button">深色</button>
+    <button class="btn btn-secondary btn-sm" id="refreshBtn" type="button">刷新</button>
+    <button class="btn btn-soft btn-sm" id="logoutBtn" type="button">退出</button>
+  </header>
+
+  <nav class="nav" id="nav">
+    <button type="button" data-view="overview" class="is-active">概览</button>
+    <button type="button" data-view="users">用户</button>
+    <button type="button" data-view="invites">邀请码</button>
+    <button type="button" data-view="feedback">反馈消息<span class="nav-count hidden" id="fbBadge">0</span></button>
+    <button type="button" data-view="system">系统</button>
+  </nav>
+
+  <!-- 概览 -->
+  <section data-panel="overview">
+    <div class="stat-grid" id="statGrid"><div class="loading">加载中…</div></div>
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">近 7 天趋势</h2><span class="card-sub">按服务端自然日统计</span></div>
+      <div id="trendBox"><div class="loading">加载中…</div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">快捷操作</h2></div>
+      <div class="toolbar">
+        <button class="btn btn-primary btn-sm" type="button" data-goto="invites">生成邀请码</button>
+        <button class="btn btn-soft btn-sm" type="button" data-goto="feedback">处理待办反馈</button>
+        <button class="btn btn-soft btn-sm" type="button" data-goto="users">查看用户</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 用户 -->
+  <section data-panel="users" class="hidden">
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">注册用户</h2>
+        <span class="card-sub" id="usersTotal"></span>
+        <div class="spacer"></div>
+      </div>
+      <div class="toolbar">
+        <input type="search" id="userSearch" placeholder="搜索账号 / 昵称 / 邀请码" />
+        <select id="userCompliant">
+          <option value="">全部合规状态</option>
+          <option value="1">仅合规</option>
+          <option value="0">仅不合规</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" id="userSearchBtn" type="button">查询</button>
+        <div class="spacer"></div>
+        <span class="card-sub">合规 = 凭有效邀请码注册，或邀请码制度上线前的老账号</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>账号</th><th>昵称</th><th>邀请码</th><th>合规</th><th>注册时间</th><th>最近同步</th><th>云端数据</th><th>操作</th></tr></thead>
+          <tbody id="userRows"><tr><td colspan="8" class="loading">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 邀请码 -->
+  <section data-panel="invites" class="hidden">
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">生成邀请码</h2><span class="card-sub">8 位，去掉易混字符 0/O/1/I/L</span></div>
+      <div class="form-grid">
+        <label class="field">数量（1~50）<input id="invCount" type="number" min="1" max="50" value="5" /></label>
+        <label class="field">每码可用次数（1~500）<input id="invMaxUses" type="number" min="1" max="500" value="1" /></label>
+        <label class="field">有效期（天，0=永久）<input id="invDays" type="number" min="0" max="3650" value="0" /></label>
+        <label class="field">备注（发给谁）<input id="invNote" type="text" maxlength="120" placeholder="如：老同学小李" /></label>
+      </div>
+      <div class="toolbar">
+        <button class="btn btn-primary btn-sm" id="invCreateBtn" type="button">生成</button>
+        <button class="btn btn-secondary btn-sm" id="invCopyBtn" type="button">复制全部可用码</button>
+        <div class="spacer"></div>
+        <span class="card-sub" id="invSummary"></span>
+      </div>
+      <div id="invCreated" class="toolbar"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">邀请码列表</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>邀请码</th><th>用量</th><th>状态</th><th>有效期</th><th>备注</th><th>创建时间</th><th>操作</th></tr></thead>
+          <tbody id="invRows"><tr><td colspan="7" class="loading">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 反馈消息 -->
+  <section data-panel="feedback" class="hidden">
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">反馈消息</h2>
+        <span class="card-sub" id="fbSummary"></span>
+        <div class="spacer"></div>
+      </div>
+      <div class="toolbar">
+        <select id="fbKind">
+          <option value="">全部类型</option>
+          <option value="errata">勘误</option>
+          <option value="suggestion">建议</option>
+          <option value="bug">缺陷</option>
+        </select>
+        <select id="fbStatus">
+          <option value="">全部状态</option>
+          <option value="open">待处理</option>
+          <option value="handled">已处理</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" id="fbFilterBtn" type="button">筛选</button>
+        <div class="spacer"></div>
+        <span class="card-sub">来自 App 与网页版「写一条勘误或建议」</span>
+      </div>
+      <div id="fbList"><div class="loading">加载中…</div></div>
+    </div>
+  </section>
+
+  <!-- 系统 -->
+  <section data-panel="system" class="hidden">
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">运行状态</h2><div class="spacer"></div><button class="btn btn-secondary btn-sm" id="sysRefreshBtn" type="button">刷新</button></div>
+      <dl class="kv" id="sysKv"><div class="loading">加载中…</div></dl>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">管理说明</h2></div>
+      <ul style="margin:0;padding-left:18px;font-size:13px;color:var(--text-secondary);line-height:1.8">
+        <li><b>邀请码</b>只卡「新注册」，已注册账号的登录与云同步不受影响。</li>
+        <li><b>合规</b>：凭有效邀请码注册的账号，以及邀请码制度上线前的老账号（含你自己的 2421873411）自动视为合规；可手动取消或恢复。</li>
+        <li><b>删除用户</b>不可恢复，需回填账号名确认；会同时删除其云端同步数据。</li>
+        <li><b>反馈消息</b>可标记已处理并写处理备注，便于追踪。</li>
+        <li>管理员会话有效期 8 小时，退出或过期后需重新登录。</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<div class="toast-host" id="toastHost"></div>
+<div class="modal-host hidden" id="modalHost"><div class="modal" id="modalBox"></div></div>
+
+<script src="/admin/admin.js"></script>
+</body>
+</html>

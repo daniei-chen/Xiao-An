@@ -696,6 +696,10 @@ html[data-theme="dark"] .mascot-card {
   display: block;
 }
 
+.mascot-card picture {
+  display: contents;
+}
+
 .mascot-shadow {
   width: 164px;
   height: 18px;
@@ -1842,5 +1846,135 @@ html[data-theme="dark"] .toast {
 
   .mini-device-strip {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================================
+   INVITE-ONLY REGISTRATION (v0.0.7)
+   只解释「注册要邀请码、免注册也能用」，不改任何功能入口
+   ============================================================================ */
+.invite-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 26px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 30px 32px;
+  box-shadow: var(--shadow-md);
+}
+
+.invite-copy h2 {
+  margin: 12px 0 10px;
+  font-size: clamp(19px, 2.6vw, 25px);
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+
+.invite-copy p {
+  margin: 0 0 18px;
+  font-size: 14.5px;
+  color: var(--text-secondary);
+  line-height: 1.72;
+}
+
+.invite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.invite-points {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.invite-points li {
+  background: var(--bg-soft);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  line-height: 1.65;
+}
+
+.invite-points strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.invite-link {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+  word-break: break-all;
+}
+
+.invite-link:hover {
+  text-decoration: underline;
+}
+
+.invite-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 22px;
+  padding: 20px 24px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.invite-note-main h3 {
+  margin: 9px 0 5px;
+  font-size: 15.5px;
+  font-weight: 800;
+}
+
+.invite-note-main p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  line-height: 1.65;
+  max-width: 620px;
+}
+
+.invite-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.footer-invite {
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.footer-invite a {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.footer-invite a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 980px) {
+  .invite-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 24px 22px;
   }
 }

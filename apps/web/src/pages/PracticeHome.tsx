@@ -20,25 +20,20 @@ import {
   Zap,
 } from 'lucide-react';
 import {
-  ANHUI_CASE_MATERIALS,
   AnhuiPaperId,
   BasicCalcType,
   CognitiveGameId,
+  CONTENT_STATS,
   DataAnalysisType,
-  FORMAL_TERM_PAIRS,
   FocusSession,
-  IDIOM_CONTEXT_DRILLS,
-  IDIOM_GROUPS,
   IdiomEntry,
   IdiomMemoryState,
   LastActivityHint,
   LectureTopicProgress,
   MARK_LECTURE_META,
   MistakeItem,
-  OFFICIAL_DOC_FORMATS,
   POLITICAL_THEORY_CARDS,
   PracticeRecord,
-  SHENLUN_COUNTERMEASURES,
   StudyQueueScope,
   ThemeMode,
   TheoryMemoryState,
@@ -65,10 +60,24 @@ export type PracticeRoute =
 
 type HomeCategory = 'recommended' | 'quant' | 'verbal' | 'theory' | 'shenlun';
 
+/**
+ * 板块正式名（与官网 server/portal/index.html 必须一致，脚本 apps/web/scripts/check-section-names.mjs 会校验）。
+ *
+ * 用行测真卷的官方板块名。本 App 目前只覆盖逻辑填空 + 成语，不含片段阅读与语句表达，
+ * 所以卡片副标题必须写明覆盖范围，避免名字说出去了、内容没跟上。
+ */
+export const VERBAL_SECTION_NAME = '言语理解与表达';
+
+/**
+ * 导航胶囊用的短名。五个分类挤在一行（375px 屏），7 字全名会把整条胶囊撑成横向滚动，
+ * 与「一屏直达」的设计目标冲突，所以这里只用于切换器；卡片标题仍用正式名。
+ */
+export const VERBAL_TAB_LABEL = '言语理解';
+
 const HOME_CATEGORIES: { id: HomeCategory; label: string }[] = [
   { id: 'recommended', label: '推荐' },
   { id: 'quant', label: '行测速算' },
-  { id: 'verbal', label: '言语逻辑' },
+  { id: 'verbal', label: VERBAL_TAB_LABEL },
   { id: 'theory', label: '政治理论' },
   { id: 'shenlun', label: '申论思维' },
 ];
@@ -130,7 +139,7 @@ const QUICK_COGNITIVE: { id: CognitiveGameId; label: string }[] = [
   { id: 'shape_rotate', label: '图形旋转' },
 ];
 
-const ANHUI_CONTEXT_COUNT = IDIOM_CONTEXT_DRILLS.filter((d) => d.tag === '安徽真题').length;
+const ANHUI_CONTEXT_COUNT = CONTENT_STATS.anhuiDrills;
 
 export const PracticeHome: React.FC<PracticeHomeProps> = ({
   theme,
@@ -191,13 +200,13 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
         ? `优先复习 ${idiomStats.dueCount} 个到期词`
         : customIdioms.length > 0
           ? `含你的 ${customIdioms.length} 条个人词条`
-          : `全库 ${IDIOM_GROUPS.length} 组 ${idiomStats.totalCount} 词`;
+          : `全库 ${CONTENT_STATS.idiomGroups} 组 ${idiomStats.totalCount} 词`;
     const theoryTitle = todayTheory ? todayTheory.card.title : '新质生产力与核心标志';
 
     if (dailyMinutesBudget === 3) {
       return [
         {
-          title: '马克蓝字挖空 · 1专题',
+          title: '马克蓝字填空 · 1 专题',
           reason: `${MARK_LECTURE_META.topicCount} 专题 · 点开即背再点隐藏`,
           badge: '3分钟',
           action: () => onNavigate({ view: 'theory', initialSection: 'lecture' }),
@@ -225,13 +234,13 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
           action: () => onNavigate({ view: 'one_table' }),
         },
         {
-          title: '安徽真题填空 · 15题',
+          title: '逻辑填空 · 15 题',
           reason: `${ANHUI_CONTEXT_COUNT} 道安徽真题 + 选完即看近似词`,
           badge: '真题',
           action: () => onNavigate({ view: 'idioms', initialMode: 'context', initialRoundSize: 15 }),
         },
         {
-          title: '马克讲义 + 精选卡',
+          title: '马克讲义 + 原文对照卡',
           reason: theoryTitle,
           badge: '理论',
           action: () => onNavigate({ view: 'theory', initialSection: 'lecture' }),
@@ -240,14 +249,14 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     }
     return [
       {
-        title: '真题语境填空 · 10题',
-        reason: `共 ${IDIOM_CONTEXT_DRILLS.length} 题 · 选完展示近似词辨析`,
+        title: '逻辑填空 · 真题语境 10 题',
+        reason: `共 ${CONTENT_STATS.logicFillDrills} 题 · 选完展示近似词辨析`,
         badge: '5分钟',
         action: () => onNavigate({ view: 'idioms', initialMode: 'context', initialRoundSize: 10 }),
       },
       {
-        title: '马克蓝字挖空 · 背考点',
-        reason: `已翻 ${lectureStats.revealed}/${MARK_LECTURE_META.totalBlanks} 处蓝字重点`,
+        title: '马克蓝字填空 · 背考点',
+        reason: `已翻 ${lectureStats.revealed}/${MARK_LECTURE_META.totalBlanks} 处考点`,
         badge: '讲义',
         action: () => onNavigate({ view: 'theory', initialSection: 'lecture' }),
       },
@@ -354,7 +363,9 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
   }, [targetExamName, targetExamDate, examPresets]);
 
   const totalShenlunItems =
-    SHENLUN_COUNTERMEASURES.length + OFFICIAL_DOC_FORMATS.length + ANHUI_CASE_MATERIALS.length;
+    CONTENT_STATS.shenlunCountermeasures +
+    CONTENT_STATS.officialDocFormats +
+    CONTENT_STATS.anhuiCaseMaterials;
 
   return (
     <div className="app-shell">
@@ -567,14 +578,14 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '2.5px 8px', borderRadius: 999 }}>
-                  {IDIOM_GROUPS.length}组 {idiomStats.totalCount}词
+                  {CONTENT_STATS.idiomGroups} 组 · 真题语境
                 </span>
                 <ChevronRight size={16} color="var(--text-muted)" />
               </div>
               <div>
-                <div style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--text)' }}>言语逻辑</div>
+                <div style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--text)' }}>{VERBAL_SECTION_NAME}</div>
                 <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>
-                  {IDIOM_CONTEXT_DRILLS.length}题真题填空 · 近似词辨析
+                  逻辑填空 {CONTENT_STATS.logicFillDrills} 题 · 成语 {CONTENT_STATS.idioms} 词
                 </div>
               </div>
             </div>
@@ -586,14 +597,14 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 11, fontWeight: 700, color: '#0055EE', background: 'rgba(0, 102, 255, 0.12)', padding: '2.5px 8px', borderRadius: 999 }}>
-                  蓝字挖空 · {MARK_LECTURE_META.topicCount}专题
+                  蓝字填空 · {MARK_LECTURE_META.topicCount} 专题
                 </span>
                 <ChevronRight size={16} color="var(--text-muted)" />
               </div>
               <div>
                 <div style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--text)' }}>政治理论</div>
                 <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>
-                  马克讲义 {MARK_LECTURE_META.totalBlanks} 空 · {POLITICAL_THEORY_CARDS.length} 篇精选
+                  马克讲义 {MARK_LECTURE_META.totalBlanks} 处考点 · {CONTENT_STATS.theoryCards} 篇原文对照卡
                 </div>
               </div>
             </div>
@@ -612,7 +623,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
               <div>
                 <div style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--text)' }}>申论宝库</div>
                 <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>
-                  16套公文 · 4底牌 · {FORMAL_TERM_PAIRS.length}组规范词
+                  16套公文 · 4底牌 · {CONTENT_STATS.formalTermPairs}组规范词
                 </div>
               </div>
             </div>
@@ -772,7 +783,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       )}
 
       {/* ===================================================================
-          TAB 3: 言语逻辑 — 106 Real Context Drills + 70 Groups 730 Idioms + Custom Dedup
+          TAB 3: 言语理解 — 146 Real Context Drills + 70 Groups 730 Idioms + Custom Dedup
          =================================================================== */}
       {homeCat === 'verbal' && (
         <div className="tablet-2col" style={{ gap: 12 }}>
@@ -785,7 +796,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
                 <div>
                   <div style={{ fontSize: 17, fontWeight: 800 }}>逻辑填空 · 高频成语库</div>
                   <div className="tabular" style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-                    {IDIOM_GROUPS.length} 组 {idiomStats.totalCount} 词 · 已掌握 {idiomStats.masteredCount} · 待复习 {idiomStats.dueCount}
+                    {CONTENT_STATS.idiomGroups} 组 {idiomStats.totalCount} 词 · 已掌握 {idiomStats.masteredCount} · 待复习 {idiomStats.dueCount}
                   </div>
                 </div>
               </div>
@@ -797,7 +808,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
               style={{ width: '100%', padding: '12px 14px', fontSize: 14 }}
               onClick={() => onNavigate({ view: 'idioms', initialMode: 'context' })}
             >
-              <Sparkles size={15} /> 真题语境填空（{IDIOM_CONTEXT_DRILLS.length} 题 · 含 {ANHUI_CONTEXT_COUNT} 道安徽真题）
+              <Sparkles size={15} /> 逻辑填空 · 真题语境（{CONTENT_STATS.logicFillDrills} 题 · 含 {ANHUI_CONTEXT_COUNT} 道安徽真题）
             </button>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
@@ -830,20 +841,20 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       )}
 
       {/* ===================================================================
-          TAB 4: 政治理论 — Mark Lecture Blue-Word Cloze (55 Topics) + 22 Curated Cards
+          TAB 4: 政治理论 — Mark Lecture Blue-Word Cloze (55 Topics) + Curated Articles
          =================================================================== */}
       {homeCat === 'theory' && (
         <div className="tablet-2col" style={{ gap: 12 }}>
           <div className="card card-blue" style={{ padding: 18, borderRadius: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
             <div>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700, color: '#0055EE', background: 'var(--surface-elevated)', padding: '3px 10px', borderRadius: 999 }}>
-                <Layers size={12} /> 蓝字挖空 · 点开翻答案 · 再点隐藏
+                <Layers size={12} /> 蓝字填空 · 点开翻答案 · 再点隐藏
               </div>
               <div style={{ fontSize: 18, fontWeight: 800, marginTop: 10 }}>
                 马克 2026–2027 政治理论讲义
               </div>
               <div className="tabular" style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.55 }}>
-                {MARK_LECTURE_META.partCount} 大部分（含《政治经济学》选学 + 15 道随堂练习）· {MARK_LECTURE_META.topicCount} 专题 · {MARK_LECTURE_META.totalBlanks} 处纯蓝重点字挖空。已翻看 {lectureStats.revealed} 处 · 已掌握 {lectureStats.mastered} 专题。
+                {MARK_LECTURE_META.partCount} 大部分（含《政治经济学》选学 + 15 道随堂练习）· {MARK_LECTURE_META.topicCount} 专题 · {MARK_LECTURE_META.totalBlanks} 处考点。已翻看 {lectureStats.revealed} 处 · 已掌握 {lectureStats.mastered} 专题。
               </div>
             </div>
             <button
@@ -852,7 +863,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
               style={{ width: '100%', padding: '12px', fontSize: 14 }}
               onClick={() => onNavigate({ view: 'theory', initialSection: 'lecture' })}
             >
-              <Sparkles size={15} /> 进入蓝字挖空背诵
+              <Sparkles size={15} /> 进入蓝字填空背诵
             </button>
           </div>
 
@@ -864,7 +875,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
                     <Compass size={19} />
                   </span>
                   <div>
-                    <div style={{ fontSize: 16, fontWeight: 800 }}>原文对照精选卡 · {POLITICAL_THEORY_CARDS.length} 篇</div>
+                    <div style={{ fontSize: 16, fontWeight: 800 }}>原文对照卡 · {CONTENT_STATS.theoryCards} 篇</div>
                     <div className="tabular" style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
                       已读 {theoryStats.readCount}/{theoryStats.totalCount} · 收藏 {theoryStats.savedCount} · 含「十五五」与一号文件
                     </div>
@@ -879,7 +890,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <button type="button" className="btn btn-tonal btn-pill" style={{ fontSize: 13 }} onClick={() => onNavigate({ view: 'theory', initialSection: 'cards' })}>
-                浏览全部 {POLITICAL_THEORY_CARDS.length} 篇
+                浏览全部 {CONTENT_STATS.theoryCards} 篇
               </button>
               {todayTheory ? (
                 <button type="button" className="btn btn-primary btn-pill" style={{ fontSize: 13 }} onClick={() => onNavigate({ view: 'theory', initialCardId: todayTheory.card.id })}>
@@ -905,7 +916,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
                 <div>
                   <div style={{ fontSize: 16.5, fontWeight: 800 }}>申论提分宝库 · 安徽 A/B/C</div>
                   <div className="tabular" style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
-                    已背 {shenlunMasteredCount}/{totalShenlunItems} · 收藏 {shenlunSavedCount} · 含 4 张公文判定底牌与 {FORMAL_TERM_PAIRS.length} 组规范词
+                    已背 {shenlunMasteredCount}/{totalShenlunItems} · 收藏 {shenlunSavedCount} · 含 4 张公文判定底牌与 {CONTENT_STATS.formalTermPairs} 组规范词
                   </div>
                 </div>
               </div>

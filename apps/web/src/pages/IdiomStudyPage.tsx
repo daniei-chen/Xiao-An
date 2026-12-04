@@ -684,7 +684,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   ) : null;
 
   // =========================================================================
-  // VIEW 0: EXAM-STYLE SENTENCE CONTEXT LOGIC FILL-IN-THE-BLANK (106 题真题语境)
+  // VIEW 0: EXAM-STYLE SENTENCE CONTEXT LOGIC FILL-IN-THE-BLANK (146 题真题语境)
   // =========================================================================
   if (view === 'context') {
     return (
@@ -1795,7 +1795,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                 scrollPageToTop(false);
               }}
             >
-              <Sparkles size={16} /> 真题语境填空（{IDIOM_CONTEXT_DRILLS.length} 题 · 含安徽真题与近似词）
+              <Sparkles size={16} /> 逻辑填空 · 真题语境（{IDIOM_CONTEXT_DRILLS.length} 题 · 含安徽真题与近似词）
             </button>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
               <button

@@ -471,14 +471,13 @@ export const App: React.FC = () => {
           lastSyncedAt={store.lastSyncedAt}
           syncStatus={store.syncStatus}
           syncMessage={store.syncMessage}
-          wechatConfig={store.wechatConfig}
           storageWarning={store.storageWarning}
           onUpdatePrefs={store.updatePreferences}
           onUpdateProfile={store.updateProfile}
-          onFetchWechatConfig={store.fetchWechatConfig}
           onRegisterAccount={store.registerAccount}
           onLoginAccount={store.loginAccount}
           onLogoutAccount={store.logoutAccount}
+          onDeleteAccount={store.deleteAccount}
           onSyncAccountNow={() => store.syncAccountNow(false)}
           onOpenCheatsheet={() => setCheatsheetOpen(true)}
           onImportJson={store.importPayloadJson}

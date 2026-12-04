@@ -1,6 +1,7 @@
 import { shuffleArray } from './cognitive.js';
 import { findDuplicateIdiom, findSimilarIdiomsForWord } from './idioms.js';
 import { IdiomEntry } from './types.js';
+import { IDIOM_CONTEXT_DRILLS_MORE } from './idiomContextDrillsMore.js';
 
 export type IdiomContextTag = '安徽真题' | '语境逻辑' | '对象与搭配' | '感情色彩' | '双空综合';
 
@@ -579,7 +580,7 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
     analysis: '“驰而不息”指奔驰不停息，常用于形容作风建设与反腐败斗争持续推进、绝不松懈；配合“零容忍”与“严惩”，语义庄重精准。',
   },
 
-  // ======================== 5. 2022–2026 安徽省考真题精选 (48 题) ========================
+  // ======================== 5. 2022–2026 安徽省考真题精选 (58 题) ========================
   {
     id: 'ah26_46',
     tag: '安徽真题',
@@ -593,6 +594,21 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
     similarWords: [
       { word: '气势磅礴', meaning: '形容气势雄伟盛大，多用于建筑、山河、史诗作品' },
       { word: '汹涌澎湃', meaning: '形容水流奔腾猛烈或情感激荡，较少直接修饰“进程”' },
+    ],
+  },
+  {
+    id: 'ah26_47',
+    tag: '安徽真题',
+    difficulty: '高频陷阱',
+    sourceTag: '2026 安徽省考 Q47',
+    sentence: '《永乐大典》成书于明永乐六年，是中国古代最大的类书，《不列颠百科全书》称其为“世界有史以来最大的百科全书”，共计22937卷，11095册，约3.7亿字，收先秦至明初的各类典籍七八千种，被称为典籍______、佚书宝库。',
+    options: ['渊薮', '本源', '桂冠', '文荟'],
+    answerIndex: 0,
+    keyPoint: '与后半句“佚书宝库”构成并列——典籍聚集之所',
+    analysis: '“渊薮”本指鱼兽聚集的水泽草丛，引申为事物聚集的地方，“典籍渊薮”是形容《永乐大典》收书宏富的固定说法，与后半句“佚书宝库”构成并列。“本源”指根源起点，与“收…典籍七八千种”的汇聚义不符；“桂冠”比喻最高荣誉，不与“典籍”搭配；“文荟”侧重文章汇集，多用于诗文选集而非类书。',
+    similarWords: [
+      { word: '渊薮 vs 荟萃', meaning: '“渊薮”强调事物聚集的处所，常说“典籍渊薮/人才渊薮”；“荟萃”强调美好事物聚集，多作动词或形容词（群英荟萃）' },
+      { word: '佚书 vs 遗书', meaning: '“佚书”指散失亡佚的古籍；“遗书”多指前人留下的书信或遗著' },
     ],
   },
   {
@@ -1282,7 +1298,7 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
   },
   {
     id: 'ah_ext_01',
-    tag: '安徽真题',
+    tag: '语境逻辑',
     difficulty: '高频陷阱',
     sourceTag: '国省考高频经典',
     sentence: '面对技术迭代带来的不确定性，一味抱残守缺只会坐失良机，但脱离自身基础盲目追捧概念同样会陷入______的窘境；唯有把前沿趋势与实体场景深度结合，才能行稳致远。',
@@ -1296,7 +1312,7 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
   },
   {
     id: 'ah_ext_02',
-    tag: '安徽真题',
+    tag: '对象与搭配',
     difficulty: '高频陷阱',
     sourceTag: '国省考高频经典',
     sentence: '基层治理千头万绪，不能眉毛胡子一把抓，更不能搞“一刀切”的简单化做法，而应坚持精准施策、______，把有限的行政资源用在群众最急难愁盼的刀刃上。',
@@ -1310,7 +1326,7 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
   },
   {
     id: 'ah_ext_03',
-    tag: '安徽真题',
+    tag: '对象与搭配',
     difficulty: '高频陷阱',
     sourceTag: '国省考高频经典',
     sentence: '政务服务改革最忌“面子光鲜、里子空虚”。如果只满足于在窗口挂几块牌子、拍几张照片，却对群众办事的堵点难点______，再响亮的口号也换不来群众的真心点赞。',
@@ -1325,7 +1341,7 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
   },
   {
     id: 'ah_ext_04',
-    tag: '安徽真题',
+    tag: '对象与搭配',
     difficulty: '高频陷阱',
     sourceTag: '国省考高频经典',
     sentence: '推动科技成果转化，高校院所与企业不能各吹各的号、各唱各的调，必须打通产学研之间的体制壁垒，让创新链与产业链______、同频共振。',
@@ -1339,7 +1355,7 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
   },
   {
     id: 'ah_ext_05',
-    tag: '安徽真题',
+    tag: '语境逻辑',
     difficulty: '高频陷阱',
     sourceTag: '国省考高频经典',
     sentence: '生态修复是一项久久为功的系统工程，既不能指望短期内______，更不能因为一时见效慢就半途而废，必须保持历史耐心，一茬接着一茬干。',
@@ -1353,7 +1369,7 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
   },
   {
     id: 'ah_ext_06',
-    tag: '安徽真题',
+    tag: '对象与搭配',
     difficulty: '高频陷阱',
     sourceTag: '国省考高频经典',
     sentence: '历史街区的更新改造，切忌大拆大建、______，把原本充满烟火气的老巷子改造成千城一面的仿古商业街；要下足“绣花功夫”，留住城市记忆与文脉。',
@@ -1367,7 +1383,7 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
   },
   {
     id: 'ah_ext_07',
-    tag: '安徽真题',
+    tag: '感情色彩',
     difficulty: '高频陷阱',
     sourceTag: '国省考高频经典',
     sentence: '面对复杂棘手的涉企执法案件，不能机械套用条文搞“一罚了之”，也不能无原则地______；而应在法治框架内兼顾执法力度与服务温度，做到宽严相济。',
@@ -1381,7 +1397,7 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
   },
   {
     id: 'ah_ext_08',
-    tag: '安徽真题',
+    tag: '语境逻辑',
     difficulty: '高频陷阱',
     sourceTag: '国省考高频经典',
     sentence: '科研评价如果过度依赖论文数量与头衔“帽子”，就容易诱发浮躁风气，让部分科研人员热衷于追热点、凑数量，而在需要十年磨一剑的基础研究领域却______。',
@@ -1395,7 +1411,7 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
   },
   {
     id: 'ah_ext_09',
-    tag: '安徽真题',
+    tag: '双空综合',
     difficulty: '高频陷阱',
     sourceTag: '国省考高频经典',
     sentence: '人工智能生成的虚假影像真假难辨，不仅可能误导公众认知、______社会信任，还给信息安全带来严峻挑战，亟须通过技术溯源与法规约束______，筑牢防线。',
@@ -1407,6 +1423,8 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
       { word: '双管齐下 vs 齐头并进', meaning: '“双管齐下”指两种办法同时用；“齐头并进”指几方面同时向前推进' },
     ],
   },
+  // 扩容题库（2026-12 追加：四类各 10 题）
+  ...IDIOM_CONTEXT_DRILLS_MORE,
 ];
 
 /**

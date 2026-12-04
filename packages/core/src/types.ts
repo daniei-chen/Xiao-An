@@ -335,6 +335,12 @@ export interface LectureTopicProgress {
 export interface SyncPayload {
   version: number;
   updatedAt: number;
+  /**
+   * 删除水位（毫秒）。resetAt = T 表示「T 之前产生的学习数据视为已删除」。
+   * 合并时取 max(local, remote) 单调不减，离线设备回传旧包也拉不回去；
+   * 缺省或 0 = 从未清空，行为与 v0.0.6 完全一致。
+   */
+  resetAt?: number;
   profile?: UserProfile;
   preferences: UserPreferences;
   records: PracticeRecord[];

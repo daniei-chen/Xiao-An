@@ -38,14 +38,6 @@ export interface AccountUser {
   updatedAt?: number;
 }
 
-export interface WechatOAuthConfig {
-  enabled: boolean;
-  appId: string;
-  redirectUri: string;
-  scope: string;
-  message: string;
-}
-
 function loadSavedAuth(): { token: string | null; user: AccountUser | null } {
   try {
     const token = localStorage.getItem(AUTH_TOKEN_KEY) || null;
@@ -104,12 +96,13 @@ export function useAppStore() {
   const [authToken, setAuthToken] = useState<string | null>(initialAuth.token);
   const [authUser, setAuthUser] = useState<AccountUser | null>(initialAuth.user);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
-  const [wechatConfig, setWechatConfig] = useState<WechatOAuthConfig | null>(null);
 
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'ok' | 'error'>('idle');
   const [syncMessage, setSyncMessage] = useState<string>('');
   const lastRemoteAppliedAtRef = useRef<number>(0);
+  // 每次「一次练习结束」（刷题记录 / 专注 / 思维 / 模考落库）后立即触发一次云同步
+  const [practiceSyncTick, setPracticeSyncTick] = useState(0);
 
   const persistAuth = useCallback((token: string | null, user: AccountUser | null) => {
     setAuthToken(token);
@@ -201,6 +194,7 @@ export function useAppStore() {
       updatedAt: Date.now(),
       records: [record, ...prev.records].slice(0, 600),
     }));
+    setPracticeSyncTick((n) => n + 1);
   }, []);
 
   const addMistakes = useCallback((items: MistakeItem[]) => {
@@ -246,6 +240,7 @@ export function useAppStore() {
         focusSessions: [session, ...prev.focusSessions].slice(0, 300),
       };
     });
+    setPracticeSyncTick((n) => n + 1);
   }, []);
 
   const addCognitiveScore = useCallback((score: CognitiveScore) => {
@@ -254,6 +249,7 @@ export function useAppStore() {
       updatedAt: Date.now(),
       cognitiveScores: [score, ...prev.cognitiveScores].slice(0, 400),
     }));
+    setPracticeSyncTick((n) => n + 1);
   }, []);
 
   const addMockExam = useCallback((entry: MockExamEntry) => {
@@ -262,6 +258,7 @@ export function useAppStore() {
       updatedAt: Date.now(),
       mockExams: [entry, ...(prev.mockExams ?? [])].slice(0, 120),
     }));
+    setPracticeSyncTick((n) => n + 1);
   }, []);
 
   const deleteMockExam = useCallback((id: string) => {
@@ -538,29 +535,6 @@ export function useAppStore() {
     [authToken, authUser, persistAuth]
   );
 
-  const fetchWechatConfig = useCallback(async (): Promise<WechatOAuthConfig | null> => {
-    const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
-    if (!base) return null;
-    try {
-      const res = await fetch(`${base}/api/auth/wechat/config`, { cache: 'no-store' });
-      const data = (await res.json()) as { ok?: boolean } & Partial<WechatOAuthConfig>;
-      if (res.ok && data.ok) {
-        const cfg: WechatOAuthConfig = {
-          enabled: Boolean(data.enabled),
-          appId: String(data.appId || ''),
-          redirectUri: String(data.redirectUri || ''),
-          scope: String(data.scope || 'snsapi_userinfo'),
-          message: String(data.message || ''),
-        };
-        setWechatConfig(cfg);
-        return cfg;
-      }
-    } catch {
-      // offline
-    }
-    return null;
-  }, []);
-
   const applyAuthenticatedPayload = useCallback(
     (token: string, user: AccountUser, remotePayload?: SyncPayload) => {
       persistAuth(token, user);
@@ -602,6 +576,7 @@ export function useAppStore() {
       username: string;
       password: string;
       nickname?: string;
+      inviteCode: string;
     }): Promise<{ ok: boolean; message: string }> => {
       const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
       if (!base) return { ok: false, message: '未配置服务器地址' };
@@ -615,6 +590,7 @@ export function useAppStore() {
           body: JSON.stringify({
             username: input.username.trim(),
             password: input.password,
+            inviteCode: input.inviteCode.trim(),
             nickname: input.nickname?.trim() || curProfile.nickname,
             avatarUrl: curProfile.avatarUrl,
             avatarPreset: curProfile.avatarPreset,
@@ -684,44 +660,6 @@ export function useAppStore() {
         setSyncStatus('error');
         setSyncMessage('连接服务器失败，请检查网络');
         return { ok: false, message: '连接服务器失败，请检查网络' };
-      }
-    },
-    [applyAuthenticatedPayload]
-  );
-
-  const loginWithWechatCode = useCallback(
-    async (code: string): Promise<{ ok: boolean; message: string }> => {
-      const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
-      if (!base) return { ok: false, message: '未配置服务器地址' };
-      setSyncStatus('syncing');
-      setSyncMessage('正在通过微信授权获取头像与云端数据…');
-      try {
-        const res = await fetch(`${base}/api/auth/wechat/callback`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code, payload: payloadRef.current }),
-        });
-        const data = (await res.json()) as {
-          ok: boolean;
-          token?: string;
-          user?: AccountUser;
-          payload?: SyncPayload;
-          error?: string;
-        };
-        if (!res.ok || !data.ok || !data.token || !data.user) {
-          const msg = data.error || `微信登录未完成 (${res.status})`;
-          setSyncStatus('error');
-          setSyncMessage(msg);
-          return { ok: false, message: msg };
-        }
-        applyAuthenticatedPayload(data.token, data.user, data.payload);
-        setSyncStatus('ok');
-        setSyncMessage('微信登录成功，已自动同步微信头像与昵称');
-        return { ok: true, message: '微信登录成功，已同步头像与学习数据' };
-      } catch {
-        setSyncStatus('error');
-        setSyncMessage('微信授权连接失败，请稍后重试');
-        return { ok: false, message: '微信授权连接失败，请稍后重试' };
       }
     },
     [applyAuthenticatedPayload]
@@ -812,41 +750,92 @@ export function useAppStore() {
     }
   }, [authToken, persistAuth]);
 
-  // Handle WeChat OAuth redirect callback (?code=...&state=xiaoan_wx) automatically on launch
-  useEffect(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const code = params.get('code');
-      const state = params.get('state');
-      if (code && state === 'xiaoan_wx') {
-        params.delete('code');
-        params.delete('state');
-        const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
-        window.history.replaceState({}, '', nextUrl);
-        void loginWithWechatCode(code);
+  // 账号注销：删除云端账号与同步数据，本机学习记录保留
+  const deleteAccount = useCallback(
+    async (password: string): Promise<{ ok: boolean; message: string }> => {
+      const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
+      if (!base) return { ok: false, message: '未配置服务器地址' };
+      setSyncStatus('syncing');
+      setSyncMessage('正在注销账号并删除云端数据…');
+      try {
+        const res = await fetch(`${base}/api/auth/delete-account`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken || ''}`,
+          },
+          body: JSON.stringify({ password }),
+        });
+        const data = (await res.json()) as { ok: boolean; error?: string };
+        if (!res.ok || !data.ok) {
+          const msg = data.error || `注销失败 (${res.status})`;
+          setSyncStatus('error');
+          setSyncMessage(msg);
+          return { ok: false, message: msg };
+        }
+        persistAuth(null, null);
+        setSyncStatus('idle');
+        setSyncMessage('账号已注销，云端数据已删除（本机学习记录保留）');
+        setPayload((prev) => ({
+          ...prev,
+          updatedAt: Date.now(),
+          profile: {
+            ...DEFAULT_PROFILE,
+            ...(prev.profile ?? {}),
+            authProvider: 'local',
+            accountUsername: undefined,
+            wechatBound: false,
+          },
+        }));
+        return { ok: true, message: '账号已注销，云端数据已删除（本机学习记录保留）' };
+      } catch {
+        setSyncStatus('error');
+        setSyncMessage('连接服务器失败，请检查网络');
+        return { ok: false, message: '连接服务器失败，请检查网络' };
       }
-    } catch {
-      // ignore URL parsing issues
-    }
-  }, [loginWithWechatCode]);
+    },
+    [authToken, persistAuth]
+  );
 
   // Quietly auto-sync 4.5s after local changes whenever signed in
   useEffect(() => {
     if (!authToken) return;
     if (payload.updatedAt <= lastRemoteAppliedAtRef.current + 500) return;
     const timer = window.setTimeout(() => {
+      // 定时器到点时再确认一次：若这期间已被「练习完成即时同步」带上云端，就不再重复上传
+      if (payload.updatedAt <= lastRemoteAppliedAtRef.current + 500) return;
       void syncAccountNow(true);
     }, 4500);
     return () => window.clearTimeout(timer);
   }, [authToken, payload.updatedAt, syncAccountNow]);
 
+  // 每次练习结束立即云同步：400ms 窗口把同一轮的「记录 + 错题」两次写入合并成一次上传，
+  // 换设备立刻能看到刚做完的那一组；未登录时不做任何事（本机离线优先）。
+  useEffect(() => {
+    if (!authToken) return;
+    if (practiceSyncTick === 0) return;
+    const timer = window.setTimeout(() => {
+      void syncAccountNow(true);
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [authToken, practiceSyncTick, syncAccountNow]);
+
   const clearLocalRecords = useCallback(() => {
     setPayload((prev) => ({
       ...createEmptyPayload(),
+      // 删除水位：云端据此丢弃水位之前的学习数据，否则清空后旧数据会被合并回来「复活」。
+      // 个人词条与申论收藏不参与过滤（core 的合并逻辑已排除它们）。
+      resetAt: Date.now(),
       preferences: prev.preferences,
       profile: prev.profile,
       customIdioms: prev.customIdioms ?? [],
       shenlunSavedIds: prev.shenlunSavedIds ?? [],
+      // 这三项没有时间戳，水位过滤管不到；若一起清成 0／空数组，
+      // 下一次云合并会从云端把旧值取回来（取最大／并集），等于「清空后经验值复活」。
+      // 语义定案（陈陈 2026-12-04）：清空学习记录不清经验值与已掌握内容，按钮文案已写明。
+      shenlunMasteredIds: prev.shenlunMasteredIds ?? [],
+      idiomXp: prev.idiomXp ?? 0,
+      idiomBestStreak: prev.idiomBestStreak ?? 0,
       updatedAt: Date.now(),
     }));
   }, []);
@@ -898,18 +887,16 @@ export function useAppStore() {
     authToken,
     authUser,
     lastSyncedAt,
-    wechatConfig,
     storageWarning,
     syncStatus,
     syncMessage,
     updatePreferences,
     updateProfile,
     updateLectureProgress,
-    fetchWechatConfig,
     registerAccount,
     loginAccount,
-    loginWithWechatCode,
     logoutAccount,
+    deleteAccount,
     syncAccountNow,
     recordLastActivity,
     addPracticeRecord,

@@ -10,6 +10,10 @@ WorkingDirectory=/opt/xiaoan
 Environment=NODE_ENV=production
 Environment=HOST=127.0.0.1
 Environment=PORT=3870
+# 可选：管理员读取反馈列表的口令（至少 16 位）。建议放权限 600 的独立文件，不要直接写在本单元里
+# EnvironmentFile=/etc/xiaoan.env
+# 可选：关闭访问日志（默认开启）
+# Environment=ACCESS_LOG=off
 ExecStart=/usr/local/bin/node /opt/xiaoan/server/index.mjs
 Restart=always
 RestartSec=3
