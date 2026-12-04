@@ -17,7 +17,7 @@ import {
  * 下次复习时间就全部「白学」。本文件锁住四件事：
  *   1) 映射表存在，且词库确实用新 id（防止有人再改回去）；
  *   2) 旧 id 的进度原样挂到新 id，旧键不残留、idiomId 字段一并纠正；
- *   3) 新旧 id 同时存在时取「更有进度」的那份，计数取最大；
+ *   3) 新旧 id 同时存在时掌握度（level / 三个计数）取最大，排程跟随最近一次复习；
  *   4) 读取路径（统计 / 学习队列）与存档迁移（migratePayload）都真的归一了。
  * ========================================================================== */
 
@@ -80,7 +80,7 @@ test('旧 id 的进度无损迁到新 id，旧键与旧 idiomId 都不残留', (
   assert.equal(normalized[NEW_BAI].level, 2);
 });
 
-test('新旧 id 并存：取复习次数更多的那份，计数取最大值', () => {
+test('新旧 id 并存：掌握度取最大值，排程跟随最近一次复习', () => {
   const merged = normalizeIdiomProgress({
     // 老存档：复习 12 次、掌握到 level 5，但很久没碰
     [OLD_SHI]: idiomState(OLD_SHI, {
@@ -105,10 +105,12 @@ test('新旧 id 并存：取复习次数更多的那份，计数取最大值', (
   });
 
   assert.deepEqual(Object.keys(merged), [NEW_SHI], '并存时仍留下旧键');
-  assert.equal(merged[NEW_SHI].level, 5, '应保留进度更多（复习次数多）的等级');
+  assert.equal(merged[NEW_SHI].level, 5, 'level 必须取 max，不能因为最近只复习过一两次就退回低等级');
   assert.equal(merged[NEW_SHI].seenCount, 12);
   assert.equal(merged[NEW_SHI].correctCount, 10);
-  assert.equal(merged[NEW_SHI].nextReviewAt, NEXT_REVIEW);
+  assert.equal(merged[NEW_SHI].lastSeenAt, LAST_SEEN + 86_400_000, 'lastSeenAt 取更近的一次');
+  // 排程跟随最近一次复习：不能沿用更早的旧排程，否则刚复习完的成语又被拉回「待复习」
+  assert.equal(merged[NEW_SHI].nextReviewAt, NEXT_REVIEW + 86_400_000);
 });
 
 test('读取路径归一：统计把旧 id 进度算作已学，学习队列能排回到期项', () => {

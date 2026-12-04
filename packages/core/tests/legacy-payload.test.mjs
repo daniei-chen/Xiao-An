@@ -667,9 +667,11 @@ test('反向断言：v3 删掉一条记录后迁移结果必须也少那一条�
  * 标注分两类：
  *   【已知取舍】有正当理由（脏数据本就无法被 UI / 合并逻辑使用），行为保留；
  *   【缺陷】会静默丢用户数据且没有正当理由，已在用例内写明。
- * 上一轮列出的「未来 resetAt」缺陷已在 storage.ts 修复：未来值不再 clamp 到 now，
- * 而是判为非法 → 0（不过滤）。本段用例与后面两条「未来 resetAt / 合法水位」用例
- * 一起守住修复，避免回退。
+ * 未来 resetAt 的口径分两条路径，本段用例一起守住，避免任何一侧回退：
+ *   1) 导入 / 远端（默认 strict）：未来值判非法 → 0，不过滤，防止一台时钟超前的设备
+ *      把服务端与所有设备的旧记录「一票清空」；
+ *   2) 本机存档（显式 localResetAt: 'clamp'）：clamp 到 now 继续过滤。用户先因时钟快而
+ *      清空、之后 NTP / 手动校正回来时，若判 0 等于清空被静默撤销，旧记录复活且无副本可恢复。
  * ========================================================================== */
 
 test('【已知取舍】结构外顶层 key：sanitize 丢弃，migratePayload 原位补回', () => {
@@ -885,7 +887,7 @@ test('未来 resetAt（时钟超前 / 手工改过 / 异地导出）导入后历
   assert.deepEqual(reimported.records.map((r) => r.id).sort(), ['hist-1', 'hist-2', 'local-1']);
 });
 
-test('合并层直接收到未来 resetAt（不经 migratePayload）：记录一条不少，水位归 0', () => {
+test('合并层默认口径（远端 / 导入）：未来 resetAt 记录一条不少，水位归 0', () => {
   const day = 86_400_000;
   const now = Date.now();
   const rec = (id, ts) => ({
@@ -939,9 +941,11 @@ test('合并层直接收到未来 resetAt（不经 migratePayload）：记录一
   future.records = [rec('remote-new', now - 1000)];
 
   const all = ['local-new-1', 'local-old-1', 'local-old-2', 'remote-new'];
+  // 默认 strict：远端（第二参数）与服务端 existing（第一参数，未传 localResetAt）都不许被
+  // 未来水位放大成「一票清空」——否则一台时钟超前的设备能删掉所有人的历史。
   for (const [a, b, label] of [
-    [local, future, 'local ← future'],
-    [future, local, 'future ← local'],
+    [local, future, '远端 = future'],
+    [future, local, '服务端 existing = future（默认 strict）'],
   ]) {
     const { payload } = mergeSyncPayloadsWithStats(a, b);
     assert.equal(payload.resetAt, 0, `${label}：未来水位必须归 0，不得写回合并结果`);
@@ -968,6 +972,60 @@ test('合并层直接收到未来 resetAt（不经 migratePayload）：记录一
     ['local-new-1'],
     '合法水位仍必须过滤水位之前的记录，只保留水位之后的新记录'
   );
+});
+
+test('本机存档未来 resetAt（清空后时钟回拨）：clamp 到 now，旧记录不得复活', () => {
+  const day = 86_400_000;
+  const now = Date.now();
+  const rec = (id, ts) => ({
+    id,
+    timestamp: ts,
+    category: 'basic_calc',
+    subType: 'div',
+    subTypeLabel: '截位直除',
+    totalCount: 10,
+    correctCount: 8,
+    durationMs: 60_000,
+  });
+
+  // 本机：时钟快 3 分钟时点了「清空记录」→ resetAt = now_forward，之后时钟校正回来，
+  // 水位落到未来。清空后新产生的记录时间戳也落在（校正后的）未来。
+  const local = createEmptyPayload();
+  local.resetAt = now + 3 * 60_000;
+  local.records = [rec('after-clear', now + 60_000)];
+  local.mistakes = [];
+  local.idiomProgress = {
+    'i-after': {
+      idiomId: 'i-after',
+      level: 1,
+      nextReviewAt: now + day,
+      seenCount: 1,
+      correctCount: 1,
+      wrongCount: 0,
+      lastSeenAt: now + 60_000,
+    },
+  };
+
+  // 云端：清空前的旧记录（时间戳都在过去）——绝不能被合并回来
+  const remote = createEmptyPayload();
+  remote.records = [rec('old-1', now - 2 * day), rec('old-2', now - day)];
+
+  const clamped = mergeSyncPayloadsWithStats(local, remote, { localResetAt: 'clamp' }).payload;
+  assert.ok(clamped.resetAt > 0, 'clamp 后的水位必须保留，不得归 0（归 0 = 清空被静默撤销）');
+  assert.ok(clamped.resetAt <= Date.now(), 'clamp 后的水位不得再是未来值');
+  assert.deepEqual(clamped.records.map((r) => r.id), ['after-clear'], '清空前的旧记录被复活了');
+  assert.deepEqual(Object.keys(clamped.idiomProgress), ['i-after']);
+
+  // 同一份输入走默认 strict：水位归 0、旧记录全回来——作为对照，说明 clamp 是客户端专属口径
+  const strict = mergeSyncPayloadsWithStats(local, remote).payload;
+  assert.equal(strict.resetAt, 0);
+  assert.equal(strict.records.length, 3);
+
+  // 再合并一次（此时水位已是 clamp 后的过去值）：清空语义保持，旧记录仍然不复活
+  const twice = mergeSyncPayloadsWithStats(clamped, createEmptyPayload(), {
+    localResetAt: 'clamp',
+  }).payload;
+  assert.deepEqual(twice.records.map((r) => r.id), ['after-clear']);
 });
 
 test('反向夹具：合法过去水位仍然过滤旧记录并保留水位之后的新记录', () => {

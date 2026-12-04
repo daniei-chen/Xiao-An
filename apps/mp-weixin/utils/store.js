@@ -13,6 +13,11 @@ function load() {
         ...core.createEmptyPayload(),
         ...parsed,
         preferences: { ...core.DEFAULT_PREFERENCES, ...(parsed.preferences || {}) },
+        // 老存档里改名前的旧 id（视如敝履 / 百家齐放）要与当前 id 视为同一条，
+        // 否则「复习完仍待复习」、同步也会把旧键反复带回。
+        idiomProgress: core.normalizeIdiomProgress(
+          parsed.idiomProgress && typeof parsed.idiomProgress === 'object' ? parsed.idiomProgress : {}
+        ),
       };
       return cached;
     }
@@ -103,7 +108,19 @@ function clearRecords() {
   const prev = load();
   const next = {
     ...core.createEmptyPayload(),
+    // 删除水位：云端据此丢弃水位之前的学习数据。不写这一条，点「清空」后任意一次同步
+    // 都会把旧记录全部合并回来（与 Web 端 clearLocalRecords 语义对齐）。
+    resetAt: Date.now(),
     preferences: prev.preferences,
+    // 资料（昵称/头像）与学习记录无关，与 Web 端一致地保留。
+    profile: prev.profile,
+    // 个人词条与申论收藏/掌握不参与水位过滤（没有时间戳），清空学习记录时明确保留，
+    // 否则下一次同步会被云端原样带回来。成语经验值与最佳连击同理（取最大，清 0 即复活）。
+    customIdioms: prev.customIdioms || [],
+    shenlunSavedIds: prev.shenlunSavedIds || [],
+    shenlunMasteredIds: prev.shenlunMasteredIds || [],
+    idiomXp: prev.idiomXp || 0,
+    idiomBestStreak: prev.idiomBestStreak || 0,
     updatedAt: Date.now(),
   };
   return save(next);
@@ -125,7 +142,9 @@ function syncWithServer() {
       data: { key: syncKey, payload: local },
       success(res) {
         if (res.statusCode === 200 && res.data && res.data.ok && res.data.payload) {
-          const merged = core.mergeSyncPayloads(local, res.data.payload);
+          // 本机存档的 resetAt 可能是「时钟快时清空、之后校正」留下的未来值：按 clamp 处理
+          // 才能让清空继续生效；远端来的未来水位仍走默认严格口径（判 0，防止一票清空）。
+          const merged = core.mergeSyncPayloads(local, res.data.payload, { localResetAt: 'clamp' });
           merged.preferences = {
             ...merged.preferences,
             serverUrl: local.preferences.serverUrl,

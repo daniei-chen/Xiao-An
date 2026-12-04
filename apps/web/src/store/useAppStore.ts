@@ -16,6 +16,7 @@ import {
   createEmptyPayload,
   findDuplicateIdiom,
   mergeSyncPayloads,
+  normalizeIdiomProgress,
   recordIdiomReview,
   sanitizeImportedPayload,
   uid,
@@ -84,7 +85,10 @@ function hydratePayload(parsed: Partial<SyncPayload>): SyncPayload {
     ...parsed,
     preferences: mergedPrefs,
     profile: mergedProfile,
-    idiomProgress: parsed.idiomProgress ?? {},
+    // 老存档里可能有改名前的旧 id（视如敝履 / 百家齐放）。不归一的话，改名后的成语会变成
+    // 两个键并存：复习只写新键、详情读旧键，于是「复习完仍待复习」，同步还会把旧键反复带回。
+    // 归一必须在「读进内存」这一层完成，UI 只拿得到一份正确的 map。
+    idiomProgress: normalizeIdiomProgress(parsed.idiomProgress ?? {}),
     idiomXp: parsed.idiomXp ?? 0,
     idiomBestStreak: parsed.idiomBestStreak ?? 0,
     customIdioms: parsed.customIdioms ?? [],
@@ -103,6 +107,18 @@ function loadInitialPayload(): SyncPayload {
   } catch {
     return createEmptyPayload();
   }
+}
+
+/**
+ * 合并「本机存档 + 远端存档」。
+ *
+ * 本机的 `resetAt` 可能是时钟回拨后的未来值：用户先因设备时钟偏快而清空，之后 NTP 或手动
+ * 校正把时钟拨回来，水位就落到了未来。远端 / 导入路径遇到未来水位必须判 0（防止一票清空
+ * 别人的数据），但本机存档是用户自己的写入，判 0 会让「清空」被静默撤销、旧记录全部复活，
+ * 且合并结果会写回本地，原副本不复存在。所以这里显式传 `localResetAt: 'clamp'`。
+ */
+function mergeLocalWithRemote(local: SyncPayload, remote: SyncPayload): SyncPayload {
+  return mergeSyncPayloads(local, remote, { localResetAt: 'clamp' });
 }
 
 function resolveApiOrigin(preferredServerUrl?: string): string {
@@ -162,7 +178,7 @@ export function useAppStore() {
         try {
           const incoming = hydratePayload(JSON.parse(ev.newValue) as Partial<SyncPayload>);
           if (incoming.updatedAt > payloadRef.current.updatedAt) {
-            const merged = mergeSyncPayloads(payloadRef.current, incoming);
+            const merged = mergeLocalWithRemote(payloadRef.current, incoming);
             payloadRef.current = merged;
             setPayload(merged);
           }
@@ -481,7 +497,7 @@ export function useAppStore() {
       const raw = JSON.parse(jsonText);
       const sanitized = sanitizeImportedPayload(raw);
       if (!sanitized) return { ok: false };
-      const merged = mergeSyncPayloads(payloadRef.current, sanitized);
+      const merged = mergeLocalWithRemote(payloadRef.current, sanitized);
       payloadRef.current = merged;
       setPayload(merged);
       const idiomCount = Object.keys(merged.idiomProgress ?? {}).length;
@@ -580,7 +596,7 @@ export function useAppStore() {
       setLastSyncedAt(now);
       if (remotePayload) {
         setPayload((local) => {
-          const merged = mergeSyncPayloads(local, remotePayload);
+          const merged = mergeLocalWithRemote(local, remotePayload);
           const next: SyncPayload = {
             ...merged,
             profile: {
@@ -913,7 +929,7 @@ export function useAppStore() {
         throw new Error(json.error || `HTTP ${res.status}`);
       }
       setPayload((local) => ({
-        ...mergeSyncPayloads(local, json.payload!),
+        ...mergeLocalWithRemote(local, json.payload!),
         preferences: {
           ...json.payload!.preferences,
           serverUrl: local.preferences.serverUrl,

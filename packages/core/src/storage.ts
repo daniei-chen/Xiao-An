@@ -141,22 +141,29 @@ function canonicalIdiomId(id: string): string {
 }
 
 /**
- * 同一成语的新旧两条进度撞在一起时取哪条：
- * 复习次数（seenCount）多者视为「进度更多」，次数相同再比 lastSeenAt 更晚者。
- * 三个计数一律取两者最大值，保证任何一段学习记录都不会被静默丢弃。
- * （不用 lastSeenAt 优先：老存档可能停留很久，但掌握等级是用户真实积累，不能因为
- * 新版本只复习过一次就退回 level 1。）
+ * 同一成语的新旧两条进度撞在一起时怎么合：
+ * - 掌握度类字段（level / seenCount / correctCount / wrongCount）一律取两者最大值：
+ *   掌握等级是用户真实积累，不能因为另一侧「只复习过一次」就退回 level 1。
+ * - lastSeenAt 取更近（更大）的一次，nextReviewAt 用最近一次复习产生的排程，
+ *   避免刚复习完的任务又被更早的旧排程拉回「待复习」。
+ * - 其余字段（streak / slashed / 提示计数）跟随最近一次复习的那一侧。
  */
 function mergeAliasedIdiomState(a: IdiomMemoryState, b: IdiomMemoryState): IdiomMemoryState {
-  const aSeen = a.seenCount ?? 0;
-  const bSeen = b.seenCount ?? 0;
-  const winner =
-    aSeen !== bSeen ? (aSeen > bSeen ? a : b) : (b.lastSeenAt ?? 0) > (a.lastSeenAt ?? 0) ? b : a;
+  const aLast = a.lastSeenAt ?? 0;
+  const bLast = b.lastSeenAt ?? 0;
+  const newest = bLast >= aLast ? b : a;
   return {
-    ...winner,
-    seenCount: Math.max(aSeen, bSeen),
+    ...newest,
+    level: Math.max(a.level ?? 0, b.level ?? 0),
+    seenCount: Math.max(a.seenCount ?? 0, b.seenCount ?? 0),
     correctCount: Math.max(a.correctCount ?? 0, b.correctCount ?? 0),
     wrongCount: Math.max(a.wrongCount ?? 0, b.wrongCount ?? 0),
+    lastSeenAt: Math.max(aLast, bLast),
+    // 最近一次复习的排程更可信；两侧时间完全相同时取较晚的排程（不提前催复习）。
+    nextReviewAt:
+      aLast === bLast
+        ? Math.max(a.nextReviewAt ?? 0, b.nextReviewAt ?? 0)
+        : (newest.nextReviewAt ?? 0),
   };
 }
 
@@ -188,12 +195,21 @@ function mergeIdiomProgress(
     if (!prev) {
       out[id] = incoming;
     } else {
-      const newer = (incoming.lastSeenAt ?? 0) >= (prev.lastSeenAt ?? 0) ? incoming : prev;
+      // 与 mergeAliasedIdiomState 同一套语义：掌握度取 max，排程跟最近一次复习。
+      const aLast = prev.lastSeenAt ?? 0;
+      const bLast = incoming.lastSeenAt ?? 0;
+      const newest = bLast >= aLast ? incoming : prev;
       out[id] = {
-        ...newer,
-        seenCount: Math.max(prev.seenCount, incoming.seenCount),
-        correctCount: Math.max(prev.correctCount, incoming.correctCount),
-        wrongCount: Math.max(prev.wrongCount, incoming.wrongCount),
+        ...newest,
+        level: Math.max(prev.level ?? 0, incoming.level ?? 0),
+        seenCount: Math.max(prev.seenCount ?? 0, incoming.seenCount ?? 0),
+        correctCount: Math.max(prev.correctCount ?? 0, incoming.correctCount ?? 0),
+        wrongCount: Math.max(prev.wrongCount ?? 0, incoming.wrongCount ?? 0),
+        lastSeenAt: Math.max(aLast, bLast),
+        nextReviewAt:
+          aLast === bLast
+            ? Math.max(prev.nextReviewAt ?? 0, incoming.nextReviewAt ?? 0)
+            : (newest.nextReviewAt ?? 0),
       };
     }
   }
@@ -451,27 +467,53 @@ export function migratePayload(raw: unknown): SyncPayload {
  * 保持同一套保留口径——除 customIdioms / shenlunSavedIds 外，还要保留 shenlunMasteredIds、
  * idiomXp、idiomBestStreak。这三项没有时间戳，水位管不到，合并永远是并集 / 取最大；
  * 客户端一旦把它们清成空数组 / 0，下一次同步就会被云端原样带回来。
+ *
+ * 客户端另外两条义务：
+ * 1) `clearLocalRecords` 必须写 `resetAt = Date.now()`（见 clearRecords 语义），否则清空后
+ *    一次同步就把旧记录全部合并回来。
+ * 2) 合并自己的本地存档时传 `{ localResetAt: 'clamp' }`：本地水位可能因「时钟快时清空、
+ *    之后校正回来」落在未来，clamp 到 now 才能让清空继续生效；远端 / 导入侧保持默认 strict。
  */
-function toResetWatermark(value: unknown): number {
+/** `resetAt` 口径：`strict` = 远端 / 导入（未来值按非法 → 0）；`clamp` = 本机存档（未来值 clamp 到 now）。 */
+export type ResetAtPolicy = 'strict' | 'clamp';
+
+export interface MergeSyncOptions {
+  /**
+   * 仅作用于第一个参数（本机存档）。默认 `strict`，服务端 / 导入路径不要改。
+   * 客户端合并自己的本地存档时应传 `clamp`：见 {@link toResetWatermark}。
+   */
+  localResetAt?: ResetAtPolicy;
+}
+
+function toResetWatermark(value: unknown, policy: ResetAtPolicy = 'strict'): number {
   // 非法值一律按 0（不过滤）处理：宁可少删，也不能因为脏数据误删，或让过滤静默失效。
-  // 未来值同样视为非法（与 sanitizeImportedPayload 的口径一致）：设备时钟超前时「清空记录 + 同步」
-  // 会写入 now + N 的水位，若此处放行，服务端与所有设备的旧记录会被一次性清空，且未来 N 内
-  // 新产生的记录也会被持续过滤。合并层是各条路径（客户端 / 服务端 / 小程序）的唯一收口，必须自己挡住。
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= Date.now()
-    ? value
-    : 0;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return 0;
+  if (value <= Date.now()) return value;
+  // 未来水位的两种口径：
+  // - strict（远端 / 导入 / 服务端 existing）：判 0。设备时钟超前时写下的 now + N 若被放行，
+  //   会把服务端与所有设备的旧记录一次性清空，且未来 N 内新记录被持续过滤。
+  // - clamp（本机存档）：截到 now，仍按「此刻之前视为已删除」过滤。用户确实清空过，只是
+  //   之后 NTP / 手动校正把时钟拨回来了；若这里判 0，清空会被静默撤销，旧记录复活且合并
+  //   结果写回本地，原副本不复存在。本机存档是用户自己的写入，不存在「一票清空别人数据」的风险。
+  return policy === 'clamp' ? Date.now() : 0;
 }
 
 export function mergeSyncPayloadsWithStats(
   local: SyncPayload,
-  remote: SyncPayload
+  remote: SyncPayload,
+  options: MergeSyncOptions = {}
 ): { payload: SyncPayload; dropped: SyncDropped } {
   const useRemotePrefs = (remote.updatedAt ?? 0) > (local.updatedAt ?? 0);
   // 删除水位：单调不减。任一侧清空过，另一侧的旧数据都不能复活。
   // 服务端 /api/account/sync 与 /api/sync 都不对入参做 sanitizeImportedPayload，脏值直达这里，
   // 所以必须自己挡住：字符串 / null / NaN / Infinity 会让 Math.max 得到 NaN → 过滤静默失效，
   // JSON 落库还会变成 null。
-  const resetAt = Math.max(toResetWatermark(local.resetAt), toResetWatermark(remote.resetAt));
+  // 注意：服务端的 local 是「库里已存的存档」，只能按 strict 处理；只有客户端合并自己的
+  // 本地存档时才允许传 localResetAt: 'clamp'（见 toResetWatermark）。
+  const resetAt = Math.max(
+    toResetWatermark(local.resetAt, options.localResetAt ?? 'strict'),
+    toResetWatermark(remote.resetAt)
+  );
   // 必须在 mergeById 之前过滤：它内部有 slice 截断，先合并再过滤会把「清空后新产生的记录」挤掉。
   const keep = <T extends { timestamp?: number }>(items: T[]): T[] =>
     resetAt > 0 ? items.filter((x) => (x.timestamp ?? 0) >= resetAt) : items;
@@ -557,8 +599,12 @@ export function mergeSyncPayloadsWithStats(
 }
 
 /** 兼容旧调用点：只要合并结果，不要丢弃统计。 */
-export function mergeSyncPayloads(local: SyncPayload, remote: SyncPayload): SyncPayload {
-  return mergeSyncPayloadsWithStats(local, remote).payload;
+export function mergeSyncPayloads(
+  local: SyncPayload,
+  remote: SyncPayload,
+  options: MergeSyncOptions = {}
+): SyncPayload {
+  return mergeSyncPayloadsWithStats(local, remote, options).payload;
 }
 
 function mergeMistakesWithDropped(

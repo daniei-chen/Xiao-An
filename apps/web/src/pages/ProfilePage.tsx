@@ -31,7 +31,13 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { DEFAULT_PROFILE, SyncPayload, UserPreferences, UserProfile } from '@xingce/core';
+import {
+  DEFAULT_PROFILE,
+  SyncPayload,
+  UserPreferences,
+  UserProfile,
+  normalizeIdiomProgress,
+} from '@xingce/core';
 import { AVATAR_PRESETS, AvatarBadge, compressAvatarFile } from '../components/AvatarBadge';
 import { CupertinoDatePicker } from '../components/CupertinoDatePicker';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -278,7 +284,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const localStats = useMemo(() => {
     const totalQuestions = payload.records.reduce((s, r) => s + r.totalCount, 0);
     const pendingMistakes = payload.mistakes.filter((m) => !m.mastered).length;
-    const idiomMap = payload.idiomProgress ?? {};
+    // 归一后再计数：老存档可能同时留着改名前的旧 id 与当前 id（同一成语两个键），
+    // 直接遍历会把一条成语统计两次。normalizeIdiomProgress 合并为一键，与成语页口径一致。
+    const idiomMap = normalizeIdiomProgress(payload.idiomProgress ?? {});
     const masteredIdioms = Object.values(idiomMap).filter((v) => v.level >= 4 || v.slashed).length;
     const customIdiomsCount = (payload.customIdioms ?? []).length;
     const theoryReadCount = Object.values(payload.theoryProgress ?? {}).filter((t) => t.readCount > 0).length;

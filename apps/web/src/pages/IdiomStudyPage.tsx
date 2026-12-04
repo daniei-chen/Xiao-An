@@ -40,6 +40,7 @@ import {
   getSiblingIdioms,
   isIdiomDue,
   isIdiomWeak,
+  normalizeIdiomProgress,
   uid,
 } from '@xingce/core';
 import { IdiomContextRunner } from '../components/IdiomContextRunner';
@@ -120,7 +121,7 @@ function toneColors(tone?: '褒义' | '贬义' | '中性'): { bg: string; fg: st
 }
 
 export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
-  progress,
+  progress: rawProgress,
   customIdioms,
   xp,
   bestStreak,
@@ -215,6 +216,15 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   }, []);
 
   const allIdioms = useMemo(() => getAllIdioms(customIdioms), [customIdioms]);
+
+  /**
+   * 统一在页面这一层归一：老存档里改名前的旧 id（视如敝履 / 百家齐放）必须与当前 id 视为同一条，
+   * 否则统计走归一路径（computeIdiomSummary 内部归一，徽标显示「待复习 1」）而列表过滤走原始
+   * map（`progress[e.id]` 读不到旧键），出现「有到期项但列表为空」；「未学」还会把已学 8 次的
+   * 成语当成没学过，点进去复习再生成一个重复键。
+   * store 读取时已归一，这里再兜一层，保证本组件无论被谁挂载都只看归一的 map。
+   */
+  const progress = useMemo(() => normalizeIdiomProgress(rawProgress), [rawProgress]);
 
   const summary = useMemo(
     () => computeIdiomSummary(progress, xp, bestStreak, Date.now(), customIdioms),
