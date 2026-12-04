@@ -9,6 +9,7 @@ import {
   THEORY_PACK_VERSION,
   createEmptyPayload,
   mergeSyncPayloads,
+  mergeSyncPayloadsWithStats,
 } from '../packages/core/dist/esm/index.js';
 
 let DatabaseSync = null;
@@ -203,10 +204,61 @@ function publicUserView(row) {
   };
 }
 
-function createProfileStore(dataDir, dbPath) {
+function createProfileStore(dataDir, dbPath, storeEngine) {
   fs.mkdirSync(dataDir, { recursive: true });
   const SESSION_TTL_MS = 30 * 24 * 3600_000;
-  if (DatabaseSync) {
+  // 滑动续期：会话剩余寿命不足 15 天时，在下次使用时顺手延到 30 天（token 不变）。
+  // 旧行为是「30 天到期即删行并返回 null」，用户表现为第 31 天被静默登出，且提示写在「我的」页。
+  const SESSION_RENEW_THRESHOLD_MS = 15 * 24 * 3600_000;
+  // ===== 存储引擎钉死（v0.0.7 S1）=====
+  // 旧行为是 `if (DatabaseSync)`——问的是「能不能用 sqlite」，而不是「数据在哪」。
+  // 一旦 Node 升级/降级导致 node:sqlite 不可用，服务会静默切到 JSON 引擎，
+  // 表现为「云端数据凭空清零」（SQLite 里的档案一个都读不到）。
+  // 现在三层判定：① 显式 storeEngine / XIAOAN_STORE（矛盾则拒启动）；
+  // ② data/engine.marker 存在就以它为准（marker=json 时即使有 node:sqlite 也用 json）；
+  // ③ 都没有才按可用性判定，并原子写一次 marker（只写一次，显式指定时绝不写）。
+  const explicitEngine =
+    storeEngine === 'sqlite' || storeEngine === 'json'
+      ? storeEngine
+      : (process.env.XIAOAN_STORE || '').trim() === 'sqlite' || (process.env.XIAOAN_STORE || '').trim() === 'json'
+        ? (process.env.XIAOAN_STORE || '').trim()
+        : null;
+  if (explicitEngine && explicitEngine !== 'sqlite' && explicitEngine !== 'json') {
+    console.error(`[xiaoan-server] XIAOAN_STORE 只能是 sqlite 或 json，收到：${explicitEngine}`);
+    process.exit(78);
+  }
+  const markerPath = path.join(dataDir, 'engine.marker');
+  let markerEngine = null;
+  if (fs.existsSync(markerPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
+      if (parsed && (parsed.engine === 'sqlite' || parsed.engine === 'json')) markerEngine = parsed.engine;
+    } catch {
+      markerEngine = null;
+    }
+  }
+  const useSqlite = explicitEngine ? explicitEngine === 'sqlite' : markerEngine ? markerEngine === 'sqlite' : Boolean(DatabaseSync);
+  if (useSqlite && !DatabaseSync) {
+    console.error(
+      `[xiaoan-server] 需要 sqlite 引擎但当前 Node（${process.version}）没有 node:sqlite。` +
+        '为避免静默切到 JSON 引擎导致云端数据看起来被清空，服务拒绝启动。' +
+        '请装回带 node:sqlite 的 Node，或确认数据确实在 JSON 文件里后删除 data/engine.marker。'
+    );
+    process.exit(78);
+  }
+  if (!explicitEngine && !markerEngine) {
+    try {
+      fs.writeFileSync(
+        `${markerPath}.tmp`,
+        JSON.stringify({ engine: useSqlite ? 'sqlite' : 'json', createdAt: Date.now(), node: process.version }),
+        'utf8'
+      );
+      fs.renameSync(`${markerPath}.tmp`, markerPath);
+    } catch {
+      // marker 写不进去不影响本次启动；下次仍按可用性判定
+    }
+  }
+  if (useSqlite) {
     const db = new DatabaseSync(dbPath);
     // WAL + busy_timeout：读不再阻塞写，并发写会等待而不是直接抛 SQLITE_BUSY；
     // synchronous=NORMAL 是 WAL 的标准搭配（断电最多丢最后一条事务，不会损坏库文件）。
@@ -326,6 +378,7 @@ function createProfileStore(dataDir, dbPath) {
     `);
     const selectSessionStmt = db.prepare('SELECT user_id, expires_at FROM user_sessions WHERE token_hash = ?');
     const deleteSessionStmt = db.prepare('DELETE FROM user_sessions WHERE token_hash = ?');
+    const renewSessionStmt = db.prepare('UPDATE user_sessions SET expires_at = ? WHERE token_hash = ?');
     const pruneSessionsStmt = db.prepare('DELETE FROM user_sessions WHERE expires_at < ?');
     // ===== 内测邀请码 & 账号注销 =====
     const selectInviteStmt = db.prepare('SELECT * FROM invite_codes WHERE code = ?');
@@ -428,11 +481,17 @@ function createProfileStore(dataDir, dbPath) {
       },
       resolveSession(token) {
         if (!token) return null;
-        const row = selectSessionStmt.get(hashToken(token));
+        const h = hashToken(token);
+        const row = selectSessionStmt.get(h);
         if (!row) return null;
-        if (row.expires_at < Date.now()) {
-          deleteSessionStmt.run(hashToken(token));
+        const now = Date.now();
+        if (row.expires_at < now) {
+          deleteSessionStmt.run(h);
           return null;
+        }
+        // 滑动续期：剩余不足 15 天就延到 30 天。只延寿命，token 不变，客户端无感。
+        if (row.expires_at - now < SESSION_RENEW_THRESHOLD_MS) {
+          renewSessionStmt.run(now + SESSION_TTL_MS, h);
         }
         return selectUserByIdStmt.get(row.user_id) ?? null;
       },
@@ -769,10 +828,16 @@ function createProfileStore(dataDir, dbPath) {
       const h = hashToken(token);
       const s = sessionsMap.get(h);
       if (!s) return null;
-      if (s.expires_at < Date.now()) {
+      const now = Date.now();
+      if (s.expires_at < now) {
         sessionsMap.delete(h);
         flushSessions();
         return null;
+      }
+      // 滑动续期：与 SQLite 分支同语义（剩余不足 15 天就延到 30 天）。
+      if (s.expires_at - now < SESSION_RENEW_THRESHOLD_MS) {
+        sessionsMap.set(h, { ...s, expires_at: now + SESSION_TTL_MS });
+        flushSessions();
       }
       return usersMap.get(s.user_id) ?? null;
     },
@@ -1323,7 +1388,8 @@ export function createSyncServer(options = {}) {
   const accessLog = options.accessLog ?? false;
   const rateLimits = { ...DEFAULT_RATE_LIMITS, ...(options.rateLimits ?? {}) };
   const limiter = createRateLimiter();
-  const store = createProfileStore(dataDir, dbPath);
+  // storeEngine：'sqlite' | 'json' | undefined（undefined = 按 data/engine.marker 或可用性判定）
+  const store = createProfileStore(dataDir, dbPath, options.storeEngine);
 
   // 发布清单与实际安装包是否一致：manifest 声明的版本与 releases/ 里 APK 文件名版本不符时，
   // /api/release 仍会报旧版本，客户端检测不到更新。这里统一暴露给 /api/health 与启动日志。
@@ -1806,7 +1872,7 @@ export function createSyncServer(options = {}) {
           }
           const key = userSyncKey(user.id);
           const existing = store.get(key) ?? createEmptyPayload();
-          const merged = mergeSyncPayloads(existing, incoming);
+          const { payload: merged, dropped } = mergeSyncPayloadsWithStats(existing, incoming);
           const finalPayload = syncProfileIntoPayload(user, merged);
           store.set(key, finalPayload);
           sendJson(res, 200, {
@@ -1814,6 +1880,8 @@ export function createSyncServer(options = {}) {
             user: publicUserView(user),
             payload: finalPayload,
             syncedAt: Date.now(),
+            // 超出上限被截断的条目数：客户端据此提示用户，不再静默丢数据。
+            dropped,
           });
         } catch (err) {
           sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '云同步失败' });
@@ -2435,9 +2503,9 @@ export function createSyncServer(options = {}) {
           }
           const incoming = body.payload || createEmptyPayload();
           const existing = store.get(key) ?? createEmptyPayload();
-          const merged = mergeSyncPayloads(existing, incoming);
+          const { payload: merged, dropped } = mergeSyncPayloadsWithStats(existing, incoming);
           store.set(key, merged);
-          sendJson(res, 200, { ok: true, key, payload: merged });
+          sendJson(res, 200, { ok: true, key, payload: merged, dropped });
         } catch (err) {
           sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : 'Bad request' });
         }

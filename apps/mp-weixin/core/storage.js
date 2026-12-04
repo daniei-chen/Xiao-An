@@ -1,8 +1,9 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.DEFAULT_PREFERENCES = exports.DEFAULT_PROFILE = void 0;
+exports.SYNC_LIMITS = exports.DEFAULT_PREFERENCES = exports.DEFAULT_PROFILE = void 0;
 exports.createEmptyPayload = createEmptyPayload;
 exports.sanitizeImportedPayload = sanitizeImportedPayload;
+exports.mergeSyncPayloadsWithStats = mergeSyncPayloadsWithStats;
 exports.mergeSyncPayloads = mergeSyncPayloads;
 exports.computeReviewSummary = computeReviewSummary;
 exports.computeDailyTrends = computeDailyTrends;
@@ -55,7 +56,25 @@ function createEmptyPayload() {
         lectureProgress: {},
     };
 }
-function mergeById(a, b, maxItems = 500) {
+/**
+ * 各集合的合并上限（v0.0.7 S1）。
+ *
+ * 旧值 records 600 / mistakes 400 是静默截断：超出后最旧的条目直接消失，用户看不到任何提示。
+ * 按陈陈的真实用法（每天 6 组练习、约 20 道错题、5 次专注、1 次模考、3 次思维训练）推算，
+ * 旧值分别在第 100 天 / 第 20 天 / 第 60 天 / 第 120 天 / 第 130 天撞线——100 天备考期内必然发生。
+ * 现在把上限提高到「100 天用量 + 约 25% 余量」，并且超出时把丢弃数量回传给调用方（绝不静默丢数据）。
+ *
+ * 体积估算（单条按实测均值）：记录 ≈ 300B、错题 ≈ 500B、专注 ≈ 200B、思维 ≈ 150B、模考 ≈ 400B，
+ * 五项上限合计约 2.2MB，仍小于同步接口 4MB 的请求上限（core.test.mjs 有断言守住这个不等式）。
+ */
+exports.SYNC_LIMITS = {
+    records: 1000,
+    mistakes: 2500,
+    focusSessions: 800,
+    cognitiveScores: 500,
+    mockExams: 200,
+};
+function mergeByIdWithDropped(a, b, maxItems) {
     const map = new Map();
     for (const item of a)
         map.set(item.id, item);
@@ -72,9 +91,11 @@ function mergeById(a, b, maxItems = 500) {
             }
         }
     }
-    return Array.from(map.values())
-        .sort((x, y) => (y.timestamp ?? 0) - (x.timestamp ?? 0))
-        .slice(0, maxItems);
+    const all = Array.from(map.values()).sort((x, y) => (y.timestamp ?? 0) - (x.timestamp ?? 0));
+    return { items: all.slice(0, maxItems), dropped: Math.max(0, all.length - maxItems) };
+}
+function mergeById(a, b, maxItems = 500) {
+    return mergeByIdWithDropped(a, b, maxItems).items;
 }
 function mergeIdiomProgress(a, b) {
     const out = { ...a };
@@ -245,7 +266,7 @@ function toResetWatermark(value) {
     // 非法值一律按 0（不过滤）处理：宁可少删，也不能因为脏数据误删，或让过滤静默失效。
     return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
 }
-function mergeSyncPayloads(local, remote) {
+function mergeSyncPayloadsWithStats(local, remote) {
     const useRemotePrefs = (remote.updatedAt ?? 0) > (local.updatedAt ?? 0);
     // 删除水位：单调不减。任一侧清空过，另一侧的旧数据都不能复活。
     // 服务端 /api/account/sync 与 /api/sync 都不对入参做 sanitizeImportedPayload，脏值直达这里，
@@ -264,33 +285,50 @@ function mergeSyncPayloads(local, remote) {
         }
         return out;
     };
-    const mergedMistakes = mergeMistakes(keep(local.mistakes ?? []), keep(remote.mistakes ?? []));
+    const records = mergeByIdWithDropped(keep(local.records ?? []), keep(remote.records ?? []), exports.SYNC_LIMITS.records);
+    const mistakes = mergeMistakesWithDropped(keep(local.mistakes ?? []), keep(remote.mistakes ?? []), exports.SYNC_LIMITS.mistakes);
+    const focusSessions = mergeByIdWithDropped(keep(local.focusSessions ?? []), keep(remote.focusSessions ?? []), exports.SYNC_LIMITS.focusSessions);
+    const cognitiveScores = mergeByIdWithDropped(keep(local.cognitiveScores ?? []), keep(remote.cognitiveScores ?? []), exports.SYNC_LIMITS.cognitiveScores);
+    const mockExams = mergeByIdWithDropped(keep(local.mockExams ?? []), keep(remote.mockExams ?? []), exports.SYNC_LIMITS.mockExams);
     return {
-        version: Math.max(local.version ?? 3, remote.version ?? 3),
-        updatedAt: Math.max(local.updatedAt ?? 0, remote.updatedAt ?? 0, Date.now()),
-        resetAt,
-        profile: mergeProfile(local.profile, remote.profile),
-        preferences: useRemotePrefs
-            ? { ...exports.DEFAULT_PREFERENCES, ...local.preferences, ...remote.preferences }
-            : { ...exports.DEFAULT_PREFERENCES, ...remote.preferences, ...local.preferences },
-        records: mergeById(keep(local.records ?? []), keep(remote.records ?? []), 600),
-        mistakes: mergedMistakes,
-        focusSessions: mergeById(keep(local.focusSessions ?? []), keep(remote.focusSessions ?? []), 300),
-        cognitiveScores: mergeById(keep(local.cognitiveScores ?? []), keep(remote.cognitiveScores ?? []), 400),
-        mockExams: mergeById(keep(local.mockExams ?? []), keep(remote.mockExams ?? []), 120),
-        idiomProgress: keepMap(mergeIdiomProgress(local.idiomProgress ?? {}, remote.idiomProgress ?? {}), (v) => v.lastSeenAt ?? 0),
-        idiomXp: Math.max(local.idiomXp ?? 0, remote.idiomXp ?? 0),
-        idiomBestStreak: Math.max(local.idiomBestStreak ?? 0, remote.idiomBestStreak ?? 0),
-        // customIdioms / shenlunSavedIds / shenlunMasteredIds 刻意不参与水位过滤：
-        // 「清空学习记录」明确保留个人词条与申论收藏，删掉它们是数据损失而不是清理。
-        customIdioms: mergeCustomIdioms(local.customIdioms ?? [], remote.customIdioms ?? []),
-        shenlunSavedIds: Array.from(new Set([...(local.shenlunSavedIds ?? []), ...(remote.shenlunSavedIds ?? [])])),
-        shenlunMasteredIds: Array.from(new Set([...(local.shenlunMasteredIds ?? []), ...(remote.shenlunMasteredIds ?? [])])),
-        theoryProgress: keepMap(mergeTheoryProgress(local.theoryProgress ?? {}, remote.theoryProgress ?? {}), (v) => v.lastReadAt ?? 0),
-        lectureProgress: keepMap(mergeLectureProgress(local.lectureProgress ?? {}, remote.lectureProgress ?? {}), (v) => v.lastStudiedAt ?? 0),
+        payload: {
+            version: Math.max(local.version ?? 3, remote.version ?? 3),
+            updatedAt: Math.max(local.updatedAt ?? 0, remote.updatedAt ?? 0, Date.now()),
+            resetAt,
+            profile: mergeProfile(local.profile, remote.profile),
+            preferences: useRemotePrefs
+                ? { ...exports.DEFAULT_PREFERENCES, ...local.preferences, ...remote.preferences }
+                : { ...exports.DEFAULT_PREFERENCES, ...remote.preferences, ...local.preferences },
+            records: records.items,
+            mistakes: mistakes.items,
+            focusSessions: focusSessions.items,
+            cognitiveScores: cognitiveScores.items,
+            mockExams: mockExams.items,
+            idiomProgress: keepMap(mergeIdiomProgress(local.idiomProgress ?? {}, remote.idiomProgress ?? {}), (v) => v.lastSeenAt ?? 0),
+            idiomXp: Math.max(local.idiomXp ?? 0, remote.idiomXp ?? 0),
+            idiomBestStreak: Math.max(local.idiomBestStreak ?? 0, remote.idiomBestStreak ?? 0),
+            // customIdioms / shenlunSavedIds / shenlunMasteredIds 刻意不参与水位过滤：
+            // 「清空学习记录」明确保留个人词条与申论收藏，删掉它们是数据损失而不是清理。
+            customIdioms: mergeCustomIdioms(local.customIdioms ?? [], remote.customIdioms ?? []),
+            shenlunSavedIds: Array.from(new Set([...(local.shenlunSavedIds ?? []), ...(remote.shenlunSavedIds ?? [])])),
+            shenlunMasteredIds: Array.from(new Set([...(local.shenlunMasteredIds ?? []), ...(remote.shenlunMasteredIds ?? [])])),
+            theoryProgress: keepMap(mergeTheoryProgress(local.theoryProgress ?? {}, remote.theoryProgress ?? {}), (v) => v.lastReadAt ?? 0),
+            lectureProgress: keepMap(mergeLectureProgress(local.lectureProgress ?? {}, remote.lectureProgress ?? {}), (v) => v.lastStudiedAt ?? 0),
+        },
+        dropped: {
+            records: records.dropped,
+            mistakes: mistakes.dropped,
+            focusSessions: focusSessions.dropped,
+            cognitiveScores: cognitiveScores.dropped,
+            mockExams: mockExams.dropped,
+        },
     };
 }
-function mergeMistakes(a, b) {
+/** 兼容旧调用点：只要合并结果，不要丢弃统计。 */
+function mergeSyncPayloads(local, remote) {
+    return mergeSyncPayloadsWithStats(local, remote).payload;
+}
+function mergeMistakesWithDropped(a, b, maxItems) {
     const map = new Map();
     for (const m of a)
         map.set(m.id, m);
@@ -307,9 +345,11 @@ function mergeMistakes(a, b) {
             });
         }
     }
-    return Array.from(map.values())
-        .sort((x, y) => y.timestamp - x.timestamp)
-        .slice(0, 400);
+    const all = Array.from(map.values()).sort((x, y) => y.timestamp - x.timestamp);
+    return { items: all.slice(0, maxItems), dropped: Math.max(0, all.length - maxItems) };
+}
+function mergeMistakes(a, b) {
+    return mergeMistakesWithDropped(a, b, exports.SYNC_LIMITS.mistakes).items;
 }
 function computeReviewSummary(payload, nowMs = Date.now()) {
     const startOfDay = new Date(nowMs);

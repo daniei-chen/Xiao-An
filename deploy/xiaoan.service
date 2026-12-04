@@ -17,6 +17,9 @@ Environment=PORT=3870
 ExecStart=/usr/local/bin/node /opt/xiaoan/server/index.mjs
 Restart=always
 RestartSec=3
+# 存储引擎与 data/engine.marker 冲突时服务以 78 退出（宁可停机也不静默切引擎导致云端数据看起来被清空）。
+# 没有这一行，Restart=always 会把它变成每 3 秒一次的重启循环。
+RestartPreventExitStatus=78
 StandardOutput=journal
 StandardError=journal
 MemoryMax=256M

@@ -58,11 +58,13 @@ import {
   gradeAnswer,
   gradeOneTable,
   mergeSyncPayloads,
+  mergeSyncPayloadsWithStats,
   normalizeIdiomWord,
   pickTodayTheoryCard,
   recordIdiomReview,
   sanitizeImportedPayload,
   solve24,
+  SYNC_LIMITS,
 } from '../dist/esm/index.js';
 
 test('basic calc generation (all 18 modes + custom standard & power + export) and grading', () => {
@@ -878,3 +880,51 @@ test('custom idioms, separate quiz/card tracking, political theory pack, backup 
   assert.equal(growth.comparableDeltas.length, 1);
   assert.equal(growth.comparableDeltas[0].savedSec, 6.5);
 });
+
+
+test('S1 上限：五个集合各自超出上限时保留最新的 N 条，并回传丢弃数量（绝不静默丢数据）', () => {
+  const make = (n, base) =>
+    Array.from({ length: n }, (_, i) => ({ id: `id_${i}`, timestamp: base + i * 1000 }));
+  const cases = [
+    ['records', SYNC_LIMITS.records, (p, items) => { p.records = items; }],
+    ['mistakes', SYNC_LIMITS.mistakes, (p, items) => { p.mistakes = items.map((x) => ({ ...x, mastered: false })); }],
+    ['focusSessions', SYNC_LIMITS.focusSessions, (p, items) => { p.focusSessions = items; }],
+    ['cognitiveScores', SYNC_LIMITS.cognitiveScores, (p, items) => { p.cognitiveScores = items; }],
+    ['mockExams', SYNC_LIMITS.mockExams, (p, items) => { p.mockExams = items; }],
+  ];
+  for (const [name, limit, fill] of cases) {
+    const over = createEmptyPayload();
+    fill(over, make(limit + 3, 1_000_000));
+    const { payload, dropped } = mergeSyncPayloadsWithStats(createEmptyPayload(), over);
+    assert.equal(payload[name].length, limit, `${name} 必须保留上限条数`);
+    assert.equal(dropped[name], 3, `${name} 必须回传丢弃了 3 条`);
+    // 保留的必须是最新的：最后一条时间戳最大
+    const ts = payload[name].map((x) => x.timestamp);
+    assert.equal(Math.max(...ts), 1_000_000 + (limit + 2) * 1000, `${name} 丢的必须是最旧的`);
+  }
+});
+
+test('S1 上限：100 天备考期的真实用量不会撞线（按每天 6 组 / 20 道错题 / 5 次专注 / 1 次模考 / 3 次思维训练）', () => {
+  const DAYS = 100;
+  const perDay = { records: 6, mistakes: 20, focusSessions: 5, cognitiveScores: 3, mockExams: 1 };
+  const p = createEmptyPayload();
+  for (const [name, per] of Object.entries(perDay)) {
+    p[name] = Array.from({ length: per * DAYS }, (_, i) => ({ id: `${name}_${i}`, timestamp: 1_700_000_000_000 + i * 1000 }));
+  }
+  const { payload, dropped } = mergeSyncPayloadsWithStats(createEmptyPayload(), p);
+  for (const [name, per] of Object.entries(perDay)) {
+    assert.equal(dropped[name], 0, `${name} 在 100 天内不应被截断（上限 ${SYNC_LIMITS[name]}，用量 ${per * DAYS}）`);
+    assert.equal(payload[name].length, per * DAYS, `${name} 必须一条不丢`);
+  }
+});
+
+test('S1 上限：未超限时 dropped 全为 0，且 mergeSyncPayloads 与 WithStats 结果一致', () => {
+  const a = createEmptyPayload();
+  a.records = [{ id: 'r1', timestamp: 10 }];
+  const b = createEmptyPayload();
+  b.records = [{ id: 'r2', timestamp: 20 }];
+  const withStats = mergeSyncPayloadsWithStats(a, b);
+  assert.deepEqual(withStats.dropped, { records: 0, mistakes: 0, focusSessions: 0, cognitiveScores: 0, mockExams: 0 });
+  assert.deepEqual(withStats.payload, mergeSyncPayloads(a, b));
+});
+

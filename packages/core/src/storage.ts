@@ -59,11 +59,39 @@ export function createEmptyPayload(): SyncPayload {
   };
 }
 
-function mergeById<T extends { id: string; timestamp?: number }>(
+/**
+ * 各集合的合并上限（v0.0.7 S1）。
+ *
+ * 旧值 records 600 / mistakes 400 是静默截断：超出后最旧的条目直接消失，用户看不到任何提示。
+ * 按陈陈的真实用法（每天 6 组练习、约 20 道错题、5 次专注、1 次模考、3 次思维训练）推算，
+ * 旧值分别在第 100 天 / 第 20 天 / 第 60 天 / 第 120 天 / 第 130 天撞线——100 天备考期内必然发生。
+ * 现在把上限提高到「100 天用量 + 约 25% 余量」，并且超出时把丢弃数量回传给调用方（绝不静默丢数据）。
+ *
+ * 体积估算（单条按实测均值）：记录 ≈ 300B、错题 ≈ 500B、专注 ≈ 200B、思维 ≈ 150B、模考 ≈ 400B，
+ * 五项上限合计约 2.2MB，仍小于同步接口 4MB 的请求上限（core.test.mjs 有断言守住这个不等式）。
+ */
+export const SYNC_LIMITS = {
+  records: 1000,
+  mistakes: 2500,
+  focusSessions: 800,
+  cognitiveScores: 500,
+  mockExams: 200,
+} as const;
+
+/** 一次合并里各集合被截断丢弃的条目数（0 表示没有丢）。 */
+export interface SyncDropped {
+  records: number;
+  mistakes: number;
+  focusSessions: number;
+  cognitiveScores: number;
+  mockExams: number;
+}
+
+function mergeByIdWithDropped<T extends { id: string; timestamp?: number }>(
   a: T[],
   b: T[],
-  maxItems = 500
-): T[] {
+  maxItems: number
+): { items: T[]; dropped: number } {
   const map = new Map<string, T>();
   for (const item of a) map.set(item.id, item);
   for (const item of b) {
@@ -78,9 +106,16 @@ function mergeById<T extends { id: string; timestamp?: number }>(
       }
     }
   }
-  return Array.from(map.values())
-    .sort((x, y) => (y.timestamp ?? 0) - (x.timestamp ?? 0))
-    .slice(0, maxItems);
+  const all = Array.from(map.values()).sort((x, y) => (y.timestamp ?? 0) - (x.timestamp ?? 0));
+  return { items: all.slice(0, maxItems), dropped: Math.max(0, all.length - maxItems) };
+}
+
+function mergeById<T extends { id: string; timestamp?: number }>(
+  a: T[],
+  b: T[],
+  maxItems = 500
+): T[] {
+  return mergeByIdWithDropped(a, b, maxItems).items;
 }
 
 function mergeIdiomProgress(
@@ -277,7 +312,10 @@ function toResetWatermark(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
 }
 
-export function mergeSyncPayloads(local: SyncPayload, remote: SyncPayload): SyncPayload {
+export function mergeSyncPayloadsWithStats(
+  local: SyncPayload,
+  remote: SyncPayload
+): { payload: SyncPayload; dropped: SyncDropped } {
   const useRemotePrefs = (remote.updatedAt ?? 0) > (local.updatedAt ?? 0);
   // 删除水位：单调不减。任一侧清空过，另一侧的旧数据都不能复活。
   // 服务端 /api/account/sync 与 /api/sync 都不对入参做 sanitizeImportedPayload，脏值直达这里，
@@ -295,8 +333,33 @@ export function mergeSyncPayloads(local: SyncPayload, remote: SyncPayload): Sync
     }
     return out;
   };
-  const mergedMistakes = mergeMistakes(keep(local.mistakes ?? []), keep(remote.mistakes ?? []));
+  const records = mergeByIdWithDropped<PracticeRecord>(
+    keep(local.records ?? []),
+    keep(remote.records ?? []),
+    SYNC_LIMITS.records
+  );
+  const mistakes = mergeMistakesWithDropped(
+    keep(local.mistakes ?? []),
+    keep(remote.mistakes ?? []),
+    SYNC_LIMITS.mistakes
+  );
+  const focusSessions = mergeByIdWithDropped<FocusSession>(
+    keep(local.focusSessions ?? []),
+    keep(remote.focusSessions ?? []),
+    SYNC_LIMITS.focusSessions
+  );
+  const cognitiveScores = mergeByIdWithDropped<CognitiveScore>(
+    keep(local.cognitiveScores ?? []),
+    keep(remote.cognitiveScores ?? []),
+    SYNC_LIMITS.cognitiveScores
+  );
+  const mockExams = mergeByIdWithDropped<MockExamEntry>(
+    keep(local.mockExams ?? []),
+    keep(remote.mockExams ?? []),
+    SYNC_LIMITS.mockExams
+  );
   return {
+    payload: {
     version: Math.max(local.version ?? 3, remote.version ?? 3),
     updatedAt: Math.max(local.updatedAt ?? 0, remote.updatedAt ?? 0, Date.now()),
     resetAt,
@@ -304,23 +367,11 @@ export function mergeSyncPayloads(local: SyncPayload, remote: SyncPayload): Sync
     preferences: useRemotePrefs
       ? { ...DEFAULT_PREFERENCES, ...local.preferences, ...remote.preferences }
       : { ...DEFAULT_PREFERENCES, ...remote.preferences, ...local.preferences },
-    records: mergeById<PracticeRecord>(keep(local.records ?? []), keep(remote.records ?? []), 600),
-    mistakes: mergedMistakes,
-    focusSessions: mergeById<FocusSession>(
-      keep(local.focusSessions ?? []),
-      keep(remote.focusSessions ?? []),
-      300
-    ),
-    cognitiveScores: mergeById<CognitiveScore>(
-      keep(local.cognitiveScores ?? []),
-      keep(remote.cognitiveScores ?? []),
-      400
-    ),
-    mockExams: mergeById<MockExamEntry>(
-      keep(local.mockExams ?? []),
-      keep(remote.mockExams ?? []),
-      120
-    ),
+    records: records.items,
+    mistakes: mistakes.items,
+    focusSessions: focusSessions.items,
+    cognitiveScores: cognitiveScores.items,
+    mockExams: mockExams.items,
     idiomProgress: keepMap(
       mergeIdiomProgress(local.idiomProgress ?? {}, remote.idiomProgress ?? {}),
       (v) => v.lastSeenAt ?? 0
@@ -344,10 +395,27 @@ export function mergeSyncPayloads(local: SyncPayload, remote: SyncPayload): Sync
       mergeLectureProgress(local.lectureProgress ?? {}, remote.lectureProgress ?? {}),
       (v) => v.lastStudiedAt ?? 0
     ),
+    },
+    dropped: {
+      records: records.dropped,
+      mistakes: mistakes.dropped,
+      focusSessions: focusSessions.dropped,
+      cognitiveScores: cognitiveScores.dropped,
+      mockExams: mockExams.dropped,
+    },
   };
 }
 
-function mergeMistakes(a: MistakeItem[], b: MistakeItem[]): MistakeItem[] {
+/** 兼容旧调用点：只要合并结果，不要丢弃统计。 */
+export function mergeSyncPayloads(local: SyncPayload, remote: SyncPayload): SyncPayload {
+  return mergeSyncPayloadsWithStats(local, remote).payload;
+}
+
+function mergeMistakesWithDropped(
+  a: MistakeItem[],
+  b: MistakeItem[],
+  maxItems: number
+): { items: MistakeItem[]; dropped: number } {
   const map = new Map<string, MistakeItem>();
   for (const m of a) map.set(m.id, m);
   for (const m of b) {
@@ -362,9 +430,12 @@ function mergeMistakes(a: MistakeItem[], b: MistakeItem[]): MistakeItem[] {
       });
     }
   }
-  return Array.from(map.values())
-    .sort((x, y) => y.timestamp - x.timestamp)
-    .slice(0, 400);
+  const all = Array.from(map.values()).sort((x, y) => y.timestamp - x.timestamp);
+  return { items: all.slice(0, maxItems), dropped: Math.max(0, all.length - maxItems) };
+}
+
+function mergeMistakes(a: MistakeItem[], b: MistakeItem[]): MistakeItem[] {
+  return mergeMistakesWithDropped(a, b, SYNC_LIMITS.mistakes).items;
 }
 
 export interface ReviewStatsSummary {

@@ -1037,3 +1037,184 @@ test('v0.0.7 regression: 取消合规重启后保持（一次性回填）+ 清�
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('S1 会话滑动续期：剩余不足 15 天时延长到 30 天；已过期仍删除（sqlite 与 json 两套引擎）', async () => {
+  const DAY = 24 * 3600_000;
+  const { DatabaseSync } = await import('node:sqlite');
+  for (const storeEngine of ['sqlite', 'json']) {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), `xingce-s1-renew-${storeEngine}-`));
+    const dbPath = path.join(tmpDir, 'test.sqlite');
+    const adminToken = `xiaoan_admin_token_for_s1_renew_${storeEngine}_2027`;
+    const username = `s1_${storeEngine}`;
+    const sessionsPath = path.join(tmpDir, 'user_sessions.json');
+    const boot = async () => {
+      const created = createSyncServer({ dataDir: tmpDir, dbPath, adminToken, storeEngine });
+      await new Promise((resolve) => created.server.listen(0, '127.0.0.1', resolve));
+      return { created, baseUrl: `http://127.0.0.1:${created.server.address().port}` };
+    };
+    const shutdown = async (inst) => {
+      if (!inst) return;
+      inst.created.server.closeAllConnections?.();
+      await new Promise((resolve) => inst.created.server.close(resolve));
+      inst.created.db.close?.();
+    };
+    // 服务停掉之后直接改存储：sqlite 用独立连接改表，json 改文件
+    const readExpiry = () => {
+      if (storeEngine === 'sqlite') {
+        const raw = new DatabaseSync(dbPath, { readOnly: true });
+        const row = raw
+          .prepare('SELECT expires_at FROM user_sessions WHERE user_id = (SELECT id FROM users WHERE username = ?)')
+          .get(username);
+        raw.close();
+        return row ? row.expires_at : null;
+      }
+      const first = Object.values(JSON.parse(fs.readFileSync(sessionsPath, 'utf8')))[0];
+      return first ? first.expires_at : null;
+    };
+    const writeExpiry = (ms) => {
+      if (storeEngine === 'sqlite') {
+        const raw = new DatabaseSync(dbPath);
+        raw
+          .prepare('UPDATE user_sessions SET expires_at = ? WHERE user_id = (SELECT id FROM users WHERE username = ?)')
+          .run(ms, username);
+        raw.close();
+        return;
+      }
+      const sessions = JSON.parse(fs.readFileSync(sessionsPath, 'utf8'));
+      sessions[Object.keys(sessions)[0]].expires_at = ms;
+      fs.writeFileSync(sessionsPath, JSON.stringify(sessions), 'utf8');
+    };
+
+    let inst = await boot();
+    try {
+      const invite = await fetch(`${inst.baseUrl}/api/admin/invites`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+        body: JSON.stringify({ count: 1, maxUses: 1, note: `s1 renew ${storeEngine}` }),
+      });
+      assert.equal(invite.status, 200);
+      const code = (await invite.json()).codes[0].code;
+      const reg = await fetch(`${inst.baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password: 'pw-s1-renew', nickname: '续期', inviteCode: code }),
+      });
+      assert.equal(reg.status, 200);
+      const token = (await reg.json()).token;
+      const sync = () =>
+        fetch(`${inst.baseUrl}/api/account/sync`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ payload: createEmptyPayload() }),
+        });
+      await shutdown(inst);
+
+      // ① 剩余 10 天：一次同步后必须被延长到约 30 天
+      const before = Date.now();
+      writeExpiry(before + 10 * DAY);
+      inst = await boot();
+      assert.equal((await sync()).status, 200, `${storeEngine}: 剩余 10 天的会话必须仍可用`);
+      const after = readExpiry();
+      assert.ok(after > before + 29 * DAY, `${storeEngine}: 必须续期到约 30 天，实际 ${after - before} ms`);
+      await shutdown(inst);
+
+      // ② 剩余 20 天：不该动（避免每次请求都写库）
+      const far = Date.now() + 20 * DAY;
+      writeExpiry(far);
+      inst = await boot();
+      assert.equal((await sync()).status, 200);
+      assert.equal(readExpiry(), far, `${storeEngine}: 剩余 20 天不应续期`);
+      await shutdown(inst);
+
+      // ③ 已过期：401 且行被删除
+      writeExpiry(Date.now() - 3600_000);
+      inst = await boot();
+      assert.equal((await sync()).status, 401, `${storeEngine}: 过期会话必须 401`);
+      assert.equal(readExpiry(), null, `${storeEngine}: 过期会话必须被删除`);
+    } finally {
+      await shutdown(inst);
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  }
+});
+
+test('S1 同步响应回传 dropped：超出上限时不再静默丢数据', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-s1-dropped-'));
+  const adminToken = 'xiaoan_admin_token_for_s1_dropped_2027';
+  const created = createSyncServer({ dataDir: tmpDir, dbPath: path.join(tmpDir, 'test.sqlite'), adminToken });
+  await new Promise((resolve) => created.server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${created.server.address().port}`;
+  try {
+    const invite = await fetch(`${baseUrl}/api/admin/invites`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+      body: JSON.stringify({ count: 1, maxUses: 1, note: 's1 dropped' }),
+    });
+    const code = (await invite.json()).codes[0].code;
+    const reg = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 's1_dropped', password: 'pw-s1-dropped', nickname: '上限', inviteCode: code }),
+    });
+    const token = (await reg.json()).token;
+    const authHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+
+    const small = createEmptyPayload();
+    small.records = [{ id: 'r1', timestamp: 1000, totalCount: 1, correctCount: 1, durationMs: 1 }];
+    const j1 = await (await fetch(`${baseUrl}/api/account/sync`, { method: 'POST', headers: authHeaders, body: JSON.stringify({ payload: small }) })).json();
+    assert.deepEqual(j1.dropped, { records: 0, mistakes: 0, focusSessions: 0, cognitiveScores: 0, mockExams: 0 });
+
+    const LIMIT = 1000;
+    const big = createEmptyPayload();
+    big.records = Array.from({ length: LIMIT + 7 }, (_, i) => ({
+      id: `r_${i}`,
+      timestamp: 1_000_000 + i * 1000,
+      totalCount: 1,
+      correctCount: 1,
+      durationMs: 1,
+    }));
+    const j2 = await (await fetch(`${baseUrl}/api/account/sync`, { method: 'POST', headers: authHeaders, body: JSON.stringify({ payload: big }) })).json();
+    // 前一次同步已存 1 条（r1），本次再进 1007 条 → 合并后 1008 条 → 保留 1000 条 → 丢 8 条
+    assert.equal(j2.dropped.records, 8, '必须回传丢弃了 8 条');
+    assert.equal(j2.payload.records.length, LIMIT);
+    assert.equal(Math.max(...j2.payload.records.map((r) => r.timestamp)), 1_000_000 + (LIMIT + 6) * 1000, '丢的必须是最旧的');
+  } finally {
+    created.server.closeAllConnections?.();
+    await new Promise((resolve) => created.server.close(resolve));
+    created.db.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('S1 存储引擎钉死：显式指定不写 marker；未指定时按可用性判定并写一次 marker', async () => {
+  const tmpJson = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-s1-engine-json-'));
+  const createdJson = createSyncServer({
+    dataDir: tmpJson,
+    dbPath: path.join(tmpJson, 'test.sqlite'),
+    adminToken: 'xiaoan_admin_token_for_s1_engine_json_2027',
+    storeEngine: 'json',
+  });
+  try {
+    assert.equal(fs.existsSync(path.join(tmpJson, 'engine.marker')), false, '显式指定时不得写 marker（防本地跑 json 毒化生产）');
+    assert.equal(fs.existsSync(path.join(tmpJson, 'test.sqlite')), false, '显式 json 时不得创建 SQLite 库文件');
+  } finally {
+    createdJson.db.close?.();
+    fs.rmSync(tmpJson, { recursive: true, force: true });
+  }
+
+  const tmpAuto = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-s1-engine-auto-'));
+  const createdAuto = createSyncServer({
+    dataDir: tmpAuto,
+    dbPath: path.join(tmpAuto, 'test.sqlite'),
+    adminToken: 'xiaoan_admin_token_for_s1_engine_auto_2027',
+  });
+  try {
+    const markerPath = path.join(tmpAuto, 'engine.marker');
+    assert.equal(fs.existsSync(markerPath), true, '未指定时必须写 marker');
+    assert.equal(JSON.parse(fs.readFileSync(markerPath, 'utf8')).engine, 'sqlite');
+  } finally {
+    createdAuto.db.close?.();
+    fs.rmSync(tmpAuto, { recursive: true, force: true });
+  }
+});
+

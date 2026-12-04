@@ -689,6 +689,7 @@ export function useAppStore() {
           ok: boolean;
           user?: AccountUser;
           payload?: SyncPayload;
+          dropped?: Partial<Record<'records' | 'mistakes' | 'focusSessions' | 'cognitiveScores' | 'mockExams', number>>;
           error?: string;
         };
         if (res.status === 401) {
@@ -710,7 +711,12 @@ export function useAppStore() {
         } else {
           setLastSyncedAt(Date.now());
         }
-        const okMsg = `云端已同步 · ${new Date().toLocaleTimeString()}`;
+        // 服务端因超出上限截断了最旧的条目时如实告知，不再静默丢数据。
+        const droppedTotal = Object.values(data.dropped ?? {}).reduce((s, n) => s + (Number(n) || 0), 0);
+        const okMsg =
+          droppedTotal > 0
+            ? `云端已同步 · 超出上限，已丢弃 ${droppedTotal} 条最旧记录 · ${new Date().toLocaleTimeString()}`
+            : `云端已同步 · ${new Date().toLocaleTimeString()}`;
         setSyncStatus('ok');
         setSyncMessage(okMsg);
         return { ok: true, message: okMsg };
