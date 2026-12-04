@@ -11,7 +11,7 @@ export const MARK_LECTURE_META = {
   version: '2026.12.mark-v1',
   partCount: 14,
   topicCount: 55,
-  totalBlanks: 1822,
+  totalBlanks: 1817,
 } as const;
 
 /**
@@ -29,8 +29,8 @@ export const MARK_LECTURE_TOPIC_BLANKS: Readonly<Record<string, number>> = {
   "mk_01": 91,
   "mk_02": 112,
   "mk_03": 67,
-  "mk_04": 112,
-  "mk_05": 88,
+  "mk_04": 111,
+  "mk_05": 87,
   "mk_06": 38,
   "mk_07": 9,
   "mk_08": 23,
@@ -63,8 +63,8 @@ export const MARK_LECTURE_TOPIC_BLANKS: Readonly<Record<string, number>> = {
   "mk_35": 95,
   "mk_36": 26,
   "mk_37": 10,
-  "mk_38": 30,
-  "mk_39": 42,
+  "mk_38": 28,
+  "mk_39": 41,
   "mk_40": 9,
   "mk_41": 43,
   "mk_42": 30,

@@ -506,7 +506,7 @@ export const POLITICAL_THEORY_CARDS: PoliticalTheoryCard[] = [
     title: '“十五五”时期经济社会发展原则与“以新安全格局保障新发展格局”',
     sourceName: '《中共中央关于制定国民经济和社会发展第十五个五年规划的建议》（党的二十届四中全会）',
     sourceDate: '2025-10-23',
-    sourceLocation: '第（5）项《“十五五”时期经济社会发展必须遵循的原则》',
+    sourceLocation: '第（5）项《“十五五”时期经济社会发展必须遵循的原则》（末句“以新安全格局保障新发展格局”见《建议》相关部署段落）',
     auditStatus: '已核验',
     updatedAt: '2026-12-04',
     originalQuote:
