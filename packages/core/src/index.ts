@@ -10,3 +10,4 @@ export * from './idioms.js';
 export * from './idiomContextDrills.js';
 export * from './shenlun.js';
 export * from './theory.js';
+export * from './markLecture.js';

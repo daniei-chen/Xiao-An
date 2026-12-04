@@ -15,6 +15,8 @@ import {
   RemoteReleaseInfo,
   cancelNativeApkDownload,
   installNativeDownloadedApk,
+  isTrustedDownloadUrl,
+  isValidSha256Hex,
   startNativeApkDownload,
   subscribeApkDownloadEvent,
   supportsNativeInAppUpdate,
@@ -46,11 +48,14 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   onDismiss,
   onIgnoreVersion,
 }) => {
-  const downloadHref = release.downloadUrl.startsWith('http')
+  const rawDownloadHref = release.downloadUrl.startsWith('http')
     ? release.downloadUrl
     : `${portalOrigin}${release.downloadUrl || '/download/apk'}`;
+  const downloadHref = isTrustedDownloadUrl(rawDownloadHref) ? rawDownloadHref : `${portalOrigin}/download/apk`;
   const portalHref = `${portalOrigin}${release.portalUrl || '/'}`;
+  const hasValidSha = isValidSha256Hex(release.sha256);
   const canInAppDownload = supportsNativeInAppUpdate();
+  const [shaCopied, setShaCopied] = useState(false);
 
   const [dlState, setDlState] = useState<ApkDownloadProgressEvent | null>(null);
 
@@ -70,13 +75,24 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
 
   const handleStartInApp = () => {
     triggerHaptic('light');
+    if (!hasValidSha) {
+      setDlState({
+        status: 'error',
+        progress: 0,
+        downloadedBytes: 0,
+        totalBytes: 0,
+        speedBps: 0,
+        message: '该版本缺少完整的 SHA-256 校验值，已拒绝应用内自动安装，请前往官网核验后再下载。',
+      });
+      return;
+    }
     setDlState({
       status: 'connecting',
       progress: 0,
       downloadedBytes: 0,
       totalBytes: release.sizeBytes ?? 0,
       speedBps: 0,
-      message: '正在高速直连服务器…',
+      message: '正在通过 IPv4 极速直连服务器…',
     });
     const ok = startNativeApkDownload(
       downloadHref,
@@ -91,7 +107,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
         downloadedBytes: 0,
         totalBytes: 0,
         speedBps: 0,
-        message: '当前版本不支持应用内直下，请使用下方浏览器下载升级后即享应用内极速更新',
+        message: '当前版本不支持应用内直下或下载地址未通过安全白名单校验，请前往官网核验下载。',
       });
     }
   };
@@ -190,6 +206,41 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             </div>
           ))}
         </div>
+
+        {/* Explicit SHA-256 Integrity Fingerprint */}
+        {hasValidSha && release.sha256 ? (
+          <div
+            style={{
+              marginTop: 10,
+              padding: '8px 12px',
+              borderRadius: 12,
+              background: 'var(--surface-alt)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              fontSize: 11,
+              color: 'var(--text-muted)',
+            }}
+          >
+            <div style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <ShieldCheck size={12} color="var(--good)" style={{ verticalAlign: -2, marginRight: 4 }} />
+              SHA-256：<code className="tabular">{release.sha256.slice(0, 16)}…{release.sha256.slice(-12)}</code>
+            </div>
+            <button
+              type="button"
+              className="btn btn-tonal btn-pill"
+              style={{ padding: '3px 9px', fontSize: 11, flexShrink: 0 }}
+              onClick={() => {
+                navigator.clipboard?.writeText(release.sha256 || '').catch(() => {});
+                setShaCopied(true);
+                window.setTimeout(() => setShaCopied(false), 1800);
+              }}
+            >
+              {shaCopied ? '已复制' : '复制校验码'}
+            </button>
+          </div>
+        ) : null}
 
         {/* Live Native In-App Download Progress Panel */}
         {dlState && dlState.status !== 'cancelled' ? (

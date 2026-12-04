@@ -32,6 +32,7 @@ import {
   OFFICIAL_DOC_FORMATS,
   OfficialDocFormat,
   SHENLUN_COUNTERMEASURES,
+  SHENLUN_FORMAT_QUICK_RULES,
   buildDocFormatQuizBatch,
 } from '@xingce/core';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -678,18 +679,34 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
          ===================================================================== */}
       {tab === 'formats' && (
         <>
-          <div className="card card-blue" style={{ padding: '14px 16px', borderRadius: 22, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <div>
-              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>
-                16 种考场高频公文格式全览
+          <div className="card card-blue" style={{ padding: '14px 16px', borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 11 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>
+                  16 种高频公文格式 + 考场 10 秒判定 4 张底牌
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                  先按 4 张底牌定格式，再点开具体文种看答题卡排版样板与扣分雷区
+                </div>
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-                点击任意文种展开真实答题卡排版样板与扣分雷区
-              </div>
+              <button type="button" className="btn btn-primary btn-pill" style={{ padding: '9px 15px', fontSize: 13 }} onClick={startFormatQuiz}>
+                <Sparkles size={14} /> 格式 1 分钟快测
+              </button>
             </div>
-            <button type="button" className="btn btn-primary btn-pill" style={{ padding: '9px 15px', fontSize: 13 }} onClick={startFormatQuiz}>
-              <Sparkles size={14} /> 格式 1 分钟快测
-            </button>
+            <div className="tablet-2col" style={{ gap: 8 }}>
+              {SHENLUN_FORMAT_QUICK_RULES.map((rule) => (
+                <div key={rule.id} style={{ background: 'var(--surface-elevated)', borderRadius: 15, padding: '10px 12px', boxShadow: 'var(--shadow-elevated)' }}>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent)' }}>{rule.category}</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', marginTop: 3 }}>{rule.elements}</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.45 }}>
+                    常见文种：{rule.signalWords}
+                  </div>
+                  <div style={{ fontSize: 11, color: '#B45309', marginTop: 3, lineHeight: 1.45 }}>
+                    ⚠ {rule.pitfall}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="pill-scroll">

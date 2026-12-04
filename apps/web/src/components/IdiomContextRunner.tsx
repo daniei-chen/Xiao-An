@@ -1,9 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  BookOpen,
   CheckCircle2,
   ChevronLeft,
   Flame,
+  Plus,
   RotateCcw,
   Sparkles,
   Volume2,
@@ -14,9 +16,11 @@ import {
   IDIOM_CONTEXT_DRILLS,
   IdiomContextDrill,
   IdiomContextTag,
+  IdiomEntry,
   MistakeItem,
   PracticeRecord,
   buildIdiomContextBatch,
+  getSimilarWordsForDrill,
   uid,
 } from '@xingce/core';
 import { XiaoAnMascotFx, pickXiaoAnReactionLine, pickXiaoAnSettlementLine } from './XiaoAnMascotFx';
@@ -26,8 +30,10 @@ import { playCorrectSound, playRecordBreakSound, playStageChime, playWrongSound 
 
 interface IdiomContextRunnerProps {
   soundEnabled: boolean;
+  customIdioms?: IdiomEntry[];
   initialCount?: number;
   onToggleSound: () => void;
+  onQuickAddWord?: (word: string, exampleSentence?: string) => void;
   onSavePracticeRecord: (record: PracticeRecord) => void;
   onAddMistakes?: (mistakes: MistakeItem[]) => void;
   onBack: () => void;
@@ -39,8 +45,11 @@ interface ContextAnswerLog {
   correct: boolean;
 }
 
+const ANHUI_REAL_COUNT = IDIOM_CONTEXT_DRILLS.filter((d) => d.tag === '安徽真题').length;
+
 const TAG_OPTIONS: { id: 'all' | IdiomContextTag; label: string }[] = [
   { id: 'all', label: `全部 (${IDIOM_CONTEXT_DRILLS.length})` },
+  { id: '安徽真题', label: `安徽真题 (${ANHUI_REAL_COUNT})` },
   { id: '双空综合', label: '双空综合' },
   { id: '语境逻辑', label: '语境逻辑' },
   { id: '对象与搭配', label: '对象与搭配' },
@@ -86,8 +95,10 @@ function renderSentenceWithBlanks(sentence: string, filledText?: string, isCorre
 
 export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
   soundEnabled,
+  customIdioms = [],
   initialCount = 10,
   onToggleSound,
+  onQuickAddWord,
   onSavePracticeRecord,
   onAddMistakes,
   onBack,
@@ -129,6 +140,11 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
   };
 
   const current = drills[cursor] ?? null;
+
+  const similarBundle = useMemo(
+    () => (current ? getSimilarWordsForDrill(current, customIdioms) : { comparisons: [], addableWords: [] }),
+    [current, customIdioms]
+  );
 
   const handlePick = (optIdx: number) => {
     if (!current || pickedIndex !== null) return;
@@ -331,13 +347,18 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
       {/* Progress & Streak */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div className="tabular" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '3px 10px', borderRadius: 999 }}>
               {cursor + 1} / {drills.length}
             </span>
             <span style={{ fontSize: 11.5, fontWeight: 700, color: current.difficulty === '高频陷阱' ? '#D97706' : 'var(--text-secondary)', background: current.difficulty === '高频陷阱' ? 'rgba(255,159,10,0.14)' : 'var(--surface-alt)', padding: '3px 9px', borderRadius: 999 }}>
               {current.tag} · {current.difficulty}
             </span>
+            {current.sourceTag ? (
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#0284C7', background: 'rgba(14, 165, 233, 0.13)', padding: '3px 9px', borderRadius: 999 }}>
+                {current.sourceTag}
+              </span>
+            ) : null}
           </div>
           {streak >= 2 ? (
             <span key={streak} className="anim-pop" style={{ fontSize: 12, fontWeight: 800, color: '#EA580C', background: 'rgba(251,146,60,0.16)', padding: '3px 9px', borderRadius: 999, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
@@ -471,6 +492,96 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
               <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
                 {current.analysis}
               </div>
+
+              {/* Post-answer Similar & Confusable Words Contrast Card */}
+              {similarBundle.comparisons.length > 0 ? (
+                <div
+                  style={{
+                    background: 'var(--surface)',
+                    borderRadius: 15,
+                    padding: '11px 12px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 7,
+                    border: '0.5px solid var(--border)',
+                  }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <BookOpen size={13.5} /> 近似易混词辨析
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {similarBundle.comparisons.map((sim, sIdx) => (
+                      <div
+                        key={`${sim.word}-${sIdx}`}
+                        style={{
+                          fontSize: 12.5,
+                          lineHeight: 1.5,
+                          background: 'var(--surface-elevated)',
+                          borderRadius: 11,
+                          padding: '7px 10px',
+                          boxShadow: 'var(--shadow-elevated)',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <strong style={{ color: 'var(--text)', fontSize: 13 }}>{sim.word}</strong>
+                          {sim.groupTitle ? (
+                            <span
+                              style={{
+                                fontSize: 10.5,
+                                fontWeight: 700,
+                                color: 'var(--accent)',
+                                background: 'var(--accent-soft)',
+                                padding: '1px 7px',
+                                borderRadius: 999,
+                              }}
+                            >
+                              {sim.groupTitle}
+                            </span>
+                          ) : null}
+                        </div>
+                        {sim.meaning ? (
+                          <div style={{ color: 'var(--text-secondary)', marginTop: 2.5, fontSize: 12 }}>
+                            {sim.meaning}
+                          </div>
+                        ) : null}
+                        {sim.diff ? (
+                          <div style={{ color: 'var(--accent)', marginTop: 2, fontSize: 11.5, fontWeight: 600 }}>
+                            辨析：{sim.diff}
+                          </div>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {/* 1-Tap Add Uncollected 4-Char Idioms to Personal Library (Strict Non-Duplicate) */}
+              {onQuickAddWord && similarBundle.addableWords.length > 0 ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>
+                    词库未收录新词：
+                  </span>
+                  {similarBundle.addableWords.map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      className="chip"
+                      style={{
+                        padding: '4px 10px',
+                        fontSize: 11.5,
+                        color: 'var(--accent)',
+                        background: 'var(--accent-soft)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 3,
+                      }}
+                      onClick={() => onQuickAddWord(w, current.sentence)}
+                    >
+                      <Plus size={12} /> 补录「{w}」
+                    </button>
+                  ))}
+                </div>
+              ) : null}
 
               <button
                 type="button"

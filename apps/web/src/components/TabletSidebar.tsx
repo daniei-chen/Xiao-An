@@ -1,6 +1,7 @@
 import React from 'react';
 import { BookOpen, Clock3, Moon, PanelLeftClose, PanelLeftOpen, PenTool, Sun } from 'lucide-react';
-import { ThemeMode } from '@xingce/core';
+import { ThemeMode, UserProfile } from '@xingce/core';
+import { AvatarBadge } from './AvatarBadge';
 import { PillTabItem } from './SlidingPillTabBar';
 
 interface TabletSidebarProps<T extends string> {
@@ -8,8 +9,11 @@ interface TabletSidebarProps<T extends string> {
   activeTab: T;
   theme: ThemeMode;
   collapsed: boolean;
+  profile?: UserProfile;
+  isSignedIn?: boolean;
   liveFocusBadge?: string | null;
   onJumpFocus?: () => void;
+  onJumpProfile?: () => void;
   onToggleCollapse: () => void;
   onChange: (tab: T) => void;
   onOpenScratchpad: () => void;
@@ -26,8 +30,11 @@ export function TabletSidebar<T extends string>({
   activeTab,
   theme,
   collapsed,
+  profile,
+  isSignedIn = false,
   liveFocusBadge,
   onJumpFocus,
+  onJumpProfile,
   onToggleCollapse,
   onChange,
   onOpenScratchpad,
@@ -92,6 +99,45 @@ export function TabletSidebar<T extends string>({
 
       {/* Quick Study Tools */}
       <div className="tablet-sidebar-tools">
+        {profile && onJumpProfile ? (
+          <button
+            type="button"
+            className="tablet-tool-item"
+            style={{
+              padding: collapsed ? '6px' : '7px 10px',
+              justifyContent: collapsed ? 'center' : 'flex-start',
+              background: 'var(--surface-elevated)',
+              boxShadow: 'var(--shadow-elevated)',
+            }}
+            onClick={onJumpProfile}
+            title={`${profile.nickname}${isSignedIn ? ' · 已云同步' : ' · 点击登录云同步'}`}
+          >
+            <AvatarBadge
+              avatarUrl={profile.avatarUrl}
+              avatarPreset={profile.avatarPreset}
+              nickname={profile.nickname}
+              size={26}
+              ring={isSignedIn}
+            />
+            <span
+              className="tablet-tool-label"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                lineHeight: 1.2,
+                minWidth: 0,
+              }}
+            >
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 118 }}>
+                {profile.nickname}
+              </span>
+              <span style={{ fontSize: 10, color: isSignedIn ? 'var(--good)' : 'var(--text-muted)' }}>
+                {isSignedIn ? '● 已开启云同步' : '点此登录云同步'}
+              </span>
+            </span>
+          </button>
+        ) : null}
         {liveFocusBadge && onJumpFocus ? (
           <button
             type="button"

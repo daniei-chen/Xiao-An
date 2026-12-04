@@ -1,0 +1,778 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Award,
+  BookOpen,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Filter,
+  RotateCcw,
+  Search,
+  Sparkles,
+  XCircle,
+} from 'lucide-react';
+import {
+  LectureTopicProgress,
+  MARK_LECTURE_META,
+  MARK_LECTURE_PARTS,
+  MarkLectureTopic,
+  POL_ECON_QUIZZES,
+  PracticeRecord,
+  uid,
+} from '@xingce/core';
+import { SegmentedControl } from './SegmentedControl';
+import { XiaoAnMascotFx, pickXiaoAnSettlementLine } from './XiaoAnMascotFx';
+import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
+import { scrollPageToTop } from '../utils/scroll';
+import { playCorrectSound, playKeyTapSound, playStageChime, playWrongSound } from '../utils/sound';
+
+interface MarkLectureReaderProps {
+  lectureProgress: Record<string, LectureTopicProgress>;
+  soundEnabled: boolean;
+  onUpdateLectureProgress: (
+    topicId: string,
+    revealedCount: number,
+    totalBlanks: number,
+    mastered?: boolean
+  ) => void;
+  onSavePracticeRecord: (record: PracticeRecord) => void;
+}
+
+interface ParsedSegment {
+  type: 'text' | 'blank';
+  text: string;
+  blankKey?: string;
+}
+
+function parseClozeSegments(block: string, blockIdx: number): {
+  segments: ParsedSegment[];
+  blankKeys: string[];
+} {
+  const segments: ParsedSegment[] = [];
+  const blankKeys: string[] = [];
+  const re = /\{\{([^}]+)\}\}/g;
+  let lastIdx = 0;
+  let match: RegExpExecArray | null;
+  let bIdx = 0;
+  while ((match = re.exec(block)) !== null) {
+    if (match.index > lastIdx) {
+      segments.push({ type: 'text', text: block.slice(lastIdx, match.index) });
+    }
+    const key = `${blockIdx}_${bIdx++}`;
+    blankKeys.push(key);
+    segments.push({ type: 'blank', text: match[1], blankKey: key });
+    lastIdx = re.lastIndex;
+  }
+  if (lastIdx < block.length) {
+    segments.push({ type: 'text', text: block.slice(lastIdx) });
+  }
+  return { segments, blankKeys };
+}
+
+export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
+  lectureProgress,
+  soundEnabled,
+  onUpdateLectureProgress,
+  onSavePracticeRecord,
+}) => {
+  const [selectedPartId, setSelectedPartId] = useState<string>(MARK_LECTURE_PARTS[0]?.id ?? 'part_01');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTopicId, setActiveTopicId] = useState<string | null>(null);
+  const [readMode, setReadMode] = useState<'cloze' | 'highlight'>('cloze');
+  const [onlyKeyBlocks, setOnlyKeyBlocks] = useState(false);
+  const [revealedKeys, setRevealedKeys] = useState<Set<string>>(() => new Set());
+
+  // Political Economy 15-question quiz sub-view
+  const [quizOpen, setQuizOpen] = useState(false);
+  const [quizIdx, setQuizIdx] = useState(0);
+  const [quizPicked, setQuizPicked] = useState<number | null>(null);
+  const [quizHits, setQuizHits] = useState(0);
+  const [quizStreak, setQuizStreak] = useState(0);
+  const [quizDone, setQuizDone] = useState(false);
+  const [quizStartedAt, setQuizStartedAt] = useState<number>(Date.now());
+
+  const allTopics = useMemo(
+    () =>
+      MARK_LECTURE_PARTS.flatMap((part) =>
+        part.topics.map((topic) => ({ part, topic }))
+      ),
+    []
+  );
+
+  const activeEntry = useMemo(
+    () => (activeTopicId ? allTopics.find((item) => item.topic.id === activeTopicId) ?? null : null),
+    [activeTopicId, allTopics]
+  );
+
+  const activeIdx = useMemo(
+    () => (activeTopicId ? allTopics.findIndex((item) => item.topic.id === activeTopicId) : -1),
+    [activeTopicId, allTopics]
+  );
+
+  useEffect(() => {
+    if (!activeTopicId && !quizOpen) return;
+    return registerBackHandler(() => {
+      if (quizOpen) {
+        setQuizOpen(false);
+        scrollPageToTop(false);
+        return true;
+      }
+      if (activeTopicId) {
+        setActiveTopicId(null);
+        scrollPageToTop(false);
+        return true;
+      }
+      return false;
+    });
+  }, [activeTopicId, quizOpen]);
+
+  const masteredTopicCount = useMemo(
+    () => Object.values(lectureProgress).filter((p) => p.mastered).length,
+    [lectureProgress]
+  );
+
+  const totalRevealedBlanks = useMemo(
+    () => Object.values(lectureProgress).reduce((acc, p) => acc + Math.min(p.revealedCount, p.totalBlanks), 0),
+    [lectureProgress]
+  );
+
+  const parsedActiveBlocks = useMemo(() => {
+    if (!activeEntry) return { items: [] as { raw: string; kind: 'h2' | 'h3' | 'p'; segments: ParsedSegment[]; hasBlanks: boolean }[], allBlankKeys: [] as string[] };
+    const allBlankKeys: string[] = [];
+    const items = activeEntry.topic.blocks.map((raw, idx) => {
+      let kind: 'h2' | 'h3' | 'p' = 'p';
+      let content = raw;
+      if (raw.startsWith('## ')) {
+        kind = 'h2';
+        content = raw.slice(3);
+      } else if (raw.startsWith('### ')) {
+        kind = 'h3';
+        content = raw.slice(4);
+      }
+      const { segments, blankKeys } = parseClozeSegments(content, idx);
+      allBlankKeys.push(...blankKeys);
+      return { raw, kind, segments, hasBlanks: blankKeys.length > 0 };
+    });
+    return { items, allBlankKeys };
+  }, [activeEntry]);
+
+  const openTopic = (topic: MarkLectureTopic) => {
+    triggerHaptic('light');
+    setActiveTopicId(topic.id);
+    setRevealedKeys(new Set());
+    setOnlyKeyBlocks(false);
+    scrollPageToTop(false);
+  };
+
+  const toggleBlank = (blankKey: string) => {
+    if (!activeEntry) return;
+    playKeyTapSound(soundEnabled, 'digit');
+    triggerHaptic('key');
+    setRevealedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(blankKey)) {
+        next.delete(blankKey);
+      } else {
+        next.add(blankKey);
+      }
+      onUpdateLectureProgress(
+        activeEntry.topic.id,
+        next.size,
+        Math.max(activeEntry.topic.blankCount, parsedActiveBlocks.allBlankKeys.length)
+      );
+      return next;
+    });
+  };
+
+  const revealAll = () => {
+    if (!activeEntry) return;
+    triggerHaptic('light');
+    const all = new Set(parsedActiveBlocks.allBlankKeys);
+    setRevealedKeys(all);
+    onUpdateLectureProgress(
+      activeEntry.topic.id,
+      all.size,
+      Math.max(activeEntry.topic.blankCount, all.size)
+    );
+  };
+
+  const hideAll = () => {
+    triggerHaptic('light');
+    setRevealedKeys(new Set());
+  };
+
+  const startPolEconQuiz = () => {
+    triggerHaptic('light');
+    setQuizOpen(true);
+    setQuizIdx(0);
+    setQuizPicked(null);
+    setQuizHits(0);
+    setQuizStreak(0);
+    setQuizDone(false);
+    setQuizStartedAt(Date.now());
+    scrollPageToTop(false);
+  };
+
+  const pickPolEconOption = (optIdx: number) => {
+    if (quizPicked !== null) return;
+    const q = POL_ECON_QUIZZES[quizIdx];
+    const ok = optIdx === q.answerIndex;
+    setQuizPicked(optIdx);
+    const nextStreak = ok ? quizStreak + 1 : 0;
+    setQuizStreak(nextStreak);
+    if (ok) {
+      setQuizHits((h) => h + 1);
+      playCorrectSound(soundEnabled, nextStreak);
+      triggerHaptic('success');
+    } else {
+      playWrongSound(soundEnabled);
+      triggerHaptic('error');
+    }
+  };
+
+  const nextPolEconQuestion = () => {
+    if (quizIdx + 1 >= POL_ECON_QUIZZES.length) {
+      setQuizDone(true);
+      playStageChime(soundEnabled);
+      onSavePracticeRecord({
+        id: uid('rec'),
+        timestamp: Date.now(),
+        category: 'theory',
+        subType: 'pol_econ_quiz',
+        subTypeLabel: '政治经济学 · 15题随堂测',
+        totalCount: POL_ECON_QUIZZES.length,
+        correctCount: quizHits,
+        durationMs: Math.max(3000, Date.now() - quizStartedAt),
+        evaluationKind: 'objective',
+      });
+      scrollPageToTop(false);
+      return;
+    }
+    setQuizIdx((i) => i + 1);
+    setQuizPicked(null);
+  };
+
+  // =========================================================================
+  // SUB-VIEW A: POLITICAL ECONOMY 15-QUESTION QUIZ
+  // =========================================================================
+  if (quizOpen) {
+    const curQ = POL_ECON_QUIZZES[quizIdx];
+    const acc = Math.round((quizHits / Math.max(1, POL_ECON_QUIZZES.length)) * 100);
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="card" style={{ padding: '12px 14px', borderRadius: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <button
+            type="button"
+            className="btn btn-tonal btn-pill"
+            style={{ padding: '6px 12px', fontSize: 12.5 }}
+            onClick={() => setQuizOpen(false)}
+          >
+            <ChevronLeft size={14} /> 返回讲义目录
+          </button>
+          <span className="tabular" style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>
+            政治经济学随堂测 · {quizIdx + 1}/{POL_ECON_QUIZZES.length}
+          </span>
+        </div>
+
+        {quizDone ? (
+          <div className="card card-blue anim-pop" style={{ textAlign: 'center', padding: '24px 18px', borderRadius: 26 }}>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
+              <XiaoAnMascotFx mood={acc >= 80 ? 'celebrate' : 'encourage'} size="lg" />
+            </div>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)', marginBottom: 4 }}>
+              {pickXiaoAnSettlementLine(acc)}
+            </div>
+            <div className="tabular" style={{ fontSize: 46, fontWeight: 800, color: acc >= 80 ? 'var(--good)' : 'var(--accent)' }}>
+              {acc}%
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
+              答对 {quizHits} / {POL_ECON_QUIZZES.length} 题 · 《政治经济学（选学）》15 题随堂演练
+            </div>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 16 }}>
+              <button type="button" className="btn btn-pill" onClick={() => setQuizOpen(false)}>
+                返回讲义
+              </button>
+              <button type="button" className="btn btn-primary btn-pill" onClick={startPolEconQuiz}>
+                <RotateCcw size={14} /> 再刷一遍
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="card" style={{ padding: '18px 16px', borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ fontSize: 15.5, fontWeight: 700, lineHeight: 1.65, color: 'var(--text)' }}>
+              {quizIdx + 1}. {curQ.question}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {curQ.options.map((opt, idx) => {
+                const answered = quizPicked !== null;
+                const isRight = idx === curQ.answerIndex;
+                const isWrong = answered && quizPicked === idx && !isRight;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    disabled={answered}
+                    onClick={() => pickPolEconOption(idx)}
+                    className={`btn tile-pressable ${isWrong ? 'anim-shake' : ''}`}
+                    style={{
+                      justifyContent: 'space-between',
+                      textAlign: 'left',
+                      padding: '12px 14px',
+                      borderRadius: 15,
+                      fontSize: 13.5,
+                      lineHeight: 1.5,
+                      border: answered && isRight
+                        ? '1.5px solid var(--good)'
+                        : isWrong
+                          ? '1.5px solid var(--bad)'
+                          : '0.5px solid var(--border)',
+                      background: answered && isRight
+                        ? 'rgba(52, 199, 89, 0.13)'
+                        : isWrong
+                          ? 'rgba(255, 59, 48, 0.11)'
+                          : 'var(--surface-elevated)',
+                      color: answered && isRight ? 'var(--good)' : isWrong ? 'var(--bad)' : 'var(--text)',
+                    }}
+                  >
+                    <span>
+                      <strong>{String.fromCharCode(65 + idx)}.</strong> {opt}
+                    </span>
+                    {answered && isRight ? <CheckCircle2 size={16} /> : null}
+                    {isWrong ? <XCircle size={16} /> : null}
+                  </button>
+                );
+              })}
+            </div>
+            {quizPicked !== null ? (
+              <div className="anim-pop" style={{ background: 'var(--surface)', padding: '12px 14px', borderRadius: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                  <XiaoAnMascotFx
+                    mood={quizPicked === curQ.answerIndex ? 'happy' : 'oops'}
+                    size="sm"
+                    badge={quizPicked === curQ.answerIndex ? '✓' : '×'}
+                  />
+                  <div style={{ fontSize: 13, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
+                    <strong style={{ color: quizPicked === curQ.answerIndex ? 'var(--good)' : 'var(--bad)' }}>
+                      {quizPicked === curQ.answerIndex ? '✓ 精准拿捏：' : `× 正解 ${String.fromCharCode(65 + curQ.answerIndex)}：`}
+                    </strong>
+                    {curQ.explanation}
+                  </div>
+                </div>
+                <button type="button" className="btn btn-primary btn-pill" style={{ width: '100%', padding: 11 }} onClick={nextPolEconQuestion}>
+                  {quizIdx + 1 >= POL_ECON_QUIZZES.length ? '查看结算战报' : '下一题'}
+                </button>
+              </div>
+            ) : null}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // SUB-VIEW B: INTERACTIVE BLUE-CLOZE TOPIC READER (TAP TO REVEAL / TAP AGAIN TO HIDE)
+  // =========================================================================
+  if (activeEntry) {
+    const { part, topic } = activeEntry;
+    const savedState = lectureProgress[topic.id];
+    const isMastered = Boolean(savedState?.mastered);
+    const totalBlanks = Math.max(topic.blankCount, parsedActiveBlocks.allBlankKeys.length);
+    const revealedNow = revealedKeys.size;
+    const prevEntry = activeIdx > 0 ? allTopics[activeIdx - 1] : null;
+    const nextEntry = activeIdx >= 0 && activeIdx + 1 < allTopics.length ? allTopics[activeIdx + 1] : null;
+    const visibleBlocks = onlyKeyBlocks
+      ? parsedActiveBlocks.items.filter((b) => b.kind !== 'p' || b.hasBlanks)
+      : parsedActiveBlocks.items;
+
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+        {/* Topic Header & Cloze Controls */}
+        <div className="card card-blue" style={{ padding: '14px 16px', borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-tonal btn-pill"
+              style={{ padding: '6px 12px', fontSize: 12.5 }}
+              onClick={() => {
+                setActiveTopicId(null);
+                scrollPageToTop(false);
+              }}
+            >
+              <ChevronLeft size={14} /> 讲义目录
+            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span className="tabular" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent)', background: 'var(--surface-elevated)', padding: '4px 10px', borderRadius: 999 }}>
+                P.{topic.page} · {totalBlanks} 处蓝字考点
+              </span>
+              <button
+                type="button"
+                className={`chip ${isMastered ? 'active' : ''}`}
+                style={{
+                  padding: '4.5px 10px',
+                  fontSize: 11.5,
+                  background: isMastered ? 'var(--good)' : undefined,
+                  color: isMastered ? '#fff' : undefined,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+                onClick={() => {
+                  triggerHaptic('success');
+                  onUpdateLectureProgress(topic.id, Math.max(revealedNow, savedState?.revealedCount ?? 0), totalBlanks, !isMastered);
+                }}
+              >
+                <CheckCircle2 size={12.5} /> {isMastered ? '已掌握' : '标记已掌握'}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent)' }}>
+              {part.partLabel} · {part.partTitle} · {topic.topicLabel}
+            </div>
+            <h2 style={{ margin: '3px 0 0', fontSize: 18, fontWeight: 800, lineHeight: 1.4, color: 'var(--text)' }}>
+              {topic.title}
+            </h2>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <SegmentedControl
+              value={readMode}
+              onChange={(v) => setReadMode(v as 'cloze' | 'highlight')}
+              style={{ width: 210 }}
+              options={[
+                { id: 'cloze', label: '蓝字挖空背诵' },
+                { id: 'highlight', label: '原文蓝字精读' },
+              ]}
+            />
+            {readMode === 'cloze' ? (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button type="button" className="chip" style={{ padding: '5px 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }} onClick={revealAll}>
+                  <Eye size={12.5} /> 全部翻开
+                </button>
+                <button type="button" className="chip" style={{ padding: '5px 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }} onClick={hideAll}>
+                  <EyeOff size={12.5} /> 全部隐藏
+                </button>
+                <button
+                  type="button"
+                  className={`chip ${onlyKeyBlocks ? 'active' : ''}`}
+                  style={{ padding: '5px 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                  onClick={() => setOnlyKeyBlocks((v) => !v)}
+                >
+                  <Filter size={12} /> 仅看考点段
+                </button>
+              </div>
+            ) : null}
+          </div>
+
+          {readMode === 'cloze' && totalBlanks > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <div className="tabular" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                <span>点一下蓝色空格翻出答案，再点一下立刻隐藏复背</span>
+                <strong style={{ color: 'var(--accent)' }}>
+                  本轮已翻 {revealedNow} / {totalBlanks}
+                </strong>
+              </div>
+              <div style={{ height: 4, borderRadius: 99, background: 'rgba(0, 122, 255, 0.14)', overflow: 'hidden' }}>
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${Math.min(100, Math.round((revealedNow / Math.max(1, totalBlanks)) * 100))}%`,
+                    background: 'var(--accent)',
+                    borderRadius: 99,
+                    transition: 'width 0.2s ease',
+                  }}
+                />
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        {/* Lecture Body Blocks */}
+        <div
+          className="card"
+          style={{
+            padding: '18px 17px',
+            borderRadius: 24,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 11,
+          }}
+        >
+          {visibleBlocks.map((b, idx) => {
+            const renderInline = () =>
+              b.segments.map((seg, sIdx) => {
+                if (seg.type === 'text') {
+                  return <React.Fragment key={sIdx}>{seg.text}</React.Fragment>;
+                }
+                if (readMode === 'highlight') {
+                  return (
+                    <span key={sIdx} className="mark-blue-highlight">
+                      {seg.text}
+                    </span>
+                  );
+                }
+                const key = seg.blankKey ?? `${idx}_${sIdx}`;
+                const isOpen = revealedKeys.has(key);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`mark-cloze-btn ${isOpen ? 'mark-cloze-btn--revealed' : 'mark-cloze-btn--hidden'}`}
+                    onClick={() => toggleBlank(key)}
+                    aria-pressed={isOpen}
+                    title={isOpen ? '再点一下隐藏答案' : '点击翻出蓝字考点'}
+                  >
+                    {seg.text}
+                  </button>
+                );
+              });
+
+            if (b.kind === 'h2') {
+              return (
+                <h3
+                  key={idx}
+                  style={{
+                    margin: idx === 0 ? '0 0 2px' : '10px 0 2px',
+                    fontSize: 16,
+                    fontWeight: 800,
+                    color: 'var(--accent)',
+                    lineHeight: 1.5,
+                    borderBottom: '0.5px solid var(--border)',
+                    paddingBottom: 6,
+                  }}
+                >
+                  {renderInline()}
+                </h3>
+              );
+            }
+            if (b.kind === 'h3') {
+              return (
+                <div
+                  key={idx}
+                  style={{
+                    marginTop: 4,
+                    fontSize: 14.5,
+                    fontWeight: 700,
+                    color: 'var(--text)',
+                    lineHeight: 1.65,
+                  }}
+                >
+                  {renderInline()}
+                </div>
+              );
+            }
+            return (
+              <p
+                key={idx}
+                style={{
+                  margin: 0,
+                  fontSize: 14.5,
+                  lineHeight: 1.92,
+                  color: 'var(--text)',
+                  wordBreak: 'break-word',
+                }}
+              >
+                {renderInline()}
+              </p>
+            );
+          })}
+        </div>
+
+        {/* Bottom Prev / Next Topic Navigation */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+          <button
+            type="button"
+            className="btn btn-tonal btn-pill"
+            disabled={!prevEntry}
+            style={{ justifyContent: 'flex-start', padding: '10px 14px', fontSize: 12.5 }}
+            onClick={() => prevEntry && openTopic(prevEntry.topic)}
+          >
+            <ChevronLeft size={15} />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {prevEntry ? `${prevEntry.topic.topicLabel} ${prevEntry.topic.title}` : '已是第一篇'}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-pill"
+            disabled={!nextEntry}
+            style={{ justifyContent: 'flex-end', padding: '10px 14px', fontSize: 12.5 }}
+            onClick={() => nextEntry && openTopic(nextEntry.topic)}
+          >
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {nextEntry ? `${nextEntry.topic.topicLabel} ${nextEntry.topic.title}` : '已是最后一篇'}
+            </span>
+            <ChevronRight size={15} />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // SUB-VIEW C: LECTURE CATALOG (14 PARTS / 55 TOPICS / 1,824 BLUE BLANKS)
+  // =========================================================================
+  const q = searchQuery.trim();
+  const activePart = MARK_LECTURE_PARTS.find((p) => p.id === selectedPartId) ?? MARK_LECTURE_PARTS[0];
+  const visibleEntries = q
+    ? allTopics.filter(
+        ({ part, topic }) =>
+          topic.title.includes(q) ||
+          topic.topicLabel.includes(q) ||
+          part.partTitle.includes(q) ||
+          topic.blocks.some((b) => b.includes(q))
+      )
+    : activePart.topics.map((topic) => ({ part: activePart, topic }));
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+      {/* Overview Header Card */}
+      <div className="card card-blue" style={{ padding: '16px 18px', borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>
+              <Sparkles size={16} color="var(--accent)" />
+              马克 2026–2027 政治理论讲义 · 蓝字挖空版
+            </div>
+            <div className="tabular" style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>
+              完整收录 {MARK_LECTURE_META.partCount} 大部分（含《政治经济学》选学）· {MARK_LECTURE_META.topicCount} 专题 · {MARK_LECTURE_META.totalBlanks} 处蓝字重点挖空
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-pill"
+            style={{ padding: '8px 14px', fontSize: 12.5 }}
+            onClick={startPolEconQuiz}
+          >
+            <Award size={14} /> 政经 15 题随堂测
+          </button>
+        </div>
+
+        <div className="tabular" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '8px 6px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
+            <div style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--accent)' }}>
+              {masteredTopicCount}/{MARK_LECTURE_META.topicCount}
+            </div>
+            <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>已掌握专题</div>
+          </div>
+          <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '8px 6px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
+            <div style={{ fontSize: 16.5, fontWeight: 800, color: '#0055EE' }}>
+              {totalRevealedBlanks}/{MARK_LECTURE_META.totalBlanks}
+            </div>
+            <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>蓝字考点已翻</div>
+          </div>
+          <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '8px 6px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
+            <div style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--good)' }}>
+              {POL_ECON_QUIZZES.length} 题
+            </div>
+            <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>政经随堂练习</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Search Box */}
+      <div style={{ position: 'relative' }}>
+        <Search
+          size={15}
+          color="var(--text-muted)"
+          style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+        />
+        <input
+          className="input-field"
+          style={{ paddingLeft: 36, paddingTop: 9, paddingBottom: 9, fontSize: 13.5 }}
+          placeholder="搜索专题或蓝字考点（如：新质生产力、十五五、剩余价值、中央经济工作会议）"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
+      </div>
+
+      {/* 14-Part Horizontal Selector */}
+      {!q ? (
+        <div className="pill-scroll">
+          {MARK_LECTURE_PARTS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className={`chip ${selectedPartId === p.id ? 'active' : ''}`}
+              style={{ padding: '6px 12px', fontSize: 12 }}
+              onClick={() => setSelectedPartId(p.id)}
+            >
+              {p.partLabel}·{p.partTitle}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div style={{ fontSize: 12, color: 'var(--text-muted)', paddingLeft: 4 }}>
+          全讲义检索「{q}」，共命中 {visibleEntries.length} 个专题
+        </div>
+      )}
+
+      {/* Topic Grid */}
+      {visibleEntries.length === 0 ? (
+        <div className="card" style={{ textAlign: 'center', padding: '26px 16px', fontSize: 13, color: 'var(--text-muted)' }}>
+          未找到包含「{q}」的讲义内容，换个关键词试试。
+        </div>
+      ) : (
+        <div className="tablet-2col" style={{ gap: 10 }}>
+          {visibleEntries.map(({ part, topic }) => {
+            const st = lectureProgress[topic.id];
+            const revealed = st ? Math.min(st.revealedCount, topic.blankCount) : 0;
+            const pct = topic.blankCount > 0 ? Math.round((revealed / topic.blankCount) * 100) : 0;
+            return (
+              <div
+                key={topic.id}
+                className="card tile-pressable"
+                style={{
+                  padding: '14px 16px',
+                  borderRadius: 20,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  borderColor: st?.mastered ? 'rgba(52, 199, 89, 0.35)' : undefined,
+                }}
+                onClick={() => openTopic(topic)}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: 'var(--accent)',
+                      background: 'var(--accent-soft)',
+                      padding: '2.5px 8.5px',
+                      borderRadius: 999,
+                    }}
+                  >
+                    {q ? `${part.partLabel} · ` : ''}{topic.topicLabel}
+                  </span>
+                  <div className="tabular" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5 }}>
+                    <span style={{ color: '#0055EE', fontWeight: 700 }}>{topic.blankCount} 处蓝字</span>
+                    {st?.mastered ? (
+                      <span style={{ color: 'var(--good)', fontWeight: 700 }}>✓ 已掌握</span>
+                    ) : null}
+                  </div>
+                </div>
+                <div style={{ fontSize: 15.5, fontWeight: 800, lineHeight: 1.4, color: 'var(--text)' }}>
+                  {topic.title}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div style={{ flex: 1, height: 4, borderRadius: 99, background: 'var(--surface-alt)', overflow: 'hidden' }}>
+                    <div style={{ height: '100%', width: `${pct}%`, background: st?.mastered ? 'var(--good)' : 'var(--accent)', borderRadius: 99 }} />
+                  </div>
+                  <span className="tabular" style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>
+                    <BookOpen size={11} style={{ verticalAlign: -1, marginRight: 3 }} />
+                    P.{topic.page} · {revealed}/{topic.blankCount}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};

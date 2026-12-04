@@ -8,17 +8,22 @@ import {
   CORE_FORMULAS,
   DATA_ANALYSIS_ITEMS,
   DEFAULT_CUSTOM_CALC,
+  DEFAULT_PROFILE,
   DOC_FORMAT_QUIZ,
   EXAM_TRAPS,
   FORMAL_TERM_PAIRS,
   IDIOM_CONTEXT_DRILLS,
   IDIOM_GROUPS,
   IDIOM_LIBRARY,
+  MARK_LECTURE_META,
+  MARK_LECTURE_PARTS,
   NUMBER_SERIES_TYPES,
   OFFICIAL_DOC_FORMATS,
   PERCENT_FRACTIONS,
   POLITICAL_THEORY_CARDS,
+  POL_ECON_QUIZZES,
   SHENLUN_COUNTERMEASURES,
+  SHENLUN_FORMAT_QUICK_RULES,
   THEORY_PACK_VERSION,
   buildDocFormatQuizBatch,
   buildIdiomContextBatch,
@@ -39,6 +44,8 @@ import {
   evaluate24Expression,
   evaluateBullsCows,
   findComparablePreviousRecord,
+  findDuplicateIdiom,
+  findSimilarIdiomsForWord,
   formatMistakesForExport,
   formatQuestionsForExport,
   generateBasicBatch,
@@ -46,9 +53,11 @@ import {
   generateDataAnalysisBatch,
   generateIdiomQuizQuestion,
   generateNumberSeriesBatch,
+  getSimilarWordsForDrill,
   gradeAnswer,
   gradeOneTable,
   mergeSyncPayloads,
+  normalizeIdiomWord,
   pickTodayTheoryCard,
   recordIdiomReview,
   sanitizeImportedPayload,
@@ -237,9 +246,41 @@ test('stress test: ABCD choice options are always strictly unique & ascending, t
   assert.equal(gradeAnswer(sample, '105.5', 1.6).correct, true); // relaxed ±6.4%
 });
 
-test('idiom library (66 groups) and Baicizhan SRS scheduling + confusable distractors', () => {
-  assert.equal(IDIOM_GROUPS.length, 66);
-  assert.ok(IDIOM_LIBRARY.length >= 680);
+test('idiom library (70 groups, 730 unique words) and Baicizhan SRS scheduling + confusable distractors + dedup', () => {
+  assert.equal(IDIOM_GROUPS.length, 70);
+  assert.equal(IDIOM_LIBRARY.length, 730);
+  // Strict zero-duplicate invariant across all built-in idioms
+  const normWords = IDIOM_LIBRARY.map((i) => normalizeIdiomWord(i.word));
+  assert.equal(new Set(normWords).size, IDIOM_LIBRARY.length, 'Built-in idiom library must have zero duplicate words');
+
+  // Dedup check against built-in and custom idioms
+  const sampleWord = IDIOM_LIBRARY[0].word;
+  const dupBuiltin = findDuplicateIdiom(`  ${sampleWord}！ `, []);
+  assert.equal(dupBuiltin.exists, true);
+  assert.equal(dupBuiltin.source, 'builtin');
+  assert.equal(dupBuiltin.entry?.word, sampleWord);
+
+  const customList = [
+    {
+      id: 'c_test_1',
+      groupIndex: 0,
+      groupTitle: '个人记忆清单',
+      subGroup: '我的摘录',
+      word: '小岸自定',
+      explanation: '测试自定义个人成语查重',
+      isCustom: true,
+    },
+  ];
+  const dupCustom = findDuplicateIdiom('小岸自定', customList);
+  assert.equal(dupCustom.exists, true);
+  assert.equal(dupCustom.source, 'custom');
+
+  const fresh = findDuplicateIdiom('小岸测试词', customList);
+  assert.equal(fresh.exists, false);
+  assert.equal(fresh.source, undefined);
+
+  const sims = findSimilarIdiomsForWord(sampleWord, customList, 4);
+  assert.ok(sims.siblings.length >= 1, `Expected sibling/similar idioms for ${sampleWord}`);
 
   const first = IDIOM_LIBRARY[0];
   const quiz = generateIdiomQuizQuestion(first);
@@ -288,7 +329,8 @@ test('shenlun library: countermeasures, 16 official formats, Anhui A/B/C materia
   const quiz = buildDocFormatQuizBatch(16);
   assert.equal(quiz.length, 16);
   assert.ok(DOC_FORMAT_QUIZ.length >= 16);
-  assert.ok(FORMAL_TERM_PAIRS.length >= 24);
+  assert.equal(FORMAL_TERM_PAIRS.length, 34);
+  assert.equal(SHENLUN_FORMAT_QUICK_RULES.length, 4);
   for (const q of quiz) {
     assert.ok(q.answerIndex >= 0 && q.answerIndex < q.options.length);
   }
@@ -381,23 +423,75 @@ test('custom idioms, separate quiz/card tracking, political theory pack, backup 
   assert.equal(cardRes.nextState.independentCorrectCount, 1);
   assert.equal(cardRes.nextState.selfRatedCount, 1);
 
-  // Political theory 2-week curated pack (14 cards)
-  assert.equal(THEORY_PACK_VERSION, '2026.12.w2');
-  assert.equal(POLITICAL_THEORY_CARDS.length, 14);
+  // Political theory curated pack (22 verified cards)
+  assert.equal(THEORY_PACK_VERSION, '2026.12.w3');
+  assert.equal(POLITICAL_THEORY_CARDS.length, 22);
   for (const card of POLITICAL_THEORY_CARDS) {
     assert.ok(card.sourceName && card.originalQuote && card.plainExplain);
     assert.ok(card.quizzes.length >= 1);
   }
 
-  // Real exam context logic-fill drills (48 drills including dual-blank)
-  assert.ok(IDIOM_CONTEXT_DRILLS.length >= 48);
+  // Real exam context logic-fill drills (106 drills including 48 Anhui real exam drills & similar words)
+  assert.equal(IDIOM_CONTEXT_DRILLS.length, 106);
+  const anhuiBatch = buildIdiomContextBatch('安徽真题', 20);
+  assert.equal(anhuiBatch.length, 20);
   const dualBatch = buildIdiomContextBatch('双空综合', 10);
   assert.equal(dualBatch.length, 10);
-  for (const d of dualBatch) {
-    assert.equal(d.options.length, 4);
-    assert.ok(d.answerIndex >= 0 && d.answerIndex < 4);
-    assert.ok(d.analysis.length > 0);
+  for (const d of IDIOM_CONTEXT_DRILLS) {
+    assert.equal(d.options.length, 4, `Drill ${d.id} must have 4 options`);
+    assert.ok(d.answerIndex >= 0 && d.answerIndex < 4, `Drill ${d.id} answerIndex out of range`);
+    assert.ok(d.analysis.length > 0, `Drill ${d.id} missing analysis`);
   }
+  const simCheck = getSimilarWordsForDrill(anhuiBatch[0], custom);
+  assert.ok(Array.isArray(simCheck.comparisons) && simCheck.comparisons.length >= 1);
+  assert.ok(Array.isArray(simCheck.addableWords));
+
+  // Mark 2026-2027 lecture blue-cloze dataset + Political Economy 15 quizzes
+  assert.equal(MARK_LECTURE_PARTS.length, 14);
+  assert.equal(MARK_LECTURE_META.partCount, 14);
+  assert.equal(MARK_LECTURE_META.topicCount, 55);
+  let actualTopicCount = 0;
+  let actualBlankCount = 0;
+  for (const part of MARK_LECTURE_PARTS) {
+    actualTopicCount += part.topics.length;
+    for (const topic of part.topics) {
+      assert.ok(topic.blocks.length > 0);
+      const blanksInTopic = topic.blocks.reduce(
+        (acc, p) => acc + (p.match(/\{\{[^}]+\}\}/g)?.length ?? 0),
+        0
+      );
+      assert.equal(blanksInTopic, topic.blankCount, `Blank count mismatch in ${topic.id}`);
+      actualBlankCount += blanksInTopic;
+    }
+  }
+  assert.equal(actualTopicCount, 55);
+  assert.equal(actualBlankCount, MARK_LECTURE_META.totalBlanks);
+  assert.equal(POL_ECON_QUIZZES.length, 15);
+  for (const q of POL_ECON_QUIZZES) {
+    assert.equal(q.options.length, 4);
+    assert.ok(q.answerIndex >= 0 && q.answerIndex < 4);
+    assert.ok(q.explanation.length > 5);
+  }
+
+  // Profile, lectureProgress & word-level customIdiom dedup in mergeSyncPayloads
+  const accA = createEmptyPayload();
+  accA.profile = { ...DEFAULT_PROFILE, nickname: '小岸旧名', updatedAt: 1000 };
+  accA.lectureProgress = {
+    t_01: { topicId: 't_01', revealedCount: 3, totalBlanks: 10, lastStudiedAt: 1000, mastered: false },
+  };
+  accA.customIdioms = [...custom];
+  const accB = createEmptyPayload();
+  accB.profile = { ...DEFAULT_PROFILE, nickname: '陈陈上岸', avatarPreset: 'bear-scholar', updatedAt: 2000 };
+  accB.lectureProgress = {
+    t_01: { topicId: 't_01', revealedCount: 8, totalBlanks: 10, lastStudiedAt: 2000, mastered: true },
+  };
+  accB.customIdioms = [{ ...custom[0], id: 'custom_dup_same_word' }];
+  const accMerged = mergeSyncPayloads(accA, accB);
+  assert.equal(accMerged.profile?.nickname, '陈陈上岸');
+  assert.equal(accMerged.profile?.avatarPreset, 'bear-scholar');
+  assert.equal(accMerged.lectureProgress?.t_01.revealedCount, 8);
+  assert.equal(accMerged.lectureProgress?.t_01.mastered, true);
+  assert.equal(accMerged.customIdioms?.length, 1, 'Duplicate custom idiom words should collapse on merge');
   const pick1 = pickTodayTheoryCard({});
   assert.equal(pick1?.mode, 'new');
   const allRead = Object.fromEntries(

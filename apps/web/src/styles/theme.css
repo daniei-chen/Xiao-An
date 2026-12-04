@@ -1927,3 +1927,141 @@ html {
   35% { opacity: 1; }
   100% { transform: translate(4px, -7px) scale(1.05); opacity: 0; }
 }
+
+/* ============================================================
+   v0.0.4: Home Category Tabs & Mark Lecture Blue Cloze Pills
+   ============================================================ */
+.home-cat-bar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 0.5px solid var(--border);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+.home-cat-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.home-cat-pill {
+  flex: 1 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 7.5px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+
+.home-cat-pill:active {
+  transform: scale(0.96);
+}
+
+.home-cat-pill.active {
+  background: var(--surface-elevated);
+  color: var(--accent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 122, 255, 0.22);
+}
+
+[data-theme='dark'] .home-cat-pill.active {
+  background: rgba(0, 122, 255, 0.22);
+  color: #60A5FA;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(96, 165, 250, 0.35);
+}
+
+/* Mark Lecture Interactive Blue-Word Cloze Pill (Tap to reveal, tap again to hide) */
+.mark-cloze-btn {
+  display: inline;
+  border: 1px dashed rgba(0, 96, 255, 0.45);
+  border-radius: 7px;
+  padding: 1px 7px;
+  margin: 0 2px;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 700;
+  line-height: 1.5;
+  cursor: pointer;
+  vertical-align: baseline;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.1s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mark-cloze-btn--hidden {
+  background: rgba(0, 102, 255, 0.13);
+  color: transparent;
+  text-shadow: none;
+  position: relative;
+  user-select: none;
+}
+
+.mark-cloze-btn--hidden::after {
+  content: '点看考点';
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #0055EE;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+[data-theme='dark'] .mark-cloze-btn--hidden {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: rgba(96, 165, 250, 0.55);
+}
+
+[data-theme='dark'] .mark-cloze-btn--hidden::after {
+  color: #93C5FD;
+}
+
+.mark-cloze-btn--revealed {
+  background: rgba(0, 102, 255, 0.1);
+  border-style: solid;
+  border-color: rgba(0, 102, 255, 0.28);
+  color: #0044DD;
+}
+
+[data-theme='dark'] .mark-cloze-btn--revealed {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(96, 165, 250, 0.4);
+  color: #60A5FA;
+}
+
+.mark-blue-highlight {
+  color: #0044DD;
+  font-weight: 700;
+  background: rgba(0, 102, 255, 0.07);
+  padding: 0 3px;
+  border-radius: 4px;
+}
+
+[data-theme='dark'] .mark-blue-highlight {
+  color: #60A5FA;
+  background: rgba(59, 130, 246, 0.14);
+}
+
+/* Respect OS Reduced Motion accessibility preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

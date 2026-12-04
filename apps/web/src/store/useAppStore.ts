@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CognitiveScore,
   DEFAULT_PREFERENCES,
+  DEFAULT_PROFILE,
   FocusSession,
   IdiomEntry,
   IdiomReviewOutcome,
@@ -11,41 +12,87 @@ import {
   PracticeRecord,
   SyncPayload,
   UserPreferences,
+  UserProfile,
   createEmptyPayload,
+  findDuplicateIdiom,
   mergeSyncPayloads,
   recordIdiomReview,
   sanitizeImportedPayload,
   uid,
 } from '@xingce/core';
-import { isRunningInCapacitor, syncNativeTheme } from '../utils/nativeBridge';
+import { getOfficialPortalOrigin, isRunningInCapacitor, syncNativeTheme } from '../utils/nativeBridge';
 
 const STORAGE_KEY = 'xingce_minimal_payload_v2';
+const AUTH_TOKEN_KEY = 'xiaoan_auth_token_v1';
+const AUTH_USER_KEY = 'xiaoan_auth_user_v1';
+
+export interface AccountUser {
+  id: string;
+  username?: string;
+  nickname: string;
+  avatarUrl?: string;
+  avatarPreset?: string;
+  authProvider: 'local' | 'account' | 'wechat';
+  wechatBound?: boolean;
+  createdAt?: number;
+  updatedAt?: number;
+}
+
+export interface WechatOAuthConfig {
+  enabled: boolean;
+  appId: string;
+  redirectUri: string;
+  scope: string;
+  message: string;
+}
+
+function loadSavedAuth(): { token: string | null; user: AccountUser | null } {
+  try {
+    const token = localStorage.getItem(AUTH_TOKEN_KEY) || null;
+    const rawUser = localStorage.getItem(AUTH_USER_KEY);
+    const user = rawUser ? (JSON.parse(rawUser) as AccountUser) : null;
+    return { token, user };
+  } catch {
+    return { token: null, user: null };
+  }
+}
+
+function hydratePayload(parsed: Partial<SyncPayload>): SyncPayload {
+  const mergedPrefs: UserPreferences = { ...DEFAULT_PREFERENCES, ...(parsed.preferences ?? {}) };
+  if (mergedPrefs.targetExamName === '2027安徽省考' && mergedPrefs.targetExamDate === '2027-03-13') {
+    mergedPrefs.targetExamDate = '2027-03-14';
+  }
+  const mergedProfile: UserProfile = { ...DEFAULT_PROFILE, ...(parsed.profile ?? {}) };
+  return {
+    ...createEmptyPayload(),
+    ...parsed,
+    preferences: mergedPrefs,
+    profile: mergedProfile,
+    idiomProgress: parsed.idiomProgress ?? {},
+    idiomXp: parsed.idiomXp ?? 0,
+    idiomBestStreak: parsed.idiomBestStreak ?? 0,
+    customIdioms: parsed.customIdioms ?? [],
+    shenlunSavedIds: parsed.shenlunSavedIds ?? [],
+    shenlunMasteredIds: parsed.shenlunMasteredIds ?? [],
+    theoryProgress: parsed.theoryProgress ?? {},
+    lectureProgress: parsed.lectureProgress ?? {},
+  };
+}
 
 function loadInitialPayload(): SyncPayload {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createEmptyPayload();
-    const parsed = JSON.parse(raw) as SyncPayload;
-    const mergedPrefs: UserPreferences = { ...DEFAULT_PREFERENCES, ...(parsed.preferences ?? {}) };
-    // Auto-migrate previously saved 2027安徽省考 preset from 03-13 to 03-14
-    if (mergedPrefs.targetExamName === '2027安徽省考' && mergedPrefs.targetExamDate === '2027-03-13') {
-      mergedPrefs.targetExamDate = '2027-03-14';
-    }
-    return {
-      ...createEmptyPayload(),
-      ...parsed,
-      preferences: mergedPrefs,
-      idiomProgress: parsed.idiomProgress ?? {},
-      idiomXp: parsed.idiomXp ?? 0,
-      idiomBestStreak: parsed.idiomBestStreak ?? 0,
-      customIdioms: parsed.customIdioms ?? [],
-      shenlunSavedIds: parsed.shenlunSavedIds ?? [],
-      shenlunMasteredIds: parsed.shenlunMasteredIds ?? [],
-      theoryProgress: parsed.theoryProgress ?? {},
-    };
+    return hydratePayload(JSON.parse(raw) as Partial<SyncPayload>);
   } catch {
     return createEmptyPayload();
   }
+}
+
+function resolveApiOrigin(preferredServerUrl?: string): string {
+  const cleaned = String(preferredServerUrl || '').trim().replace(/\/+$/, '');
+  if (cleaned && /^https?:\/\//i.test(cleaned)) return cleaned;
+  return getOfficialPortalOrigin();
 }
 
 export function useAppStore() {
@@ -53,9 +100,32 @@ export function useAppStore() {
   const payloadRef = useRef<SyncPayload>(payload);
   payloadRef.current = payload;
 
+  const initialAuth = useRef(loadSavedAuth()).current;
+  const [authToken, setAuthToken] = useState<string | null>(initialAuth.token);
+  const [authUser, setAuthUser] = useState<AccountUser | null>(initialAuth.user);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const [wechatConfig, setWechatConfig] = useState<WechatOAuthConfig | null>(null);
+
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'ok' | 'error'>('idle');
   const [syncMessage, setSyncMessage] = useState<string>('');
+  const lastRemoteAppliedAtRef = useRef<number>(0);
+
+  const persistAuth = useCallback((token: string | null, user: AccountUser | null) => {
+    setAuthToken(token);
+    setAuthUser(user);
+    try {
+      if (token && user) {
+        localStorage.setItem(AUTH_TOKEN_KEY, token);
+        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+      } else {
+        localStorage.removeItem(AUTH_TOKEN_KEY);
+        localStorage.removeItem(AUTH_USER_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -65,6 +135,30 @@ export function useAppStore() {
       setStorageWarning('本机存储空间不足或处于无痕模式，建议尽快在「我的 → 本地备份」导出 JSON 备份以免进度丢失。');
     }
   }, [payload]);
+
+  // Cross-tab storage synchronization: prevent stale tab overwrites when /app/ is open in multiple tabs
+  useEffect(() => {
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key === STORAGE_KEY && ev.newValue) {
+        try {
+          const incoming = hydratePayload(JSON.parse(ev.newValue) as Partial<SyncPayload>);
+          if (incoming.updatedAt > payloadRef.current.updatedAt) {
+            const merged = mergeSyncPayloads(payloadRef.current, incoming);
+            payloadRef.current = merged;
+            setPayload(merged);
+          }
+        } catch {
+          // ignore malformed external change
+        }
+      } else if (ev.key === AUTH_TOKEN_KEY || ev.key === AUTH_USER_KEY) {
+        const refreshed = loadSavedAuth();
+        setAuthToken(refreshed.token);
+        setAuthUser(refreshed.user);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   useEffect(() => {
     if (isRunningInCapacitor()) {
@@ -219,6 +313,10 @@ export function useAppStore() {
       exampleSentence?: string;
       tone?: '褒义' | '贬义' | '中性';
     }): IdiomEntry => {
+      const dup = findDuplicateIdiom(input.word, payloadRef.current.customIdioms ?? []);
+      if (dup.exists && dup.entry) {
+        return dup.entry;
+      }
       const entry: IdiomEntry = {
         id: uid('cid'),
         groupIndex: 0,
@@ -234,11 +332,14 @@ export function useAppStore() {
         isCustom: true,
         createdAt: Date.now(),
       };
-      setPayload((prev) => ({
-        ...prev,
-        updatedAt: Date.now(),
-        customIdioms: [entry, ...(prev.customIdioms ?? [])].slice(0, 300),
-      }));
+      setPayload((prev) => {
+        if (findDuplicateIdiom(entry.word, prev.customIdioms ?? []).exists) return prev;
+        return {
+          ...prev,
+          updatedAt: Date.now(),
+          customIdioms: [entry, ...(prev.customIdioms ?? [])].slice(0, 300),
+        };
+      });
       return entry;
     },
     []
@@ -361,10 +462,389 @@ export function useAppStore() {
     }
   }, []);
 
+  const updateLectureProgress = useCallback(
+    (topicId: string, revealedCount: number, totalBlanks: number, mastered?: boolean) => {
+      const now = Date.now();
+      setPayload((prev) => {
+        const curMap = prev.lectureProgress ?? {};
+        const cur = curMap[topicId];
+        return {
+          ...prev,
+          updatedAt: now,
+          lectureProgress: {
+            ...curMap,
+            [topicId]: {
+              topicId,
+              revealedCount: Math.max(cur?.revealedCount ?? 0, revealedCount),
+              totalBlanks: Math.max(cur?.totalBlanks ?? 0, totalBlanks),
+              lastStudiedAt: now,
+              mastered: mastered !== undefined ? mastered : Boolean(cur?.mastered),
+            },
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const updateProfile = useCallback(
+    async (patch: Partial<UserProfile>): Promise<{ ok: boolean; error?: string }> => {
+      const now = Date.now();
+      setPayload((prev) => ({
+        ...prev,
+        updatedAt: now,
+        profile: {
+          ...DEFAULT_PROFILE,
+          ...(prev.profile ?? {}),
+          ...patch,
+          updatedAt: now,
+        },
+      }));
+      if (authUser) {
+        persistAuth(authToken, {
+          ...authUser,
+          nickname: patch.nickname ?? authUser.nickname,
+          avatarUrl: patch.avatarUrl !== undefined ? patch.avatarUrl : authUser.avatarUrl,
+          avatarPreset: patch.avatarPreset ?? authUser.avatarPreset,
+          updatedAt: now,
+        });
+      }
+      if (!authToken) return { ok: true };
+      const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
+      if (!base) return { ok: true };
+      try {
+        const res = await fetch(`${base}/api/auth/profile`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({
+            nickname: patch.nickname,
+            avatarUrl: patch.avatarUrl === undefined ? undefined : patch.avatarUrl || '',
+            avatarPreset: patch.avatarPreset,
+          }),
+        });
+        const data = (await res.json()) as { ok: boolean; user?: AccountUser; error?: string };
+        if (!res.ok || !data.ok) {
+          return { ok: false, error: data.error || `资料云同步失败 (${res.status})` };
+        }
+        if (data.user) persistAuth(authToken, data.user);
+        return { ok: true };
+      } catch {
+        return { ok: true }; // saved locally, will sync on next online sync
+      }
+    },
+    [authToken, authUser, persistAuth]
+  );
+
+  const fetchWechatConfig = useCallback(async (): Promise<WechatOAuthConfig | null> => {
+    const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
+    if (!base) return null;
+    try {
+      const res = await fetch(`${base}/api/auth/wechat/config`, { cache: 'no-store' });
+      const data = (await res.json()) as { ok?: boolean } & Partial<WechatOAuthConfig>;
+      if (res.ok && data.ok) {
+        const cfg: WechatOAuthConfig = {
+          enabled: Boolean(data.enabled),
+          appId: String(data.appId || ''),
+          redirectUri: String(data.redirectUri || ''),
+          scope: String(data.scope || 'snsapi_userinfo'),
+          message: String(data.message || ''),
+        };
+        setWechatConfig(cfg);
+        return cfg;
+      }
+    } catch {
+      // offline
+    }
+    return null;
+  }, []);
+
+  const applyAuthenticatedPayload = useCallback(
+    (token: string, user: AccountUser, remotePayload?: SyncPayload) => {
+      persistAuth(token, user);
+      const now = Date.now();
+      lastRemoteAppliedAtRef.current = now;
+      setLastSyncedAt(now);
+      if (remotePayload) {
+        setPayload((local) => {
+          const merged = mergeSyncPayloads(local, remotePayload);
+          const next: SyncPayload = {
+            ...merged,
+            profile: {
+              ...DEFAULT_PROFILE,
+              ...(merged.profile ?? {}),
+              nickname: user.nickname,
+              avatarUrl: user.avatarUrl,
+              avatarPreset: user.avatarPreset || merged.profile?.avatarPreset || 'bear-default',
+              authProvider: user.authProvider,
+              accountUsername: user.username,
+              wechatBound: user.wechatBound,
+              updatedAt: Math.max(user.updatedAt ?? 0, merged.profile?.updatedAt ?? 0),
+            },
+            preferences: {
+              ...merged.preferences,
+              serverUrl: local.preferences.serverUrl,
+              syncKey: local.preferences.syncKey,
+            },
+          };
+          payloadRef.current = next;
+          return next;
+        });
+      }
+    },
+    [persistAuth]
+  );
+
+  const registerAccount = useCallback(
+    async (input: {
+      username: string;
+      password: string;
+      nickname?: string;
+    }): Promise<{ ok: boolean; message: string }> => {
+      const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
+      if (!base) return { ok: false, message: '未配置服务器地址' };
+      setSyncStatus('syncing');
+      setSyncMessage('正在注册并备份本机学习数据…');
+      try {
+        const curProfile = payloadRef.current.profile ?? DEFAULT_PROFILE;
+        const res = await fetch(`${base}/api/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: input.username.trim(),
+            password: input.password,
+            nickname: input.nickname?.trim() || curProfile.nickname,
+            avatarUrl: curProfile.avatarUrl,
+            avatarPreset: curProfile.avatarPreset,
+            payload: payloadRef.current,
+          }),
+        });
+        const data = (await res.json()) as {
+          ok: boolean;
+          token?: string;
+          user?: AccountUser;
+          payload?: SyncPayload;
+          error?: string;
+        };
+        if (!res.ok || !data.ok || !data.token || !data.user) {
+          const msg = data.error || `注册失败 (${res.status})`;
+          setSyncStatus('error');
+          setSyncMessage(msg);
+          return { ok: false, message: msg };
+        }
+        applyAuthenticatedPayload(data.token, data.user, data.payload);
+        setSyncStatus('ok');
+        setSyncMessage('注册成功，本机全部数据已云端备份');
+        return { ok: true, message: '注册成功，已自动开启跨设备云同步' };
+      } catch {
+        setSyncStatus('error');
+        setSyncMessage('连接服务器失败，请检查网络');
+        return { ok: false, message: '连接服务器失败，请检查网络' };
+      }
+    },
+    [applyAuthenticatedPayload]
+  );
+
+  const loginAccount = useCallback(
+    async (input: { username: string; password: string }): Promise<{ ok: boolean; message: string }> => {
+      const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
+      if (!base) return { ok: false, message: '未配置服务器地址' };
+      setSyncStatus('syncing');
+      setSyncMessage('正在登录并无损合并云端数据…');
+      try {
+        const res = await fetch(`${base}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: input.username.trim(),
+            password: input.password,
+            payload: payloadRef.current,
+          }),
+        });
+        const data = (await res.json()) as {
+          ok: boolean;
+          token?: string;
+          user?: AccountUser;
+          payload?: SyncPayload;
+          error?: string;
+        };
+        if (!res.ok || !data.ok || !data.token || !data.user) {
+          const msg = data.error || `登录失败 (${res.status})`;
+          setSyncStatus('error');
+          setSyncMessage(msg);
+          return { ok: false, message: msg };
+        }
+        applyAuthenticatedPayload(data.token, data.user, data.payload);
+        setSyncStatus('ok');
+        setSyncMessage(`登录成功 · 云端进度已合并 (${new Date().toLocaleTimeString()})`);
+        return { ok: true, message: '登录成功，云端与本地数据已无损合并' };
+      } catch {
+        setSyncStatus('error');
+        setSyncMessage('连接服务器失败，请检查网络');
+        return { ok: false, message: '连接服务器失败，请检查网络' };
+      }
+    },
+    [applyAuthenticatedPayload]
+  );
+
+  const loginWithWechatCode = useCallback(
+    async (code: string): Promise<{ ok: boolean; message: string }> => {
+      const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
+      if (!base) return { ok: false, message: '未配置服务器地址' };
+      setSyncStatus('syncing');
+      setSyncMessage('正在通过微信授权获取头像与云端数据…');
+      try {
+        const res = await fetch(`${base}/api/auth/wechat/callback`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code, payload: payloadRef.current }),
+        });
+        const data = (await res.json()) as {
+          ok: boolean;
+          token?: string;
+          user?: AccountUser;
+          payload?: SyncPayload;
+          error?: string;
+        };
+        if (!res.ok || !data.ok || !data.token || !data.user) {
+          const msg = data.error || `微信登录未完成 (${res.status})`;
+          setSyncStatus('error');
+          setSyncMessage(msg);
+          return { ok: false, message: msg };
+        }
+        applyAuthenticatedPayload(data.token, data.user, data.payload);
+        setSyncStatus('ok');
+        setSyncMessage('微信登录成功，已自动同步微信头像与昵称');
+        return { ok: true, message: '微信登录成功，已同步头像与学习数据' };
+      } catch {
+        setSyncStatus('error');
+        setSyncMessage('微信授权连接失败，请稍后重试');
+        return { ok: false, message: '微信授权连接失败，请稍后重试' };
+      }
+    },
+    [applyAuthenticatedPayload]
+  );
+
+  const syncAccountNow = useCallback(
+    async (silent = false): Promise<{ ok: boolean; message: string }> => {
+      if (!authToken) {
+        return { ok: false, message: '尚未登录账号' };
+      }
+      const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
+      if (!base) return { ok: false, message: '未配置服务器地址' };
+      if (!silent) {
+        setSyncStatus('syncing');
+        setSyncMessage('正在与云端无损合并…');
+      }
+      try {
+        const res = await fetch(`${base}/api/account/sync`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({ payload: payloadRef.current }),
+        });
+        const data = (await res.json()) as {
+          ok: boolean;
+          user?: AccountUser;
+          payload?: SyncPayload;
+          error?: string;
+        };
+        if (res.status === 401) {
+          persistAuth(null, null);
+          setSyncStatus('error');
+          setSyncMessage('登录已过期，请重新登录');
+          return { ok: false, message: '登录已过期，请重新登录' };
+        }
+        if (!res.ok || !data.ok || !data.payload) {
+          const msg = data.error || `云同步失败 (${res.status})`;
+          if (!silent) {
+            setSyncStatus('error');
+            setSyncMessage(msg);
+          }
+          return { ok: false, message: msg };
+        }
+        if (data.user) {
+          applyAuthenticatedPayload(authToken, data.user, data.payload);
+        } else {
+          setLastSyncedAt(Date.now());
+        }
+        const okMsg = `云端已同步 · ${new Date().toLocaleTimeString()}`;
+        setSyncStatus('ok');
+        setSyncMessage(okMsg);
+        return { ok: true, message: okMsg };
+      } catch {
+        if (!silent) {
+          setSyncStatus('error');
+          setSyncMessage('当前离线，数据已安全保存在本机');
+        }
+        return { ok: false, message: '当前离线，数据已安全保存在本机' };
+      }
+    },
+    [authToken, persistAuth, applyAuthenticatedPayload]
+  );
+
+  const logoutAccount = useCallback(async () => {
+    const tok = authToken;
+    const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
+    persistAuth(null, null);
+    setSyncStatus('idle');
+    setSyncMessage('已退出云端账号（本机学习记录已保留）');
+    setPayload((prev) => ({
+      ...prev,
+      updatedAt: Date.now(),
+      profile: {
+        ...DEFAULT_PROFILE,
+        ...(prev.profile ?? {}),
+        authProvider: 'local',
+        accountUsername: undefined,
+        wechatBound: false,
+      },
+    }));
+    if (tok && base) {
+      fetch(`${base}/api/auth/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tok}` },
+      }).catch(() => {});
+    }
+  }, [authToken, persistAuth]);
+
+  // Handle WeChat OAuth redirect callback (?code=...&state=xiaoan_wx) automatically on launch
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+      const state = params.get('state');
+      if (code && state === 'xiaoan_wx') {
+        params.delete('code');
+        params.delete('state');
+        const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+        void loginWithWechatCode(code);
+      }
+    } catch {
+      // ignore URL parsing issues
+    }
+  }, [loginWithWechatCode]);
+
+  // Quietly auto-sync 4.5s after local changes whenever signed in
+  useEffect(() => {
+    if (!authToken) return;
+    if (payload.updatedAt <= lastRemoteAppliedAtRef.current + 500) return;
+    const timer = window.setTimeout(() => {
+      void syncAccountNow(true);
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [authToken, payload.updatedAt, syncAccountNow]);
+
   const clearLocalRecords = useCallback(() => {
     setPayload((prev) => ({
       ...createEmptyPayload(),
       preferences: prev.preferences,
+      profile: prev.profile,
       customIdioms: prev.customIdioms ?? [],
       shenlunSavedIds: prev.shenlunSavedIds ?? [],
       updatedAt: Date.now(),
@@ -415,10 +895,22 @@ export function useAppStore() {
 
   return {
     payload,
+    authToken,
+    authUser,
+    lastSyncedAt,
+    wechatConfig,
     storageWarning,
     syncStatus,
     syncMessage,
     updatePreferences,
+    updateProfile,
+    updateLectureProgress,
+    fetchWechatConfig,
+    registerAccount,
+    loginAccount,
+    loginWithWechatCode,
+    logoutAccount,
+    syncAccountNow,
     recordLastActivity,
     addPracticeRecord,
     addMistakes,

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
   BookOpen,
@@ -15,6 +15,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  LectureTopicProgress,
   POLITICAL_THEORY_CARDS,
   PoliticalTheoryCard,
   PracticeRecord,
@@ -24,6 +25,7 @@ import {
   pickTodayTheoryCard,
   uid,
 } from '@xingce/core';
+import { SegmentedControl } from '../components/SegmentedControl';
 import {
   fetchRemoteTheoryPack,
   registerBackHandler,
@@ -34,12 +36,24 @@ import { XiaoAnMascotFx } from '../components/XiaoAnMascotFx';
 import { scrollPageToTop } from '../utils/scroll';
 import { playCorrectSound, playStageChime, playWrongSound } from '../utils/sound';
 
+const MarkLectureReader = lazy(() =>
+  import('../components/MarkLectureReader').then((m) => ({ default: m.MarkLectureReader }))
+);
+
 interface TheoryPageProps {
   progress: Record<string, TheoryMemoryState>;
+  lectureProgress?: Record<string, LectureTopicProgress>;
   soundEnabled: boolean;
   initialCardId?: string;
+  initialSection?: 'lecture' | 'cards';
   onMarkRead: (cardId: string, quizPassed?: boolean) => void;
   onToggleSaved: (cardId: string) => void;
+  onUpdateLectureProgress?: (
+    topicId: string,
+    revealedCount: number,
+    totalBlanks: number,
+    mastered?: boolean
+  ) => void;
   onSavePracticeRecord: (record: PracticeRecord) => void;
   onBack: () => void;
 }
@@ -48,21 +62,28 @@ type ScopeFilter = 'all' | '基础概念' | '近期文件' | '安徽补充' | 's
 
 export const TheoryPage: React.FC<TheoryPageProps> = ({
   progress,
+  lectureProgress = {},
   soundEnabled,
   initialCardId,
+  initialSection,
   onMarkRead,
   onToggleSaved,
+  onUpdateLectureProgress,
   onSavePracticeRecord,
   onBack,
 }) => {
+  const [section, setSection] = useState<'lecture' | 'cards'>(
+    initialCardId ? 'cards' : initialSection ?? 'lecture'
+  );
   const [cards, setCards] = useState<PoliticalTheoryCard[]>(POLITICAL_THEORY_CARDS);
   const [packVersion, setPackVersion] = useState<string>(THEORY_PACK_VERSION);
   const [syncState, setSyncState] = useState<'local' | 'syncing' | 'synced'>('local');
   const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('all');
   const [activeCardId, setActiveCardId] = useState<string | null>(initialCardId ?? null);
 
-  // Per-card quiz answer map: quizIdx -> selected option index
+  // Per-card quiz answer map: quizIdx -> selected option index, plus genuine consecutive streak
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
+  const [quizStreak, setQuizStreak] = useState<number>(0);
   const [cardStartedAt, setCardStartedAt] = useState<number>(Date.now());
   const [cardLoggedId, setCardLoggedId] = useState<string | null>(null);
 
@@ -122,8 +143,10 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
 
   const openCard = (cardId: string) => {
     triggerHaptic('light');
+    setSection('cards');
     setActiveCardId(cardId);
     setQuizAnswers({});
+    setQuizStreak(0);
     setCardStartedAt(Date.now());
     setCardLoggedId(null);
     scrollPageToTop(false);
@@ -135,9 +158,11 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
     const isRight = optIdx === quiz.answerIndex;
     const nextAnswers = { ...quizAnswers, [quizIdx]: optIdx };
     setQuizAnswers(nextAnswers);
+    const nextStreak = isRight ? quizStreak + 1 : 0;
+    setQuizStreak(nextStreak);
 
     if (isRight) {
-      playCorrectSound(soundEnabled, quizIdx + 1);
+      playCorrectSound(soundEnabled, nextStreak);
       triggerHaptic('success');
     } else {
       playWrongSound(soundEnabled);
@@ -551,7 +576,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
   }
 
   // =========================================================================
-  // VIEW 2: 1-WEEK CURATED HUB (7 VERIFIED CARDS)
+  // VIEW 2: HUB (MARK BLUE-CLOZE LECTURE 55 TOPICS + CURATED 22 CARDS)
   // =========================================================================
   return (
     <div className="app-shell app-shell--no-tab" style={{ gap: 12 }}>
@@ -559,7 +584,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
         <button type="button" className="ios-back-btn" onClick={onBack}>
           <ChevronLeft size={21} /> 返回
         </button>
-        <span style={{ fontWeight: 700, fontSize: 16.5 }}>政治理论精选</span>
+        <span style={{ fontWeight: 700, fontSize: 16.5 }}>政治理论 · 讲义与精选</span>
         <button
           type="button"
           className="btn btn-icon"
@@ -571,34 +596,63 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
         </button>
       </div>
 
-      {/* Calm Overview + Today's 1-Card Recommendation */}
-      <div className="tablet-2col" style={{ gap: 12, alignItems: 'stretch' }}>
-        <div className="card card-blue" style={{ padding: 18, borderRadius: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 11 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 12,
-                  background: 'var(--surface-elevated)',
-                  boxShadow: 'var(--shadow-elevated)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'var(--accent)',
-                }}
-              >
-                <Compass size={19} />
-              </span>
-              <div>
-                <div style={{ fontSize: 16, fontWeight: 800 }}>两周精选 · 共 {cards.length} 篇</div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
-                  标注出处与原文限定 · {syncState === 'synced' ? `已联网校验 ${packVersion}` : `本地离线包 ${packVersion}`}
+      {/* Top Segmented Switch: Mark Lecture Blue Cloze vs Curated Articles */}
+      <SegmentedControl
+        value={section}
+        onChange={(v) => setSection(v as 'lecture' | 'cards')}
+        options={[
+          { id: 'lecture', label: '马克讲义·蓝字挖空 (55专题)' },
+          { id: 'cards', label: `精选原文卡 (${cards.length}篇)` },
+        ]}
+      />
+
+      {section === 'lecture' ? (
+        <Suspense
+          fallback={
+            <div className="card" style={{ textAlign: 'center', padding: '32px 16px', fontSize: 13.5, color: 'var(--text-muted)' }}>
+              正在载入马克专题讲义与 1,824 处蓝字考点…
+            </div>
+          }
+        >
+          <MarkLectureReader
+            lectureProgress={lectureProgress}
+            soundEnabled={soundEnabled}
+            onUpdateLectureProgress={(topicId, revealedCount, totalBlanks, mastered) =>
+              onUpdateLectureProgress?.(topicId, revealedCount, totalBlanks, mastered)
+            }
+            onSavePracticeRecord={onSavePracticeRecord}
+          />
+        </Suspense>
+      ) : (
+        <>
+          {/* Calm Overview + Today's 1-Card Recommendation */}
+          <div className="tablet-2col" style={{ gap: 12, alignItems: 'stretch' }}>
+            <div className="card card-blue" style={{ padding: 18, borderRadius: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 11 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 12,
+                      background: 'var(--surface-elevated)',
+                      boxShadow: 'var(--shadow-elevated)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: 'var(--accent)',
+                    }}
+                  >
+                    <Compass size={19} />
+                  </span>
+                  <div>
+                    <div style={{ fontSize: 16, fontWeight: 800 }}>原文对照精选 · 共 {cards.length} 篇</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                      标注出处与原文限定 · {syncState === 'synced' ? `已联网校验 ${packVersion}` : `本地离线包 ${packVersion}`}
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
 
           <div style={{ fontSize: 12.5, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
             每天看懂 1 张小卡片就够了；漏看一天不会堆成任务债，随时可挑最需要的一篇继续。
@@ -770,6 +824,8 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>
   );

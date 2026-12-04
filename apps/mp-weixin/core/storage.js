@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.DEFAULT_PREFERENCES = void 0;
+exports.DEFAULT_PREFERENCES = exports.DEFAULT_PROFILE = void 0;
 exports.createEmptyPayload = createEmptyPayload;
 exports.sanitizeImportedPayload = sanitizeImportedPayload;
 exports.mergeSyncPayloads = mergeSyncPayloads;
@@ -12,6 +12,12 @@ exports.computeAbilityRadar = computeAbilityRadar;
 exports.findComparablePreviousRecord = findComparablePreviousRecord;
 exports.computeWeeklyGrowthSnapshot = computeWeeklyGrowthSnapshot;
 exports.formatMistakesForExport = formatMistakesForExport;
+exports.DEFAULT_PROFILE = {
+    nickname: '上岸同学',
+    avatarPreset: 'xiaoan',
+    authProvider: 'local',
+    updatedAt: 0,
+};
 exports.DEFAULT_PREFERENCES = {
     theme: 'light',
     keypadOrder: 'asc',
@@ -29,8 +35,9 @@ exports.DEFAULT_PREFERENCES = {
 };
 function createEmptyPayload() {
     return {
-        version: 2,
+        version: 3,
         updatedAt: 0,
+        profile: { ...exports.DEFAULT_PROFILE },
         preferences: { ...exports.DEFAULT_PREFERENCES },
         records: [],
         mistakes: [],
@@ -44,6 +51,7 @@ function createEmptyPayload() {
         shenlunSavedIds: [],
         shenlunMasteredIds: [],
         theoryProgress: {},
+        lectureProgress: {},
     };
 }
 function mergeById(a, b, maxItems = 500) {
@@ -106,14 +114,56 @@ function mergeTheoryProgress(a, b) {
     }
     return out;
 }
+function mergeLectureProgress(a, b) {
+    const out = { ...a };
+    for (const [id, incoming] of Object.entries(b)) {
+        const prev = out[id];
+        if (!prev) {
+            out[id] = incoming;
+        }
+        else {
+            out[id] = {
+                topicId: id,
+                revealedCount: Math.max(prev.revealedCount ?? 0, incoming.revealedCount ?? 0),
+                totalBlanks: Math.max(prev.totalBlanks ?? 0, incoming.totalBlanks ?? 0),
+                lastStudiedAt: Math.max(prev.lastStudiedAt ?? 0, incoming.lastStudiedAt ?? 0),
+                mastered: Boolean(prev.mastered || incoming.mastered),
+            };
+        }
+    }
+    return out;
+}
+function mergeProfile(local, remote) {
+    const a = { ...exports.DEFAULT_PROFILE, ...(local ?? {}) };
+    const b = { ...exports.DEFAULT_PROFILE, ...(remote ?? {}) };
+    return (b.updatedAt ?? 0) > (a.updatedAt ?? 0) ? { ...a, ...b } : { ...b, ...a };
+}
 function mergeCustomIdioms(a, b) {
     const map = new Map();
-    for (const item of a)
+    const byWord = new Map();
+    for (const item of a) {
+        if (!item || typeof item.id !== 'string' || !item.word)
+            continue;
+        const key = item.word.trim();
         map.set(item.id, item);
+        byWord.set(key, item.id);
+    }
     for (const item of b) {
         if (!item || typeof item.id !== 'string' || !item.word)
             continue;
+        const key = item.word.trim();
+        const existingId = byWord.get(key);
+        if (existingId && existingId !== item.id) {
+            const prev = map.get(existingId);
+            if (prev && (item.createdAt ?? 0) > (prev.createdAt ?? 0)) {
+                map.delete(existingId);
+                map.set(item.id, item);
+                byWord.set(key, item.id);
+            }
+            continue;
+        }
         map.set(item.id, item);
+        byWord.set(key, item.id);
     }
     return Array.from(map.values())
         .sort((x, y) => (y.createdAt ?? 0) - (x.createdAt ?? 0))
@@ -164,14 +214,21 @@ function sanitizeImportedPayload(raw) {
         theoryProgress: obj.theoryProgress && typeof obj.theoryProgress === 'object' && !Array.isArray(obj.theoryProgress)
             ? obj.theoryProgress
             : {},
+        lectureProgress: obj.lectureProgress && typeof obj.lectureProgress === 'object' && !Array.isArray(obj.lectureProgress)
+            ? obj.lectureProgress
+            : {},
+        profile: obj.profile && typeof obj.profile === 'object' && !Array.isArray(obj.profile)
+            ? { ...exports.DEFAULT_PROFILE, ...obj.profile }
+            : { ...exports.DEFAULT_PROFILE },
     };
 }
 function mergeSyncPayloads(local, remote) {
     const useRemotePrefs = (remote.updatedAt ?? 0) > (local.updatedAt ?? 0);
     const mergedMistakes = mergeMistakes(local.mistakes ?? [], remote.mistakes ?? []);
     return {
-        version: Math.max(local.version ?? 2, remote.version ?? 2),
+        version: Math.max(local.version ?? 3, remote.version ?? 3),
         updatedAt: Math.max(local.updatedAt ?? 0, remote.updatedAt ?? 0, Date.now()),
+        profile: mergeProfile(local.profile, remote.profile),
         preferences: useRemotePrefs
             ? { ...exports.DEFAULT_PREFERENCES, ...local.preferences, ...remote.preferences }
             : { ...exports.DEFAULT_PREFERENCES, ...remote.preferences, ...local.preferences },
@@ -187,6 +244,7 @@ function mergeSyncPayloads(local, remote) {
         shenlunSavedIds: Array.from(new Set([...(local.shenlunSavedIds ?? []), ...(remote.shenlunSavedIds ?? [])])),
         shenlunMasteredIds: Array.from(new Set([...(local.shenlunMasteredIds ?? []), ...(remote.shenlunMasteredIds ?? [])])),
         theoryProgress: mergeTheoryProgress(local.theoryProgress ?? {}, remote.theoryProgress ?? {}),
+        lectureProgress: mergeLectureProgress(local.lectureProgress ?? {}, remote.lectureProgress ?? {}),
     };
 }
 function mergeMistakes(a, b) {

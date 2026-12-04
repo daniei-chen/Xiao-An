@@ -123,6 +123,8 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
     setLogs([]);
     setStreak(0);
     setToast(null);
+    lastSubmittedStepRef.current = -1;
+    lastWholeSecRef.current = 0;
     return () => {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
@@ -130,10 +132,18 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
     };
   }, [activeQuestions, nBack]);
 
+  const lastSubmittedStepRef = useRef<number>(-1);
+  const lastWholeSecRef = useRef<number>(0);
+
   useEffect(() => {
     if (finished) return;
     const id = window.setInterval(() => {
-      setElapsedMs(Date.now() - startTimeRef.current);
+      const diff = Date.now() - startTimeRef.current;
+      const wholeSec = Math.floor(diff / 1000);
+      if (wholeSec !== lastWholeSecRef.current) {
+        lastWholeSecRef.current = wholeSec;
+        setElapsedMs(wholeSec * 1000);
+      }
     }, 250);
     return () => window.clearInterval(id);
   }, [finished, activeQuestions]);
@@ -233,13 +243,16 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
   };
 
   const handleSubmit = (overrideValue?: string) => {
+    if (finished || lastSubmittedStepRef.current === step) return;
     if (isMemorizeOnly) {
+      lastSubmittedStepRef.current = step;
       advanceNext(logs);
       return;
     }
     if (!answerTarget) return;
     const raw = overrideValue ?? inputValue;
     if (!raw.trim()) return;
+    lastSubmittedStepRef.current = step;
     const tolMul =
       preferences.toleranceScale === 'strict'
         ? 0.5

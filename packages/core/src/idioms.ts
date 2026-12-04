@@ -441,3 +441,65 @@ export function generateIdiomQuizQuestion(
     siblings: siblings.slice(0, 4),
   };
 }
+
+/** Normalize a word string (strip spaces & punctuation) for strict deduplication. */
+export function normalizeIdiomWord(word: string): string {
+  return word.replace(/[\s·•、，。；：！？!?,.;:“”"'（）()【】[\]]+/g, '').trim();
+}
+
+export interface DuplicateIdiomCheckResult {
+  exists: boolean;
+  source?: 'builtin' | 'custom';
+  entry?: IdiomEntry;
+  siblings?: IdiomEntry[];
+}
+
+/**
+ * Check whether an idiom already exists in the built-in 730-word library OR the user's personal list.
+ * Prevents duplicate additions and lets the UI show existing explanation & confusable siblings directly.
+ */
+export function findDuplicateIdiom(
+  rawWord: string,
+  customIdioms?: IdiomEntry[]
+): DuplicateIdiomCheckResult {
+  const norm = normalizeIdiomWord(rawWord);
+  if (!norm) return { exists: false };
+
+  const builtinMatch = IDIOM_LIBRARY.find((item) => normalizeIdiomWord(item.word) === norm);
+  if (builtinMatch) {
+    return {
+      exists: true,
+      source: 'builtin',
+      entry: builtinMatch,
+      siblings: getSiblingIdioms(builtinMatch, 6, customIdioms),
+    };
+  }
+
+  const customMatch = (customIdioms ?? []).find((item) => normalizeIdiomWord(item.word) === norm);
+  if (customMatch) {
+    return {
+      exists: true,
+      source: 'custom',
+      entry: customMatch,
+      siblings: getSiblingIdioms(customMatch, 6, customIdioms),
+    };
+  }
+
+  return { exists: false };
+}
+
+/** Look up an idiom by exact word across built-in + personal libraries and return its confusable siblings. */
+export function findSimilarIdiomsForWord(
+  rawWord: string,
+  customIdioms?: IdiomEntry[],
+  limit = 4
+): { entry?: IdiomEntry; siblings: IdiomEntry[] } {
+  const check = findDuplicateIdiom(rawWord, customIdioms);
+  if (!check.exists || !check.entry) {
+    return { siblings: [] };
+  }
+  return {
+    entry: check.entry,
+    siblings: (check.siblings ?? []).slice(0, limit),
+  };
+}

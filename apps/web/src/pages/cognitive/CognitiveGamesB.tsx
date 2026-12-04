@@ -89,7 +89,7 @@ export const Calc24Game: React.FC<SharedGameProps> = ({
           : `算式 ${expr} = 24！历史最快 ${((prevBestMs ?? dur) / 1000).toFixed(2)}s`;
 
       if (isFirstRecord || isNewRecord) playRecordBreakSound(soundEnabled);
-      else playCorrectSound(soundEnabled);
+      else playCorrectSound(soundEnabled, 1);
       triggerHaptic('success');
 
       setSolvedInfo({
@@ -446,6 +446,7 @@ export const FlashMathGame: React.FC<SharedGameProps> = ({
   const [phase, setPhase] = useState<'flashing' | 'answer' | 'done'>('flashing');
   const [input, setInput] = useState('');
   const [startedAt, setStartedAt] = useState(() => Date.now());
+  const [hitStreak, setHitStreak] = useState(0);
   const [resultInfo, setResultInfo] = useState<{ ok: boolean; text: string; dur: number } | null>(null);
 
   const startNew = () => {
@@ -475,9 +476,12 @@ export const FlashMathGame: React.FC<SharedGameProps> = ({
     setPhase('done');
     const dur = Date.now() - startedAt;
     if (ok) {
-      playCorrectSound(soundEnabled);
+      const nextStreak = hitStreak + 1;
+      setHitStreak(nextStreak);
+      playCorrectSound(soundEnabled, nextStreak);
       triggerHaptic('success');
     } else {
+      setHitStreak(0);
       playWrongSound(soundEnabled);
       triggerHaptic('error');
     }

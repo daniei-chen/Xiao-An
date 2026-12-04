@@ -69,6 +69,14 @@ export interface FormalTermPair {
   scene: string;
 }
 
+export interface ShenlunFormatQuickRule {
+  id: string;
+  category: string;
+  elements: string;
+  signalWords: string;
+  pitfall: string;
+}
+
 export interface AnhuiPaperProfile {
   id: AnhuiPaperId;
   name: string;
@@ -1162,6 +1170,50 @@ export const FORMAL_TERM_PAIRS: FormalTermPair[] = [
   { id: 'ft_22', paper: 'C', casual: '乡镇执法人员少、专业设备又不够', formal: '基层综合执法力量薄弱、装备保障与赋权事项承接能力不匹配', scene: 'C卷 · 基层综合执法' },
   { id: 'ft_23', paper: 'C', casual: '罚款标准全看执法人员心情、同类事罚得不一样', formal: '行政裁量权基准执行不统一、存在同案不同罚现象，损害执法公信力', scene: 'C卷 · 裁量基准' },
   { id: 'ft_24', paper: 'C', casual: '只罚不教、商户根本不知道哪条违规怎么改', formal: '执法与普法脱节、说理式执法与合规指导缺失，未能实现罚教结合', scene: 'C卷 · 服务型执法' },
+  { id: 'ft_25', paper: 'ALL', casual: '台账没分册、流向没写、电子版没同步（别只写“加强制度管理”）', formal: '规范台账管理：按种类单独成册、完整登记流向并实时同步电子台账', scene: '动宾公式 · 告别空话' },
+  { id: 'ft_26', paper: 'ALL', casual: '只重视做科研、不重视做科普推广', formal: '重科研轻科普，科学普及激励与供给机制缺位', scene: 'A卷 · 科技科普' },
+  { id: 'ft_27', paper: 'C', casual: '强制要求企业/食堂节约，不听就严惩（执法雷区！）', formal: '开展节约宣传引导，建立合规指引与柔性督导机制，倡导按需取餐', scene: 'C卷 · 执法温度红线' },
+  { id: 'ft_28', paper: 'ALL', casual: '没人管、没标准、出了事互相推', formal: '监管主体职责不清、审批与执行标准缺位、跨部门协同联动乏力', scene: '概括问题 · 帽子词' },
+  { id: 'ft_29', paper: 'ALL', casual: '宣传栏蒙灰没人打理、工作做做样子', formal: '宣传载体疏于维护、政策宣贯流于形式、常态化长效管护缺位', scene: '概括问题 · 基层治理' },
+  { id: 'ft_30', paper: 'A', casual: '把办事流程改快、让群众少跑窗口', formal: '优化政务办事流程、推行“一站式”集成办理，延伸便民服务触角', scene: 'A卷 · 政务服务' },
+  { id: 'ft_31', paper: 'C', casual: '执法人员亮证件、各部门一起查、犯罪移送公安', formal: '严格落实亮证执法与行政执法“三项制度”，健全联合监管与行刑衔接机制', scene: 'C卷 · 程序规范' },
+  { id: 'ft_32', paper: 'B', casual: '旱田改水浇田、土地流转给大户规模种粮', formal: '推进高标准农田改良、规范引导土地有序流转、发展适度规模经营促增收', scene: 'B卷 · 农业提质' },
+  { id: 'ft_33', paper: 'ALL', casual: '大作文直接把案例 1、案例 2、案例 3 当三个分论点', formal: '提炼高半层递进维度：思想理念引领 → 机制流程与技术赋能 → 监督闭环与制度保障', scene: '大作文 · 思辨拔高' },
+  { id: 'ft_34', paper: 'ALL', casual: '写提纲把铺垫和成效抄太长，后面问题建议没格子写', formal: '动笔前先做审题三圈与字数配额（成效/问题/建议定比），砍掉场景细节留足核心采分点', scene: '小题实务 · 算格子法' },
+];
+
+/**
+ * 考场 10 秒判定公文格式四张底牌（源自真题高频失分复盘）
+ */
+export const SHENLUN_FORMAT_QUICK_RULES: ShenlunFormatQuickRule[] = [
+  {
+    id: 'qr_full',
+    category: '① 完整公文（全格式）',
+    elements: '标题 + 顶格称谓 + 正文（开头/主体/结尾）+ 右下落款与日期',
+    signalWords: '公开信、倡议书、感谢信、建议书、通知、函、正式致辞',
+    pitfall: '高危扣分：看到“信、倡议、建议书、通知”，标题、称谓、结尾、落款一个都不许少！日期未知一律写 XXXX年XX月XX日。',
+  },
+  {
+    id: 'qr_recommend',
+    category: '② 半格式公文（推荐/报送）',
+    elements: '标题 + 正文（含推荐/总结结尾）+ 右下单位落款与日期（通常无个人称谓）',
+    signalWords: '推荐材料、通告/公告、工作方案（要求单位落款时）',
+    pitfall: '代表单位正式署名负责，但面向不特定公众或泛评审对象时，不写具体个人称谓，切忌漏写单位落款。',
+  },
+  {
+    id: 'qr_light',
+    category: '③ 轻量半格式（最常考！）',
+    elements: '只有 标题 + 正文（绝不写称谓与落款！）',
+    signalWords: '提纲（发言/汇报/谈话提纲）、工作指南、案例摘要、简报、编者按、短评、普通宣传稿',
+    pitfall: '保命口诀：看到“提纲、摘要、指南、编者按、短评”绝不写落款！把省出来的 50 个格子全用来塞上位小标题和材料原词！',
+  },
+  {
+    id: 'qr_excerpt',
+    category: '④ 节选块（只写指定模块）',
+    elements: '严格按题干要求分模块写清要点（不写称谓与落款，不串模块）',
+    signalWords: '只写“提案案由和建议”、只写“工作事项及内容”、只写“问题与建议”两部分',
+    pitfall: '严防模块边界串位（例如把建议塞进案由），写前先做「审题三圈 + 算格子」分配各块字数，每条戴 4–6 字上位小标题！',
+  },
 ];
 
 export function buildDocFormatQuizBatch(count = 8): DocFormatQuizItem[] {

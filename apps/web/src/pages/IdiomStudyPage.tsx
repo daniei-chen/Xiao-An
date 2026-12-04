@@ -33,6 +33,7 @@ import {
   StudyQueueScope,
   buildIdiomStudyQueue,
   computeIdiomSummary,
+  findDuplicateIdiom,
   generateIdiomQuizQuestion,
   getAllIdioms,
   getIdiomsByGroup,
@@ -449,9 +450,28 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
     scheduleTimer(() => advanceCursor(), outcome === 'correct' ? 240 : 180);
   };
 
+  const dupCheck = useMemo(
+    () => findDuplicateIdiom(newWord, customIdioms),
+    [newWord, customIdioms]
+  );
+
+  const openAddCustomModal = (prefillWord = '', prefillExample = '') => {
+    setNewWord(prefillWord);
+    setNewExplain('');
+    setNewCollocation('');
+    setNewDistinction('');
+    setNewExample(prefillExample);
+    setNewTone('');
+    setAddOpen(true);
+  };
+
   const handleSaveCustomIdiom = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newWord.trim() || !newExplain.trim()) return;
+    if (dupCheck.exists) {
+      triggerHaptic('error');
+      return;
+    }
     onAddCustomIdiom({
       word: newWord,
       explanation: newExplain,
@@ -468,7 +488,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
     setNewExample('');
     setNewTone('');
     setAddOpen(false);
-    setLibFilter('custom');
+    if (view === 'hub') setLibFilter('custom');
   };
 
   // Filtered list for Library Browser
@@ -505,22 +525,185 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
     return [];
   }, [searchQuery, libFilter, progress, allIdioms, customIdioms]);
 
+  const addCustomModalNode = addOpen ? (
+    <div className="modal-backdrop" onClick={() => setAddOpen(false)}>
+      <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-grabber" />
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+          <div>
+            <div style={{ fontSize: 17, fontWeight: 800 }}>补充个人成语 / 记忆词条</div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+              自动实时核对全库 {summary.totalCount} 词与个人清单，杜绝重复收录
+            </div>
+          </div>
+          <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={() => setAddOpen(false)}>
+            <X size={15} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSaveCustomIdiom} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 4 }}>
+              词条 / 成语名称 *
+            </div>
+            <input
+              className="input-field"
+              placeholder="如：相得益彰 / 循序渐进 / 容错纠错机制"
+              value={newWord}
+              onChange={(e) => setNewWord(e.target.value)}
+              required
+            />
+            {newWord.trim().length >= 2 ? (
+              dupCheck.exists && dupCheck.entry ? (
+                <div
+                  style={{
+                    marginTop: 7,
+                    padding: '9px 11px',
+                    borderRadius: 13,
+                    background: 'rgba(255, 159, 10, 0.14)',
+                    border: '1px solid rgba(217, 119, 6, 0.28)',
+                    fontSize: 12,
+                    lineHeight: 1.5,
+                    color: 'var(--text)',
+                  }}
+                >
+                  <div style={{ fontWeight: 800, color: '#B45309' }}>
+                    ⚠ 词库已有「{dupCheck.entry.word}」（
+                    {dupCheck.source === 'builtin'
+                      ? `内置第${dupCheck.entry.groupIndex}组 · ${dupCheck.entry.groupTitle}`
+                      : '你的个人记忆清单'}
+                    ），无需重复添加
+                  </div>
+                  <div style={{ color: 'var(--text-secondary)', marginTop: 2 }}>
+                    已有释义：{dupCheck.entry.explanation}
+                  </div>
+                  <button
+                    type="button"
+                    className="chip"
+                    style={{ marginTop: 6, padding: '3px 9px', fontSize: 11.5, color: 'var(--accent)' }}
+                    onClick={() => {
+                      const target = dupCheck.entry!;
+                      setAddOpen(false);
+                      setInspectIdiom(target);
+                    }}
+                  >
+                    直接查看已有词条详情 →
+                  </button>
+                </div>
+              ) : (
+                <div style={{ marginTop: 5, fontSize: 11.5, fontWeight: 700, color: 'var(--good)' }}>
+                  ✓ 全库查重通过，未与现有 {summary.totalCount} 词重复，可补充收录
+                </div>
+              )
+            ) : null}
+          </div>
+
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 4 }}>
+              核心释义 *
+            </div>
+            <textarea
+              className="input-field"
+              rows={2}
+              style={{ resize: 'vertical' }}
+              placeholder="用自己能秒懂的话写清意思..."
+              value={newExplain}
+              onChange={(e) => setNewExplain(e.target.value)}
+              required
+            />
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <div>
+              <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>
+                常见搭配（选填）
+              </div>
+              <input
+                className="input-field"
+                style={{ fontSize: 13 }}
+                placeholder="如：与…相得益彰"
+                value={newCollocation}
+                onChange={(e) => setNewCollocation(e.target.value)}
+              />
+            </div>
+            <div>
+              <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>
+                近似词区别（选填）
+              </div>
+              <input
+                className="input-field"
+                style={{ fontSize: 13 }}
+                placeholder="如：区别于相辅相成"
+                value={newDistinction}
+                onChange={(e) => setNewDistinction(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div>
+            <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>
+              短语境 / 真题例句（选填）
+            </div>
+            <input
+              className="input-field"
+              style={{ fontSize: 13 }}
+              placeholder="可贴一句遇到它的原句，方便回忆语境"
+              value={newExample}
+              onChange={(e) => setNewExample(e.target.value)}
+            />
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>感情色彩</span>
+            <div style={{ display: 'flex', gap: 6 }}>
+              {(['', '褒义', '中性', '贬义'] as const).map((t) => (
+                <button
+                  key={t || 'none'}
+                  type="button"
+                  className={`chip ${newTone === t ? 'active' : ''}`}
+                  style={{ padding: '4px 10px', fontSize: 12 }}
+                  onClick={() => setNewTone(t)}
+                >
+                  {t || '不标'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="btn btn-primary btn-pill"
+            style={{ width: '100%', padding: '12px', marginTop: 4 }}
+            disabled={dupCheck.exists || !newWord.trim() || !newExplain.trim()}
+          >
+            <Plus size={15} /> {dupCheck.exists ? '词库已收录，不可重复添加' : '保存并加入复习队列'}
+          </button>
+        </form>
+      </div>
+    </div>
+  ) : null;
+
   // =========================================================================
-  // VIEW 0: EXAM-STYLE SENTENCE CONTEXT LOGIC FILL-IN-THE-BLANK (48 题真题语境)
+  // VIEW 0: EXAM-STYLE SENTENCE CONTEXT LOGIC FILL-IN-THE-BLANK (106 题真题语境)
   // =========================================================================
   if (view === 'context') {
     return (
-      <IdiomContextRunner
-        soundEnabled={soundEnabled}
-        initialCount={initialRoundSize ?? 10}
-        onToggleSound={onToggleSound}
-        onSavePracticeRecord={onSavePracticeRecord}
-        onAddMistakes={onAddMistakes}
-        onBack={() => {
-          setView('hub');
-          scrollPageToTop(false);
-        }}
-      />
+      <>
+        <IdiomContextRunner
+          soundEnabled={soundEnabled}
+          customIdioms={customIdioms}
+          initialCount={initialRoundSize ?? 10}
+          onToggleSound={onToggleSound}
+          onQuickAddWord={(word, sentence) => openAddCustomModal(word, sentence ?? '')}
+          onSavePracticeRecord={onSavePracticeRecord}
+          onAddMistakes={onAddMistakes}
+          onBack={() => {
+            setView('hub');
+            scrollPageToTop(false);
+          }}
+        />
+        {addCustomModalNode}
+      </>
     );
   }
 
@@ -1504,7 +1687,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                 boxShadow: 'var(--shadow-elevated)',
               }}
             >
-              66 组 · {summary.totalCount} 词
+              {IDIOM_GROUPS.length} 组 · {summary.totalCount} 词
             </span>
           </div>
 
@@ -1612,7 +1795,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                 scrollPageToTop(false);
               }}
             >
-              <Sparkles size={16} /> 真题语境填空（{IDIOM_CONTEXT_DRILLS.length} 题 · 含双空陷阱）
+              <Sparkles size={16} /> 真题语境填空（{IDIOM_CONTEXT_DRILLS.length} 题 · 含安徽真题与近似词）
             </button>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
               <button
@@ -1646,7 +1829,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
             type="button"
             className="btn btn-tonal btn-pill"
             style={{ padding: '6px 12px', fontSize: 12.5, gap: 5 }}
-            onClick={() => setAddOpen(true)}
+            onClick={() => openAddCustomModal()}
           >
             <Plus size={14} /> 记入个人词条
           </button>
@@ -1670,7 +1853,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
           <div className="pill-scroll" style={{ padding: 0 }}>
             {(
               [
-                { id: 'groups', label: '66 组主题' },
+                { id: 'groups', label: `${IDIOM_GROUPS.length} 组主题` },
                 { id: 'custom', label: `个人清单(${customIdioms.length})` },
                 { id: 'due', label: `待复习(${summary.dueCount})` },
                 { id: 'weak', label: `易错(${summary.weakCount})` },
@@ -1705,7 +1888,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                     type="button"
                     className="btn btn-primary btn-pill"
                     style={{ padding: '8px 16px', fontSize: 13 }}
-                    onClick={() => setAddOpen(true)}
+                    onClick={() => openAddCustomModal()}
                   >
                     <Plus size={14} /> 添加第一个个人词条
                   </button>
@@ -2034,121 +2217,8 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
         </div>
       ) : null}
 
-      {/* Add Personal Memory Word / Concept Sheet */}
-      {addOpen ? (
-        <div className="modal-backdrop" onClick={() => setAddOpen(false)}>
-          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-grabber" />
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <div>
-                <div style={{ fontSize: 17, fontWeight: 800 }}>加入个人记忆清单</div>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                  记下在真题或网课遇到的陌生词与概念，自动参与每日艾宾浩斯复习
-                </div>
-              </div>
-              <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={() => setAddOpen(false)}>
-                <X size={15} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveCustomIdiom} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 4 }}>
-                  词条 / 概念名称 *
-                </div>
-                <input
-                  className="input-field"
-                  placeholder="如：相得益彰 / 循序渐进 / 容错纠错机制"
-                  value={newWord}
-                  onChange={(e) => setNewWord(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 4 }}>
-                  核心释义 *
-                </div>
-                <textarea
-                  className="input-field"
-                  rows={2}
-                  style={{ resize: 'vertical' }}
-                  placeholder="用自己能秒懂的话写清意思..."
-                  value={newExplain}
-                  onChange={(e) => setNewExplain(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <div>
-                  <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>
-                    常见搭配（选填）
-                  </div>
-                  <input
-                    className="input-field"
-                    style={{ fontSize: 13 }}
-                    placeholder="如：与…相得益彰"
-                    value={newCollocation}
-                    onChange={(e) => setNewCollocation(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>
-                    相近词区别（选填）
-                  </div>
-                  <input
-                    className="input-field"
-                    style={{ fontSize: 13 }}
-                    placeholder="如：区别于相辅相成"
-                    value={newDistinction}
-                    onChange={(e) => setNewDistinction(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>
-                  短语境 / 真题例句（选填）
-                </div>
-                <input
-                  className="input-field"
-                  style={{ fontSize: 13 }}
-                  placeholder="可贴一句遇到它的原句，方便回忆语境"
-                  value={newExample}
-                  onChange={(e) => setNewExample(e.target.value)}
-                />
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>感情色彩</span>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  {(['', '褒义', '中性', '贬义'] as const).map((t) => (
-                    <button
-                      key={t || 'none'}
-                      type="button"
-                      className={`chip ${newTone === t ? 'active' : ''}`}
-                      style={{ padding: '4px 10px', fontSize: 12 }}
-                      onClick={() => setNewTone(t)}
-                    >
-                      {t || '不标'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                className="btn btn-primary btn-pill"
-                style={{ width: '100%', padding: '12px', marginTop: 4 }}
-                disabled={!newWord.trim() || !newExplain.trim()}
-              >
-                <Plus size={15} /> 保存并加入复习队列
-              </button>
-            </form>
-          </div>
-        </div>
-      ) : null}
+      {/* Add Personal Memory Word / Concept Sheet (Strict Real-Time Dedup) */}
+      {addCustomModalNode}
     </div>
   );
 };

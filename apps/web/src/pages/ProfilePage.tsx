@@ -1,15 +1,22 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
   Calendar,
+  Camera,
+  Check,
+  Cloud,
   Copy,
   Database,
   Download,
+  Edit3,
   ExternalLink,
   Gauge,
   Globe,
   Keyboard,
+  LogIn,
+  LogOut,
+  MessageCircle,
   MessageSquarePlus,
   Moon,
   PenTool,
@@ -18,13 +25,16 @@ import {
   Sun,
   Trash2,
   Upload,
+  UserPlus,
   Volume2,
   X,
   Zap,
 } from 'lucide-react';
-import { SyncPayload, UserPreferences } from '@xingce/core';
+import { DEFAULT_PROFILE, SyncPayload, UserPreferences, UserProfile } from '@xingce/core';
+import { AVATAR_PRESETS, AvatarBadge, compressAvatarFile } from '../components/AvatarBadge';
 import { CupertinoDatePicker } from '../components/CupertinoDatePicker';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { AccountUser, WechatOAuthConfig } from '../store/useAppStore';
 import { getUpcomingExamPresets } from '../utils/examPresets';
 import {
   APP_VERSION,
@@ -35,8 +45,19 @@ import {
 
 interface ProfilePageProps {
   payload: SyncPayload;
+  authUser: AccountUser | null;
+  lastSyncedAt: number | null;
+  syncStatus: 'idle' | 'syncing' | 'ok' | 'error';
+  syncMessage: string;
+  wechatConfig: WechatOAuthConfig | null;
   storageWarning?: string | null;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
+  onUpdateProfile: (patch: Partial<UserProfile>) => Promise<{ ok: boolean; error?: string }>;
+  onFetchWechatConfig: () => Promise<WechatOAuthConfig | null>;
+  onRegisterAccount: (input: { username: string; password: string; nickname?: string }) => Promise<{ ok: boolean; message: string }>;
+  onLoginAccount: (input: { username: string; password: string }) => Promise<{ ok: boolean; message: string }>;
+  onLogoutAccount: () => Promise<void>;
+  onSyncAccountNow: () => Promise<{ ok: boolean; message: string }>;
   onOpenCheatsheet: () => void;
   onImportJson: (text: string) => { ok: boolean; summary?: string };
   onClearRecords: () => void;
@@ -48,8 +69,19 @@ interface ProfilePageProps {
 
 export const ProfilePage: React.FC<ProfilePageProps> = ({
   payload,
+  authUser,
+  lastSyncedAt,
+  syncStatus,
+  syncMessage,
+  wechatConfig,
   storageWarning,
   onUpdatePrefs,
+  onUpdateProfile,
+  onFetchWechatConfig,
+  onRegisterAccount,
+  onLoginAccount,
+  onLogoutAccount,
+  onSyncAccountNow,
   onOpenCheatsheet,
   onImportJson,
   onClearRecords,
@@ -59,7 +91,26 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   onOpenUpdateModal,
 }) => {
   const { preferences } = payload;
+  const profile = payload.profile ?? DEFAULT_PROFILE;
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const avatarFileRef = useRef<HTMLInputElement>(null);
+
+  // Avatar & Nickname editor state
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [draftNickname, setDraftNickname] = useState(profile.nickname);
+  const [draftAvatarUrl, setDraftAvatarUrl] = useState<string | undefined>(profile.avatarUrl);
+  const [draftPreset, setDraftPreset] = useState<string>(profile.avatarPreset || 'bear-default');
+  const [profileSaveMsg, setProfileSaveMsg] = useState('');
+
+  // Account login / register / WeChat state
+  const [authSheetMode, setAuthSheetMode] = useState<'closed' | 'login' | 'register'>('closed');
+  const [authUsername, setAuthUsername] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authNickname, setAuthNickname] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authNotice, setAuthNotice] = useState('');
+  const [wxNotice, setWxNotice] = useState('');
+
   const [backupMsg, setBackupMsg] = useState<string>('');
   const [jsonSheetOpen, setJsonSheetOpen] = useState<boolean>(false);
   const [calendarOpen, setCalendarOpen] = useState<boolean>(false);
@@ -73,6 +124,89 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const portalOrigin = useMemo(() => getOfficialPortalOrigin(), []);
   const examPresets = useMemo(() => getUpcomingExamPresets(), []);
 
+  useEffect(() => {
+    void onFetchWechatConfig();
+  }, [onFetchWechatConfig]);
+
+  const openProfileEditor = () => {
+    setDraftNickname(profile.nickname);
+    setDraftAvatarUrl(profile.avatarUrl);
+    setDraftPreset(profile.avatarPreset || 'bear-default');
+    setProfileSaveMsg('');
+    setEditProfileOpen(true);
+  };
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const compressed = await compressAvatarFile(file);
+      setDraftAvatarUrl(compressed);
+      setProfileSaveMsg('新头像已裁剪压缩就绪，点击「保存资料」生效');
+    } catch (err) {
+      setProfileSaveMsg(err instanceof Error ? err.message : '头像处理失败');
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = draftNickname.trim() || DEFAULT_PROFILE.nickname;
+    const res = await onUpdateProfile({
+      nickname: cleaned,
+      avatarUrl: draftAvatarUrl,
+      avatarPreset: draftPreset,
+    });
+    if (res.ok) {
+      setProfileSaveMsg(authUser ? '✓ 头像与昵称已更新并同步云端' : '✓ 头像与昵称已保存');
+      setEditProfileOpen(false);
+    } else {
+      setProfileSaveMsg(res.error || '保存失败');
+    }
+  };
+
+  const handleWechatLoginClick = async () => {
+    setWxNotice('');
+    const cfg = wechatConfig ?? (await onFetchWechatConfig());
+    if (cfg && cfg.enabled && cfg.appId) {
+      const authUrl = `https://open.weixin.qq.com/connect/qrconnect?appid=${encodeURIComponent(
+        cfg.appId
+      )}&redirect_uri=${encodeURIComponent(
+        cfg.redirectUri || `${window.location.origin}/app/`
+      )}&response_type=code&scope=${encodeURIComponent(cfg.scope || 'snsapi_login')}&state=xiaoan_wx#wechat_redirect`;
+      window.location.href = authUrl;
+      return;
+    }
+    setWxNotice(
+      cfg?.message ||
+        '微信开放平台 OAuth 后端接口已就绪；配置服务器环境变量 WECHAT_APP_ID 与 WECHAT_APP_SECRET 后即可一键获取微信头像与昵称。当前可直接使用「小岸账号」实现跨设备云同步。'
+    );
+  };
+
+  const handleSubmitAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!authUsername.trim() || !authPassword) return;
+    setAuthBusy(true);
+    setAuthNotice('');
+    try {
+      const res =
+        authSheetMode === 'register'
+          ? await onRegisterAccount({
+              username: authUsername.trim(),
+              password: authPassword,
+              nickname: authNickname.trim() || profile.nickname,
+            })
+          : await onLoginAccount({ username: authUsername.trim(), password: authPassword });
+      setAuthNotice(res.message);
+      if (res.ok) {
+        setAuthPassword('');
+        setAuthSheetMode('closed');
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   const localStats = useMemo(() => {
     const totalQuestions = payload.records.reduce((s, r) => s + r.totalCount, 0);
     const pendingMistakes = payload.mistakes.filter((m) => !m.mastered).length;
@@ -80,7 +214,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     const masteredIdioms = Object.values(idiomMap).filter((v) => v.level >= 4 || v.slashed).length;
     const customIdiomsCount = (payload.customIdioms ?? []).length;
     const theoryReadCount = Object.values(payload.theoryProgress ?? {}).filter((t) => t.readCount > 0).length;
-    return { totalQuestions, pendingMistakes, masteredIdioms, customIdiomsCount, theoryReadCount };
+    const lectureMasteredCount = Object.values(payload.lectureProgress ?? {}).filter((t) => t.mastered).length;
+    return { totalQuestions, pendingMistakes, masteredIdioms, customIdiomsCount, theoryReadCount, lectureMasteredCount };
   }, [payload]);
 
   const handleExport = async () => {
@@ -170,6 +305,240 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           <span>{storageWarning}</span>
         </div>
       ) : null}
+
+      {/* Personal Identity, Avatar/Nickname Editor, WeChat OAuth & Real Cloud Sync Center */}
+      <div className="card card-blue" style={{ padding: '16px 18px', borderRadius: 26, display: 'flex', flexDirection: 'column', gap: 13 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 13, minWidth: 0 }}>
+            <div style={{ position: 'relative', cursor: 'pointer' }} onClick={openProfileEditor} title="点击更换头像与昵称">
+              <AvatarBadge
+                avatarUrl={profile.avatarUrl}
+                avatarPreset={profile.avatarPreset}
+                nickname={profile.nickname}
+                size={60}
+                ring={Boolean(authUser)}
+              />
+              <span
+                style={{
+                  position: 'absolute',
+                  right: -2,
+                  bottom: -2,
+                  width: 22,
+                  height: 22,
+                  borderRadius: '50%',
+                  background: 'var(--accent)',
+                  color: '#fff',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  border: '2px solid var(--surface-elevated)',
+                }}
+              >
+                <Camera size={11} />
+              </span>
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>{profile.nickname}</span>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: '2.5px 9px',
+                    borderRadius: 999,
+                    background: authUser
+                      ? authUser.authProvider === 'wechat'
+                        ? 'rgba(7, 193, 96, 0.16)'
+                        : 'rgba(52, 199, 89, 0.15)'
+                      : 'var(--surface-elevated)',
+                    color: authUser
+                      ? authUser.authProvider === 'wechat'
+                        ? '#07C160'
+                        : 'var(--good)'
+                      : 'var(--text-muted)',
+                  }}
+                >
+                  {authUser
+                    ? authUser.authProvider === 'wechat'
+                      ? '微信云同步中'
+                      : `小岸账号 · @${authUser.username || '已登录'}`
+                    : '本地访客 · 未登录云同步'}
+                </span>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>
+                {authUser
+                  ? lastSyncedAt
+                    ? `最近云同步：${new Date(lastSyncedAt).toLocaleTimeString()} · 手机/平板无缝衔接`
+                    : '已开启跨设备实时云同步，换设备不丢刷题与讲义进度'
+                  : '支持自定义头像昵称、微信一键登录及跨设备账号云同步'}
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-tonal btn-pill"
+            style={{ padding: '7px 13px', fontSize: 12.5 }}
+            onClick={openProfileEditor}
+          >
+            <Edit3 size={13.5} /> 修改头像和昵称
+          </button>
+        </div>
+
+        {/* Auth & Cloud Sync Action Strip */}
+        {authUser ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-primary btn-pill"
+                style={{ padding: '10px 14px', fontSize: 13 }}
+                disabled={syncStatus === 'syncing'}
+                onClick={() => void onSyncAccountNow()}
+              >
+                <Cloud size={15} /> {syncStatus === 'syncing' ? '云端合并中…' : '立即云同步'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-tonal btn-pill"
+                style={{ padding: '10px 14px', fontSize: 13, color: 'var(--text-secondary)' }}
+                onClick={() => void onLogoutAccount()}
+              >
+                <LogOut size={14} /> 退出账号
+              </button>
+            </div>
+            {syncMessage ? (
+              <div style={{ fontSize: 12, color: syncStatus === 'error' ? 'var(--bad)' : 'var(--good)', fontWeight: 600 }}>
+                {syncMessage}
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.15fr 1fr 1fr', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-pill"
+                style={{
+                  background: '#07C160',
+                  color: '#ffffff',
+                  border: 'none',
+                  boxShadow: '0 6px 14px -4px rgba(7, 193, 96, 0.36)',
+                  padding: '10px 10px',
+                  fontSize: 13,
+                  fontWeight: 700,
+                }}
+                onClick={() => void handleWechatLoginClick()}
+              >
+                <MessageCircle size={15} /> 微信一键登录
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-pill"
+                style={{ padding: '10px 10px', fontSize: 13 }}
+                onClick={() => {
+                  setAuthNotice('');
+                  setAuthSheetMode(authSheetMode === 'login' ? 'closed' : 'login');
+                }}
+              >
+                <LogIn size={14} /> 账号登录
+              </button>
+              <button
+                type="button"
+                className="btn btn-tonal btn-pill"
+                style={{ padding: '10px 10px', fontSize: 13 }}
+                onClick={() => {
+                  setAuthNotice('');
+                  setAuthNickname(profile.nickname);
+                  setAuthSheetMode(authSheetMode === 'register' ? 'closed' : 'register');
+                }}
+              >
+                <UserPlus size={14} /> 注册云同步
+              </button>
+            </div>
+
+            {wxNotice ? (
+              <div
+                style={{
+                  fontSize: 12,
+                  color: 'var(--text-secondary)',
+                  background: 'var(--surface-elevated)',
+                  padding: '9px 12px',
+                  borderRadius: 13,
+                  lineHeight: 1.55,
+                }}
+              >
+                {wxNotice}
+              </div>
+            ) : null}
+
+            {authSheetMode !== 'closed' ? (
+              <form
+                onSubmit={handleSubmitAuth}
+                style={{
+                  background: 'var(--surface-elevated)',
+                  padding: '13px 14px',
+                  borderRadius: 18,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 9,
+                  boxShadow: 'var(--shadow-elevated)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: 13.5, fontWeight: 800 }}>
+                    {authSheetMode === 'register' ? '注册小岸云账号（自动同步本机数据）' : '登录小岸账号（自动合并云端记录）'}
+                  </span>
+                  <button type="button" className="btn btn-icon" style={{ width: 26, height: 26 }} onClick={() => setAuthSheetMode('closed')}>
+                    <X size={13} />
+                  </button>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: authSheetMode === 'register' ? '1fr 1fr' : '1fr', gap: 8 }}>
+                  <input
+                    className="input-field"
+                    style={{ fontSize: 13, padding: '9px 11px' }}
+                    placeholder="账号名（3-24位字母/数字/下划线）"
+                    value={authUsername}
+                    onChange={(e) => setAuthUsername(e.target.value)}
+                    autoComplete="username"
+                    required
+                  />
+                  {authSheetMode === 'register' ? (
+                    <input
+                      className="input-field"
+                      style={{ fontSize: 13, padding: '9px 11px' }}
+                      placeholder="显示昵称（可随时改）"
+                      value={authNickname}
+                      onChange={(e) => setAuthNickname(e.target.value)}
+                    />
+                  ) : null}
+                </div>
+                <input
+                  type="password"
+                  className="input-field"
+                  style={{ fontSize: 13, padding: '9px 11px' }}
+                  placeholder="密码（至少 6 位）"
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  autoComplete={authSheetMode === 'register' ? 'new-password' : 'current-password'}
+                  required
+                />
+                {authNotice ? (
+                  <div style={{ fontSize: 12, color: 'var(--bad)', fontWeight: 600 }}>{authNotice}</div>
+                ) : null}
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-pill"
+                  style={{ width: '100%', padding: '10px', fontSize: 13.5 }}
+                  disabled={authBusy || !authUsername.trim() || authPassword.length < 6}
+                >
+                  <Cloud size={14.5} /> {authBusy ? '处理中…' : authSheetMode === 'register' ? '完成注册并开启云同步' : '登录并合并云端数据'}
+                </button>
+              </form>
+            ) : null}
+          </div>
+        )}
+      </div>
 
       {/* 2-Column Apple iPad Settings Grid on Tablet, 1-Column on Phone */}
       <div className="tablet-2col" style={{ gap: 16 }}>
@@ -634,6 +1003,104 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       >
         小岸 v{APP_VERSION} · 你的日常备考助手 · 离线优先纯净版
       </div>
+
+      {/* Edit Avatar & Nickname Sheet */}
+      {editProfileOpen ? (
+        <div className="modal-backdrop" onClick={() => setEditProfileOpen(false)}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-grabber" />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <span style={{ fontSize: 17, fontWeight: 800 }}>自定义头像与昵称</span>
+              <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={() => setEditProfileOpen(false)}>
+                <X size={15} />
+              </button>
+            </div>
+            <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <AvatarBadge avatarUrl={draftAvatarUrl} avatarPreset={draftPreset} nickname={draftNickname || '小岸'} size={66} ring />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 7, flex: 1 }}>
+                  <button
+                    type="button"
+                    className="btn btn-tonal btn-pill"
+                    style={{ fontSize: 12.5, padding: '8px 12px' }}
+                    onClick={() => avatarFileRef.current?.click()}
+                  >
+                    <Camera size={14} /> 从相册上传头像（自动裁剪压缩）
+                  </button>
+                  {draftAvatarUrl ? (
+                    <button
+                      type="button"
+                      className="chip"
+                      style={{ alignSelf: 'flex-start', padding: '4px 10px', fontSize: 11.5 }}
+                      onClick={() => setDraftAvatarUrl(undefined)}
+                    >
+                      改用下方预设头像
+                    </button>
+                  ) : null}
+                </div>
+                <input ref={avatarFileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleAvatarUpload} />
+              </div>
+
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  或选择预设头像
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8 }}>
+                  {AVATAR_PRESETS.map((p) => {
+                    const selected = !draftAvatarUrl && draftPreset === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setDraftAvatarUrl(undefined);
+                          setDraftPreset(p.id);
+                        }}
+                        style={{
+                          border: selected ? '2px solid var(--accent)' : '1px solid var(--border)',
+                          borderRadius: 14,
+                          padding: 4,
+                          background: 'var(--surface)',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: 3,
+                        }}
+                      >
+                        <AvatarBadge avatarPreset={p.id} nickname={p.label} size={34} />
+                        <span style={{ fontSize: 10, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{p.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 5 }}>
+                  用户昵称（最多 24 字）
+                </div>
+                <input
+                  className="input-field"
+                  maxLength={24}
+                  placeholder="输入你想显示的名字"
+                  value={draftNickname}
+                  onChange={(e) => setDraftNickname(e.target.value)}
+                  required
+                />
+              </div>
+
+              {profileSaveMsg ? (
+                <div style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 600 }}>{profileSaveMsg}</div>
+              ) : null}
+
+              <button type="submit" className="btn btn-primary btn-pill" style={{ width: '100%', padding: 12 }}>
+                <Check size={15} /> 保存头像与昵称
+              </button>
+            </form>
+          </div>
+        </div>
+      ) : null}
 
       {/* Text Backup / Restore Sheet */}
       {jsonSheetOpen ? (

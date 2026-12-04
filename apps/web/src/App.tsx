@@ -239,8 +239,11 @@ export const App: React.FC = () => {
           activeTab={activeTab}
           theme={store.payload.preferences.theme}
           collapsed={sidebarCollapsed}
+          profile={store.payload.profile}
+          isSignedIn={Boolean(store.authUser)}
           liveFocusBadge={activeTab !== 'focus' ? focusTimer.liveBadgeText : null}
           onJumpFocus={jumpToFocusTab}
+          onJumpProfile={() => handleSelectTab('profile')}
           onToggleCollapse={() => {
             triggerHaptic('light');
             setSidebarCollapsed((v) => !v);
@@ -274,6 +277,7 @@ export const App: React.FC = () => {
               idiomXp={store.payload.idiomXp}
               idiomBestStreak={store.payload.idiomBestStreak}
               theoryProgress={store.payload.theoryProgress}
+              lectureProgress={store.payload.lectureProgress}
               shenlunMasteredCount={(store.payload.shenlunMasteredIds ?? []).length}
               shenlunSavedCount={(store.payload.shenlunSavedIds ?? []).length}
               onChangeMinutesBudget={(dailyMinutesBudget) =>
@@ -325,10 +329,13 @@ export const App: React.FC = () => {
           {practiceRoute.view === 'theory' && (
             <TheoryPage
               progress={store.payload.theoryProgress ?? {}}
+              lectureProgress={store.payload.lectureProgress ?? {}}
               soundEnabled={store.payload.preferences.soundEnabled}
               initialCardId={practiceRoute.initialCardId}
+              initialSection={practiceRoute.initialSection}
               onMarkRead={store.markTheoryRead}
               onToggleSaved={store.toggleTheorySaved}
+              onUpdateLectureProgress={store.updateLectureProgress}
               onSavePracticeRecord={store.addPracticeRecord}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
@@ -460,8 +467,19 @@ export const App: React.FC = () => {
       {activeTab === 'profile' && (
         <ProfilePage
           payload={store.payload}
+          authUser={store.authUser}
+          lastSyncedAt={store.lastSyncedAt}
+          syncStatus={store.syncStatus}
+          syncMessage={store.syncMessage}
+          wechatConfig={store.wechatConfig}
           storageWarning={store.storageWarning}
           onUpdatePrefs={store.updatePreferences}
+          onUpdateProfile={store.updateProfile}
+          onFetchWechatConfig={store.fetchWechatConfig}
+          onRegisterAccount={store.registerAccount}
+          onLoginAccount={store.loginAccount}
+          onLogoutAccount={store.logoutAccount}
+          onSyncAccountNow={() => store.syncAccountNow(false)}
           onOpenCheatsheet={() => setCheatsheetOpen(true)}
           onImportJson={store.importPayloadJson}
           onClearRecords={store.clearLocalRecords}

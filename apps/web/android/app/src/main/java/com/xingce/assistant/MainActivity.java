@@ -26,19 +26,29 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
+import java.io.OutputStream;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 import org.json.JSONObject;
 
@@ -177,124 +187,307 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    /**
-     * Prefer IPv4 connection first while keeping full SNI & TLS certificate verification.
-     * Prevents Android 5G/Wi-Fi "connecting..." stalls when a domain has an unreachable AAAA record.
-     */
-    private static final class Ipv4PreferredSSLSocketFactory extends SSLSocketFactory {
-        private final SSLSocketFactory delegate;
-
-        Ipv4PreferredSSLSocketFactory(SSLSocketFactory delegate) {
-            this.delegate = delegate;
+    private static boolean isValidSha256Hex(String sha) {
+        if (sha == null) return false;
+        String trimmed = sha.trim();
+        if (trimmed.length() != 64) return false;
+        for (int i = 0; i < 64; i++) {
+            char c = trimmed.charAt(i);
+            boolean hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+            if (!hex) return false;
         }
+        return true;
+    }
 
-        @Override
-        public String[] getDefaultCipherSuites() {
-            return delegate.getDefaultCipherSuites();
-        }
+    private static boolean isTrustedDownloadUrl(String rawUrl) {
+        if (rawUrl == null || rawUrl.trim().isEmpty()) return false;
+        try {
+            URL u = new URL(rawUrl.trim());
+            String proto = u.getProtocol().toLowerCase(Locale.US);
+            String host = u.getHost() == null ? "" : u.getHost().toLowerCase(Locale.US);
+            if (host.isEmpty()) return false;
 
-        @Override
-        public String[] getSupportedCipherSuites() {
-            return delegate.getSupportedCipherSuites();
-        }
-
-        @Override
-        public Socket createSocket(Socket s, String host, int port, boolean autoClose) throws IOException {
-            return delegate.createSocket(s, host, port, autoClose);
-        }
-
-        @Override
-        public Socket createSocket(String host, int port) throws IOException {
-            InetAddress ipv4 = resolveIpv4(host);
-            if (ipv4 != null) {
-                Socket plain = new Socket();
-                plain.connect(new InetSocketAddress(ipv4, port), 8000);
-                return delegate.createSocket(plain, host, port, true);
+            boolean isLocalDev =
+                "localhost".equals(host) ||
+                "127.0.0.1".equals(host) ||
+                host.startsWith("192.168.") ||
+                host.startsWith("10.");
+            if (isLocalDev) {
+                return "http".equals(proto) || "https".equals(proto);
             }
-            return delegate.createSocket(host, port);
-        }
+            if (!"https".equals(proto)) return false;
 
-        @Override
-        public Socket createSocket(String host, int port, InetAddress localHost, int localPort) throws IOException {
-            return delegate.createSocket(host, port, localHost, localPort);
-        }
-
-        @Override
-        public Socket createSocket(InetAddress host, int port) throws IOException {
-            return delegate.createSocket(host, port);
-        }
-
-        @Override
-        public Socket createSocket(InetAddress address, int port, InetAddress localAddress, int localPort)
-            throws IOException {
-            return delegate.createSocket(address, port, localAddress, localPort);
-        }
-
-        private static InetAddress resolveIpv4(String host) {
-            try {
-                InetAddress[] all = InetAddress.getAllByName(host);
-                for (InetAddress addr : all) {
-                    if (addr instanceof Inet4Address) {
-                        return addr;
-                    }
-                }
-            } catch (Throwable ignored) {
-                // fallback to default stack
-            }
-            return null;
+            return (
+                "kaogong.art".equals(host) ||
+                host.endsWith(".kaogong.art") ||
+                "github.com".equals(host) ||
+                "objects.githubusercontent.com".equals(host) ||
+                "release-assets.githubusercontent.com".equals(host) ||
+                "github-releases.githubusercontent.com".equals(host)
+            );
+        } catch (Throwable ignored) {
+            return false;
         }
     }
 
-    private HttpURLConnection openConnectionFollowingRedirects(String initialUrl) throws IOException {
+    private static String readAsciiLine(InputStream in) throws IOException {
+        ByteArrayOutputStream buf = new ByteArrayOutputStream(128);
+        int b;
+        while ((b = in.read()) != -1) {
+            if (b == '\n') break;
+            if (b != '\r') buf.write(b);
+            if (buf.size() > 16 * 1024) {
+                throw new IOException("响应头单行过长");
+            }
+        }
+        if (b == -1 && buf.size() == 0) return null;
+        return new String(buf.toByteArray(), StandardCharsets.ISO_8859_1);
+    }
+
+    private static final class ChunkedBodyInputStream extends InputStream {
+        private final InputStream in;
+        private long remaining = 0;
+        private boolean eof = false;
+
+        ChunkedBodyInputStream(InputStream in) {
+            this.in = in;
+        }
+
+        private boolean ensureChunk() throws IOException {
+            if (eof) return false;
+            if (remaining > 0) return true;
+            String line = readAsciiLine(in);
+            while (line != null && line.isEmpty()) {
+                line = readAsciiLine(in);
+            }
+            if (line == null) {
+                eof = true;
+                return false;
+            }
+            int semi = line.indexOf(';');
+            String sizeHex = (semi >= 0 ? line.substring(0, semi) : line).trim();
+            long size = Long.parseLong(sizeHex, 16);
+            if (size <= 0) {
+                eof = true;
+                return false;
+            }
+            remaining = size;
+            return true;
+        }
+
+        @Override
+        public int read() throws IOException {
+            byte[] one = new byte[1];
+            int n = read(one, 0, 1);
+            return n <= 0 ? -1 : (one[0] & 0xff);
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
+            if (!ensureChunk()) return -1;
+            int toRead = (int) Math.min(len, remaining);
+            int n = in.read(b, off, toRead);
+            if (n <= 0) {
+                eof = true;
+                return -1;
+            }
+            remaining -= n;
+            return n;
+        }
+
+        @Override
+        public void close() throws IOException {
+            in.close();
+        }
+    }
+
+    private static final class DirectHttpResponse implements Closeable {
+        final Socket socket;
+        final InputStream bodyStream;
+        final long contentLength;
+
+        DirectHttpResponse(Socket socket, InputStream bodyStream, long contentLength) {
+            this.socket = socket;
+            this.bodyStream = bodyStream;
+            this.contentLength = contentLength;
+        }
+
+        @Override
+        public void close() {
+            try {
+                bodyStream.close();
+            } catch (Throwable ignored) {}
+            try {
+                socket.close();
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    /**
+     * Connect raw TCP socket prioritizing IPv4 addresses BEFORE IPv6, then layer TLS with SNI & HTTPS hostname verification.
+     * Unlike HttpsURLConnection (whose AOSP OkHttp 2.x calls 4-arg createSocket AFTER connecting raw TCP),
+     * this genuinely dials IPv4 first and eliminates Android 5G/Wi-Fi unreachable-AAAA stalls.
+     */
+    private Socket connectIpv4PreferredSocket(URL url) throws IOException {
+        String host = url.getHost();
+        boolean isHttps = "https".equalsIgnoreCase(url.getProtocol());
+        int port = url.getPort() > 0 ? url.getPort() : (isHttps ? 443 : 80);
+
+        InetAddress[] resolved = InetAddress.getAllByName(host);
+        List<InetAddress> ordered = new ArrayList<>(resolved.length);
+        for (InetAddress addr : resolved) {
+            if (addr instanceof Inet4Address) ordered.add(addr);
+        }
+        for (InetAddress addr : resolved) {
+            if (!(addr instanceof Inet4Address)) ordered.add(addr);
+        }
+        if (ordered.isEmpty()) {
+            throw new IOException("无法解析服务器域名：" + host);
+        }
+
+        IOException lastErr = null;
+        Socket connectedRaw = null;
+        for (InetAddress addr : ordered) {
+            Socket candidate = new Socket();
+            try {
+                candidate.connect(new InetSocketAddress(addr, port), 10_000);
+                candidate.setSoTimeout(25_000);
+                candidate.setTcpNoDelay(true);
+                connectedRaw = candidate;
+                break;
+            } catch (IOException ex) {
+                lastErr = ex;
+                try {
+                    candidate.close();
+                } catch (Throwable ignored) {}
+            }
+        }
+        if (connectedRaw == null) {
+            throw lastErr != null ? lastErr : new IOException("连接服务器超时：" + host);
+        }
+
+        if (!isHttps) {
+            return connectedRaw;
+        }
+
+        SSLSocketFactory sslFactory = (SSLSocketFactory) SSLSocketFactory.getDefault();
+        SSLSocket sslSocket = (SSLSocket) sslFactory.createSocket(connectedRaw, host, port, true);
+        try {
+            sslSocket.setSoTimeout(25_000);
+            SSLParameters params = sslSocket.getSSLParameters();
+            params.setEndpointIdentificationAlgorithm("HTTPS");
+            sslSocket.setSSLParameters(params);
+            sslSocket.startHandshake();
+            if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, sslSocket.getSession())) {
+                throw new IOException("TLS 证书域名校验失败：" + host);
+            }
+            return sslSocket;
+        } catch (IOException ex) {
+            try {
+                sslSocket.close();
+            } catch (Throwable ignored) {}
+            throw ex;
+        }
+    }
+
+    private DirectHttpResponse openDirectResponseFollowingRedirects(String initialUrl) throws IOException {
         String currentUrl = initialUrl;
-        SSLSocketFactory ipv4SslFactory = new Ipv4PreferredSSLSocketFactory(
-            (SSLSocketFactory) SSLSocketFactory.getDefault()
-        );
         for (int hops = 0; hops < 6; hops++) {
+            if (!isTrustedDownloadUrl(currentUrl)) {
+                throw new IOException("下载地址不在受信任域名白名单内，已拦截");
+            }
             URL url = new URL(currentUrl);
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            if (conn instanceof HttpsURLConnection) {
-                ((HttpsURLConnection) conn).setSSLSocketFactory(ipv4SslFactory);
-            }
-            conn.setInstanceFollowRedirects(false);
-            conn.setConnectTimeout(12000);
-            conn.setReadTimeout(25000);
-            conn.setRequestMethod("GET");
-            conn.setRequestProperty("Accept-Encoding", "identity");
-            conn.setRequestProperty("User-Agent", "XiaoAn-Android-Updater/1.0");
-            int code = conn.getResponseCode();
-            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
-                String location = conn.getHeaderField("Location");
-                conn.disconnect();
-                if (location == null || location.trim().isEmpty()) {
-                    throw new IOException("重定向地址为空 (" + code + ")");
+            Socket socket = connectIpv4PreferredSocket(url);
+            try {
+                String pathAndQuery = url.getFile();
+                if (pathAndQuery == null || pathAndQuery.isEmpty()) pathAndQuery = "/";
+                int port = url.getPort();
+                String hostHeader = port > 0 ? (url.getHost() + ":" + port) : url.getHost();
+                String reqText =
+                    "GET " + pathAndQuery + " HTTP/1.1\r\n" +
+                    "Host: " + hostHeader + "\r\n" +
+                    "User-Agent: XiaoAn-Android-Updater/2.0\r\n" +
+                    "Accept: */*\r\n" +
+                    "Accept-Encoding: identity\r\n" +
+                    "Connection: close\r\n\r\n";
+                OutputStream out = socket.getOutputStream();
+                out.write(reqText.getBytes(StandardCharsets.ISO_8859_1));
+                out.flush();
+
+                BufferedInputStream in = new BufferedInputStream(socket.getInputStream(), 32 * 1024);
+                String statusLine = readAsciiLine(in);
+                if (statusLine == null || !statusLine.startsWith("HTTP/")) {
+                    throw new IOException("服务器返回无效 HTTP 响应");
                 }
-                currentUrl = new URL(url, location.trim()).toString();
-                continue;
+                String[] parts = statusLine.split(" ");
+                int code = parts.length >= 2 ? Integer.parseInt(parts[1].trim()) : 0;
+
+                Map<String, String> headers = new HashMap<>();
+                String line;
+                while ((line = readAsciiLine(in)) != null && !line.isEmpty()) {
+                    int colon = line.indexOf(':');
+                    if (colon > 0) {
+                        String k = line.substring(0, colon).trim().toLowerCase(Locale.US);
+                        String v = line.substring(colon + 1).trim();
+                        headers.put(k, v);
+                    }
+                }
+
+                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                    String location = headers.get("location");
+                    socket.close();
+                    if (location == null || location.isEmpty()) {
+                        throw new IOException("重定向地址为空 (" + code + ")");
+                    }
+                    currentUrl = new URL(url, location).toString();
+                    continue;
+                }
+                if (code < 200 || code >= 300) {
+                    socket.close();
+                    throw new IOException("服务器返回状态码 HTTP " + code);
+                }
+
+                long contentLength = -1;
+                String cl = headers.get("content-length");
+                if (cl != null) {
+                    try {
+                        contentLength = Long.parseLong(cl.trim());
+                    } catch (NumberFormatException ignored) {
+                        contentLength = -1;
+                    }
+                }
+                String te = headers.get("transfer-encoding");
+                InputStream bodyStream =
+                    (te != null && te.toLowerCase(Locale.US).contains("chunked"))
+                        ? new ChunkedBodyInputStream(in)
+                        : in;
+                return new DirectHttpResponse(socket, bodyStream, contentLength);
+            } catch (IOException ex) {
+                try {
+                    socket.close();
+                } catch (Throwable ignored) {}
+                throw ex;
             }
-            if (code < 200 || code >= 300) {
-                conn.disconnect();
-                throw new IOException("服务器返回状态码 HTTP " + code);
-            }
-            return conn;
         }
         throw new IOException("下载重定向次数过多");
     }
 
     private File downloadSingleUrl(String url, File targetFile, String expectedSha256) throws Exception {
+        if (!isTrustedDownloadUrl(url)) {
+            throw new IOException("下载地址不受信任，已拒绝下载");
+        }
+        if (!isValidSha256Hex(expectedSha256)) {
+            throw new IOException("缺少有效的安装包 SHA-256 校验值，为保障安全已拒绝自动安装");
+        }
         File partFile = new File(targetFile.getParentFile(), targetFile.getName() + ".part");
         if (partFile.exists()) {
             //noinspection ResultOfMethodCallIgnored
             partFile.delete();
         }
-        emitDownloadEvent("connecting", 0, 0, 0, 0, "正在高速直连服务器…");
+        emitDownloadEvent("connecting", 0, 0, 0, 0, "正在通过 IPv4 极速直连服务器…");
 
-        HttpURLConnection conn = openConnectionFollowingRedirects(url);
-        try {
-            long totalBytes = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
-                ? conn.getContentLengthLong()
-                : conn.getContentLength();
-            if (totalBytes < 0) totalBytes = 0;
+        try (DirectHttpResponse resp = openDirectResponseFollowingRedirects(url)) {
+            long totalBytes = Math.max(0L, resp.contentLength);
 
             MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
             byte[] buffer = new byte[32 * 1024];
@@ -304,12 +497,9 @@ public class MainActivity extends BridgeActivity {
             long speedWindowBytes = 0;
             long lastSpeedBps = 0;
 
-            try (
-                InputStream in = new BufferedInputStream(conn.getInputStream(), 32 * 1024);
-                FileOutputStream out = new FileOutputStream(partFile)
-            ) {
+            try (FileOutputStream out = new FileOutputStream(partFile)) {
                 int read;
-                while ((read = in.read(buffer)) != -1) {
+                while ((read = resp.bodyStream.read(buffer)) != -1) {
                     if (downloadCancelFlag.get()) {
                         out.flush();
                         throw new InterruptedException("CANCELLED");
@@ -340,18 +530,19 @@ public class MainActivity extends BridgeActivity {
             if (downloaded < 100_000) {
                 throw new IOException("下载文件不完整（仅 " + downloaded + " 字节）");
             }
+            if (totalBytes > 0 && downloaded != totalBytes) {
+                throw new IOException("下载中途中断，文件字节数不匹配");
+            }
 
-            emitDownloadEvent("verifying", 100, downloaded, totalBytes > 0 ? totalBytes : downloaded, lastSpeedBps, "正在校验安装包完整性…");
+            emitDownloadEvent("verifying", 100, downloaded, totalBytes > 0 ? totalBytes : downloaded, lastSpeedBps, "正在强制校验 SHA-256 完整性…");
 
-            if (expectedSha256 != null && expectedSha256.trim().length() == 64) {
-                byte[] digest = sha256.digest();
-                StringBuilder hex = new StringBuilder(64);
-                for (byte b : digest) {
-                    hex.append(String.format("%02x", b & 0xff));
-                }
-                if (!hex.toString().equalsIgnoreCase(expectedSha256.trim())) {
-                    throw new IOException("安装包校验失败，请重试");
-                }
+            byte[] digest = sha256.digest();
+            StringBuilder hex = new StringBuilder(64);
+            for (byte b : digest) {
+                hex.append(String.format("%02x", b & 0xff));
+            }
+            if (!hex.toString().equalsIgnoreCase(expectedSha256.trim())) {
+                throw new IOException("安装包 SHA-256 校验不匹配，已拒绝安装");
             }
 
             if (targetFile.exists()) {
@@ -363,7 +554,6 @@ public class MainActivity extends BridgeActivity {
             }
             return targetFile;
         } finally {
-            conn.disconnect();
             if (partFile.exists()) {
                 //noinspection ResultOfMethodCallIgnored
                 partFile.delete();

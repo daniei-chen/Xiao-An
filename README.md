@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.3"><img src="https://img.shields.io/badge/最新版本-v0.0.3-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.3" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.4"><img src="https://img.shields.io/badge/最新版本-v0.0.4-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.4" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -113,29 +113,29 @@
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>📝 申论提分宝库（扩容至 71+ 核心条目）</h3>
+      <h3>📝 申论提分宝库（安徽 A/B/C + 4 张公文底牌）</h3>
       <ul>
         <li><strong>提出对策积累</strong>：4 步审题踩分框架 + 20 组八维万能对策，支持关键词搜索与<strong>一键挖空回忆模式</strong>。</li>
-        <li><strong>16 种考场公文格式</strong>：覆盖标准全格式、讲话发言、调研方案与简报提纲，附拟真答题卡样板与 <strong>16 题</strong>避坑快测。</li>
-        <li><strong>安徽三套卷专属库</strong>：A 卷（省市综合）/ B 卷（县乡基层）/ C 卷（行政执法）本土案例、金句、大作文模板与 <strong>24 组</strong>大白话转规范词。</li>
+        <li><strong>16 种考场公文格式 + 4 张 10 秒判定底牌</strong>：覆盖标准全格式、讲话发言、调研方案与简报提纲，附拟真答题卡样板与 <strong>16 题</strong>避坑快测。</li>
+        <li><strong>安徽三套卷专属库</strong>：A 卷（省市综合）/ B 卷（县乡基层）/ C 卷（行政执法）本土案例、金句、大作文模板与 <strong>34 组</strong>大白话转规范词。</li>
       </ul>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>⚔️ 真题语境填空 &amp; 686 高频成语个人记忆清单</h3>
+      <h3>⚔️ 106 题真题语境填空 &amp; 730 词防重成语库</h3>
       <ul>
-        <li><strong>48 道真题级语境填空（单/双空）</strong>：按语境逻辑、对象搭配、感情色彩、双空综合四大考场设错维度精编，附考点与干扰项拆解，错题自动沉淀入错题本。</li>
-        <li>完整收录 <strong>66 组共 686 个</strong>行测高频近义易混成语，并支持随时 <strong>「+ 记入个人词条」</strong>（释义/搭配/区别/短语境），无缝融入艾宾浩斯复习。</li>
-        <li>错词与模糊词本轮高频重推，已掌握词按间隔复现；支持四选一辨析闯关、3D 翻转对比卡片与「斩!」切词反馈。</li>
+        <li><strong>106 道真题级语境填空（含 48 道 2022–2026 安徽省考真题）</strong>：选完即展示<strong>「近似易混词辨析」</strong>与未收录 4 字词一键补录，错题自动沉淀入错题本。</li>
+        <li>完整收录 <strong>70 组共 730 个</strong>零重复高频近义易混成语，支持随时 <strong>「+ 补充个人词条」实时全库查重</strong>，杜绝重复收录并融入艾宾浩斯复习。</li>
+        <li>首页重构为<strong>「推荐 / 行测速算 / 言语逻辑 / 政治理论 / 申论思维」</strong>五类液态玻璃切换，一屏直达无滚动疲劳。</li>
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🧭 政治理论 14 篇精选 · 不中断专注 &amp; 应用内极速更新</h3>
+      <h3>🧭 马克蓝字挖空讲义 · 22 篇理论精选 &amp; 账号云同步</h3>
       <ul>
-        <li><strong>政治理论每日精选（两周 14 篇）</strong>：严格区隔出处原文与简洁说明，配核心区别对照、理解小测（非押题）、收藏回顾与一键勘误（<code>/api/content/theory</code> &amp; <code>/api/feedback</code>）。</li>
-        <li><strong>3 / 5 / 10 分钟轻启动 + 切页不中断专注</strong>：主页按时间预算给出立即可完成的小任务与「接着练」续接；专注计时持久化运行，切页/编辑备注不重置不抖动。</li>
-        <li><strong>原生应用内直下更新 + IPv4 优先直连</strong>：Android 端点击更新直接在弹窗内流式下载（实时进度与网速、Nginx <code>sendfile</code> 内核直传、规避死 IPv6 连接卡顿），SHA-256 校验通过后自动弹出系统安装器。</li>
+        <li><strong>马克 2026–2027 政治理论讲义（55 专题 / 1,824 蓝字挖空）</strong>：完整收录 14 部分（含《政治经济学》选学 + 15 题随堂测），点一下翻出蓝字答案、再点隐藏；另含 <strong>22 篇</strong>原文对照精选卡（<code>/api/content/theory</code>）。</li>
+        <li><strong>个人头像昵称自定义 &amp; 跨设备云同步</strong>：支持相册裁剪上传头像 / 6 款预设头像、小岸账号注册登录跨设备无损云同步，并内置标准微信 OAuth 2.0 后端接口（配置环境变量即可启用）。</li>
+        <li><strong>真 IPv4 优先直连原生更新器</strong>：Android 端内置直连 Socket+TLS IPv4 优先下载引擎，强制域名白名单与 64 位 SHA-256 校验（弹窗明示校验码）。</li>
       </ul>
     </td>
   </tr>
@@ -168,7 +168,7 @@ Xiao-An/
 
 ### 直接使用（无需配置环境）
 - **访问官网与扫码下载**：[https://kaogong.art/download](https://kaogong.art/download)
-- **GitHub Releases 下载 APK**：[xiaoan-v0.0.3.apk](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.3)（内置应用内直接下载更新弹窗，支持从 `v0.0.1` / `v0.0.2` 无损覆盖升级，本地记录与个人词条完整保留）
+- **GitHub Releases 下载 APK**：[xiaoan-v0.0.4.apk](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.4)（内置真 IPv4 优先直连应用内更新弹窗 + SHA-256 强制校验，支持从 `v0.0.1`–`v0.0.3` 无损覆盖升级，本地记录与个人词条完整保留）
 - **浏览器 / iPad 免安装在线刷题**：[https://kaogong.art/app/](https://kaogong.art/app/)
 
 ### 本地开发与自行构建

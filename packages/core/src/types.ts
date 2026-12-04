@@ -313,9 +313,29 @@ export interface UserPreferences {
   lastActivity?: LastActivityHint;
 }
 
+export interface UserProfile {
+  nickname: string;
+  /** Compressed base64 data URL (e.g. 200x200 JPEG) or preset URL synced across devices */
+  avatarUrl?: string;
+  avatarPreset?: string;
+  authProvider?: 'local' | 'account' | 'wechat';
+  accountUsername?: string;
+  wechatBound?: boolean;
+  updatedAt?: number;
+}
+
+export interface LectureTopicProgress {
+  topicId: string;
+  revealedCount: number;
+  totalBlanks: number;
+  lastStudiedAt: number;
+  mastered?: boolean;
+}
+
 export interface SyncPayload {
   version: number;
   updatedAt: number;
+  profile?: UserProfile;
   preferences: UserPreferences;
   records: PracticeRecord[];
   mistakes: MistakeItem[];
@@ -329,4 +349,5 @@ export interface SyncPayload {
   shenlunSavedIds?: string[];
   shenlunMasteredIds?: string[];
   theoryProgress?: Record<string, TheoryMemoryState>;
+  lectureProgress?: Record<string, LectureTopicProgress>;
 }

@@ -17,7 +17,10 @@ export default defineConfig({
           if (id.includes('idiomData')) {
             return 'data-idioms';
           }
-          if (id.includes('shenlunData') || id.includes('theory')) {
+          if (id.includes('markLecture')) {
+            return 'data-mark-lecture';
+          }
+          if (id.includes('shenlun') || id.includes('theory')) {
             return 'data-shenlun-theory';
           }
         },

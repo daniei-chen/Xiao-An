@@ -306,6 +306,28 @@ export const DraggableKeypad: React.FC<DraggableKeypadProps> = ({
     };
   }, [floating, layout]);
 
+  // Zero-latency tactile key press: fire sound, haptic & action together on pointerDown while supporting keyboard activation
+  const bindKeyPress = (
+    soundKind: 'digit' | 'delete' | 'confirm',
+    hapticKind: 'key' | 'medium',
+    action: () => void
+  ) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      e.preventDefault();
+      playKeyTapSound(soundEnabled, soundKind);
+      triggerHaptic(hapticKind);
+      action();
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLButtonElement>) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        playKeyTapSound(soundEnabled, soundKind);
+        triggerHaptic(hapticKind);
+        action();
+      }
+    },
+  });
+
   const card = (
     <div
       ref={cardRef}
@@ -410,33 +432,21 @@ export const DraggableKeypad: React.FC<DraggableKeypadProps> = ({
         <button
           type="button"
           className="keypad-key keypad-key--fn"
-          onPointerDown={() => {
-            playKeyTapSound(soundEnabled, 'digit');
-            triggerHaptic('key');
-          }}
-          onClick={onToggleSign}
+          {...bindKeyPress('digit', 'key', onToggleSign)}
         >
           ±
         </button>
         <button
           type="button"
           className="keypad-key keypad-key--fn"
-          onPointerDown={() => {
-            playKeyTapSound(soundEnabled, 'delete');
-            triggerHaptic('key');
-          }}
-          onClick={onClear}
+          {...bindKeyPress('delete', 'key', onClear)}
         >
           清空
         </button>
         <button
           type="button"
           className="keypad-key keypad-key--fn"
-          onPointerDown={() => {
-            playKeyTapSound(soundEnabled, 'delete');
-            triggerHaptic('key');
-          }}
-          onClick={onBackspace}
+          {...bindKeyPress('delete', 'key', onBackspace)}
           aria-label="退格"
         >
           <Delete size={18} />
@@ -447,11 +457,7 @@ export const DraggableKeypad: React.FC<DraggableKeypadProps> = ({
             key={digit}
             type="button"
             className="keypad-key"
-            onPointerDown={() => {
-              playKeyTapSound(soundEnabled, 'digit');
-              triggerHaptic('key');
-            }}
-            onClick={() => onInput(digit)}
+            {...bindKeyPress('digit', 'key', () => onInput(digit))}
           >
             {digit}
           </button>
@@ -460,33 +466,21 @@ export const DraggableKeypad: React.FC<DraggableKeypadProps> = ({
         <button
           type="button"
           className="keypad-key"
-          onPointerDown={() => {
-            playKeyTapSound(soundEnabled, 'digit');
-            triggerHaptic('key');
-          }}
-          onClick={() => onInput(allowSlash ? '/' : '.')}
+          {...bindKeyPress('digit', 'key', () => onInput(allowSlash ? '/' : '.'))}
         >
           {allowSlash ? '/' : '·'}
         </button>
         <button
           type="button"
           className="keypad-key"
-          onPointerDown={() => {
-            playKeyTapSound(soundEnabled, 'digit');
-            triggerHaptic('key');
-          }}
-          onClick={() => onInput(zeroDigit)}
+          {...bindKeyPress('digit', 'key', () => onInput(zeroDigit))}
         >
           {zeroDigit}
         </button>
         <button
           type="button"
           className="keypad-key keypad-key--submit"
-          onPointerDown={() => {
-            playKeyTapSound(soundEnabled, 'confirm');
-            triggerHaptic('medium');
-          }}
-          onClick={onSubmit}
+          {...bindKeyPress('confirm', 'medium', onSubmit)}
         >
           {submitLabel}
         </button>

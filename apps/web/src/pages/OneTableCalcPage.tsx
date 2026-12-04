@@ -111,7 +111,7 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
     const correctCount = targetList.filter((e) => e.correct).length;
     const acc = Math.round((correctCount / Math.max(1, targetList.length)) * 100);
     if (acc >= 70) {
-      playCorrectSound(preferences.soundEnabled, acc >= 90 ? 4 : 2);
+      playCorrectSound(preferences.soundEnabled, 1);
       triggerHaptic('success');
     } else {
       playWrongSound(preferences.soundEnabled);

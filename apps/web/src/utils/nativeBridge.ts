@@ -28,8 +28,8 @@ declare global {
   }
 }
 
-export const APP_VERSION = '0.0.3';
-export const APP_VERSION_CODE = 13;
+export const APP_VERSION = '0.0.4';
+export const APP_VERSION_CODE = 14;
 
 // Official production portal URL baked into native Android APK builds
 const DEFAULT_OFFICIAL_PORTAL_URL = 'https://kaogong.art';
@@ -252,6 +252,35 @@ export function subscribeApkDownloadEvent(
   };
 }
 
+export function isValidSha256Hex(sha: string | undefined | null): boolean {
+  return typeof sha === 'string' && /^[0-9a-fA-F]{64}$/.test(sha.trim());
+}
+
+export function isTrustedDownloadUrl(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl);
+    const proto = u.protocol.toLowerCase();
+    const host = u.hostname.toLowerCase();
+    const isLocalDev =
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.startsWith('192.168.') ||
+      host.startsWith('10.');
+    if (isLocalDev) return proto === 'http:' || proto === 'https:';
+    if (proto !== 'https:') return false;
+    return (
+      host === 'kaogong.art' ||
+      host.endsWith('.kaogong.art') ||
+      host === 'github.com' ||
+      host === 'objects.githubusercontent.com' ||
+      host === 'release-assets.githubusercontent.com' ||
+      host === 'github-releases.githubusercontent.com'
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function startNativeApkDownload(
   primaryUrl: string,
   fallbackUrl: string,
@@ -260,7 +289,10 @@ export function startNativeApkDownload(
 ): boolean {
   try {
     if (!window.XingceNative?.startApkDownload) return false;
-    window.XingceNative.startApkDownload(primaryUrl, fallbackUrl || '', version, expectedSha256 || '');
+    if (!isTrustedDownloadUrl(primaryUrl)) return false;
+    const safeFallback = fallbackUrl && isTrustedDownloadUrl(fallbackUrl) ? fallbackUrl : '';
+    if (!isValidSha256Hex(expectedSha256)) return false;
+    window.XingceNative.startApkDownload(primaryUrl, safeFallback, version, expectedSha256.trim());
     return true;
   } catch {
     return false;

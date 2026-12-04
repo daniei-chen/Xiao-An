@@ -331,6 +331,26 @@ exports.IDIOM_GROUPS = [
         "index": 66,
         "title": "近似成语",
         "count": 24
+    },
+    {
+        "index": 67,
+        "title": "真题高频·实干与坚持",
+        "count": 11
+    },
+    {
+        "index": 68,
+        "title": "真题高频·逆境与突破",
+        "count": 11
+    },
+    {
+        "index": 69,
+        "title": "真题高频·呈现与境界",
+        "count": 11
+    },
+    {
+        "index": 70,
+        "title": "真题高频·规则与评判",
+        "count": 11
     }
 ];
 exports.IDIOM_LIBRARY = [
@@ -5970,5 +5990,404 @@ exports.IDIOM_LIBRARY = [
         "subGroup": "近似成语",
         "word": "张冠李戴",
         "explanation": "比喻弄错了事实或对象（主观上故意或者不故意）"
+    },
+    {
+        "id": "id_67_脚踏实地",
+        "groupIndex": 67,
+        "groupTitle": "真题高频·实干与坚持",
+        "subGroup": "务实行动",
+        "word": "脚踏实地",
+        "explanation": "比喻做事踏实、认真，一步一个脚印，不浮躁空谈。",
+        "examTip": "安徽2022真题高频：强调每个人切切实实的行动"
+    },
+    {
+        "id": "id_67_持之以恒",
+        "groupIndex": 67,
+        "groupTitle": "真题高频·实干与坚持",
+        "subGroup": "长期坚持",
+        "word": "持之以恒",
+        "explanation": "长久坚持下去，不半途而废。",
+        "examTip": "侧重时间持久、不间断"
+    },
+    {
+        "id": "id_67_久久为功",
+        "groupIndex": 67,
+        "groupTitle": "真题高频·实干与坚持",
+        "subGroup": "长期坚持",
+        "word": "久久为功",
+        "explanation": "持之以恒、锲而不舍、驰而不息地长期努力以成大功。",
+        "examTip": "公考申论与言语极高频，强调长期战略定力"
+    },
+    {
+        "id": "id_67_守正创新",
+        "groupIndex": 67,
+        "groupTitle": "真题高频·实干与坚持",
+        "subGroup": "传承创新",
+        "word": "守正创新",
+        "explanation": "恪守正道、坚持根本原则的同时勇于开拓创新。",
+        "examTip": "既守根本又求突破，常用于文化、改革与理论语境"
+    },
+    {
+        "id": "id_67_一往无前",
+        "groupIndex": 67,
+        "groupTitle": "真题高频·实干与坚持",
+        "subGroup": "奋进姿态",
+        "word": "一往无前",
+        "explanation": "一直往前，无所阻挡。形容勇猛无畏地前进。",
+        "examTip": "侧重毫无畏惧的冲劲，与“砥砺前行（经磨炼前行）”区分"
+    },
+    {
+        "id": "id_67_风雨兼程",
+        "groupIndex": 67,
+        "groupTitle": "真题高频·实干与坚持",
+        "subGroup": "奋进姿态",
+        "word": "风雨兼程",
+        "explanation": "在风雨中加倍赶路，形容不避艰难、日夜兼程向前。",
+        "examTip": "侧重环境恶劣仍不停歇"
+    },
+    {
+        "id": "id_67_克勤克俭",
+        "groupIndex": 67,
+        "groupTitle": "真题高频·实干与坚持",
+        "subGroup": "勤勉作风",
+        "word": "克勤克俭",
+        "explanation": "既能勤劳，又能节俭。",
+        "examTip": "必须同时包含“勤劳+节俭”，若无节俭语境则慎选"
+    },
+    {
+        "id": "id_67_勤学苦练",
+        "groupIndex": 67,
+        "groupTitle": "真题高频·实干与坚持",
+        "subGroup": "勤勉作风",
+        "word": "勤学苦练",
+        "explanation": "认真学习，刻苦训练。多指习得本领、技艺的过程。",
+        "examTip": "强调学习训练阶段，不用于形容日常岗位坚守"
+    },
+    {
+        "id": "id_67_源源不断",
+        "groupIndex": 67,
+        "groupTitle": "真题高频·实干与坚持",
+        "subGroup": "持续供给",
+        "word": "源源不断",
+        "explanation": "形容接连不断、连绵不绝，常搭配“动力、滋养、供给”。",
+        "examTip": "安徽2025真题正解：为职业生涯提供源源不断的滋养"
+    },
+    {
+        "id": "id_67_滔滔不竭",
+        "groupIndex": 67,
+        "groupTitle": "真题高频·实干与坚持",
+        "subGroup": "持续供给",
+        "word": "滔滔不竭",
+        "explanation": "像流水一样连续不断，也多形容说话连续不断或文思奔涌。",
+        "examTip": "多修饰水流或言辞，搭配“滋养”不如“源源不断”自然"
+    },
+    {
+        "id": "id_67_张弛有度",
+        "groupIndex": 67,
+        "groupTitle": "真题高频·实干与坚持",
+        "subGroup": "节奏把控",
+        "word": "张弛有度",
+        "explanation": "松紧有度、劳逸结合，办事收放恰到好处。",
+        "examTip": "侧重紧张与松弛的节奏平衡"
+    },
+    {
+        "id": "id_68_退无可退",
+        "groupIndex": 68,
+        "groupTitle": "真题高频·逆境与突破",
+        "subGroup": "绝境处境",
+        "word": "退无可退",
+        "explanation": "已经到了最后关头，没有丝毫退路。",
+        "examTip": "安徽2023真题正解：沙丘逼近居民点，已退无可退"
+    },
+    {
+        "id": "id_68_山穷水尽",
+        "groupIndex": 68,
+        "groupTitle": "真题高频·逆境与突破",
+        "subGroup": "绝境处境",
+        "word": "山穷水尽",
+        "explanation": "山和水都到了尽头，比喻无路可走、陷入绝境。",
+        "examTip": "侧重彻底陷入绝境、毫无办法"
+    },
+    {
+        "id": "id_68_绝地反击",
+        "groupIndex": 68,
+        "groupTitle": "真题高频·逆境与突破",
+        "subGroup": "逆境反攻",
+        "word": "绝地反击",
+        "explanation": "在极其危险或毫无退路的绝境中发起强有力反击并扭转局面。",
+        "examTip": "安徽2023真题正解：与“退无可退”“逼沙丘后退”严密对应"
+    },
+    {
+        "id": "id_68_背水一战",
+        "groupIndex": 68,
+        "groupTitle": "真题高频·逆境与突破",
+        "subGroup": "逆境反攻",
+        "word": "背水一战",
+        "explanation": "比喻处于绝境之中，为求生路而决一死战，不留退路。",
+        "examTip": "侧重下定决心拼死一战，未直接体现“逼退反攻”方向"
+    },
+    {
+        "id": "id_68_孤注一掷",
+        "groupIndex": 68,
+        "groupTitle": "真题高频·逆境与突破",
+        "subGroup": "逆境反攻",
+        "word": "孤注一掷",
+        "explanation": "把所有的钱一次押上去，比喻在危急时用尽所有力量作最后一次冒险。",
+        "examTip": "偏贬义，含赌博冒险意味",
+        "tone": "贬义"
+    },
+    {
+        "id": "id_68_迎难而上",
+        "groupIndex": 68,
+        "groupTitle": "真题高频·逆境与突破",
+        "subGroup": "逆境反攻",
+        "word": "迎难而上",
+        "explanation": "遇到困难不退缩，主动迎着困难前进克服。",
+        "examTip": "褒义常规词，程度轻于“绝地反击”",
+        "tone": "褒义"
+    },
+    {
+        "id": "id_68_不进则退",
+        "groupIndex": 68,
+        "groupTitle": "真题高频·逆境与突破",
+        "subGroup": "竞争紧迫",
+        "word": "不进则退",
+        "explanation": "不前进就要后退，强调竞争激烈、不能停步。",
+        "examTip": "侧重竞争态势，不用于客观危机逼近"
+    },
+    {
+        "id": "id_68_进退自如",
+        "groupIndex": 68,
+        "groupTitle": "真题高频·逆境与突破",
+        "subGroup": "游刃有余",
+        "word": "进退自如",
+        "explanation": "前进和后退都很自如，形容行动灵活、掌控全局，既能进攻获利又能及时规避风险。",
+        "examTip": "安徽2026真题正解：对应“捕食效率最大化（进）+风险降至最低（退）”"
+    },
+    {
+        "id": "id_68_攻守兼备",
+        "groupIndex": 68,
+        "groupTitle": "真题高频·逆境与突破",
+        "subGroup": "游刃有余",
+        "word": "攻守兼备",
+        "explanation": "进攻和防守两方面都具备很强实力，多用于军事、博弈或投资策略。",
+        "examTip": "侧重“攻+防”兼有，不同于“进+退”灵活"
+    },
+    {
+        "id": "id_68_悬而未决",
+        "groupIndex": 68,
+        "groupTitle": "真题高频·逆境与突破",
+        "subGroup": "难题未解",
+        "word": "悬而未决",
+        "explanation": "挂在那里，没有解决。形容问题、争议长期搁置尚未有定论。",
+        "examTip": "安徽2026真题正解：搭配“至今悬而未决的电车难题”"
+    },
+    {
+        "id": "id_68_争论不休",
+        "groupIndex": 68,
+        "groupTitle": "真题高频·逆境与突破",
+        "subGroup": "难题未解",
+        "word": "争论不休",
+        "explanation": "争辩讨论没完没了，侧重“争吵/讨论”的动作过程。",
+        "examTip": "修饰“难题”本身不如“悬而未决”贴切"
+    },
+    {
+        "id": "id_69_光怪陆离",
+        "groupIndex": 69,
+        "groupTitle": "真题高频·呈现与境界",
+        "subGroup": "丰富多样",
+        "word": "光怪陆离",
+        "explanation": "形容奇形怪状、五颜六色、现象奇特繁杂。",
+        "examTip": "偏奇特怪诞，不可简单等同于褒义的“丰富多彩”"
+    },
+    {
+        "id": "id_69_形形色色",
+        "groupIndex": 69,
+        "groupTitle": "真题高频·呈现与境界",
+        "subGroup": "丰富多样",
+        "word": "形形色色",
+        "explanation": "形容事物种类繁多，各式各样（多修饰具体人、物或现象）。",
+        "examTip": "中性词，与“林林总总（多形容众多纷繁）”常互为干扰项"
+    },
+    {
+        "id": "id_69_五彩斑斓",
+        "groupIndex": 69,
+        "groupTitle": "真题高频·呈现与境界",
+        "subGroup": "丰富多样",
+        "word": "五彩斑斓",
+        "explanation": "形容色彩非常鲜艳灿烂、错杂繁多。",
+        "examTip": "严格限定视觉色彩，不可修饰抽象历史进程"
+    },
+    {
+        "id": "id_69_流光溢彩",
+        "groupIndex": 69,
+        "groupTitle": "真题高频·呈现与境界",
+        "subGroup": "丰富多样",
+        "word": "流光溢彩",
+        "explanation": "形容光彩流动闪烁、色彩极其华美。",
+        "examTip": "侧重灯光、珠宝、夜景等光影视觉效果"
+    },
+    {
+        "id": "id_69_汹涌澎湃",
+        "groupIndex": 69,
+        "groupTitle": "真题高频·呈现与境界",
+        "subGroup": "宏大气势",
+        "word": "汹涌澎湃",
+        "explanation": "形容水流奔腾翻涌声势浩大，也比喻声势或情感极为猛烈。",
+        "examTip": "多形容潮水、情绪或危机浪潮，不如“波澜壮阔”适合“现代化进程”"
+    },
+    {
+        "id": "id_69_跃然纸上",
+        "groupIndex": 69,
+        "groupTitle": "真题高频·呈现与境界",
+        "subGroup": "生动呈现",
+        "word": "跃然纸上",
+        "explanation": "活跃地呈现在纸面上，形容文学或绘画描写极为生动逼真。",
+        "examTip": "对象限于文字、图画中的形象，不可作定语修饰“文学经典”本身"
+    },
+    {
+        "id": "id_69_心领神会",
+        "groupIndex": 69,
+        "groupTitle": "真题高频·呈现与境界",
+        "subGroup": "理解沟通",
+        "word": "心领神会",
+        "explanation": "不必明说就已经深刻领会其意旨。",
+        "examTip": "安徽2025真题正解：文学作为语汇帮不同民族彼此理解、心领神会"
+    },
+    {
+        "id": "id_69_心心相印",
+        "groupIndex": 69,
+        "groupTitle": "真题高频·呈现与境界",
+        "subGroup": "理解沟通",
+        "word": "心心相印",
+        "explanation": "彼此的心意完全一致、相互契合。",
+        "examTip": "程度比“心领神会”重，多指感情深厚、思想高度一致"
+    },
+    {
+        "id": "id_69_无所不在",
+        "groupIndex": 69,
+        "groupTitle": "真题高频·呈现与境界",
+        "subGroup": "广泛存在",
+        "word": "无所不在",
+        "explanation": "到处都存在，没有任何地方没有。",
+        "examTip": "安徽2023真题正解：对应“充盈整个汉语文章体式”"
+    },
+    {
+        "id": "id_69_更仆难尽",
+        "groupIndex": 69,
+        "groupTitle": "真题高频·呈现与境界",
+        "subGroup": "数量极多",
+        "word": "更仆难尽",
+        "explanation": "同“更仆难数”，原指谈话时间太长，侍从换了班还说不完，形容人或事物太多，数也数不清。",
+        "examTip": "侧重数量多到数不清，不同于“到处都有（无所不在）”"
+    },
+    {
+        "id": "id_69_独具慧眼",
+        "groupIndex": 69,
+        "groupTitle": "真题高频·呈现与境界",
+        "subGroup": "眼光见识",
+        "word": "独具慧眼",
+        "explanation": "能看到别人看不到的东西，形容眼光敏锐、见解高超。",
+        "examTip": "侧重识别与鉴赏眼光，不用于形容工艺另创新路"
+    },
+    {
+        "id": "id_70_应有之义",
+        "groupIndex": 70,
+        "groupTitle": "真题高频·规则与评判",
+        "subGroup": "必然内涵",
+        "word": "应有之义",
+        "explanation": "本来就应当包含的意义、内容或责任。",
+        "examTip": "安徽2026真题正解：传递正确价值观念是史诗剧创制的应有之义"
+    },
+    {
+        "id": "id_70_金科玉律",
+        "groupIndex": 70,
+        "groupTitle": "真题高频·规则与评判",
+        "subGroup": "权威准则",
+        "word": "金科玉律",
+        "explanation": "原指完善严谨的法律条文，现比喻不可变更的信条或法则（常含讽刺僵化意味）。",
+        "examTip": "程度极重，常用于反面语境“不能奉为金科玉律”"
+    },
+    {
+        "id": "id_70_玉圭金臬",
+        "groupIndex": 70,
+        "groupTitle": "真题高频·规则与评判",
+        "subGroup": "权威准则",
+        "word": "玉圭金臬",
+        "explanation": "比喻极高的准则或法度，同“金科玉律”，书面极生僻。",
+        "examTip": "安徽2026真题干扰项，语境无“不可更改法则”意则排除"
+    },
+    {
+        "id": "id_70_不二之选",
+        "groupIndex": 70,
+        "groupTitle": "真题高频·规则与评判",
+        "subGroup": "唯一选择",
+        "word": "不二之选",
+        "explanation": "没有第二种选择，指最恰当、唯一的选择。",
+        "examTip": "强调众多方案中唯一最佳的选择"
+    },
+    {
+        "id": "id_70_秉笔直评",
+        "groupIndex": 70,
+        "groupTitle": "真题高频·规则与评判",
+        "subGroup": "公正客观",
+        "word": "秉笔直评",
+        "explanation": "如实客观、不偏不倚地执笔评论历史或人物（近“秉笔直书”）。",
+        "examTip": "安徽2025真题正解：对应“太史公曰彰显客观公正的史学观”"
+    },
+    {
+        "id": "id_70_直言不讳",
+        "groupIndex": 70,
+        "groupTitle": "真题高频·规则与评判",
+        "subGroup": "坦率表达",
+        "word": "直言不讳",
+        "explanation": "说话直率，毫不隐瞒顾忌。",
+        "examTip": "侧重敢说不怕得罪人，不侧重“客观公正无私”"
+    },
+    {
+        "id": "id_70_兼听则明",
+        "groupIndex": 70,
+        "groupTitle": "真题高频·规则与评判",
+        "subGroup": "虚心纳谏",
+        "word": "兼听则明",
+        "explanation": "听取多方面的意见，才能明辨是非（后句常接“偏信则暗”）。",
+        "examTip": "侧重广泛听取各方意见，与“闻过则喜（听到批评就高兴）”区分"
+    },
+    {
+        "id": "id_70_相为表里",
+        "groupIndex": 70,
+        "groupTitle": "真题高频·规则与评判",
+        "subGroup": "相互关系",
+        "word": "相为表里",
+        "explanation": "互为外部表现和内部实质，形容两者关系极为密切、不可分割。",
+        "examTip": "强调表象与内里关系，不同于“相得益彰（互相配合效果更好）”"
+    },
+    {
+        "id": "id_70_可圈可点",
+        "groupIndex": 70,
+        "groupTitle": "真题高频·规则与评判",
+        "subGroup": "值得称赞",
+        "word": "可圈可点",
+        "explanation": "原指文章精彩值得圈点，现形容表现优秀、值得肯定称赞。",
+        "examTip": "多形容表现或成绩本身，搭配“闪光点”不如“令人赞叹”自然"
+    },
+    {
+        "id": "id_70_无一例外",
+        "groupIndex": 70,
+        "groupTitle": "真题高频·规则与评判",
+        "subGroup": "毫无例外",
+        "word": "无一例外",
+        "explanation": "全都是这样，没有一个例外的。",
+        "examTip": "安徽2025真题正解：对应“均居于核心地位”"
+    },
+    {
+        "id": "id_70_千篇一律",
+        "groupIndex": 70,
+        "groupTitle": "真题高频·规则与评判",
+        "subGroup": "雷同僵化",
+        "word": "千篇一律",
+        "explanation": "一千篇文章一个样，指公式化、毫无变化和新意。",
+        "examTip": "贬义词，强调机械雷同缺乏变化",
+        "tone": "贬义"
     }
 ];

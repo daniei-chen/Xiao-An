@@ -982,7 +982,7 @@ export const GuessNumberGame: React.FC<SharedGameProps> = ({
           ? `🏆 刷新破译速度！用时 ${(dur / 1000).toFixed(1)}s，快于原最佳 ${(prevBestMs / 1000).toFixed(1)}s`
           : `共 ${nextHist.length} 步猜中 ${secret}，历史最快 ${((prevBestMs ?? dur) / 1000).toFixed(1)}s`;
       if (isFirstRecord || isNewRecord) playRecordBreakSound(soundEnabled);
-      else playCorrectSound(soundEnabled);
+      else playCorrectSound(soundEnabled, 1);
       triggerHaptic('success');
 
       setWonInfo({

@@ -12,6 +12,9 @@ exports.isIdiomWeak = isIdiomWeak;
 exports.computeIdiomSummary = computeIdiomSummary;
 exports.buildIdiomStudyQueue = buildIdiomStudyQueue;
 exports.generateIdiomQuizQuestion = generateIdiomQuizQuestion;
+exports.normalizeIdiomWord = normalizeIdiomWord;
+exports.findDuplicateIdiom = findDuplicateIdiom;
+exports.findSimilarIdiomsForWord = findSimilarIdiomsForWord;
 const cognitive_js_1 = require("./cognitive.js");
 const idiomData_js_1 = require("./idiomData.js");
 Object.defineProperty(exports, "IDIOM_GROUPS", { enumerable: true, get: function () { return idiomData_js_1.IDIOM_GROUPS; } });
@@ -366,5 +369,48 @@ function generateIdiomQuizQuestion(target, customIdioms) {
         clueText: buildMaskedClue(target),
         options,
         siblings: siblings.slice(0, 4),
+    };
+}
+/** Normalize a word string (strip spaces & punctuation) for strict deduplication. */
+function normalizeIdiomWord(word) {
+    return word.replace(/[\s·•、，。；：！？!?,.;:“”"'（）()【】[\]]+/g, '').trim();
+}
+/**
+ * Check whether an idiom already exists in the built-in 730-word library OR the user's personal list.
+ * Prevents duplicate additions and lets the UI show existing explanation & confusable siblings directly.
+ */
+function findDuplicateIdiom(rawWord, customIdioms) {
+    const norm = normalizeIdiomWord(rawWord);
+    if (!norm)
+        return { exists: false };
+    const builtinMatch = idiomData_js_1.IDIOM_LIBRARY.find((item) => normalizeIdiomWord(item.word) === norm);
+    if (builtinMatch) {
+        return {
+            exists: true,
+            source: 'builtin',
+            entry: builtinMatch,
+            siblings: getSiblingIdioms(builtinMatch, 6, customIdioms),
+        };
+    }
+    const customMatch = (customIdioms ?? []).find((item) => normalizeIdiomWord(item.word) === norm);
+    if (customMatch) {
+        return {
+            exists: true,
+            source: 'custom',
+            entry: customMatch,
+            siblings: getSiblingIdioms(customMatch, 6, customIdioms),
+        };
+    }
+    return { exists: false };
+}
+/** Look up an idiom by exact word across built-in + personal libraries and return its confusable siblings. */
+function findSimilarIdiomsForWord(rawWord, customIdioms, limit = 4) {
+    const check = findDuplicateIdiom(rawWord, customIdioms);
+    if (!check.exists || !check.entry) {
+        return { siblings: [] };
+    }
+    return {
+        entry: check.entry,
+        siblings: (check.siblings ?? []).slice(0, limit),
     };
 }
