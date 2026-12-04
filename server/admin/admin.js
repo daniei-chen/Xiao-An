@@ -369,8 +369,20 @@
   }
 
   // ---------- 反馈消息 ----------
-  var KIND_MAP = { errata: '勘误', suggestion: '建议', bug: '缺陷' };
-  var KIND_CLS = { errata: 'warn', suggestion: 'info', bug: 'bad' };
+  var KIND_MAP = { errata: '勘误', suggestion: '建议', bug: '缺陷', invite: '邀请码申请' };
+  var KIND_CLS = { errata: 'warn', suggestion: 'info', bug: 'bad', invite: 'good' };
+  // 官网邀请码申请表复用 /api/feedback，message 形如「[邀请码申请][小红书] wx_abc ｜ 称呼：小明」。
+  // 解析失败时整条原样显示，不丢信息。
+  var INVITE_RE = /^\[邀请码申请\]\[([^\]]*)\]\s*([\s\S]*?)(?:\s*｜\s*称呼[：:]\s*([\s\S]*))?$/;
+  function parseInviteApply(message) {
+    var m = INVITE_RE.exec(String(message || ''));
+    if (!m) return null;
+    return {
+      channel: (m[1] || '').trim(),
+      contact: (m[2] || '').trim(),
+      nickname: (m[3] || '').trim()
+    };
+  }
   function loadFeedback() {
     $('fbList').innerHTML = '<div class="loading">加载中…</div>';
     var kind = $('fbKind').value;
@@ -388,6 +400,7 @@
       }
       $('fbList').innerHTML = d.entries.map(function (e) {
         var handled = e.status === 'handled';
+        var inv = e.kind === 'invite' ? parseInviteApply(e.message) : null;
         return '<div class="fb">' +
           '<div class="fb-head">' +
             '<span class="pill ' + (KIND_CLS[e.kind] || 'muted') + '">' + esc(KIND_MAP[e.kind] || e.kind) + '</span>' +
@@ -396,7 +409,11 @@
           '</div>' +
           '<div class="fb-msg">' + esc(e.message) + '</div>' +
           '<div class="fb-meta">' +
-            '对象：' + (esc(e.targetTitle) || esc(e.targetId) || '未指定') +
+            (inv
+              ? '渠道：' + (esc(inv.channel) || '未填') +
+                ' · 联系方式：' + (esc(inv.contact) || '未填') +
+                (inv.nickname ? ' · 称呼：' + esc(inv.nickname) : '')
+              : '对象：' + (esc(e.targetTitle) || esc(e.targetId) || '未指定')) +
             ' · 版本：' + (esc(e.appVersion) || '—') +
             (e.handledAt ? ' · 处理于 ' + fmtTime(e.handledAt) : '') +
           '</div>' +

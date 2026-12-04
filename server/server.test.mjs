@@ -1441,4 +1441,152 @@ test('release strictness: default mode keeps legacy fallback, strict mode refuse
     }
   }
 });
+test('官网邀请码申请：kind=invite 不被改写、后台可按 kind 筛选、后台渲染能解析渠道与联系方式', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-portal-invite-'));
+  const adminToken = 'xiaoan_admin_token_for_portal_invite_2027';
+  const created = createSyncServer({
+    dataDir: tmpDir,
+    dbPath: path.join(tmpDir, 'test.sqlite'),
+    adminToken,
+  });
+  await new Promise((resolve) => created.server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${created.server.address().port}`;
+  const postJson = (route, body) =>
+    fetch(`${baseUrl}${route}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const adminHeaders = { Authorization: `Bearer ${adminToken}` };
+
+  try {
+    // 1. invite 必须原样落库；未知 kind 仍归一为 suggestion（不能因为加了 invite 就放开白名单）
+    const inviteMessage = '[邀请码申请][小红书] wx_test_12345 ｜ 称呼：小明';
+    const inviteRes = await postJson('/api/feedback', {
+      kind: 'invite',
+      message: inviteMessage,
+      appVersion: 'portal',
+    });
+    assert.equal(inviteRes.status, 200);
+    await postJson('/api/feedback', { kind: 'suggestion', message: '普通建议一条' });
+    await postJson('/api/feedback', { kind: 'weird-kind', message: '未知类型一条' });
+
+    const all = await (await fetch(`${baseUrl}/api/admin/feedback?limit=300`, { headers: adminHeaders })).json();
+    assert.equal(all.total, 3);
+    const inviteEntry = all.entries.find((e) => e.message === inviteMessage);
+    assert.ok(inviteEntry, '邀请码申请必须落库');
+    assert.equal(inviteEntry.kind, 'invite', 'kind=invite 不得被改写成 suggestion');
+    assert.equal(all.entries.find((e) => e.message === '未知类型一条').kind, 'suggestion');
+
+    // 2. 后台按 kind=invite 筛选只剩申请单；total 仍是全部条数
+    const onlyInvite = await (
+      await fetch(`${baseUrl}/api/admin/feedback?limit=300&kind=invite`, { headers: adminHeaders })
+    ).json();
+    assert.equal(onlyInvite.entries.length, 1);
+    assert.equal(onlyInvite.entries[0].kind, 'invite');
+    assert.equal(onlyInvite.total, 3, 'total 仍是全部条数，筛选只影响 entries');
+
+    // 3. 官网表单与后台筛选项是两份文件，靠这两条断言防漂移（任一处被改都会红）
+    const portalJs = fs.readFileSync(path.join(__dirname, 'portal', 'app.js'), 'utf8');
+    assert.match(portalJs, /kind: 'invite'/);
+    const adminHtml = fs.readFileSync(path.join(__dirname, 'admin', 'index.html'), 'utf8');
+    assert.match(adminHtml, /<option value="invite">邀请码申请<\/option>/);
+
+    // 4. 在沙箱里真跑一遍 admin.js：走真实导航路径切到反馈视图，渲染必须解析出渠道/联系方式/称呼
+    const adminJs = fs.readFileSync(path.join(__dirname, 'admin', 'admin.js'), 'utf8');
+    const elements = new Map();
+    const makeEl = (id) => ({
+      id,
+      innerHTML: '',
+      textContent: '',
+      value: '',
+      className: '',
+      disabled: false,
+      style: {},
+      handlers: {},
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      addEventListener(type, fn) {
+        this.handlers[type] = fn;
+      },
+      getAttribute: () => null,
+      setAttribute() {},
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      closest: () => null,
+      focus() {},
+      remove() {},
+      appendChild() {},
+    });
+    const getEl = (id) => {
+      if (!elements.has(id)) elements.set(id, makeEl(id));
+      return elements.get(id);
+    };
+    const feedbackPayload = {
+      ok: true,
+      total: 2,
+      entries: [
+        {
+          id: 'fb_invite_1',
+          kind: 'invite',
+          status: 'open',
+          message: inviteMessage,
+          appVersion: 'portal',
+          createdAt: 1796400000000,
+        },
+        {
+          id: 'fb_suggestion_1',
+          kind: 'suggestion',
+          status: 'open',
+          message: '普通建议一条',
+          createdAt: 1796400000001,
+        },
+      ],
+    };
+    const sandbox = {
+      document: {
+        getElementById: getEl,
+        addEventListener() {},
+        querySelectorAll: () => [],
+        querySelector: () => null,
+        createElement: () => makeEl('created'),
+        documentElement: makeEl('html'),
+        body: makeEl('body'),
+        execCommand: () => true,
+      },
+      localStorage: { getItem: () => null, setItem() {} },
+      setTimeout: () => 0,
+      console,
+      fetch: (url) => {
+        const body = String(url).includes('/api/admin/feedback')
+          ? feedbackPayload
+          : { ok: true, username: 'admin' };
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+      },
+    };
+    sandbox.window = sandbox;
+    sandbox.globalThis = sandbox;
+    vm.runInNewContext(adminJs, sandbox);
+
+    // 等 /api/admin/session 的 then 跑完（showApp → switchView('overview')）
+    await new Promise((resolve) => setImmediate(resolve));
+    // 点侧栏的「反馈消息」，走真实导航路径
+    getEl('nav').handlers.click({
+      target: { closest: () => ({ getAttribute: () => 'feedback' }) },
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const rendered = getEl('fbList').innerHTML;
+    assert.match(rendered, /邀请码申请/, '申请单必须有自己的类型标签');
+    assert.match(rendered, /渠道：小红书/);
+    assert.match(rendered, /联系方式：wx_test_12345/);
+    assert.match(rendered, /称呼：小明/);
+    assert.match(rendered, /对象：未指定/, '普通建议不得被当成申请单解析');
+  } finally {
+    created.server.closeAllConnections?.();
+    await new Promise((resolve) => created.server.close(resolve));
+    created.db.close?.();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 

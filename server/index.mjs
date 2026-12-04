@@ -2377,7 +2377,8 @@ export function createSyncServer(options = {}) {
           }
           const body = await readJsonBody(req, 64 * 1024);
           const rawKind = String(body.kind || 'suggestion').trim();
-          const kind = ['errata', 'suggestion', 'bug'].includes(rawKind) ? rawKind : 'suggestion';
+          // invite = 官网邀请码申请表（复用本接口，零新表零迁移）；未知 kind 仍归一为 suggestion。
+          const kind = ['errata', 'suggestion', 'bug', 'invite'].includes(rawKind) ? rawKind : 'suggestion';
           const message = String(body.message || '').trim();
           if (message.length < 2 || message.length > 1000) {
             sendJson(res, 400, { ok: false, error: '反馈内容长度需在 2 到 1000 字之间' });

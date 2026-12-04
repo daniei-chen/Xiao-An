@@ -822,7 +822,7 @@
       const data = readInviteForm();
       if (!data) return;
 
-      // 管理后台按 message 前缀归堆：中文渠道名 + 联系方式，称呼可选附在尾部
+      // 管理后台按 kind=invite 归堆；message 里保留中文渠道名 + 联系方式，称呼可选附在尾部
       let message = `[邀请码申请][${data.channel}] ${data.contact}`;
       if (data.nickname) message += ` ｜ 称呼：${data.nickname}`;
 
@@ -835,7 +835,7 @@
         const res = await fetch('/api/feedback', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ kind: 'suggestion', message, appVersion: 'portal' }),
+          body: JSON.stringify({ kind: 'invite', message, appVersion: 'portal' }),
         });
         const payload = await res.json().catch(() => ({}));
         if (!res.ok || payload.ok === false) {

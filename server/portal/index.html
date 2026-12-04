@@ -378,7 +378,7 @@
                 </li>
               </ul>
 
-              <!-- 站内邀请码申请：复用 POST /api/feedback，零后端改动；字段拼成 [邀请码申请][渠道] 联系方式 -->
+              <!-- 站内邀请码申请：复用 POST /api/feedback，kind=invite（后台按 kind 筛选）；message 拼成 [邀请码申请][渠道] 联系方式 -->
               <form class="invite-form" id="invite-apply" novalidate>
                 <div class="invite-form-head">
                   <h3>想要邀请码，就在这儿留个联系方式</h3>
