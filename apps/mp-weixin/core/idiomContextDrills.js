@@ -1494,6 +1494,13 @@ function getSimilarWordsForDrill(drill, customIdioms) {
     };
 }
 function buildIdiomContextBatch(tag = 'all', count = 10) {
+    // slice(0, n) 对越界值是静默截断：count 为负时 slice(0, -1) 变成「去掉最后一项」，
+    // 于是 -1 会返回 49 题、-5 返回 45 题（安徽真题共 50 道），与调用方要的数量完全不符
+    // 且没有任何提示；小数与 NaN 也会被 slice 悄悄截断/归零。这里显式拒绝，
+    // 与 buildDocFormatQuizBatch、createFlashMemoryTargets 同口径。
+    if (!Number.isInteger(count) || count < 0) {
+        throw new Error(`buildIdiomContextBatch: count 必须是 ≥0 的整数，收到 ${count}`);
+    }
     const pool = tag === 'all'
         ? exports.IDIOM_CONTEXT_DRILLS
         : exports.IDIOM_CONTEXT_DRILLS.filter((q) => q.tag === tag);
