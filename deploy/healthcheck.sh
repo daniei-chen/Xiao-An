@@ -73,6 +73,22 @@ if [ "$healthy" -eq 1 ]; then
   if [ "$apk_ready" = "0" ] || [ "$mismatch" = "1" ]; then
     log "警告：服务存活但发版通道异常（apkReady=$apk_ready releaseMismatch=$mismatch）"
   fi
+  # TLS 证书到期检查：与上面同属「警告」档，只记日志、不发告警，不影响退出码。
+  # 取不到证书（DNS/网络/工具缺失）时静默跳过，避免每 5 分钟刷一条噪音。
+  CERT_CHECK="${CERT_CHECK:-$(dirname "$0")/../scripts/check-cert-expiry.sh}"
+  if [ -f "$CERT_CHECK" ]; then
+    if command -v timeout >/dev/null 2>&1; then
+      cert_out=$(timeout 15 bash "$CERT_CHECK" 2>/dev/null)
+    else
+      cert_out=$(bash "$CERT_CHECK" 2>/dev/null)
+    fi
+    cert_days=$(printf '%s' "$cert_out" | sed -n 's/.*cert_days_left=\(-\?[0-9][0-9]*\).*/\1/p')
+    if printf '%s' "$cert_days" | grep -Eq '^-?[0-9]+$'; then
+      if [ "$cert_days" -lt 30 ]; then
+        log "警告：TLS 证书剩余 $cert_days 天（低于 30 天），请尽快续期"
+      fi
+    fi
+  fi
   exit 0
 fi
 

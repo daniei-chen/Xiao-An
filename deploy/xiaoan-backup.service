@@ -1,0 +1,20 @@
+[Unit]
+Description=Xiaoan (小岸) daily SQLite backup - VACUUM INTO snapshot
+Documentation=file:/opt/xiaoan/deploy/RUNBOOK-v0.0.7.md
+After=network.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/xiaoan
+# Node 22 的 node:sqlite 仍是实验特性，需要该开关；Node 23.4+ 默认启用，重复传入无副作用。
+# 备份目录默认 /opt/xiaoan-backups（脚本内 BACKUP_DIR 可覆盖），不存在会自动创建。
+ExecStart=/usr/local/bin/node --experimental-sqlite /opt/xiaoan/server/backup.mjs
+# 快照与校验期间不要让备份进程争抢 IO / CPU
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+# 备份文件含密码哈希与同步档案，默认权限从 077 起算（脚本另有 chmod 600 兜底）
+UMask=0077
+TimeoutStartSec=600

@@ -1,0 +1,13 @@
+[Unit]
+Description=Xiaoan (小岸) daily backup timer - 04:17 local time
+
+[Timer]
+# 每日 04:17（服务器本地时区；部署前先 timedatectl 确认是 Asia/Shanghai）
+OnCalendar=*-*-* 04:17:00
+# 机器关机/休眠错过触发点时，开机后补跑一次
+Persistent=true
+AccuracySec=1min
+Unit=xiaoan-backup.service
+
+[Install]
+WantedBy=timers.target

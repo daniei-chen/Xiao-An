@@ -12,7 +12,7 @@
 | 部署顺序 | ① 前端校验 → ② 时政补卡 → ③ APK，**不可调换、不可合并** |
 | 为什么必须这个顺序 | ① 是"替换静态产物、无需重启、秒级回滚"；② 是"改 core dist、必须重启、影响所有在线用户下次打开"。先上可秒回滚的那一步，才有资格动第二步 |
 | 顺序的盲点 | ① **只对 Web/在线版生效**；APK 里的前端不会因服务端更新而变。0.0.6 客户端在本轮拿不到校验，所以 ② 的安全性不来自 ①，而来自"包本身合法"（§4.4 的本地校验命令必跑） |
-| 备份 | 严格需要 2 份整站 + 1 份 dist 目录 + 数据库快照；见 §5 |
+| 备份 | 严格需要 2 份整站 + 1 份 dist 目录 + 数据库快照；见 §5、§6 |
 | 当前阻断项 | `packages/core/tests/core.test.mjs:443` 仍断言 `2026.12.w3` 与 22 篇，而 `theory.ts:3` 已是 `2026.12.w4`、25 篇 → **按当前工作区，这条测试会失败**（静态读码判定，本轮未运行）。不修就不能发 |
 | 不可逆点 | 只有 ③ 一个：APK 装上去就降不回来（同包名低 versionCode 不允许覆盖安装） |
 
@@ -48,6 +48,7 @@
 | `deploy/healthcheck.sh` | 探活主脚本：oneshot，跑完即退 |
 | `deploy/xiaoan-healthcheck.service` | systemd oneshot 单元 |
 | `deploy/xiaoan-healthcheck.timer` | 每 5 分钟触发 |
+| `scripts/check-cert-expiry.sh` | TLS 证书剩余天数检查（< 30 天告警），由 `healthcheck.sh` 调用 |
 
 已本地验证：`bash -n` 语法通过、**行尾为 LF**（CRLF 对 0 处）；失败路径（连续 1 次不告警、第 2 次才告警一次、`fails`/`alerted` 状态正确、退出码 1）、成功路径与恢复通知（`alerted=0` 归零、退出码 0）均实跑通过。
 
@@ -57,7 +58,7 @@
 |---|---|---|
 | 健康 | HTTP 200 且响应体含 `"ok":true` | 清计数 |
 | 宕机告警 | 连续 2 次不健康（约 10 分钟） | 只发 1 次，恢复后再发 1 次 |
-| 警告（不告警） | `"apkReady":false` 或 `"releaseMismatch":true` | 只写日志：服务活着但发版通道异常 |
+| 警告（不告警） | `"apkReady":false` 或 `"releaseMismatch":true`，或 TLS 证书剩余 < 30 天 | 只写日志：服务活着但发版通道/证书需要处理 |
 
 为什么这样切：探活走 `https://kaogong.art/api/health` 会穿过 **nginx + 证书 + Node + SQLite**（该接口里有 `store.count()` 真实读库），一次请求覆盖整条链路；把 `apkReady`/`releaseMismatch` 降级为警告，是因为部署窗口内它们短暂为 false 属正常，不该半夜叫醒人。
 
@@ -65,6 +66,7 @@
 
 - 常驻进程：**0**（`Type=oneshot`）。
 - 单次峰值：bash + curl 约 **5–8 MB**，持续 0.2–8 秒，每 5 分钟一次 → 平均占用可忽略。
+- 证书检查：每次探活多一次 TLS 握手（`openssl s_client`，约 50–200 ms），不额外常驻内存。
 - 状态文件：2 个小文件（各 1 字节），位于 systemd 自动创建的 `/var/lib/xiaoan-healthcheck`。
 - 新增依赖：**0**（只用系统 curl + bash）。
 
@@ -267,6 +269,8 @@ node --input-type=module -e "import('./dist/esm/index.js').then(m=>{const c=m.PO
 
 两份都是"**改动前**"类型，没有一份是"**改动后、已验证良好**"类型。这是个小缺口：出事故时你只能退回上一个旧版本，没有"退回到今天上午那个确认好用的状态"这个选项。
 
+更关键的是：**目前没有任何定时备份**，数据库也没有独立快照，且现有备份都与站点同盘（盘坏则一起没）。`server/backup.mjs` + `xiaoan-backup.timer` 补的就是这一块，见 §6。
+
 ### 5.2 这一版应新增（按执行顺序）
 
 | # | 时机 | 建议路径 | 用途 |
@@ -310,7 +314,7 @@ sudo du -sh /opt/xiaoan.bak-*.tar.gz /opt/xiaoan-backups/
 sudo chmod 600 /opt/xiaoan.bak-$TS-pre-v0.0.7-s1.tar.gz /opt/xiaoan-backups/*.sqlite
 ```
 
-> 说明：`$TS` 由外层 shell 展开后写进 SQL 字符串（JS 里的单引号不影响 shell 展开），所以不需要 `export`。若觉得一行式容易出错，让后端/技术负责人把它固化成 `server/backup.mjs` 更稳——那属于代码改动，本轮不落。
+> 说明：`$TS` 由外层 shell 展开后写进 SQL 字符串（JS 里的单引号不影响 shell 展开），所以不需要 `export`。日常与部署前备份已固化为 `server/backup.mjs`（含完整性校验与保留策略），见 §6；上面这段只作为手工兜底。
 
 ### 5.4 保留与异地
 
@@ -322,7 +326,128 @@ sudo chmod 600 /opt/xiaoan.bak-$TS-pre-v0.0.7-s1.tar.gz /opt/xiaoan-backups/*.sq
 
 ---
 
-## 6 明确不做
+## 6 备份与恢复演练
+
+### 6.1 已交付文件（只落盘，未安装）
+
+| 文件 | 作用 |
+|---|---|
+| `server/backup.mjs` | 备份主程序：`VACUUM INTO` 一致性快照 + `integrity_check` + 四表行数比对 + 保留策略 |
+| `deploy/xiaoan-backup.service` | systemd oneshot 单元（`User=ubuntu`、`WorkingDirectory=/opt/xiaoan`） |
+| `deploy/xiaoan-backup.timer` | 每日 04:17 触发，`Persistent=true`（关机错过会补跑） |
+| `scripts/check-cert-expiry.sh` | TLS 证书剩余天数检查，< 30 天告警；`healthcheck.sh` 已接入为「警告」档 |
+
+### 6.2 为什么必须用 VACUUM INTO（不能 cp/rsync 热拷）
+
+生产库是 **WAL 模式**：已提交的事务可能还在 `xingce.sqlite-wal` 里，直接 `cp xingce.sqlite` 只拷主库文件，会拿到**缺最近写入**甚至**半写**的快照，而且恢复时很难发现。`VACUUM INTO` 让 SQLite 按读事务取一致视图、写进一个全新文件，是单文件快照的正确做法（源库只读，不会被修改）。
+
+### 6.3 手动跑一次（部署前必做）
+
+```bash
+# 每日备份：默认目录 /opt/xiaoan-backups，日备保留最近 7 份
+sudo -u ubuntu /usr/local/bin/node --experimental-sqlite /opt/xiaoan/server/backup.mjs
+
+# 部署前备份：文件名带 -predeploy，永久保留，不参与清理
+sudo -u ubuntu /usr/local/bin/node --experimental-sqlite /opt/xiaoan/server/backup.mjs --tag predeploy
+
+echo $?          # 0 才算成功；非 0 见 6.6
+ls -l /opt/xiaoan-backups/
+```
+
+预期日志（两行关键信息）：
+
+```text
+[xiaoan-backup] 备份完成：/opt/xiaoan-backups/xingce-20261205-041700.sqlite（148.3 KB）
+[xiaoan-backup] 校验通过：integrity_check=ok users=12 sync_profiles=9 invite_codes=3 user_sessions=12
+```
+
+> Node 22 的 `node:sqlite` 是实验特性，启动会打印一行 `ExperimentalWarning`，**属正常**，不要当失败。若报 `ERR_UNKNOWN_BUILTIN_MODULE`，就是漏了 `--experimental-sqlite`。
+
+### 6.4 安装 timer（授权后执行）
+
+前提：`server/backup.mjs`、`scripts/check-cert-expiry.sh` 已随仓库同步到 `/opt/xiaoan`（证书脚本由 `healthcheck.sh` 以 `bash` 调用，不依赖执行位）。
+
+```bash
+sudo install -m 644 /opt/xiaoan/deploy/xiaoan-backup.service /etc/systemd/system/
+sudo install -m 644 /opt/xiaoan/deploy/xiaoan-backup.timer   /etc/systemd/system/
+sudo systemctl daemon-reload
+
+# 先手动跑一次，确认能出「备份完成 / 校验通过」
+sudo systemctl start xiaoan-backup.service
+journalctl -u xiaoan-backup -n 30 --no-pager
+
+sudo systemctl enable --now xiaoan-backup.timer
+systemctl list-timers | grep xiaoan-backup     # NEXT 应是次日 04:17
+timedatectl                                    # 确认时区是 Asia/Shanghai，否则 04:17 不是你要的 04:17
+```
+
+回滚：`sudo systemctl disable --now xiaoan-backup.timer`，删掉两个 unit 后 `daemon-reload`。已生成的备份文件不受影响，脚本对源库只读。
+
+### 6.5 恢复演练（每季度至少一次）
+
+目的：证明「备份真的能恢复」，而不只是「文件存在」。**全程在临时目录做，绝不覆盖生产库。**
+
+```bash
+TS=20261205-041700        # 换成 ls /opt/xiaoan-backups 里的真实文件名（去掉 .sqlite）
+sudo mkdir -p /tmp/xiaoan-restore && sudo chown ubuntu:ubuntu /tmp/xiaoan-restore
+
+# 1) 用备份另起一个库（不要动 /opt/xiaoan/server/data/xingce.sqlite）
+cp /opt/xiaoan-backups/xingce-$TS.sqlite /tmp/xiaoan-restore/restore.sqlite
+
+# 2) 完整性检查
+sqlite3 /tmp/xiaoan-restore/restore.sqlite 'PRAGMA integrity_check;'     # 期望 ok
+
+# 3) 数行：与备份日志里的四个数字逐一对比，必须一致
+sqlite3 /tmp/xiaoan-restore/restore.sqlite \
+  "SELECT 'users', COUNT(*) FROM users
+   UNION ALL SELECT 'sync_profiles', COUNT(*) FROM sync_profiles
+   UNION ALL SELECT 'invite_codes', COUNT(*) FROM invite_codes
+   UNION ALL SELECT 'user_sessions', COUNT(*) FROM user_sessions;"
+
+# 4) 实读一条业务数据（能读出行才算真的可用）
+sqlite3 /tmp/xiaoan-restore/restore.sqlite "SELECT sync_key, length(payload_json) FROM sync_profiles LIMIT 3;"
+
+# 5) 清理
+rm -rf /tmp/xiaoan-restore
+```
+
+服务器没装 `sqlite3` 时：`sudo apt-get install -y sqlite3`（只是只读客户端，不引入运行时依赖）；也可以用 `node --experimental-sqlite` 执行同样的 `SELECT COUNT(*)`。
+
+**真恢复**（仅当生产库损坏、陈陈明确授权后执行）：
+
+```bash
+TS=20261205-041700        # 与上面演练用的同一份快照
+sudo systemctl stop xiaoan.service
+sudo cp -a /opt/xiaoan/server/data/xingce.sqlite /opt/xiaoan/server/data/xingce.sqlite.broken-$(date +%Y%m%d-%H%M%S)
+sudo install -m 600 -o ubuntu -g ubuntu /opt/xiaoan-backups/xingce-$TS.sqlite /opt/xiaoan/server/data/xingce.sqlite
+sudo rm -f /opt/xiaoan/server/data/xingce.sqlite-wal /opt/xiaoan/server/data/xingce.sqlite-shm
+sudo systemctl start xiaoan.service
+curl -s https://kaogong.art/api/health
+```
+
+> `-wal` / `-shm` 必须删：它们是旧库的日志，留着会和新库文件对不上。恢复前先停服务，恢复后再启动，避免进程持有旧文件句柄。
+
+### 6.6 退出码与故障处置
+
+| 退出码 | 含义 | 处置 |
+|---|---|---|
+| 0 | 成功 | — |
+| 1 | 未预期异常 / 当前 Node 加载不了 `node:sqlite` | 查 `node --version`，确认 unit 带 `--experimental-sqlite` |
+| 2 | 参数错误 | 看日志里的用法提示 |
+| 3 | 源库不可读（不存在/无权限/不是 SQLite 文件） | 查 `/opt/xiaoan/server/data/xingce.sqlite` 的属主与权限 |
+| 4 | 快照失败（目录不可写、磁盘满、目标已存在） | `df -h /opt`，查 `/opt/xiaoan-backups` 属主 |
+| 5 | 校验失败（`integrity_check` 或四表行数不一致） | **先保留这份快照**，查磁盘/内存错误；若日志提示备份期间有并发写入，重跑一次 |
+
+### 6.7 保留策略与异地（必须知道）
+
+- 日备：`/opt/xiaoan-backups/xingce-YYYYMMDD-HHMMSS.sqlite`，保留最近 **7** 份（约一周）。
+- 部署前备份：`...-predeploy.sqlite`，**永久保留**，脚本不清理。
+- 权限：目录 `700`、文件 `600`（库里含 scrypt 密码哈希与同步档案）。
+- ⚠️ **备份必须与站点不同盘，或每天拉回本地**：`/opt/xiaoan-backups` 与 `/opt/xiaoan` 在同一块盘上，盘坏/整机丢失时**站点和备份一起没**。最低要求是每天把最新一份 `scp` 回本地；有对象存储再传一份（数据存放位置由陈陈定）。
+
+---
+
+## 7 明确不做
 
 - 不在部署窗口用 `cp` / `rsync` 热拷 `xingce.sqlite`（WAL 下可能不一致）。
 - 不用 `rsync --delete` 覆盖 `apps/web/dist`（会删旧 chunk，已打开的页面 404）。
@@ -332,6 +457,6 @@ sudo chmod 600 /opt/xiaoan.bak-$TS-pre-v0.0.7-s1.tar.gz /opt/xiaoan-backups/*.sq
 
 ---
 
-## 7 授权边界
+## 8 授权边界
 
-以下动作全部需要陈陈逐条明确授权，本文件只描述不执行：部署 ①②③、`systemctl restart`、写 `/opt` 任何路径、安装 healthcheck timer、改 `/etc/xiaoan-healthcheck.env`、`VACUUM INTO` 到服务器磁盘。
+以下动作全部需要陈陈逐条明确授权，本文件只描述不执行：部署 ①②③、`systemctl restart`、写 `/opt` 任何路径、安装 healthcheck / backup timer、改 `/etc/xiaoan-healthcheck.env`、执行恢复演练或真恢复、`VACUUM INTO` 到服务器磁盘。
