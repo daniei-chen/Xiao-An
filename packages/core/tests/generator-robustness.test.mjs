@@ -274,7 +274,7 @@ test('斯特鲁普：options 是独立副本，单次试验的原地修改不污
   assert.equal(JSON.stringify(STROOP_COLORS), snapshot, 'STROOP_COLORS 本体必须保持不变');
 });
 
-test('反向夹具：base_share 答案仍可由 materialTable / prompt 独立重算（±0.15pp）', () => {
+test('base_share 重抽后答案仍可由 materialTable / prompt 独立重算（±0.15pp）', () => {
   const parseRate = (cell) => Number.parseFloat(String(cell).replace('%', ''));
   let materialChecked = 0;
   let formulaChecked = 0;
