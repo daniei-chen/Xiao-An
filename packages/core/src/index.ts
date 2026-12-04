@@ -1,4 +1,5 @@
 export * from './types.js';
+export * from './examProfile.js';
 export * from './cheatsheet.js';
 export * from './math.js';
 export * from './dataAnalysis.js';

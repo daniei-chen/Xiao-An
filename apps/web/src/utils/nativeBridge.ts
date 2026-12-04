@@ -361,6 +361,30 @@ export function triggerHaptic(kind: 'key' | 'light' | 'medium' | 'success' | 'er
   }
 }
 
+/**
+ * 分段计时「本段结束」提示：零依赖震动，不读任何设置开关。
+ *
+ * 存在的意义：浏览器切后台时提示音可能被挂起，震动是唯一还能落地的一下反馈。
+ * - Android 原生壳优先走 XingceNative.haptic，避免和 WebView 的 vibrate 重复触发；
+ * - 浏览器退回 navigator.vibrate（AndroidManifest 已声明 VIBRATE 权限）；
+ * - 老设备没有震动能力时静默跳过，震动不是功能依赖。
+ */
+const STAGE_ALERT_PATTERN = [18, 60, 18];
+
+export function vibrateStageAlert(): void {
+  try {
+    if (window.XingceNative?.haptic) {
+      window.XingceNative.haptic('medium');
+      return;
+    }
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      navigator.vibrate(STAGE_ALERT_PATTERN);
+    }
+  } catch {
+    // ignore unsupported environments
+  }
+}
+
 // LIFO stack of back-button handlers for Android hardware back gesture
 type BackHandler = () => boolean;
 const backHandlers: BackHandler[] = [];

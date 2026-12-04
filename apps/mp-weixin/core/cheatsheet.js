@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.EXAM_TRAPS = exports.DEFAULT_EXAM_TIMELINE = exports.FOCUS_PRESETS = exports.CORE_FORMULAS = exports.POWER_TABLE = exports.PERCENT_FRACTIONS = void 0;
+const examProfile_js_1 = require("./examProfile.js");
 exports.PERCENT_FRACTIONS = [
     { fraction: '1/2', percent: '50%', decimal: 0.5 },
     { fraction: '1/3', percent: '33.3%', decimal: 1 / 3 },
@@ -110,23 +111,11 @@ exports.CORE_FORMULAS = [
         trick: '和的增长率介于 r₁ 与 r₂ 之间；差的增长率用增量差除以基期差。',
     },
 ];
-exports.FOCUS_PRESETS = [
-    { id: 'data_20', label: '资料分析考场计时', minutes: 20, tag: '建议 20 题' },
-    { id: 'logic_35', label: '判断推理考场计时', minutes: 35, tag: '建议 35~40 题' },
-    { id: 'verbal_30', label: '言语理解考场计时', minutes: 30, tag: '建议 35~40 题' },
-    { id: 'quant_15', label: '数量关系专项限时', minutes: 15, tag: '建议 10~15 题' },
-    { id: 'common_10', label: '常识判断速刷计时', minutes: 10, tag: '建议 20 题' },
-    { id: 'pomodoro_25', label: '番茄深度专注', minutes: 25, tag: '自由复盘/刷题' },
-    { id: 'mock_120', label: '行测全真模考', minutes: 120, tag: '120 分钟全程' },
-];
-exports.DEFAULT_EXAM_TIMELINE = [
-    { id: 'common', label: '常识判断', minutes: 10, tip: '果断不纠结，会即选' },
-    { id: 'verbal', label: '言语理解', minutes: 30, tip: '抓中心句与转折词' },
-    { id: 'logic', label: '判断推理', minutes: 35, tip: '图推30秒不出先跳过' },
-    { id: 'data', label: '资料分析', minutes: 25, tip: '高性价比核心，稳拿90%+' },
-    { id: 'quant', label: '数量关系', minutes: 15, tip: '挑工程/行程/容斥等熟题' },
-    { id: 'sheet', label: '涂卡检查', minutes: 5, tip: '核对题号填涂无错位' },
-];
+// 预设与分段流不再各自写一份分钟数：两者都从 examProfile 派生，同板块只有一个来源。
+// 资料分析曾经在预设里是 20 分钟、在分段流里是 25 分钟（每题 60 秒 vs 75 秒，差 25%），
+// 这种「改一处不会提醒另一处」的字面量已经删除。
+exports.FOCUS_PRESETS = (0, examProfile_js_1.buildFocusPresets)(examProfile_js_1.ANHUI_2026_EXAM_PROFILE);
+exports.DEFAULT_EXAM_TIMELINE = (0, examProfile_js_1.buildExamTimeline)(examProfile_js_1.ANHUI_2026_EXAM_PROFILE);
 exports.EXAM_TRAPS = [
     {
         id: 'trap_time_1',

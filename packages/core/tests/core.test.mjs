@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  ANHUI_2026_EXAM_PROFILE,
   ANHUI_CASE_MATERIALS,
   ANHUI_PAPER_PROFILES,
   BASIC_CALC_TYPES,
@@ -9,9 +10,11 @@ import {
   CORE_FORMULAS,
   DATA_ANALYSIS_ITEMS,
   DEFAULT_CUSTOM_CALC,
+  DEFAULT_EXAM_TIMELINE,
   DEFAULT_PROFILE,
   DOC_FORMAT_QUIZ,
   EXAM_TRAPS,
+  FOCUS_PRESETS,
   FORMAL_TERM_PAIRS,
   IDIOM_CONTEXT_DRILLS,
   IDIOM_GROUPS,
@@ -27,6 +30,8 @@ import {
   SHENLUN_FORMAT_QUICK_RULES,
   THEORY_PACK_VERSION,
   buildDocFormatQuizBatch,
+  buildExamTimeline,
+  buildFocusPresets,
   buildIdiomContextBatch,
   buildIdiomStudyQueue,
   computeAbilityRadar,
@@ -54,7 +59,10 @@ import {
   generateDataAnalysisBatch,
   generateIdiomQuizQuestion,
   generateNumberSeriesBatch,
+  getExamProfile,
+  getSectionProfile,
   getSimilarWordsForDrill,
+  getTotalMinutes,
   gradeAnswer,
   gradeOneTable,
   mergeSyncPayloads,
@@ -64,6 +72,7 @@ import {
   recordIdiomReview,
   sanitizeImportedPayload,
   solve24,
+  sumStageMinutes,
   SYNC_LIMITS,
 } from '../dist/esm/index.js';
 
@@ -926,5 +935,144 @@ test('S1 上限：未超限时 dropped 全为 0，且 mergeSyncPayloads 与 With
   const withStats = mergeSyncPayloadsWithStats(a, b);
   assert.deepEqual(withStats.dropped, { records: 0, mistakes: 0, focusSessions: 0, cognitiveScores: 0, mockExams: 0 });
   assert.deepEqual(withStats.payload, mergeSyncPayloads(a, b));
+});
+
+/* ============================================================================
+ * S3 · 考试参数表 ↔ 专注预设 / 分段流 同源（packages/core/src/examProfile.ts）
+ * ============================================================================
+ * 病灶：资料分析在 FOCUS_PRESETS 是 20 分钟 / 建议 20 题，在 DEFAULT_EXAM_TIMELINE 是
+ * 25 分钟（每题 60 秒 vs 75 秒，差 25%）。两处各写一份字面量，改一处不会提醒另一处。
+ * 现在两张表的分钟数都从 ANHUI_2026_EXAM_PROFILE 派生，各配一条反向夹具：
+ * 改动输入后同一条断言必须变红，否则守卫就是空的。
+ *
+ * 注意：真卷 120 分钟（profile.officialMinutes，来源「经验值」）独立存在，
+ * **不参与**「合计相等」断言 —— 计划合计只累加 available 的段，允许与真卷有差值，
+ * 不靠压缩某个板块去凑 120。
+ * ========================================================================== */
+
+const examProfile = getExamProfile('anhui_2026');
+
+test('考试参数表：未核的题量一律 null（不填区间中值），每个数值都有出处', () => {
+  assert.equal(getExamProfile(ANHUI_2026_EXAM_PROFILE.id), ANHUI_2026_EXAM_PROFILE);
+
+  const politics = getSectionProfile(examProfile.id, 'politics');
+  assert.ok(politics, '缺政治理论板块');
+  assert.equal(politics.questionCount.value, 12, '政治理论 Q1–Q12 已过卷面');
+  assert.equal(politics.questionCount.source, '卷面已核');
+
+  for (const id of ['common', 'quant', 'verbal', 'judgment', 'data', 'sheet']) {
+    const section = getSectionProfile(examProfile.id, id);
+    assert.ok(section, `缺板块 ${id}`);
+    assert.equal(section.questionCount.value, null, `${id} 题量未核，必须是 null 而不是猜的数字`);
+    assert.equal(section.questionCount.source, '待核实');
+  }
+  assert.equal(examProfile.totalQuestionCount.value, null, '总题量未核，必须是 null');
+  assert.equal(examProfile.officialMinutes.value, 120);
+  assert.equal(examProfile.officialMinutes.source, '经验值');
+  assert.ok(
+    examProfile.officialMinutes.evidence.includes('未经卷面核实'),
+    '120 分钟必须写清依据（沿用 v0.0.6 分段流合计，非卷面核实）'
+  );
+});
+
+test('考试参数表硬规则：null ⇔ 待核实；hardPreset 只在分钟数有依据时为 true', () => {
+  const fields = [
+    examProfile.officialMinutes,
+    examProfile.totalQuestionCount,
+    ...examProfile.sections.flatMap((s) => [s.questionCount, s.officialMinutes, s.suggestedMinutes]),
+  ];
+  for (const field of fields) {
+    assert.equal(
+      field.value === null,
+      field.source === '待核实',
+      `source 与值不一致：${field.evidence}`
+    );
+  }
+
+  const hard = examProfile.sections.filter((s) => s.hardPreset);
+  assert.deepEqual(
+    hard.map((s) => [s.id, s.suggestedMinutes.value]),
+    [['judgment', 32], ['data', 24]],
+    '硬预设只应有判断推理 32 / 资料分析 24'
+  );
+  for (const section of hard) {
+    assert.notEqual(section.suggestedMinutes.value, null, 'hardPreset 不能建立在待核实的分钟数上');
+  }
+});
+
+test('同源断言①：分段流合计 === 参数表派生合计（只算 available 段）', () => {
+  // 两条独立遍历路径（分段流数组 vs 参数表），用派生值比较，不写死 120
+  assert.equal(sumStageMinutes(DEFAULT_EXAM_TIMELINE), getTotalMinutes(examProfile));
+
+  // 反向夹具：把资料分析段的分钟数改掉，同一条断言必须变红
+  const tamperedTimeline = DEFAULT_EXAM_TIMELINE.map((stage) =>
+    stage.id === 'data' ? { ...stage, minutes: stage.minutes + 6 } : stage
+  );
+  assert.notEqual(
+    sumStageMinutes(tamperedTimeline),
+    getTotalMinutes(examProfile),
+    '分段流被改后合计仍然相等 → 这条守卫是空的'
+  );
+});
+
+test('同源断言②：硬预设分钟必须与分段流同板块同源', () => {
+  const mismatches = (presets, stages) =>
+    presets
+      .filter((p) => p.hardPreset && p.sectionId)
+      .filter((p) => {
+        const stage = stages.find((s) => s.id === p.sectionId);
+        return !stage || stage.minutes !== p.minutes;
+      });
+
+  const hard = FOCUS_PRESETS.filter((p) => p.hardPreset);
+  // 按集合比较，不锁顺序：PRESET_SPECS 的排列顺序不是契约的一部分。
+  assert.deepEqual([...hard.map((p) => p.id)].sort(), ['data_20', 'logic_35'], '硬预设只应有判断推理与资料分析');
+  assert.deepEqual(
+    mismatches(FOCUS_PRESETS, DEFAULT_EXAM_TIMELINE).map((p) => p.id),
+    [],
+    '硬预设与分段流不同源（资料 20 vs 25 就是这么来的）'
+  );
+
+  // 反向夹具：改掉硬预设的分钟数而不动分段流，同一条断言必须变红
+  const tamperedPresets = FOCUS_PRESETS.map((p) =>
+    p.id === 'data_20' ? { ...p, minutes: p.minutes - 5 } : p
+  );
+  assert.deepEqual(
+    mismatches(tamperedPresets, DEFAULT_EXAM_TIMELINE).map((p) => p.id),
+    ['data_20'],
+    '硬预设被改后仍然通过 → 这条守卫是空的'
+  );
+});
+
+test('预设 / 分段流结构契约：旧 id 保留、段 id 走新契约、题数从参数表派生', () => {
+  assert.deepEqual(
+    DEFAULT_EXAM_TIMELINE.map((s) => s.id),
+    ['common', 'verbal', 'judgment', 'data', 'quant', 'sheet'],
+    'logic → judgment 是唯一改名；顺序沿用 v0.0.6（政治理论未核，暂不铺进分段流）'
+  );
+  assert.deepEqual(
+    FOCUS_PRESETS.map((p) => p.id),
+    ['data_20', 'logic_35', 'verbal_30', 'quant_15', 'common_10', 'pomodoro_25', 'mock_120'],
+    'preset 自身 id 保留不动'
+  );
+  assert.equal(FOCUS_PRESETS.find((p) => p.id === 'data_20').minutes, 24, '资料按给定 24 分钟');
+  assert.equal(FOCUS_PRESETS.find((p) => p.id === 'logic_35').minutes, 32, '判断按 30~35 取中 32');
+  assert.equal(FOCUS_PRESETS.find((p) => p.id === 'pomodoro_25').sectionId, null);
+  assert.equal(FOCUS_PRESETS.find((p) => p.id === 'mock_120').sectionId, null);
+  assert.equal(FOCUS_PRESETS.find((p) => p.id === 'mock_120').minutes, 120, '全真模考取真卷总时长');
+
+  for (const preset of FOCUS_PRESETS) {
+    if (preset.sectionId === null) {
+      assert.equal(preset.questionCount, null, `${preset.id} 不是板块预设，题数必须 null`);
+      continue;
+    }
+    const section = getSectionProfile(examProfile.id, preset.sectionId);
+    assert.ok(section, `${preset.id} 指向不存在的板块 ${preset.sectionId}`);
+    assert.equal(preset.questionCount, section.questionCount.value, `${preset.id} 题数未与参数表同源`);
+  }
+
+  // 两张表确实是参数表的纯派生结果（不是又一份手写字面量）
+  assert.deepEqual(DEFAULT_EXAM_TIMELINE, buildExamTimeline(examProfile));
+  assert.deepEqual(FOCUS_PRESETS, buildFocusPresets(examProfile));
 });
 

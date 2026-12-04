@@ -12,7 +12,12 @@ import {
 } from 'lucide-react';
 import { FOCUS_PRESETS, FocusSession } from '@xingce/core';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { FocusTimerController } from '../hooks/useFocusTimer';
+import {
+  FocusTimerController,
+  paperPartCount,
+  plannedSeconds,
+} from '../hooks/useFocusTimer';
+import { focusPresetLabel } from '../utils/labels';
 import { AmbientProfile } from '../utils/sound';
 
 interface FocusPageProps {
@@ -63,11 +68,15 @@ export const FocusPage: React.FC<FocusPageProps> = ({
     selectTimelineStage,
     toggleTimelineRun,
     skipTimelineStage,
+    skipUnavailableStage,
     resetTimeline,
     stopTimelineEarly,
   } = timer;
 
-  const totalExamMinutes = useMemo(() => stages.reduce((s, x) => s + x.minutes, 0), [stages]);
+  // 合计只算可做段（available !== false）：政治理论现在没有可计时题，算进去会让合计虚高。
+  // 这里不写「真卷 120 分钟」——120 是我们自己旧时间线的合计，拿它当基准是循环论证。
+  const totalExamMinutes = useMemo(() => Math.round(plannedSeconds(stages) / 60), [stages]);
+  const examPartCount = useMemo(() => paperPartCount(stages), [stages]);
   const currentStage = stages[stageIdx] ?? stages[0];
   const currentStageTotalSec = currentStage.minutes * 60;
 
@@ -100,13 +109,13 @@ export const FocusPage: React.FC<FocusPageProps> = ({
         </button>
       </div>
 
-      {/* Mode Switch: Single Module vs 120-min Exam Timeline */}
+      {/* Mode Switch: 单段专注 vs 分段计时（按真卷板块顺序分段限时） */}
       <SegmentedControl
         value={focusMode}
         onChange={(m) => setFocusMode(m)}
         options={[
           { id: 'single', label: '单段专注' },
-          { id: 'timeline', label: `全真分段流 (${totalExamMinutes}m)` },
+          { id: 'timeline', label: `分段计时 (${totalExamMinutes}m)` },
         ]}
       />
 
@@ -223,25 +232,32 @@ export const FocusPage: React.FC<FocusPageProps> = ({
             </div>
           </div>
 
-          {/* 6-Stage Proportional Timeline Bar in Exam Timeline Mode */}
+          {/* 分段计时比例条：不可做段（available === false）只留一个细标记，不占时间份额 */}
           {isTimeline ? (
             <div style={{ width: '100%', display: 'flex', gap: 4, marginTop: 14 }}>
               {stages.map((st, idx) => {
                 const isPast = idx < stageIdx;
                 const isCur = idx === stageIdx;
+                const isLocked = st.available === false;
                 return (
                   <div
                     key={st.id}
-                    title={`${st.label} (${st.minutes}m)`}
+                    title={
+                      isLocked
+                        ? `${st.label}（暂不可计时，不计入合计）`
+                        : `${st.label} (${st.minutes}m)`
+                    }
                     style={{
-                      flex: st.minutes,
+                      flex: isLocked ? 0.35 : st.minutes,
                       height: 6,
                       borderRadius: 999,
-                      background: isPast
-                        ? 'var(--accent)'
-                        : isCur
-                          ? 'var(--accent-soft-strong)'
-                          : 'var(--surface-elevated)',
+                      background: isLocked
+                        ? 'var(--border)'
+                        : isPast
+                          ? 'var(--accent)'
+                          : isCur
+                            ? 'var(--accent-soft-strong)'
+                            : 'var(--surface-elevated)',
                       overflow: 'hidden',
                       position: 'relative',
                     }}
@@ -302,7 +318,7 @@ export const FocusPage: React.FC<FocusPageProps> = ({
                 </>
               ) : (
                 <>
-                  <Play size={16} /> {isTimeline ? '开始分段流' : '开始专注'}
+                  <Play size={16} /> {isTimeline ? '开始分段计时' : '开始专注'}
                 </>
               )}
             </button>
@@ -365,13 +381,16 @@ export const FocusPage: React.FC<FocusPageProps> = ({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <span style={{ fontSize: 13.5, fontWeight: 700 }}>考场时间分配（暂停时可调整）</span>
                 <span className="tabular" style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
-                  合计 {totalExamMinutes} 分钟
+                  分段合计 {totalExamMinutes} 分钟 · 真卷 {examPartCount} 部分
                 </span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} className="tabular">
                 {stages.map((st, idx) => {
                   const isCurrent = idx === stageIdx;
                   const isPassed = idx < stageIdx;
+                  // available === false：本段现在没有可计时的题，不计入合计、不会被自动推进；
+                  // 不自动跳，只给一个手动「跳过本段」，让用户自己决定
+                  const isLocked = st.available === false;
                   return (
                     <div
                       key={st.id}
@@ -384,44 +403,69 @@ export const FocusPage: React.FC<FocusPageProps> = ({
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         borderColor: isCurrent ? 'var(--accent)' : 'var(--border)',
-                        opacity: isPassed ? 0.55 : 1,
+                        borderStyle: isLocked ? 'dashed' : 'solid',
+                        opacity: isPassed ? 0.55 : isLocked ? 0.8 : 1,
                         cursor: timelineRunning ? 'default' : 'pointer',
                       }}
                     >
                       <div>
                         <div style={{ fontSize: 13.5, fontWeight: 700, color: isCurrent ? 'var(--accent)' : 'var(--text)' }}>
                           {idx + 1}. {st.label}
+                          {isLocked ? (
+                            <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--text-muted)', marginLeft: 6 }}>
+                              暂不可计时
+                            </span>
+                          ) : null}
                         </div>
                         <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>{st.tip}</div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                        <button
-                          type="button"
-                          className="btn btn-icon"
-                          style={{ width: 26, height: 26 }}
-                          disabled={timelineRunning}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            updateStageMinutes(idx, -5);
-                          }}
-                        >
-                          <Minus size={12} />
-                        </button>
-                        <span style={{ minWidth: 38, textAlign: 'center', fontSize: 13, fontWeight: 700 }}>
-                          {st.minutes}m
-                        </span>
-                        <button
-                          type="button"
-                          className="btn btn-icon"
-                          style={{ width: 26, height: 26 }}
-                          disabled={timelineRunning}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            updateStageMinutes(idx, 5);
-                          }}
-                        >
-                          <Plus size={12} />
-                        </button>
+                        {isLocked ? (
+                          <>
+                            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>不计入</span>
+                            <button
+                              type="button"
+                              className="chip"
+                              style={{ padding: '4px 9px', fontSize: 11.5 }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                skipUnavailableStage(idx);
+                              }}
+                            >
+                              跳过本段
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-icon"
+                              style={{ width: 26, height: 26 }}
+                              disabled={timelineRunning}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                updateStageMinutes(idx, -5);
+                              }}
+                            >
+                              <Minus size={12} />
+                            </button>
+                            <span style={{ minWidth: 38, textAlign: 'center', fontSize: 13, fontWeight: 700 }}>
+                              {st.minutes}m
+                            </span>
+                            <button
+                              type="button"
+                              className="btn btn-icon"
+                              style={{ width: 26, height: 26 }}
+                              disabled={timelineRunning}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                updateStageMinutes(idx, 5);
+                              }}
+                            >
+                              <Plus size={12} />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   );
@@ -461,7 +505,9 @@ export const FocusPage: React.FC<FocusPageProps> = ({
                       }}
                       onClick={() => selectPreset(p.id, p.minutes)}
                     >
-                      <span style={{ fontSize: 13, fontWeight: 700 }}>{p.label}</span>
+                      <span style={{ fontSize: 13, fontWeight: 700 }}>
+                        {focusPresetLabel(p.id, p.label)}
+                      </span>
                       <span
                         className="tabular"
                         style={{

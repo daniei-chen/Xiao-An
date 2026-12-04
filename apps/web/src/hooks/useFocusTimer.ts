@@ -6,10 +6,140 @@ import {
   FocusSession,
   uid,
 } from '@xingce/core';
-import { triggerHaptic } from '../utils/nativeBridge';
+import { triggerHaptic, vibrateStageAlert } from '../utils/nativeBridge';
 import { AmbientController, AmbientProfile, playStageChime } from '../utils/sound';
 
 const TIMER_STORAGE_KEY = 'xiaoan_focus_timer_state_v1';
+
+/**
+ * 分段计时的阶段类型。
+ *
+ * `ExamStageItem` 定义在 packages/core/src/cheatsheet.ts，核心包里没有「这一段现在能不能做」的概念，
+ * 而且那个文件由另一条工作线维护（考试参数表 / 预设同源），所以 `available` 只在 web 侧扩展，
+ * 不回写核心类型。
+ *
+ * 为什么不能把 minutes 置空：本文件 + FocusPage 有十几处 `minutes * 60`，
+ * 任何一处拿到 null / undefined 都会变成 NaN —— 倒计时显示 NaN:NaN，阶段推进条件永假。
+ * 「这一段不能做」只能由 `available: false` 表达，`minutes` 永远是 number。
+ */
+export interface ExamStagePlanItem extends ExamStageItem {
+  /** false = 当前没有可计时的题（政治理论只有知识点卡 + 四选一小测，真卷是组合判断题） */
+  available?: boolean;
+}
+
+/** 2026 安徽行测真卷板块顺序：政治理论 → 常识 → 数量 → 言语 → 判断 → 资料 → 涂卡检查。 */
+const REAL_PAPER_STAGE_ORDER: string[] = [
+  'politics',
+  'common',
+  'quant',
+  'verbal',
+  'judgment',
+  'data',
+  'sheet',
+];
+
+/** 真卷的 6 个学科部分（不含涂卡检查），用于界面上的「真卷 6 部分」提示。 */
+const PAPER_SUBJECT_STAGE_IDS: string[] = [
+  'politics',
+  'common',
+  'quant',
+  'verbal',
+  'judgment',
+  'data',
+];
+
+/** 政治理论段：真卷第一板块，但站内暂无组合判断题库 → 固定不可计时。 */
+const POLITICS_STAGE: ExamStagePlanItem = {
+  id: 'politics',
+  label: '政治理论',
+  minutes: 10,
+  tip: '暂无组合判断题库：先看知识点卡或小测，本段不计入合计',
+  available: false,
+};
+
+/**
+ * 把核心包的时间线派生成本地分段流：补上政治理论段，并按 2026 安徽真卷顺序重排。
+ *
+ * 核心包默认顺序是旧的（常识→言语→判断→资料→数量→涂卡）且缺政治理论段，
+ * 而 DEFAULT_EXAM_TIMELINE 所在的 packages/core/src/cheatsheet.ts 由另一条工作线在改，
+ * 所以这里在 web 侧派生一次，不改核心包。核心包将来加了新板块，未知 id 会追加到末尾，
+ * 不会静默丢失。
+ */
+export function buildExamTimeline(
+  base: ExamStageItem[] = DEFAULT_EXAM_TIMELINE
+): ExamStagePlanItem[] {
+  const source = base.length > 0 ? base : DEFAULT_EXAM_TIMELINE;
+  const byId = new Map(source.map((s) => [s.id, s]));
+  const savedPolitics = byId.get(POLITICS_STAGE.id);
+  const ordered: ExamStagePlanItem[] = [
+    {
+      ...POLITICS_STAGE,
+      // 保留旧存档里用户调过的政治理论分钟数，但永远不可计时
+      minutes: savedPolitics
+        ? Math.max(1, Math.min(60, savedPolitics.minutes))
+        : POLITICS_STAGE.minutes,
+      available: false,
+    },
+  ];
+  for (const id of REAL_PAPER_STAGE_ORDER) {
+    if (id === POLITICS_STAGE.id) continue;
+    const item = byId.get(id);
+    if (item) ordered.push({ ...item });
+  }
+  for (const item of source) {
+    if (!ordered.some((s) => s.id === item.id)) ordered.push({ ...item });
+  }
+  return ordered;
+}
+
+/**
+ * 分段合计秒数：`available === false` 的段不计入合计。
+ * 三处调用点（原来各写一遍 `reduce((s, x) => s + x.minutes * 60, 0)`）：
+ *   1. 阶段走完自动归档（timeline tick）
+ *   2. 手动跳过最后一段后归档（skipTimelineStage）
+ *   3. 提前结束保存（stopTimelineEarly）
+ */
+export function plannedSeconds(stages: ExamStagePlanItem[]): number {
+  return stages.reduce((sum, s) => sum + (s.available === false ? 0 : s.minutes * 60), 0);
+}
+
+/** 真卷学科部分数（政治/常识/数量/言语/判断/资料），涂卡检查不算一部分。 */
+export function paperPartCount(stages: ExamStagePlanItem[]): number {
+  return stages.filter((s) => PAPER_SUBJECT_STAGE_IDS.includes(s.id)).length;
+}
+
+/**
+ * 起始段索引：跳过 available === false 的段，取第一个可做的。
+ * 找不到时显式抛错 —— 返回 -1 会一路把 `stages[-1].minutes * 60` 变成 NaN。
+ */
+export function firstAvailableStageIndex(stages: ExamStagePlanItem[]): number {
+  const idx = stages.findIndex((s) => s.available !== false);
+  if (idx < 0) {
+    throw new Error(
+      '[focus-timer] 分段流没有任何可计时板块（available !== false），拒绝以 -1 起始'
+    );
+  }
+  return idx;
+}
+
+/** 从 from 起找下一个可做的段（自动推进与手动跳过共用）；没有可做段时返回 -1。 */
+function nextAvailableStageIndex(stages: ExamStagePlanItem[], from: number): number {
+  for (let i = Math.max(0, from); i < stages.length; i += 1) {
+    if (stages[i].available !== false) return i;
+  }
+  return -1;
+}
+
+/** Screen WakeLock 的最小结构化类型（不同 TS lib 版本对 WakeLock 的支持不一致） */
+interface WakeLockSentinelLike {
+  release: () => Promise<void>;
+  addEventListener?: (type: 'release', listener: () => void) => void;
+  onrelease?: (() => void) | null;
+}
+
+interface WakeLockApi {
+  request: (type: 'screen') => Promise<WakeLockSentinelLike>;
+}
 
 interface PersistedFocusState {
   focusMode: 'single' | 'timeline';
@@ -21,7 +151,7 @@ interface PersistedFocusState {
   singleEndAt: number | null;
   singleRunId: string | null;
   note: string;
-  stages: ExamStageItem[];
+  stages: ExamStagePlanItem[];
   stageIdx: number;
   stageRemainSec: number;
   timelineRunning: boolean;
@@ -32,6 +162,8 @@ interface PersistedFocusState {
 }
 
 function defaultState(): PersistedFocusState {
+  const stages = buildExamTimeline();
+  const stageIdx = firstAvailableStageIndex(stages);
   return {
     focusMode: 'single',
     presetId: 'data_20',
@@ -42,9 +174,9 @@ function defaultState(): PersistedFocusState {
     singleEndAt: null,
     singleRunId: null,
     note: '',
-    stages: DEFAULT_EXAM_TIMELINE.map((s) => ({ ...s })),
-    stageIdx: 0,
-    stageRemainSec: DEFAULT_EXAM_TIMELINE[0].minutes * 60,
+    stages,
+    stageIdx,
+    stageRemainSec: stages[stageIdx].minutes * 60,
     timelineRunning: false,
     stageEndAt: null,
     timelineElapsedBase: 0,
@@ -59,14 +191,29 @@ function loadPersistedState(): PersistedFocusState {
     if (!raw) return defaultState();
     const parsed = JSON.parse(raw) as Partial<PersistedFocusState>;
     const base = defaultState();
+    const savedStages =
+      Array.isArray(parsed.stages) && parsed.stages.length > 0 ? parsed.stages : base.stages;
     const merged: PersistedFocusState = {
       ...base,
       ...parsed,
-      stages:
-        Array.isArray(parsed.stages) && parsed.stages.length > 0
-          ? parsed.stages
-          : base.stages,
+      // 旧存档缺政治理论段、顺序也是旧的：一律按真卷顺序重排，保留用户调过的分钟数
+      stages: buildExamTimeline(savedStages),
     };
+    // 顺序变了索引就会错位：按 id 找回上次选中的段，找不到再退回第一个可做段
+    const prevStageId = Array.isArray(parsed.stages)
+      ? parsed.stages[parsed.stageIdx ?? 0]?.id
+      : undefined;
+    const remappedIdx = prevStageId
+      ? merged.stages.findIndex((s) => s.id === prevStageId)
+      : -1;
+    if (remappedIdx >= 0) {
+      merged.stageIdx = remappedIdx;
+    } else {
+      merged.stageIdx = firstAvailableStageIndex(merged.stages);
+      if (!merged.timelineRunning) {
+        merged.stageRemainSec = merged.stages[merged.stageIdx].minutes * 60;
+      }
+    }
     const now = Date.now();
     // Reconcile wall-clock remaining seconds on restore
     if (merged.running && merged.singleEndAt) {
@@ -99,7 +246,7 @@ export interface FocusTimerController {
   note: string;
   setNote: (note: string) => void;
   activeLabel: string;
-  stages: ExamStageItem[];
+  stages: ExamStagePlanItem[];
   stageIdx: number;
   stageRemainSec: number;
   timelineRunning: boolean;
@@ -118,6 +265,8 @@ export interface FocusTimerController {
   selectTimelineStage: (idx: number) => void;
   toggleTimelineRun: () => void;
   skipTimelineStage: () => void;
+  /** 跳过不可做段（available === false）：手动触发，不自动跳 */
+  skipUnavailableStage: (idx: number) => void;
   resetTimeline: () => void;
   stopTimelineEarly: () => void;
 }
@@ -194,28 +343,83 @@ export function useFocusTimer(
     };
   }, []);
 
-  // Screen WakeLock while running
+  /**
+   * Screen WakeLock while running.
+   *
+   * 旧实现只依赖 [running, timelineRunning] 请求一次：页面切后台时浏览器会**自动释放**常亮，
+   * 回到前台 effect 不重跑，于是屏幕会熄而计时仍在走（全仓 visibilitychange 零命中）。
+   * 现在补两类恢复：
+   *   - `visibilitychange` 回到 visible 时重新 request；
+   *   - `sentinel.onrelease` / `release` 事件把引用清空，下次可见时才能重取。
+   *
+   * 验收口径：
+   *   ① 计时中切后台 10 秒再回来，屏幕仍不熄灭；
+   *   ② 回来后剩余时间与切走前连续（剩余秒数一律用 Date.now() 墙钟差重算，不累计 tick）；
+   *   ③ 阶段切换在后台发生，回来后 tick 立即按 stageEndAt 结算并补上（250ms 内）；
+   *   ④ 老设备没有 wakeLock 时给一次明确提示，不静默息屏。
+   */
+  const wakeLockWarnedRef = useRef(false);
   useEffect(() => {
     const active = state.running || state.timelineRunning;
-    if (!active || typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
-    let sentinel: { release: () => Promise<void> } | null = null;
-    let cancelled = false;
-    (
-      navigator as Navigator & {
-        wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> };
+    if (!active) return;
+    const wakeLock =
+      typeof navigator !== 'undefined'
+        ? (navigator as Navigator & { wakeLock?: WakeLockApi }).wakeLock
+        : undefined;
+    if (!wakeLock || typeof wakeLock.request !== 'function') {
+      if (!wakeLockWarnedRef.current) {
+        wakeLockWarnedRef.current = true;
+        flashHud('本设备不支持屏幕常亮：计时中请手动保持屏幕点亮');
       }
-    ).wakeLock
-      ?.request('screen')
-      .then((s) => {
-        if (cancelled) s.release().catch(() => {});
-        else sentinel = s;
-      })
-      .catch(() => {});
+      return;
+    }
+
+    let cancelled = false;
+    let sentinel: WakeLockSentinelLike | null = null;
+
+    const acquire = () => {
+      // 不可见时 request 会直接 reject，等 visibilitychange 再来
+      if (cancelled || (typeof document !== 'undefined' && document.visibilityState !== 'visible')) {
+        return;
+      }
+      wakeLock
+        .request('screen')
+        .then((s) => {
+          if (cancelled) {
+            void s.release().catch(() => {});
+            return;
+          }
+          sentinel = s;
+          const onRelease = () => {
+            // 浏览器在切后台/省电时自动释放：清掉引用，回到前台才能重新 request
+            if (sentinel === s) sentinel = null;
+          };
+          if (typeof s.addEventListener === 'function') s.addEventListener('release', onRelease);
+          else s.onrelease = onRelease;
+        })
+        .catch(() => {});
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      // 切后台时浏览器撤销常亮可能不触发 release 事件，本地引用会变成僵尸：
+      // 先释放旧的再重取，宁多一次 request，也不要回到前台后屏幕继续熄灭
+      const stale = sentinel;
+      sentinel = null;
+      if (stale) void stale.release().catch(() => {});
+      acquire();
+    };
+
+    acquire();
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       cancelled = true;
-      sentinel?.release().catch(() => {});
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      const current = sentinel;
+      sentinel = null;
+      current?.release().catch(() => {});
     };
-  }, [state.running, state.timelineRunning]);
+  }, [state.running, state.timelineRunning, flashHud]);
 
   const selectedPreset = FOCUS_PRESETS.find((p) => p.id === state.presetId);
   const activeLabel = selectedPreset
@@ -286,9 +490,11 @@ export function useFocusTimer(
 
       // Stage completed!
       playStageChime(soundRef.current);
-      triggerHaptic('medium');
-      if (cur.stageIdx + 1 >= cur.stages.length) {
-        const totalAll = cur.stages.reduce((s, x) => s + x.minutes * 60, 0);
+      // 零依赖提示：原生壳走 haptic，浏览器退回 navigator.vibrate（切后台回来也能感知）
+      vibrateStageAlert();
+      const nextIdx = nextAvailableStageIndex(cur.stages, cur.stageIdx + 1);
+      if (nextIdx < 0) {
+        const totalAll = plannedSeconds(cur.stages);
         setState((prev) => ({
           ...prev,
           timelineRunning: false,
@@ -302,15 +508,14 @@ export function useFocusTimer(
           id: uid('foc'),
           timestamp: Date.now(),
           presetId: 'exam_timeline',
-          label: '全真考场分段流',
+          label: '分段计时',
           targetSeconds: totalAll,
           actualSeconds: totalAll,
           completed: true,
           note: cur.note.trim() || undefined,
         });
-        if (saved) flashHud('全真模考计时完成！已自动归档');
+        if (saved) flashHud('分段计时完成！已自动归档');
       } else {
-        const nextIdx = cur.stageIdx + 1;
         const nextSec = cur.stages[nextIdx].minutes * 60;
         const nextEndAt = Date.now() + nextSec * 1000;
         setState((prev) => ({
@@ -454,6 +659,7 @@ export function useFocusTimer(
   const updateStageMinutes = useCallback((idx: number, delta: number) => {
     setState((prev) => {
       if (prev.timelineRunning) return prev;
+      // 下限 1 分钟（避免 0 分钟导致该段一进来就完成）；不校验合计，合计只是提示
       const nextStages = prev.stages.map((s, i) =>
         i === idx ? { ...s, minutes: Math.max(1, Math.min(60, s.minutes + delta)) } : s
       );
@@ -478,8 +684,31 @@ export function useFocusTimer(
     });
   }, []);
 
+  /** 不可做段的手动跳过：跳到它之后第一个可做段，不自动跳、也不开始计时 */
+  const skipUnavailableStage = useCallback((idx: number) => {
+    triggerHaptic('light');
+    setState((prev) => {
+      if (prev.stages[idx]?.available !== false) return prev;
+      const nextIdx = nextAvailableStageIndex(prev.stages, idx + 1);
+      if (nextIdx < 0) return prev;
+      const nextSec = prev.stages[nextIdx].minutes * 60;
+      return {
+        ...prev,
+        stageIdx: nextIdx,
+        stageRemainSec: nextSec,
+        stageEndAt: prev.timelineRunning ? Date.now() + nextSec * 1000 : null,
+      };
+    });
+  }, []);
+
   const toggleTimelineRun = useCallback(() => {
     triggerHaptic('light');
+    const cur = stateRef.current;
+    if (!cur.timelineRunning && cur.stages[cur.stageIdx]?.available === false) {
+      // 不可做段不自动跳，只提示用户手动跳过
+      flashHud('本段暂无计时题目，点「跳过本段」继续');
+      return;
+    }
     setState((prev) => {
       if (prev.timelineRunning) {
         const left = prev.stageEndAt
@@ -498,7 +727,9 @@ export function useFocusTimer(
         };
       }
       const startSec =
-        prev.stageRemainSec <= 0 ? prev.stages[prev.stageIdx].minutes * 60 : prev.stageRemainSec;
+        prev.stageRemainSec <= 0
+          ? prev.stages[prev.stageIdx].minutes * 60
+          : prev.stageRemainSec;
       const runId = prev.timelineRunId || uid('tln');
       return {
         ...prev,
@@ -509,14 +740,14 @@ export function useFocusTimer(
         timelineRunId: runId,
       };
     });
-  }, []);
+  }, [flashHud]);
 
   const skipTimelineStage = useCallback(() => {
     triggerHaptic('light');
     setState((prev) => {
-      const nextIdx = prev.stageIdx + 1;
-      if (nextIdx >= prev.stages.length) {
-        const totalAll = prev.stages.reduce((s, x) => s + x.minutes * 60, 0);
+      const nextIdx = nextAvailableStageIndex(prev.stages, prev.stageIdx + 1);
+      if (nextIdx < 0) {
+        const totalAll = plannedSeconds(prev.stages);
         const actual =
           prev.timelineElapsedBase +
           (prev.timelineStartedAt
@@ -527,21 +758,22 @@ export function useFocusTimer(
             id: uid('foc'),
             timestamp: Date.now(),
             presetId: 'exam_timeline',
-            label: '全真考场分段流',
+            label: '分段计时',
             targetSeconds: totalAll,
             actualSeconds: actual,
             completed: true,
             note: prev.note.trim() || undefined,
           });
-          flashHud('已记录本次模考分段流');
+          flashHud('已记录本次分段计时');
         }
         setTimelineElapsed(0);
+        const firstIdx = firstAvailableStageIndex(prev.stages);
         return {
           ...prev,
           timelineRunning: false,
           stageEndAt: null,
-          stageIdx: 0,
-          stageRemainSec: prev.stages[0].minutes * 60,
+          stageIdx: firstIdx,
+          stageRemainSec: prev.stages[firstIdx].minutes * 60,
           timelineElapsedBase: 0,
           timelineStartedAt: null,
           timelineRunId: null,
@@ -560,49 +792,56 @@ export function useFocusTimer(
   const resetTimeline = useCallback(() => {
     triggerHaptic('light');
     setTimelineElapsed(0);
-    setState((prev) => ({
-      ...prev,
-      timelineRunning: false,
-      stageEndAt: null,
-      stageIdx: 0,
-      stageRemainSec: prev.stages[0].minutes * 60,
-      timelineElapsedBase: 0,
-      timelineStartedAt: null,
-      timelineRunId: null,
-    }));
+    setState((prev) => {
+      const firstIdx = firstAvailableStageIndex(prev.stages);
+      return {
+        ...prev,
+        timelineRunning: false,
+        stageEndAt: null,
+        stageIdx: firstIdx,
+        stageRemainSec: prev.stages[firstIdx].minutes * 60,
+        timelineElapsedBase: 0,
+        timelineStartedAt: null,
+        timelineRunId: null,
+      };
+    });
   }, []);
 
   const stopTimelineEarly = useCallback(() => {
     const cur = stateRef.current;
-    const totalAll = cur.stages.reduce((s, x) => s + x.minutes * 60, 0);
+    // 合计只算可做段：政治理论现在做不了，不能把它算进本次目标时长
+    const totalAll = plannedSeconds(cur.stages);
     const actual =
       cur.timelineElapsedBase +
       (cur.timelineStartedAt
         ? Math.max(0, Math.floor((Date.now() - cur.timelineStartedAt) / 1000))
         : 0);
     setTimelineElapsed(0);
-    setState((prev) => ({
-      ...prev,
-      timelineRunning: false,
-      stageEndAt: null,
-      stageIdx: 0,
-      stageRemainSec: prev.stages[0].minutes * 60,
-      timelineElapsedBase: 0,
-      timelineStartedAt: null,
-      timelineRunId: null,
-    }));
+    setState((prev) => {
+      const firstIdx = firstAvailableStageIndex(prev.stages);
+      return {
+        ...prev,
+        timelineRunning: false,
+        stageEndAt: null,
+        stageIdx: firstIdx,
+        stageRemainSec: prev.stages[firstIdx].minutes * 60,
+        timelineElapsedBase: 0,
+        timelineStartedAt: null,
+        timelineRunId: null,
+      };
+    });
     if (actual >= 10) {
       const saved = saveSessionOnce(cur.timelineRunId, {
         id: uid('foc'),
         timestamp: Date.now(),
         presetId: 'exam_timeline',
-        label: '全真考场分段流',
+        label: '分段计时',
         targetSeconds: totalAll,
         actualSeconds: actual,
         completed: false,
         note: cur.note.trim() || undefined,
       });
-      if (saved) flashHud(`已保存本次 ${Math.max(1, Math.round(actual / 60))} 分钟模考专注`);
+      if (saved) flashHud(`已保存本次 ${Math.max(1, Math.round(actual / 60))} 分钟分段计时`);
     } else {
       flashHud('计时不足 10 秒，已重置');
     }
@@ -645,6 +884,7 @@ export function useFocusTimer(
     selectTimelineStage,
     toggleTimelineRun,
     skipTimelineStage,
+    skipUnavailableStage,
     resetTimeline,
     stopTimelineEarly,
   };

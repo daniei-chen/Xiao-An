@@ -15,6 +15,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 __exportStar(require("./types.js"), exports);
+__exportStar(require("./examProfile.js"), exports);
 __exportStar(require("./cheatsheet.js"), exports);
 __exportStar(require("./math.js"), exports);
 __exportStar(require("./dataAnalysis.js"), exports);
