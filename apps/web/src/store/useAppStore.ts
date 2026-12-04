@@ -38,6 +38,30 @@ export interface AccountUser {
   updatedAt?: number;
 }
 
+/**
+ * 讲义阅读字号档位。
+ *
+ * 存在 `preferences.readerFontScale`：core 的 `migratePayload` / `mergeSyncPayloads`
+ * 都用对象展开合并 preferences，未知键会原样保留并随备份/云同步带走，因此无需改 core 类型。
+ */
+export type ReaderFontScale = 'small' | 'medium' | 'large';
+
+export const DEFAULT_READER_FONT_SCALE: ReaderFontScale = 'medium';
+
+type ReaderPreferences = UserPreferences & { readerFontScale?: ReaderFontScale };
+
+export function resolveReaderFontScale(prefs: UserPreferences | null | undefined): ReaderFontScale {
+  const raw = (prefs as ReaderPreferences | null | undefined)?.readerFontScale;
+  return raw === 'small' || raw === 'large' ? raw : DEFAULT_READER_FONT_SCALE;
+}
+
+/** 生成可传给 updatePreferences 的补丁（带额外键，避免调用处做类型断言） */
+export function readerFontScalePatch(
+  scale: ReaderFontScale
+): Partial<UserPreferences> & { readerFontScale: ReaderFontScale } {
+  return { readerFontScale: scale };
+}
+
 function loadSavedAuth(): { token: string | null; user: AccountUser | null } {
   try {
     const token = localStorage.getItem(AUTH_TOKEN_KEY) || null;
@@ -100,6 +124,8 @@ export function useAppStore() {
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'ok' | 'error'>('idle');
   const [syncMessage, setSyncMessage] = useState<string>('');
+  // 登录过期全局提示：401 时置位，App 顶部横幅据此展示，不必等用户去「我的」页
+  const [sessionExpired, setSessionExpired] = useState(false);
   const lastRemoteAppliedAtRef = useRef<number>(0);
   // 每次「一次练习结束」（刷题记录 / 专注 / 思维 / 模考落库）后立即触发一次云同步
   const [practiceSyncTick, setPracticeSyncTick] = useState(0);
@@ -168,6 +194,16 @@ export function useAppStore() {
     }
     syncNativeTheme(theme);
   }, [payload.preferences.theme]);
+
+  // 讲义字号档位同步到 <html data-reader-scale>，由 CSS 变量 --reader-font-scale 生效
+  useEffect(() => {
+    document.documentElement.setAttribute(
+      'data-reader-scale',
+      resolveReaderFontScale(payload.preferences)
+    );
+  }, [payload.preferences]);
+
+  const dismissSessionExpired = useCallback(() => setSessionExpired(false), []);
 
   const updatePreferences = useCallback((patch: Partial<UserPreferences>) => {
     setPayload((prev) => ({
@@ -538,6 +574,7 @@ export function useAppStore() {
   const applyAuthenticatedPayload = useCallback(
     (token: string, user: AccountUser, remotePayload?: SyncPayload) => {
       persistAuth(token, user);
+      setSessionExpired(false);
       const now = Date.now();
       lastRemoteAppliedAtRef.current = now;
       setLastSyncedAt(now);
@@ -695,8 +732,9 @@ export function useAppStore() {
         if (res.status === 401) {
           persistAuth(null, null);
           setSyncStatus('error');
-          setSyncMessage('登录已过期，请重新登录');
-          return { ok: false, message: '登录已过期，请重新登录' };
+          setSyncMessage('登录已过期，请重新登录（学习记录已保留在本机）');
+          setSessionExpired(true);
+          return { ok: false, message: '登录已过期，请重新登录（学习记录已保留在本机）' };
         }
         if (!res.ok || !data.ok || !data.payload) {
           const msg = data.error || `云同步失败 (${res.status})`;
@@ -735,6 +773,7 @@ export function useAppStore() {
     const tok = authToken;
     const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
     persistAuth(null, null);
+    setSessionExpired(false);
     setSyncStatus('idle');
     setSyncMessage('已退出云端账号（本机学习记录已保留）');
     setPayload((prev) => ({
@@ -780,6 +819,7 @@ export function useAppStore() {
           return { ok: false, message: msg };
         }
         persistAuth(null, null);
+        setSessionExpired(false);
         setSyncStatus('idle');
         setSyncMessage('账号已注销，云端数据已删除（本机学习记录保留）');
         setPayload((prev) => ({
@@ -896,6 +936,8 @@ export function useAppStore() {
     storageWarning,
     syncStatus,
     syncMessage,
+    sessionExpired,
+    dismissSessionExpired,
     updatePreferences,
     updateProfile,
     updateLectureProgress,

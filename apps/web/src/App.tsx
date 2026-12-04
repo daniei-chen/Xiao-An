@@ -535,6 +535,22 @@ export const App: React.FC = () => {
           <span style={{ fontSize: 13, fontWeight: 600 }}>再按一次返回退出小岸</span>
         </div>
       ) : null}
+
+      {store.sessionExpired ? (
+        <div className="session-banner anim-pop" role="alert">
+          <span style={{ flex: 1, fontSize: 13, fontWeight: 600, lineHeight: 1.45 }}>
+            登录已过期，请重新登录（学习记录已保留在本机）
+          </span>
+          <button
+            type="button"
+            className="btn btn-tonal btn-pill"
+            style={{ padding: '6px 12px', fontSize: 12, flexShrink: 0 }}
+            onClick={store.dismissSessionExpired}
+          >
+            知道了
+          </button>
+        </div>
+      ) : null}
     </>
   );
 };

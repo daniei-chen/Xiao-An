@@ -40,6 +40,21 @@
   --warn: #ff9500;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: env(safe-area-inset-top, 0px);
+
+  /* 讲义阅读字号倍率（小/中/大），由 <html data-reader-scale> 切换 */
+  --reader-font-scale: 1;
+}
+
+:root[data-reader-scale='small'] {
+  --reader-font-scale: 0.88;
+}
+
+:root[data-reader-scale='medium'] {
+  --reader-font-scale: 1;
+}
+
+:root[data-reader-scale='large'] {
+  --reader-font-scale: 1.16;
 }
 
 [data-theme='dark'] {
@@ -227,6 +242,29 @@ body,
   box-shadow:
     0 22px 56px rgba(0, 0, 0, 0.72),
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* 全局登录过期横幅（不依赖「我的」页即可看到） */
+.session-banner {
+  position: fixed;
+  top: calc(10px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  width: min(440px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 16px;
+  background: var(--surface-elevated);
+  color: var(--text);
+  border: 1px solid rgba(255, 59, 48, 0.3);
+  box-shadow: var(--shadow-float);
+}
+
+[data-theme='dark'] .session-banner {
+  border-color: rgba(255, 69, 58, 0.42);
 }
 
 /* Horizontal Scrollable Apple Filter Strip */
@@ -2122,6 +2160,14 @@ html {
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(96, 165, 250, 0.35);
 }
 
+/* Mark Lecture Reading Column: 桌面端限制栏宽，中文一行约 40 余字，避免 1380px 长行 */
+.mark-lecture-body {
+  width: 100%;
+  max-width: 720px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
 /* Mark Lecture Interactive Blue-Word Cloze Pill (Tap to reveal, tap again to hide) */
 .mark-cloze-btn {
   display: inline;
@@ -2194,6 +2240,42 @@ html {
 [data-theme='dark'] .mark-blue-highlight {
   color: #60A5FA;
   background: rgba(59, 130, 246, 0.14);
+}
+
+/* 手机横屏（宽 >=768px 但可用高度 <500px，与 useViewport.MIN_TABLET_HEIGHT 对齐）：
+   平板侧栏与宽屏留白会把内容区压到不足 300px，这里强制回到单栏手机布局，
+   让 .app-shell 的 122px 底部留白不再生效（只留浮动 TabBar 所需空间）。 */
+@media (max-height: 499px) and (orientation: landscape) {
+  .floating-tab-scrim {
+    display: block !important;
+  }
+
+  .floating-tab-wrap {
+    display: flex !important;
+    bottom: calc(10px + var(--safe-bottom));
+  }
+
+  .tablet-sidebar {
+    display: none !important;
+  }
+
+  .app-shell,
+  [data-sidebar-collapsed='true'] .app-shell {
+    max-width: 100%;
+    padding: calc(6px + var(--safe-top)) 20px calc(82px + var(--safe-bottom));
+    transition: none;
+  }
+
+  .app-shell--no-tab,
+  [data-sidebar-collapsed='true'] .app-shell--no-tab {
+    max-width: 100%;
+    padding: calc(6px + var(--safe-top)) 20px calc(18px + var(--safe-bottom));
+  }
+
+  .ios-nav-bar {
+    margin: -6px -20px 2px;
+    padding: calc(6px + var(--safe-top)) 20px 8px;
+  }
 }
 
 /* Respect OS Reduced Motion accessibility preference */

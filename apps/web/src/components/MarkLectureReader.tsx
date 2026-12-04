@@ -492,7 +492,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
 
         {/* Lecture Body Blocks */}
         <div
-          className="card"
+          className="card mark-lecture-body"
           style={{
             padding: '18px 17px',
             borderRadius: 24,
@@ -536,7 +536,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
                   key={idx}
                   style={{
                     margin: idx === 0 ? '0 0 2px' : '10px 0 2px',
-                    fontSize: 16,
+                    fontSize: 'calc(16px * var(--reader-font-scale, 1))',
                     fontWeight: 800,
                     color: 'var(--accent)',
                     lineHeight: 1.5,
@@ -554,7 +554,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
                   key={idx}
                   style={{
                     marginTop: 4,
-                    fontSize: 14.5,
+                    fontSize: 'calc(14.5px * var(--reader-font-scale, 1))',
                     fontWeight: 700,
                     color: 'var(--text)',
                     lineHeight: 1.65,
@@ -569,7 +569,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
                 key={idx}
                 style={{
                   margin: 0,
-                  fontSize: 14.5,
+                  fontSize: 'calc(14.5px * var(--reader-font-scale, 1))',
                   lineHeight: 1.92,
                   color: 'var(--text)',
                   wordBreak: 'break-word',

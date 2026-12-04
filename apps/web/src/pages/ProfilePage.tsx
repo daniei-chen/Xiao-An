@@ -24,6 +24,7 @@ import {
   Send,
   Sun,
   Trash2,
+  Type,
   Upload,
   UserPlus,
   Volume2,
@@ -34,7 +35,12 @@ import { DEFAULT_PROFILE, SyncPayload, UserPreferences, UserProfile } from '@xin
 import { AVATAR_PRESETS, AvatarBadge, compressAvatarFile } from '../components/AvatarBadge';
 import { CupertinoDatePicker } from '../components/CupertinoDatePicker';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { AccountUser } from '../store/useAppStore';
+import {
+  AccountUser,
+  ReaderFontScale,
+  readerFontScalePatch,
+  resolveReaderFontScale,
+} from '../store/useAppStore';
 import { computeDaysUntil, getUpcomingExamPresets } from '../utils/examPresets';
 import {
   APP_VERSION,
@@ -954,6 +960,30 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     { id: 'asc', label: '正序' },
                     { id: 'desc', label: '倒序' },
                     { id: 'shuffle', label: '乱序' },
+                  ]}
+                />
+              </div>
+
+              <div className="inset-divider" />
+
+              <div className="inset-row">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span className="settings-icon" style={{ background: '#AF52DE' }}>
+                    <Type size={15.5} />
+                  </span>
+                  <div>
+                    <div style={{ fontSize: 15, fontWeight: 600 }}>讲义阅读字号</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>小 / 中 / 大 · 仅作用于讲义正文</div>
+                  </div>
+                </div>
+                <SegmentedControl
+                  value={resolveReaderFontScale(preferences)}
+                  onChange={(v) => onUpdatePrefs(readerFontScalePatch(v as ReaderFontScale))}
+                  style={{ width: 138 }}
+                  options={[
+                    { id: 'small', label: '小' },
+                    { id: 'medium', label: '中' },
+                    { id: 'large', label: '大' },
                   ]}
                 />
               </div>
