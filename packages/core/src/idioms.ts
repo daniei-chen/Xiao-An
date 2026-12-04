@@ -1,5 +1,6 @@
 import { shuffleArray } from './cognitive.js';
 import { IDIOM_GROUPS, IDIOM_LIBRARY, IdiomGroupMeta } from './idiomData.js';
+import { normalizeIdiomProgress } from './storage.js';
 import { IdiomEntry, IdiomMemoryState } from './types.js';
 
 export { IDIOM_GROUPS, IDIOM_LIBRARY };
@@ -397,7 +398,8 @@ export function computeIdiomSummary(
   nowMs = Date.now(),
   customIdioms?: IdiomEntry[]
 ): IdiomSummaryStats {
-  const map = progress ?? {};
+  // 旧 id → 新 id 归一：id 改名的成语（如 视如敝履→视如敝屣）不能被算成「没学过」。
+  const map = normalizeIdiomProgress(progress);
   const all = getAllIdioms(customIdioms);
   const todayStart = new Date(nowMs);
   todayStart.setHours(0, 0, 0, 0);
@@ -453,7 +455,8 @@ export function buildIdiomStudyQueue(
     customIdioms?: IdiomEntry[];
   }
 ): IdiomEntry[] {
-  const map = progress ?? {};
+  // 同 computeIdiomSummary：先归一再排队列，否则旧 id 的到期/薄弱项永远排不回来。
+  const map = normalizeIdiomProgress(progress);
   const nowMs = options.nowMs ?? Date.now();
   const count = Math.max(1, Math.min(60, options.count));
   const customList = options.customIdioms ?? [];

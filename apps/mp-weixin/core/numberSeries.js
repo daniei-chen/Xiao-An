@@ -334,44 +334,42 @@ function generateNumberSeriesQuestion(type) {
     if (type === 'fraction') {
         const mode = (0, math_js_1.pickRandom)(['independent', 'chain']);
         if (mode === 'independent') {
-            let n0 = 1;
-            let d0 = 3;
+            // 真卷的分数数列每一项都是最简分数。可约分项（4/5、8/13、10/17 这种）会打断
+            // 「分子 +2、分母 +4」的可见规律——考生得先约分才能看出规律，与真题形态不符。
+            // 所以种子必须让 5 项各自满足 gcd(分子, 分母) = 1，且各项互异；
+            // 限次重试仍找不到就落到 1/3 起步的兜底链（1/3, 3/7, 5/11, 7/15, 9/19，全最简且互异）。
+            const fallbackN = 1;
+            const fallbackD = 3;
+            const formatReduced = (n, d) => {
+                const g = gcd(n, d);
+                return `${n / g}/${d / g}`;
+            };
             let ns = [];
             let ds = [];
             let formatted = [];
-            // Reducible seeds like (2, 4) collapse every reduced term to 1/2, which
-            // makes the series meaningless. Require a coprime seed and distinct
-            // reduced terms; fall back to the always-safe 1/3 seed.
             for (let attempt = 0; attempt < 60; attempt++) {
                 const candN = (0, math_js_1.randInt)(1, 4);
                 const candD = (0, math_js_1.randInt)(3, 7);
-                if (gcd(candN, candD) !== 1)
-                    continue;
                 const candNs = Array.from({ length: 5 }, (_, i) => candN + i * 2);
                 const candDs = Array.from({ length: 5 }, (_, i) => candD + i * 4);
-                const candFormatted = candNs.map((n, i) => {
-                    const g = gcd(n, candDs[i]);
-                    return `${n / g}/${candDs[i] / g}`;
-                });
+                // 逐项最简：任何一项可约分都重抽，不再只校验首项种子。
+                if (!candNs.every((n, i) => gcd(n, candDs[i]) === 1))
+                    continue;
+                const candFormatted = candNs.map((n, i) => `${n}/${candDs[i]}`);
                 if (new Set(candFormatted).size !== candFormatted.length)
                     continue;
-                n0 = candN;
-                d0 = candD;
                 ns = candNs;
                 ds = candDs;
                 formatted = candFormatted;
                 break;
             }
             if (formatted.length === 0) {
-                ns = Array.from({ length: 5 }, (_, i) => n0 + i * 2);
-                ds = Array.from({ length: 5 }, (_, i) => d0 + i * 4);
-                formatted = ns.map((n, i) => {
-                    const g = gcd(n, ds[i]);
-                    return `${n / g}/${ds[i] / g}`;
-                });
+                ns = Array.from({ length: 5 }, (_, i) => fallbackN + i * 2);
+                ds = Array.from({ length: 5 }, (_, i) => fallbackD + i * 4);
+                formatted = ns.map((n, i) => formatReduced(n, ds[i]));
             }
-            // To avoid ambiguity on reduced form, pick un-reduced or exact reduced expectation
-            const ans = `${ns[4] / gcd(ns[4], ds[4])}/${ds[4] / gcd(ns[4], ds[4])}`;
+            // 答案与题面同一口径：最简分数；兜底链之外的路径也过一遍约分，保证不出可约项。
+            const ans = formatted[4];
             return {
                 id: (0, math_js_1.uid)('ns'),
                 category: 'number_series',
@@ -382,7 +380,7 @@ function generateNumberSeriesQuestion(type) {
                 answerType: 'text',
                 expectedValue: ans,
                 formula: '反约分后分别观察分子、分母规律',
-                explanation: `反约分后分子为 ${ns.join(', ')}（公差2），分母为 ${ds.join(', ')}（公差4），第5项约分后为 ${ans}`,
+                explanation: `反约分后分子为 ${ns.join(', ')}（公差2），分母为 ${ds.join(', ')}（公差4），第5项为 ${ans}`,
             };
         }
         // chain fraction: next num = prev num + prev den; next den = prev den + next num

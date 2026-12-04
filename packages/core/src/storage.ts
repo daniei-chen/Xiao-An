@@ -121,12 +121,69 @@ function mergeById<T extends { id: string; timestamp?: number }>(
   return mergeByIdWithDropped(a, b, maxItems).items;
 }
 
+/**
+ * 成语 id 改名迁移表（旧 id → 当前 id）。
+ *
+ * `idiomProgress` 以 id 为键，词形修正顺带改名后，老存档里的旧 id 会变成孤儿：
+ * 复习次数、正确率、艾宾浩斯下次复习时间全部「白学」。所以每一项改名都必须登记在这里，
+ * 读取 / 合并进度时统一归一到当前 id。只允许追加，不要删旧键（删了就等于丢老用户数据）。
+ *
+ * - 敝履 → 敝屣：敝屣 = 破鞋，语本《孟子》。
+ * - 百家齐放 → 百花齐放：释义本就是「各色的鲜花一齐开放」。
+ */
+export const LEGACY_IDIOM_ID_ALIASES: Readonly<Record<string, string>> = {
+  'id_48_视如敝履': 'id_48_视如敝屣',
+  'id_66_百家齐放': 'id_66_百花齐放',
+};
+
+function canonicalIdiomId(id: string): string {
+  return LEGACY_IDIOM_ID_ALIASES[id] ?? id;
+}
+
+/**
+ * 同一成语的新旧两条进度撞在一起时取哪条：
+ * 复习次数（seenCount）多者视为「进度更多」，次数相同再比 lastSeenAt 更晚者。
+ * 三个计数一律取两者最大值，保证任何一段学习记录都不会被静默丢弃。
+ * （不用 lastSeenAt 优先：老存档可能停留很久，但掌握等级是用户真实积累，不能因为
+ * 新版本只复习过一次就退回 level 1。）
+ */
+function mergeAliasedIdiomState(a: IdiomMemoryState, b: IdiomMemoryState): IdiomMemoryState {
+  const aSeen = a.seenCount ?? 0;
+  const bSeen = b.seenCount ?? 0;
+  const winner =
+    aSeen !== bSeen ? (aSeen > bSeen ? a : b) : (b.lastSeenAt ?? 0) > (a.lastSeenAt ?? 0) ? b : a;
+  return {
+    ...winner,
+    seenCount: Math.max(aSeen, bSeen),
+    correctCount: Math.max(a.correctCount ?? 0, b.correctCount ?? 0),
+    wrongCount: Math.max(a.wrongCount ?? 0, b.wrongCount ?? 0),
+  };
+}
+
+/**
+ * 把 `idiomProgress` 里的旧 id 归一到当前 id（无损迁移）。
+ * 新旧 id 同时存在时按 {@link mergeAliasedIdiomState} 合并，输出只剩新 id，旧键不再残留。
+ */
+export function normalizeIdiomProgress(
+  progress: Record<string, IdiomMemoryState> | undefined
+): Record<string, IdiomMemoryState> {
+  const out: Record<string, IdiomMemoryState> = {};
+  for (const [rawId, state] of Object.entries(progress ?? {})) {
+    const id = canonicalIdiomId(rawId);
+    const normalized = id === rawId ? state : { ...state, idiomId: id };
+    const prev = out[id];
+    out[id] = prev ? mergeAliasedIdiomState(prev, normalized) : normalized;
+  }
+  return out;
+}
+
 function mergeIdiomProgress(
   a: Record<string, IdiomMemoryState>,
   b: Record<string, IdiomMemoryState>
 ): Record<string, IdiomMemoryState> {
-  const out: Record<string, IdiomMemoryState> = { ...a };
-  for (const [id, incoming] of Object.entries(b)) {
+  // 先各自归一：本地可能是旧 id、云端可能已是新 id，不归一就会并存成两份孤儿进度。
+  const out: Record<string, IdiomMemoryState> = normalizeIdiomProgress(a);
+  for (const [id, incoming] of Object.entries(normalizeIdiomProgress(b))) {
     const prev = out[id];
     if (!prev) {
       out[id] = incoming;
@@ -300,10 +357,11 @@ export function sanitizeImportedPayload(raw: unknown): SyncPayload | null {
     focusSessions: safeArray<FocusSession>(obj.focusSessions, isObjWithId),
     cognitiveScores: safeArray<CognitiveScore>(obj.cognitiveScores, isObjWithId),
     mockExams: safeArray<MockExamEntry>(obj.mockExams, isObjWithId),
-    idiomProgress:
+    idiomProgress: normalizeIdiomProgress(
       obj.idiomProgress && typeof obj.idiomProgress === 'object' && !Array.isArray(obj.idiomProgress)
         ? (obj.idiomProgress as Record<string, IdiomMemoryState>)
-        : {},
+        : {}
+    ),
     idiomXp: typeof obj.idiomXp === 'number' && Number.isFinite(obj.idiomXp) ? obj.idiomXp : 0,
     idiomBestStreak:
       typeof obj.idiomBestStreak === 'number' && Number.isFinite(obj.idiomBestStreak)

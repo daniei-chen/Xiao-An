@@ -25,6 +25,7 @@ const cognitive_js_1 = require("./cognitive.js");
 const idiomData_js_1 = require("./idiomData.js");
 Object.defineProperty(exports, "IDIOM_GROUPS", { enumerable: true, get: function () { return idiomData_js_1.IDIOM_GROUPS; } });
 Object.defineProperty(exports, "IDIOM_LIBRARY", { enumerable: true, get: function () { return idiomData_js_1.IDIOM_LIBRARY; } });
+const storage_js_1 = require("./storage.js");
 const HOUR_MS = 3600000;
 const DAY_MS = 24 * HOUR_MS;
 /** Ebbinghaus spaced repetition intervals by mastery level (1..5). */
@@ -328,7 +329,8 @@ function isIdiomWeak(state) {
     return state.wrongCount > 0 && (state.level <= 2 || state.wrongCount >= state.correctCount);
 }
 function computeIdiomSummary(progress, xp = 0, bestStreak = 0, nowMs = Date.now(), customIdioms) {
-    const map = progress ?? {};
+    // 旧 id → 新 id 归一：id 改名的成语（如 视如敝履→视如敝屣）不能被算成「没学过」。
+    const map = (0, storage_js_1.normalizeIdiomProgress)(progress);
     const all = getAllIdioms(customIdioms);
     const todayStart = new Date(nowMs);
     todayStart.setHours(0, 0, 0, 0);
@@ -375,7 +377,8 @@ function computeIdiomSummary(progress, xp = 0, bestStreak = 0, nowMs = Date.now(
  * - Even after seeing every word, recycles weakest / oldest-reviewed idioms so learning never dead-ends.
  */
 function buildIdiomStudyQueue(progress, options) {
-    const map = progress ?? {};
+    // 同 computeIdiomSummary：先归一再排队列，否则旧 id 的到期/薄弱项永远排不回来。
+    const map = (0, storage_js_1.normalizeIdiomProgress)(progress);
     const nowMs = options.nowMs ?? Date.now();
     const count = Math.max(1, Math.min(60, options.count));
     const customList = options.customIdioms ?? [];
