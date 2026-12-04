@@ -385,14 +385,40 @@ function generateNumberSeriesQuestion(type) {
                 explanation: `反约分后分子为 ${ns.join(', ')}（公差2），分母为 ${ds.join(', ')}（公差4），第5项约分后为 ${ans}`,
             };
         }
-        // chain fraction: next num = prev num + prev den; next den = next num + prev den (or similar)
-        const pairs = [[(0, math_js_1.randInt)(1, 3), (0, math_js_1.randInt)(2, 5)]];
-        for (let i = 1; i < 5; i++) {
-            const [pN, pD] = pairs[i - 1];
-            const nN = pN + pD;
-            const nD = pD + nN;
-            pairs.push([nN, nD]);
+        // chain fraction: next num = prev num + prev den; next den = prev den + next num
+        //
+        // 旧实现从任意 (n, d) 起步，可约种子（2/2、2/4）会一路带着公因子走：
+        // 项被写成 2/2、3/3、2/4、6/10，答案也出现 68/110 这种未约分形式 —— 真卷不会把整数
+        // 写成 2/2。这里改成先挑互质且真分数（n < d）的种子再递推：
+        //   ① gcd(n+d, n+2d) = gcd(n, d)，递推不改变公因子，互质种子 ⇒ 后面每一项都最简；
+        //   ② n < d 且每步分子严格增大，项值严格递增 ⇒ 约分后不可能等于 1、也不会重复；
+        //   ③ 兜底用最经典的 1/2 起步链（1/2, 3/5, 8/13, 21/34, 55/89），仍满足上面三条。
+        const buildChain = (n0, d0) => {
+            const out = [[n0, d0]];
+            for (let i = 1; i < 5; i++) {
+                const [pN, pD] = out[i - 1];
+                const nN = pN + pD;
+                const nD = pD + nN;
+                out.push([nN, nD]);
+            }
+            return out;
+        };
+        const isCleanChain = (cand) => {
+            const texts = cand.map(([n, d]) => `${n}/${d}`);
+            if (new Set(texts).size !== texts.length)
+                return false;
+            return cand.every(([n, d]) => d > 0 && n !== d && gcd(n, d) === 1);
+        };
+        let pairs = null;
+        for (let attempt = 0; attempt < 60 && pairs === null; attempt++) {
+            const n0 = (0, math_js_1.randInt)(1, 3);
+            const d0 = (0, math_js_1.randInt)(n0 + 1, Math.max(n0 + 2, 5));
+            const cand = buildChain(n0, d0);
+            if (isCleanChain(cand))
+                pairs = cand;
         }
+        if (pairs === null)
+            pairs = buildChain(1, 2);
         const formatted = pairs.map(([n, d]) => `${n}/${d}`);
         return {
             id: (0, math_js_1.uid)('ns'),

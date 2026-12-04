@@ -58,18 +58,48 @@ const POLITICS_STAGE: ExamStagePlanItem = {
 };
 
 /**
+ * v0.0.6 → v0.0.7 存档兼容：老的段 id 别名表。
+ *
+ * v0.0.6 线上版把「判断推理」段的 id 写成 `logic`；v0.0.7 起 core 的段 id 按契约改名
+ * 为 `judgment`（packages/core/src/examProfile.ts / cheatsheet.ts）。老存档里的 `logic`
+ * 若不改名，会被 buildExamTimeline 当成未知 id 追加到末尾 —— 判断推理段跑到最后、
+ * stageIdx 也跟着错位到追加位（模考顺序变成 …数量→言语→资料→涂卡→判断推理）。
+ * 这里在读档和重排前统一按别名换成新 id，于是段顺序仍按真卷顺序重排，
+ * stageIdx 也能按 id 找回用户原来那一段，用户调过的分钟数随段一起迁移。
+ */
+const LEGACY_STAGE_ID_ALIASES: Record<string, string> = {
+  logic: 'judgment',
+};
+
+/** 把单个段 id 换成本轮契约里的新 id；不是别名表里的老 id 就原样返回。 */
+function canonicalStageId(id: string | undefined): string | undefined {
+  if (!id) return undefined;
+  return LEGACY_STAGE_ID_ALIASES[id] ?? id;
+}
+
+/** 批量迁移老存档的段 id：只替换别名表命中的项，未知 id 原样保留（仍走末尾追加）。 */
+function migrateLegacyStageIds(stages: ExamStageItem[]): ExamStageItem[] {
+  return stages.map((s) => {
+    const nextId = LEGACY_STAGE_ID_ALIASES[s.id];
+    return nextId && nextId !== s.id ? { ...s, id: nextId } : s;
+  });
+}
+
+/**
  * 把核心包的时间线派生成本地分段流：补上政治理论段，并按 2026 安徽真卷顺序重排。
  *
  * 核心包默认顺序是旧的（常识→言语→判断→资料→数量→涂卡）且缺政治理论段，
  * 而 DEFAULT_EXAM_TIMELINE 所在的 packages/core/src/cheatsheet.ts 由另一条工作线在改，
  * 所以这里在 web 侧派生一次，不改核心包。核心包将来加了新板块，未知 id 会追加到末尾，
- * 不会静默丢失。
+ * 不会静默丢失。传入老存档（v0.0.6 的 `logic`）时先按别名表迁移，避免它被当成未知 id。
  */
 export function buildExamTimeline(
   base: ExamStageItem[] = DEFAULT_EXAM_TIMELINE
 ): ExamStagePlanItem[] {
-  const source = base.length > 0 ? base : DEFAULT_EXAM_TIMELINE;
-  const byId = new Map(source.map((s) => [s.id, s]));
+  const raw = base.length > 0 ? base : DEFAULT_EXAM_TIMELINE;
+  const source = migrateLegacyStageIds(raw);
+  const byId = new Map<string, ExamStageItem>();
+  for (const s of source) if (!byId.has(s.id)) byId.set(s.id, s);
   const savedPolitics = byId.get(POLITICS_STAGE.id);
   const ordered: ExamStagePlanItem[] = [
     {
@@ -199,15 +229,24 @@ function loadPersistedState(): PersistedFocusState {
       // 旧存档缺政治理论段、顺序也是旧的：一律按真卷顺序重排，保留用户调过的分钟数
       stages: buildExamTimeline(savedStages),
     };
-    // 顺序变了索引就会错位：按 id 找回上次选中的段，找不到再退回第一个可做段
+    // 顺序变了索引就会错位：按 id 找回上次选中的段，找不到再退回第一个可做段。
+    // v0.0.6 存档的 `logic` 先经别名表映射成 `judgment`，否则会在新数组里找不到、
+    // 直接掉到「首个可做段」——正好把用户原来停的那一段丢掉。
     const prevStageId = Array.isArray(parsed.stages)
-      ? parsed.stages[parsed.stageIdx ?? 0]?.id
+      ? canonicalStageId(parsed.stages[parsed.stageIdx ?? 0]?.id)
       : undefined;
     const remappedIdx = prevStageId
       ? merged.stages.findIndex((s) => s.id === prevStageId)
       : -1;
     if (remappedIdx >= 0) {
       merged.stageIdx = remappedIdx;
+      // 段数/段时长变化（如判断推理 35 → 32 分钟）时，已调过的剩余秒数尽量保留，
+      // 但不能超过该段新上限，否则会显示 32 分钟段还剩 35 分钟
+      if (!merged.timelineRunning) {
+        const cap = merged.stages[remappedIdx].minutes * 60;
+        const kept = Number.isFinite(merged.stageRemainSec) ? merged.stageRemainSec : cap;
+        merged.stageRemainSec = Math.max(0, Math.min(cap, kept));
+      }
     } else {
       merged.stageIdx = firstAvailableStageIndex(merged.stages);
       if (!merged.timelineRunning) {
