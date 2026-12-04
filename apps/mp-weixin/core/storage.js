@@ -1,8 +1,9 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.SYNC_LIMITS = exports.DEFAULT_PREFERENCES = exports.DEFAULT_PROFILE = void 0;
+exports.CURRENT_PAYLOAD_VERSION = exports.SYNC_LIMITS = exports.DEFAULT_PREFERENCES = exports.DEFAULT_PROFILE = void 0;
 exports.createEmptyPayload = createEmptyPayload;
 exports.sanitizeImportedPayload = sanitizeImportedPayload;
+exports.migratePayload = migratePayload;
 exports.mergeSyncPayloadsWithStats = mergeSyncPayloadsWithStats;
 exports.mergeSyncPayloads = mergeSyncPayloads;
 exports.computeReviewSummary = computeReviewSummary;
@@ -247,6 +248,46 @@ function sanitizeImportedPayload(raw) {
             ? { ...exports.DEFAULT_PROFILE, ...obj.profile }
             : { ...exports.DEFAULT_PROFILE },
     };
+}
+/** 当前 SyncPayload 结构版本（迁移终点）。新增存档字段时递增。 */
+exports.CURRENT_PAYLOAD_VERSION = 3;
+/** SyncPayload 自身已定义的顶层字段名；其余字段视为「结构外数据」，迁移时原样保留。 */
+const SYNC_PAYLOAD_KEYS = new Set(Object.keys(createEmptyPayload()));
+/** 迁移来自磁盘 / 用户导入的 JSON 时禁止写入的原型链键，避免原型污染。 */
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+function isPlainRecord(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+/**
+ * 把任意历史版本的存档 JSON 迁移到当前结构（「升级无损」的唯一定义处）。
+ *
+ * 语义 = `sanitizeImportedPayload`（结构校验 + 缺省字段补齐）+ 结构外字段保留：
+ * - 新结构有、旧存档没有的字段 → 取 `createEmptyPayload()` 的默认值；
+ * - 旧存档有、新结构没有的字段 → 原位置保留（不塞进 preferences，避免与新字段互相污染）；
+ * - `version` 统一写成 `CURRENT_PAYLOAD_VERSION`，标识已完成迁移。
+ *
+ * 注意：`sanitizeImportedPayload` 会丢弃「结构性非法」的条目（见其实现），
+ * 这些条目本就不是合法的 PracticeRecord / MistakeItem 等，无法被任何 UI 使用；
+ * 此处刻意不重复/放宽它的校验，避免把脏数据带进后续 merge。
+ */
+function migratePayload(raw) {
+    const source = isPlainRecord(raw) ? raw : {};
+    const migrated = sanitizeImportedPayload(raw) ?? createEmptyPayload();
+    migrated.version = exports.CURRENT_PAYLOAD_VERSION;
+    // 旧客户端 useAppStore.ts hydratePayload 里的硬编码迁移，收口到这里：
+    // 2027 安徽省考笔试日期从 2027-03-13 更正为 2027-03-14。
+    const prefs = migrated.preferences;
+    if (prefs.targetExamName === '2027安徽省考' && prefs.targetExamDate === '2027-03-13') {
+        prefs.targetExamDate = '2027-03-14';
+    }
+    // 结构外字段原样保留：升级不能因为「新版本不认识这个 key」就吞掉用户数据。
+    const out = migrated;
+    for (const [key, value] of Object.entries(source)) {
+        if (SYNC_PAYLOAD_KEYS.has(key) || FORBIDDEN_KEYS.has(key) || value === undefined)
+            continue;
+        out[key] = value;
+    }
+    return migrated;
 }
 /**
  * 无损合并本地与云端存档。
