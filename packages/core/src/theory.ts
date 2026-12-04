@@ -134,7 +134,7 @@ export const POLITICAL_THEORY_CARDS: PoliticalTheoryCard[] = [
     originalQuote:
       '毫不动摇巩固和发展公有制经济，毫不动摇鼓励、支持、引导非公有制经济发展，保证各种所有制经济依法平等使用生产要素、公平参与市场竞争、同等受到法律保护，促进各种所有制经济优势互补、共同发展。',
     plainExplain:
-      '常考细节在动词搭配与范围限定：对公有制经济用的是“巩固和发展”，对非公有制经济用的是“鼓励、支持、引导”；同时“平等使用要素、公平参与竞争、同等受法律保护”前面都有明确的“依法”前提。',
+      '常考细节在动词搭配与范围限定：对公有制经济用的是“巩固和发展”，对非公有制经济用的是“鼓励、支持、引导”；“依法”只出现在“平等使用生产要素”之前，统摄其后并列成分，因此整体上应表述为依法平等使用要素、公平参与竞争、同等受法律保护。',
     keyDistinction: {
       title: '公有制动词搭配 vs 非公有制动词搭配',
       leftLabel: '公有制经济',
@@ -277,7 +277,7 @@ export const POLITICAL_THEORY_CARDS: PoliticalTheoryCard[] = [
     dayTag: '第 8 篇 · 基础概念',
     scope: '基础概念',
     title: '全面依法治国与“法治政府建设是重点任务和主体工程”',
-    sourceName: '中央全面依法治国工作会议 / 党的二十大报告',
+    sourceName: '党的二十大报告',
     sourceDate: '2022-10-16',
     sourceLocation: '第七部分《坚持全面依法治国，推进法治中国建设》',
     auditStatus: '已核验',
@@ -585,7 +585,7 @@ export const POLITICAL_THEORY_CARDS: PoliticalTheoryCard[] = [
     dayTag: '第 16 篇 · 近期文件',
     scope: '近期文件',
     title: '把捍卫政治安全摆在首位与公共安全向“事前预防”转型',
-    sourceName: '《“十五五”规划建议》第（50）（51）项 / 《国家安全法》第三条',
+    sourceName: '《“十五五”规划建议》第（50）（51）项',
     sourceDate: '2025-10-23',
     sourceLocation: '推进国家安全体系和能力现代化、提高公共安全治理水平',
     auditStatus: '已核验',
