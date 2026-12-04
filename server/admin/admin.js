@@ -9,6 +9,12 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  // 清单缺失（releases.json 不存在 / 版本字段为空）时统一显示「未配置」，
+  // 旧实现直接拼 sys.version / sys.versionCode，后台会显示 "null（versionCode null）"。
+  function textOrMissing(v, missing) {
+    if (v == null || v === '') return missing || '未配置';
+    return String(v);
+  }
   function fmtTime(ms) {
     if (!ms) return '—';
     var d = new Date(Number(ms));
@@ -164,7 +170,7 @@
         statCard('可用邀请码', d.invites.available, '共 <b>' + d.invites.total + '</b> 个 · 已用 <b>' + d.invites.used + '</b> 次') +
         statCard('待处理反馈', d.feedback.open, '共 <b>' + d.feedback.total + '</b> 条') +
         statCard('云端数据', fmtBytes(d.sync.bytes), '<b>' + d.sync.profiles + '</b> 份同步档案') +
-        statCard('线上版本', sys.version, 'versionCode <b>' + sys.versionCode + '</b>' + (sys.releaseMismatch ? ' · <span style="color:var(--bad)">清单不一致</span>' : '')) +
+        statCard('线上版本', textOrMissing(sys.version), 'versionCode <b>' + textOrMissing(sys.versionCode) + '</b>' + (sys.releaseMismatch ? ' · <span style="color:var(--bad)">清单不一致</span>' : '')) +
         statCard('安装包', sys.apkReady ? fmtBytes(sys.apkBytes) : '缺失', sys.apkReady ? 'APK ' + esc(sys.apkVersion || '') : 'releases/ 目录没有 APK');
       var start = d.seriesStart;
       var axis = '';
@@ -444,7 +450,7 @@
     api('/api/admin/overview').then(function (d) {
       var s = d.system;
       var rows = [
-        ['线上版本', s.version + '（versionCode ' + s.versionCode + '）'],
+        ['线上版本', textOrMissing(s.version) + '（versionCode ' + textOrMissing(s.versionCode) + '）'],
         ['安装包', s.apkReady ? fmtBytes(s.apkBytes) + ' · ' + (s.apkVersion || '') : '缺失'],
         ['发版一致性', s.releaseMismatch ? '清单与实际 APK 不一致' : '一致'],
         ['存储引擎', s.storageEngine],

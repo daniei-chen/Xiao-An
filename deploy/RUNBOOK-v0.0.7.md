@@ -229,9 +229,19 @@ curl -s https://kaogong.art/api/content/theory | head -c 300                    
 # 再执行发布：deploy/publish-apk.sh <apk>
 ```
 
-> ⚠️ 现有 `deploy/publish-apk.sh` 会先 `rm -f "$RELEASES_DIR"/*.apk` 再拷贝。执行前必须先把 `/opt/xiaoan/releases/` 整目录留一份（§5），否则旧包被删、回滚无源。这也是我建议改成"原子替换 + 保留 3 个历史包"的原因（本轮未改，仅记录）。
+> ✅ `deploy/publish-apk.sh` 已改为**原子替换 + 保留最近 KEEP 个 APK**（默认 3，**含本次新包**，即新包 + 2 个历史包），不再 `rm` 全部 APK。发布前会校验：`version.json` / `server/releases.json` / APK 实测的 `version` 与 `versionCode` 三者一致；`releases.json` 的 `filename`（中文落盘名）与 `downloadName`（ASCII 下载名）指向**同一个物理文件**；同名旧包内容不同则默认**拒发**（保住回滚源，确需覆盖设 `FORCE_REPLACE=1`）。被清掉的历史包连同它的 sidecar 一起删，APK 已不存在的孤儿 sidecar 也会回收。
+>
+> ⚠️ 仍然建议在 ③ 之前留一份 `/opt/xiaoan-releases.pre-v0.0.7/`：脚本只保留 3 个，更早的包（含 0.0.4）会被清理；而"已装用户无法降级"这条不可逆风险没有变。
 
 **验证**：`curl -s https://kaogong.art/api/release` → `versionCode=17`、`sha256` 与本地包一致、`forceUpdate=false`；`curl -sI https://kaogong.art/download/apk` → 200 且 `Content-Length` 等于本地文件大小；**真机覆盖安装一次**（0.0.6 → 0.0.7），确认本地学习记录仍在、更新弹窗正常。
+
+> `/api/release` 默认走 SHA 缓存（按 `size`+`mtime`+`ctime` 作键，换包后 ctime 必变、立刻换新哈希），所以它不会被 5MB APK 的反复哈希拖慢。要强制重算对账（只在怀疑缓存异常时用）：
+>
+> ```bash
+> curl -s -H "X-Admin-Token: $ADMIN_TOKEN" 'https://kaogong.art/api/release?reconcile=1'
+> ```
+>
+> 不带管理凭据的 `?reconcile=1` 一律 403。对账结果应与 `sha256sum <本地包>` 完全一致。
 
 **回滚点**：还原 `releases/` + 把 `releases.json` 的 `latest` 改回 0.0.6 → `/api/release` 立刻回旧版，新装用户拿到旧包。**但已装 17 的用户无法降级**（Android 同包名低 versionCode 不允许覆盖安装）——这是全流程唯一不可逆的一步，所以它前面的 preflight 和真机验证不能省。
 
@@ -279,7 +289,7 @@ node --input-type=module -e "import('./dist/esm/index.js').then(m=>{const c=m.PO
 | 2 | ① 之前 | `/opt/xiaoan-web-dist.pre-v0.0.7`（目录，不打包） | ① 的**秒级**回滚点，比解 tar 快 |
 | 3 | ① 验证通过、② 之前 | `/opt/xiaoan.bak-<TS>-pre-v0.0.7-s2` | **② 的唯一回滚点**，且是"已验证良好"状态 |
 | 4 | ② 之前 | `/opt/xiaoan-backups/xingce-<TS>-pre-s2.sqlite` | 数据库独立快照（② 不写库，但兜住窗口内的正常写入） |
-| 5 | ③ 之前 | `/opt/xiaoan-releases.pre-v0.0.7/`（目录副本） | publish 脚本会 `rm *.apk`，先留旧包 |
+| 5 | ③ 之前 | `/opt/xiaoan-releases.pre-v0.0.7/`（目录副本） | 保险：publish 只保留 3 个 APK（含新包），更早的包会被清理 |
 | 6 | ③ 之前 | `/opt/xiaoan-backups/xingce-<TS>-pre-apk.sqlite` | 发版窗口内的数据保险 |
 
 `<TS>` 格式 `YYYYMMDD-HHMMSS`（北京时间），与现有两份同构。
@@ -332,7 +342,7 @@ sudo chmod 600 /opt/xiaoan.bak-$TS-pre-v0.0.7-s1.tar.gz /opt/xiaoan-backups/*.sq
 
 | 文件 | 作用 |
 |---|---|
-| `server/backup.mjs` | 备份主程序：`VACUUM INTO` 一致性快照 + `integrity_check` + 四表行数比对 + 保留策略 |
+| `server/backup.mjs` | 备份主程序：`VACUUM INTO` 一致性快照 + `integrity_check` + 四张核心表存在性校验 + 日备保留策略（日备 `xingce-daily-*` 参与清理，`--tag` 备份永久保留） |
 | `deploy/xiaoan-backup.service` | systemd oneshot 单元（`User=ubuntu`、`WorkingDirectory=/opt/xiaoan`） |
 | `deploy/xiaoan-backup.timer` | 每日 04:17 触发，`Persistent=true`（关机错过会补跑） |
 | `scripts/check-cert-expiry.sh` | TLS 证书剩余天数检查，< 30 天告警；`healthcheck.sh` 已接入为「警告」档 |
@@ -344,10 +354,12 @@ sudo chmod 600 /opt/xiaoan.bak-$TS-pre-v0.0.7-s1.tar.gz /opt/xiaoan-backups/*.sq
 ### 6.3 手动跑一次（部署前必做）
 
 ```bash
-# 每日备份：默认目录 /opt/xiaoan-backups，日备保留最近 7 份
+# 每日备份：默认目录 /opt/xiaoan-backups，日备写成 xingce-daily-<TS>.sqlite，保留最近 7 份
 sudo -u ubuntu /usr/local/bin/node --experimental-sqlite /opt/xiaoan/server/backup.mjs
 
-# 部署前备份：文件名带 -predeploy，永久保留，不参与清理
+# 部署前备份：写成 xingce-predeploy-<TS>.sqlite，永久保留，不参与清理
+#   --tag 只允许字母/数字/下划线/短横线，且不能是纯数字、不能是 daily
+#   （旧命名把 tag 接在时间戳后面，--tag 2 会被日备清理误删，已改）
 sudo -u ubuntu /usr/local/bin/node --experimental-sqlite /opt/xiaoan/server/backup.mjs --tag predeploy
 
 echo $?          # 0 才算成功；非 0 见 6.6
@@ -357,9 +369,11 @@ ls -l /opt/xiaoan-backups/
 预期日志（两行关键信息）：
 
 ```text
-[xiaoan-backup] 备份完成：/opt/xiaoan-backups/xingce-20261205-041700.sqlite（148.3 KB）
-[xiaoan-backup] 校验通过：integrity_check=ok users=12 sync_profiles=9 invite_codes=3 user_sessions=12
+[xiaoan-backup] 备份完成：/opt/xiaoan-backups/xingce-daily-20261205-041700.sqlite（148.3 KB）
+[xiaoan-backup] 校验通过：integrity_check=ok 四表齐全 users=12 sync_profiles=9 invite_codes=3 user_sessions=12
 ```
+
+> 行数不再做「源库 == 快照」的强相等（`VACUUM INTO` 不能跑在事务里，两次读之间必然有并发写窗口，会误报 exit 5 并跳过清理）。现在硬判据是：`integrity_check=ok` + 四张核心表都在快照里 + 四表合计 > 0；单表为 0 只是提示（`invite_codes` 用完、`user_sessions` 全员登出都是合法状态）。若日志出现「快照与基线行数不同」，那是并发写入的正常提示，不是失败。
 
 > Node 22 的 `node:sqlite` 是实验特性，启动会打印一行 `ExperimentalWarning`，**属正常**，不要当失败。若报 `ERR_UNKNOWN_BUILTIN_MODULE`，就是漏了 `--experimental-sqlite`。
 
@@ -388,11 +402,11 @@ timedatectl                                    # 确认时区是 Asia/Shanghai�
 目的：证明「备份真的能恢复」，而不只是「文件存在」。**全程在临时目录做，绝不覆盖生产库。**
 
 ```bash
-TS=20261205-041700        # 换成 ls /opt/xiaoan-backups 里的真实文件名（去掉 .sqlite）
+TS=20261205-041700        # 换成 ls /opt/xiaoan-backups 里的真实文件名（去掉 .sqlite；日备形如 xingce-daily-$TS）
 sudo mkdir -p /tmp/xiaoan-restore && sudo chown ubuntu:ubuntu /tmp/xiaoan-restore
 
 # 1) 用备份另起一个库（不要动 /opt/xiaoan/server/data/xingce.sqlite）
-cp /opt/xiaoan-backups/xingce-$TS.sqlite /tmp/xiaoan-restore/restore.sqlite
+cp /opt/xiaoan-backups/xingce-daily-$TS.sqlite /tmp/xiaoan-restore/restore.sqlite
 
 # 2) 完整性检查
 sqlite3 /tmp/xiaoan-restore/restore.sqlite 'PRAGMA integrity_check;'     # 期望 ok
@@ -419,7 +433,7 @@ rm -rf /tmp/xiaoan-restore
 TS=20261205-041700        # 与上面演练用的同一份快照
 sudo systemctl stop xiaoan.service
 sudo cp -a /opt/xiaoan/server/data/xingce.sqlite /opt/xiaoan/server/data/xingce.sqlite.broken-$(date +%Y%m%d-%H%M%S)
-sudo install -m 600 -o ubuntu -g ubuntu /opt/xiaoan-backups/xingce-$TS.sqlite /opt/xiaoan/server/data/xingce.sqlite
+sudo install -m 600 -o ubuntu -g ubuntu /opt/xiaoan-backups/xingce-daily-$TS.sqlite /opt/xiaoan/server/data/xingce.sqlite
 sudo rm -f /opt/xiaoan/server/data/xingce.sqlite-wal /opt/xiaoan/server/data/xingce.sqlite-shm
 sudo systemctl start xiaoan.service
 curl -s https://kaogong.art/api/health
@@ -436,12 +450,14 @@ curl -s https://kaogong.art/api/health
 | 2 | 参数错误 | 看日志里的用法提示 |
 | 3 | 源库不可读（不存在/无权限/不是 SQLite 文件） | 查 `/opt/xiaoan/server/data/xingce.sqlite` 的属主与权限 |
 | 4 | 快照失败（目录不可写、磁盘满、目标已存在） | `df -h /opt`，查 `/opt/xiaoan-backups` 属主 |
-| 5 | 校验失败（`integrity_check` 或四表行数不一致） | **先保留这份快照**，查磁盘/内存错误；若日志提示备份期间有并发写入，重跑一次 |
+| 5 | 校验失败（`integrity_check` 未通过 / 快照缺少核心表 / 四表全 0 行） | **先保留这份快照**，查磁盘/内存错误；「四表全 0 行」通常意味着 `--db` 指错了空库 |
 
 ### 6.7 保留策略与异地（必须知道）
 
-- 日备：`/opt/xiaoan-backups/xingce-YYYYMMDD-HHMMSS.sqlite`，保留最近 **7** 份（约一周）。
-- 部署前备份：`...-predeploy.sqlite`，**永久保留**，脚本不清理。
+- 日备：`/opt/xiaoan-backups/xingce-daily-YYYYMMDD-HHMMSS.sqlite`（同秒重跑追加 `-2`），保留最近 **7** 份（约一周）。
+- 标签备份：`/opt/xiaoan-backups/xingce-<tag>-YYYYMMDD-HHMMSS.sqlite`（如 `xingce-predeploy-20261205-041700.sqlite`），**永久保留**，脚本只清理 `xingce-daily-*`。
+- 命名为什么这么定：旧命名是 `xingce-<时间戳>-<tag>.sqlite`，`--tag 2` 会产出 `xingce-<TS>-2.sqlite`，和"同秒重跑追加 `-2`"的日备完全同形，于是标签备份会被日备清理误删。现在日备固定带 `daily` 段、标签备份带 `<tag>` 段，两者互不重叠；`--tag` 也拒绝纯数字与 `daily`。
+- 迁移：旧命名 `xingce-<时间戳>.sqlite` 的历史日备**不会**被新清理规则匹配（新规则只删 `xingce-daily-*`），确认不再需要后手工删；这正是「宁可留着也不误删」的取舍。
 - 权限：目录 `700`、文件 `600`（库里含 scrypt 密码哈希与同步档案）。
 - ⚠️ **备份必须与站点不同盘，或每天拉回本地**：`/opt/xiaoan-backups` 与 `/opt/xiaoan` 在同一块盘上，盘坏/整机丢失时**站点和备份一起没**。最低要求是每天把最新一份 `scp` 回本地；有对象存储再传一份（数据存放位置由陈陈定）。
 

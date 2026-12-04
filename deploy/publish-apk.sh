@@ -5,11 +5,15 @@
 #   1. 先全部校验、后动线上文件：任何一步校验不过就退出，releases/ 里一个字节都不变。
 #   2. 原子替换：先写临时名再 rename，不会出现「旧包已删、新包未到」的空窗，
 #      也不会让 /api/release 短暂返回 apkReady:false。
-#   3. 不再删除历史包：只保留最近 KEEP 个（默认 3），旧的连同 sidecar 一起清理。
+#   3. 不再删除历史包：原子替换后只保留最近 KEEP 个 APK（默认 3，**含本次新包**，
+#      即新包 + 2 个历史包），被清掉的 APK 连同它的 sidecar 一起清；
+#      APK 已不存在的孤儿 sidecar 也会一并回收。
 #   4. 生成 <downloadName>.release-manifest.json（纯 ASCII 文件名），
 #      内含 version / versionCode / sizeBytes / sha256 / signerSha256，
 #      供服务端与运维对账；APK 本体从 APK 里读，不靠文件名猜。
 #   5. 三处版本必须一致：version.json（唯一源）/ server/releases.json（服务端下发）/ APK 实际版本。
+#   6. 发布前校验 releases.json 的 filename（中文落盘名）与 downloadName（ASCII 下载名）
+#      指向同一个物理文件，且目标文件已存在但内容不同时默认拒发（保住回滚源）。
 #
 # 用法：
 #   deploy/publish-apk.sh /path/to/app-release.apk
@@ -18,8 +22,9 @@
 # 环境变量：
 #   APP_ROOT     线上部署根目录（默认 /opt/xiaoan），需含 releases/ 与 server/releases.json
 #   REPO_ROOT    仓库根目录（默认脚本上一级），需含 version.json 与 scripts/
-#   KEEP         保留的历史包数量（默认 3）
+#   KEEP         保留的 APK 总份数（默认 3，含本次新包）
 #   RELEASES_JSON  覆盖 releases.json 路径（默认 $APP_ROOT/server/releases.json）
+#   FORCE_REPLACE  设为 1 才允许用内容不同的包覆盖同名旧包（默认拒绝）
 set -Eeuo pipefail
 
 TAG='[xiaoan-publish]'
@@ -64,6 +69,10 @@ json_get() {
     for (const key of dotted.split(".")) value = value == null ? undefined : value[key];
     process.stdout.write(value == null ? "" : String(value));
   ' "$1" "$2"
+}
+
+sha256_of() {
+  node -e 'const c=require("crypto"),f=require("fs");process.stdout.write(c.createHash("sha256").update(f.readFileSync(process.argv[1])).digest("hex"))' "$1"
 }
 
 TMP_BASE="${TMPDIR:-/tmp}"
@@ -126,12 +135,44 @@ case "$DISPLAY_NAME" in
   *) die "releases.json 的 filename 必须以 .apk 结尾：$DISPLAY_NAME" ;;
 esac
 
+# ---- 4.5 落盘物理文件校验（全部在动 releases/ 之前做完） ----
+# filename（中文）是真正的落盘名：/api/release、/download/apk 与 nginx 的
+# X-Accel-Redirect 都按它找包；downloadName（ASCII）只是下载文件名与 sidecar 名前缀。
+# 两者不是同一个物理文件时，/download/<downloadName>.apk 会命中另一个二进制，
+# 等于磁盘上并存两个「最新包」，回滚时必踩雷。
+EXISTING_DISPLAY="$RELEASES_DIR/$DISPLAY_NAME"
+EXISTING_DOWNLOAD="$RELEASES_DIR/$DOWNLOAD_NAME"
+RELINK_DOWNLOAD=0
+if [ "$DOWNLOAD_NAME" != "$DISPLAY_NAME" ] && [ -e "$EXISTING_DOWNLOAD" ]; then
+  if [ ! -e "$EXISTING_DISPLAY" ] || [ ! "$EXISTING_DOWNLOAD" -ef "$EXISTING_DISPLAY" ]; then
+    die "releases/ 里 '$DOWNLOAD_NAME' 与 releases.json 的 filename '$DISPLAY_NAME' 不是同一个物理文件。
+     两个名字必须指向同一份包（同一个 inode / 硬链接），否则 /download/$DOWNLOAD_NAME 会下发另一个二进制。
+     请删掉多余的 '$EXISTING_DOWNLOAD'，或把 releases.json 的 filename/downloadName 改成一致后再发。"
+  fi
+  # 是同一个物理文件：原子替换后旧 inode 会留在 downloadName 上，替换完再重新链接。
+  RELINK_DOWNLOAD=1
+fi
+
+# 同名目标已存在且内容不同 → 默认拒发。旧包是回滚源，静默覆盖等于把它删了。
+if [ -f "$EXISTING_DISPLAY" ]; then
+  OLD_SHA="$(sha256_of "$EXISTING_DISPLAY")"
+  if [ "$OLD_SHA" != "$APK_SHA256" ]; then
+    if [ "${FORCE_REPLACE:-0}" != "1" ]; then
+      die "目标文件已存在且内容不同：$EXISTING_DISPLAY
+     旧 sha256=$OLD_SHA
+     新 sha256=$APK_SHA256
+     覆盖会丢掉上一份包（回滚源）。确认要覆盖请加 FORCE_REPLACE=1，或先改 releases.json 的 filename/version。"
+    fi
+    log "⚠️ FORCE_REPLACE=1：将覆盖内容不同的同名旧包 $DISPLAY_NAME"
+  fi
+fi
+
 # ---- 5. 组装 + 自校验临时文件 ----
 STAGE_APK="$WORK/$DISPLAY_NAME"
 cp -f -- "$NEW_APK" "$STAGE_APK"
 chmod 644 "$STAGE_APK"
 
-STAGE_SHA="$(node -e 'const c=require("crypto"),f=require("fs");process.stdout.write(c.createHash("sha256").update(f.readFileSync(process.argv[1])).digest("hex"))' "$STAGE_APK")"
+STAGE_SHA="$(sha256_of "$STAGE_APK")"
 [ "$STAGE_SHA" = "$APK_SHA256" ] || die "拷贝后的 APK 哈希与源文件不一致（拷贝损坏）：$STAGE_SHA != $APK_SHA256"
 
 STAGE_MANIFEST="$WORK/$DOWNLOAD_NAME.release-manifest.json"
@@ -157,25 +198,68 @@ cp -f -- "$STAGE_MANIFEST" "$TMP_SIDECAR"
 mv -f -- "$TMP_APK" "$RELEASES_DIR/$DISPLAY_NAME"
 mv -f -- "$TMP_SIDECAR" "$RELEASES_DIR/$DOWNLOAD_NAME.release-manifest.json"
 
-# ---- 7. 保留最近 KEEP 个 APK（新包 mtime 最新，一定在保留集合里） ----
+if [ "$RELINK_DOWNLOAD" = "1" ]; then
+  # 发布前确认过 downloadName 与 filename 是同一个物理文件；rename 之后旧 inode
+  # 还挂在 downloadName 上，这里重新链接，两个名字继续指向新包。
+  ln -f -- "$RELEASES_DIR/$DISPLAY_NAME" "$EXISTING_DOWNLOAD"
+  log "已把 downloadName 别名 $DOWNLOAD_NAME 重新链接到新包"
+fi
+
+# ---- 7. 保留最近 KEEP 个 APK（含本次新包；默认 3 = 新包 + 2 个历史包） ----
 prune_dir() {
-  local dir="$1" keep="$2" name
-  # shellcheck disable=SC2012
-  ls -1t "$dir"/*.apk 2>/dev/null | tail -n +"$((keep + 1))" | while IFS= read -r old; do
+  local dir="$1" keep="$2" old name
+  local -a removed=()
+  # 按 mtime 降序（ls -1t），tail -n +KEEP+1 拿到的就是「该删的最旧包」。
+  while IFS= read -r old; do
     [ -n "$old" ] || continue
     name="$(basename "$old")"
-    case "$name" in
-      "$DISPLAY_NAME") continue ;;
-    esac
+    # 本次新包永远不删
+    if [ "$name" = "$DISPLAY_NAME" ]; then continue; fi
+    # 与本次新包同一 inode 的别名（例如 downloadName 硬链接）也不删
+    if [ -e "$EXISTING_DISPLAY" ] && [ "$old" -ef "$EXISTING_DISPLAY" ]; then continue; fi
     log "清理历史包：$name"
+    removed+=("$name")
     rm -f -- "$old"
-    rm -f -- "$dir/$name.release-manifest.json"
-  done
+  done < <(ls -1t "$dir"/*.apk 2>/dev/null | tail -n +"$((keep + 1))")
+
+  # sidecar 是按 ASCII downloadName 命名的（<downloadName>.release-manifest.json），
+  # 不是按中文 filename。旧实现用中文名拼，永远删不到 → 孤儿 sidecar 越堆越多。
+  # 这里按 downloadName / 清单里的 filename 反查，顺手回收 APK 已不存在的孤儿。
+  node -e '
+    const fs = require("fs");
+    const path = require("path");
+    const [dir, ...removedNames] = process.argv.slice(1);
+    const targets = new Set(removedNames);
+    const suffix = ".release-manifest.json";
+    const apks = new Set(
+      fs.readdirSync(dir).filter((n) => n.toLowerCase().endsWith(".apk"))
+    );
+    for (const name of fs.readdirSync(dir)) {
+      if (!name.endsWith(suffix)) continue;
+      const full = path.join(dir, name);
+      const base = name.slice(0, -suffix.length);
+      let manifest = null;
+      try {
+        manifest = JSON.parse(fs.readFileSync(full, "utf8"));
+      } catch {
+        manifest = null;
+      }
+      const aliases = [base, manifest && manifest.downloadName, manifest && manifest.filename]
+        .filter((v) => typeof v === "string" && v.length > 0);
+      const removedHit = aliases.some((v) => targets.has(v));
+      const stillHasApk = aliases.some((v) => apks.has(v));
+      if (removedHit || !stillHasApk) {
+        fs.unlinkSync(full);
+        console.log("[xiaoan-publish] 清理 sidecar：" + name);
+      }
+    }
+  ' "$dir" "${removed[@]+"${removed[@]}"}"
 }
 prune_dir "$RELEASES_DIR" "$KEEP"
 
 # ---- 8. 结果 ----
 log "✅ 已发布 $DISPLAY_NAME"
+log "   保留策略   releases/ 里保留最近 $KEEP 个 APK（含本次新包，默认 3 = 新包 + 2 个历史包）"
 log "   version      $APK_VERSION (versionCode $APK_CODE)"
 log "   size         $APK_SIZE bytes"
 log "   sha256       $APK_SHA256"

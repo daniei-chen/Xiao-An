@@ -13,7 +13,8 @@
     "test:core": "npm --workspace=@xingce/core run test",
     "dev:server": "node server/index.mjs",
     "dev:web": "npm --workspace=@xingce/web run dev",
-    "build:web": "npm run build:core && npm --workspace=@xingce/web run build",
+    "check:bundle": "node scripts/check-bundle-size.mjs",
+    "build:web": "npm run build:core && npm --workspace=@xingce/web run build && npm run check:bundle",
     "sync:mp": "npm run build:core && node scripts/sync-mp-core.mjs",
     "build:apk": "npm run build:web && npm --workspace=@xingce/web run android:build"
   },

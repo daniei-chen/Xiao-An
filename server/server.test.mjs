@@ -6,7 +6,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { POLITICAL_THEORY_CARDS, createEmptyPayload } from '../packages/core/dist/esm/index.js';
-import { createSyncServer } from './index.mjs';
+import { createSyncServer, getShaCacheStats } from './index.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -1248,16 +1248,16 @@ test('release strictness: default mode keeps legacy fallback, strict mode refuse
     }
   }
 
-  // 2) 严格模式：清单点名的包不存在 → 不发 version，/download/apk 404
-  //    同一份磁盘状态在非严格模式下会退回 mtime 最新包（第 3 组），证明差异来自开关
-  {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-strict-missing-'));
-    const releasesDir = path.join(tmpDir, 'releases');
-    fs.mkdirSync(releasesDir, { recursive: true });
-    fs.writeFileSync(path.join(releasesDir, '小岸-v1.2.3.apk'), Buffer.alloc(4096, 7));
-    const manifestPath = path.join(tmpDir, 'releases.json');
+  // 2/3 组各自建目录：不再让第 3 组依赖第 2 组留下的文件系统状态（顺序耦合：
+  // 第 2 组中途失败时 tmpDir 不会被清理，第 3 组也可能拿到半成品目录）。
+  const seedStrictFixture = (label) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), `xingce-${label}-`));
+    const relDir = path.join(dir, 'releases');
+    fs.mkdirSync(relDir, { recursive: true });
+    fs.writeFileSync(path.join(relDir, '小岸-v1.2.3.apk'), Buffer.alloc(4096, 7));
+    const manPath = path.join(dir, 'releases.json');
     fs.writeFileSync(
-      manifestPath,
+      manPath,
       JSON.stringify({
         appName: '小岸',
         latest: { version: '2.0.0', versionCode: 20, filename: '小岸-v2.0.0.apk' },
@@ -1265,11 +1265,18 @@ test('release strictness: default mode keeps legacy fallback, strict mode refuse
       }),
       'utf8'
     );
+    return { dir, relDir, manPath };
+  };
+
+  // 2) 严格模式：清单点名的包不存在 → 不发 version，/download/apk 404
+  //    同样的磁盘布局在非严格模式下会退回 mtime 最新包（第 3 组），证明差异来自开关
+  {
+    const fx = seedStrictFixture('strict-missing');
     const created = createSyncServer({
-      dataDir: tmpDir,
-      dbPath: path.join(tmpDir, 'test.sqlite'),
-      releasesDir,
-      manifestPath,
+      dataDir: fx.dir,
+      dbPath: path.join(fx.dir, 'test.sqlite'),
+      releasesDir: fx.relDir,
+      manifestPath: fx.manPath,
       strictMode: true,
       adminToken: 'xiaoan_admin_token_for_strict_missing_2027',
     });
@@ -1290,22 +1297,24 @@ test('release strictness: default mode keeps legacy fallback, strict mode refuse
       const dl = await fetch(`${baseUrl}/download/apk`, { redirect: 'manual' });
       assert.equal(dl.status, 404, '严格模式不得把历史包当最新版下发');
     } finally {
-      // 注意：这里不能删 tmpDir —— 第 3 组要用「同样的磁盘状态」验证非严格模式的兜底，
-      // 目录由第 3 组的 finally 统一清理。
       await closeServer(server, created.db);
+      fs.rmSync(fx.dir, { recursive: true, force: true });
     }
+  }
 
-    // 3) 同样的磁盘状态、非严格模式 → 退回 mtime 最新包（改造前的行为，默认必须保留）
-    const createdLegacy = createSyncServer({
-      dataDir: tmpDir,
-      dbPath: path.join(tmpDir, 'legacy.sqlite'),
-      releasesDir,
-      manifestPath,
+  // 3) 同样的磁盘布局（独立目录）、非严格模式 → 退回 mtime 最新包（改造前的行为，默认必须保留）
+  {
+    const fx = seedStrictFixture('strict-legacy');
+    const created = createSyncServer({
+      dataDir: fx.dir,
+      dbPath: path.join(fx.dir, 'legacy.sqlite'),
+      releasesDir: fx.relDir,
+      manifestPath: fx.manPath,
       adminToken: 'xiaoan_admin_token_for_strict_legacy_2027',
     });
-    const legacyServer = createdLegacy.server;
-    await new Promise((resolve) => legacyServer.listen(0, '127.0.0.1', resolve));
-    const legacyUrl = `http://127.0.0.1:${legacyServer.address().port}`;
+    const server = created.server;
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const legacyUrl = `http://127.0.0.1:${server.address().port}`;
     try {
       const rel = await (await fetch(`${legacyUrl}/api/release`)).json();
       assert.equal(rel.apkReady, true, '非严格模式保留 mtime 兜底');
@@ -1313,8 +1322,8 @@ test('release strictness: default mode keeps legacy fallback, strict mode refuse
       const dl = await fetch(`${legacyUrl}/download/apk`, { method: 'HEAD' });
       assert.equal(dl.status, 200);
     } finally {
-      await closeServer(legacyServer, createdLegacy.db);
-      fs.rmSync(tmpDir, { recursive: true, force: true });
+      await closeServer(server, created.db);
+      fs.rmSync(fx.dir, { recursive: true, force: true });
     }
   }
 
@@ -1343,8 +1352,12 @@ test('release strictness: default mode keeps legacy fallback, strict mode refuse
     }
   }
 
-  // 5) SHA-256 缓存必须带 ctimeMs：同大小、同 mtime、不同内容的新包必须重算
-  //    （cp -p / rsync -a 保留 mtime，旧键会命中旧哈希 → 客户端校验失败拒装）
+  // 5) /api/release 走 SHA 缓存（键含 ctimeMs）：
+  //    - 未换包时第二次请求必须命中缓存，不再读盘重算；
+  //    - 同大小、同 mtime、不同内容的新包必须拿到新 sha（cp -p / rsync -a 保留 mtime，
+  //      旧键会命中旧哈希 → 客户端校验失败拒装）；
+  //    - 换包后再次请求又回到缓存命中；
+  //    - ?reconcile=1 无管理凭据 403，有凭据时绕过缓存重算且结果与缓存一致。
   {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-sha-cache-'));
     const releasesDir = path.join(tmpDir, 'releases');
@@ -1362,19 +1375,32 @@ test('release strictness: default mode keeps legacy fallback, strict mode refuse
       }),
       'utf8'
     );
+    const adminToken = 'xiaoan_admin_token_for_sha_cache_2027';
     const created = createSyncServer({
       dataDir: tmpDir,
       dbPath: path.join(tmpDir, 'test.sqlite'),
       releasesDir,
       manifestPath,
-      adminToken: 'xiaoan_admin_token_for_sha_cache_2027',
+      adminToken,
     });
     const server = created.server;
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
     try {
+      const stats0 = getShaCacheStats();
+
       const first = await (await fetch(`${baseUrl}/api/release`)).json();
       assert.equal(first.sha256.length, 64);
+      const stats1 = getShaCacheStats();
+      assert.equal(stats1.misses - stats0.misses, 1, '首次请求必须缓存未命中并计算一次 SHA');
+      assert.equal(stats1.fresh - stats0.fresh, 0, '普通 /api/release 不得走 fresh 重算');
+
+      // 未换包：第二次必须命中缓存，返回同一个 sha
+      const second = await (await fetch(`${baseUrl}/api/release`)).json();
+      assert.equal(second.sha256, first.sha256);
+      const stats2 = getShaCacheStats();
+      assert.equal(stats2.hits - stats1.hits, 1, '未换包时第二次请求必须命中 SHA 缓存');
+      assert.equal(stats2.misses - stats1.misses, 0, '未换包时不得重算 SHA');
 
       // 同字节数、不同内容的替换包，并把 mtime 强行改回原值（模拟 cp -p / rsync -a）
       // 先隔 10ms，确保 ctime 一定前进（避免极粗时间粒度下断言抖动）
@@ -1386,8 +1412,29 @@ test('release strictness: default mode keeps legacy fallback, strict mode refuse
       assert.equal(Math.round(stat2.mtimeMs), Math.round(stat1.mtimeMs), '测试前提：mtime 必须被保留');
       assert.notEqual(Math.round(stat2.ctimeMs), Math.round(stat1.ctimeMs), 'ctime 必须随写入变化');
 
-      const second = await (await fetch(`${baseUrl}/api/release`)).json();
-      assert.notEqual(second.sha256, first.sha256, '同大小同 mtime 的新包必须重新计算 SHA-256');
+      // 反向夹具：换内容后必须拿到新 sha（旧 ctimeMs 键不得命中）
+      const third = await (await fetch(`${baseUrl}/api/release`)).json();
+      assert.notEqual(third.sha256, first.sha256, '同大小同 mtime 的新包必须重新计算 SHA-256（不能吃旧缓存）');
+      const stats3 = getShaCacheStats();
+      assert.equal(stats3.misses - stats2.misses, 1, '换包后必须重算一次（新 ctimeMs 键未命中）');
+      assert.equal(stats3.hits - stats2.hits, 0, '换包后不得命中旧键');
+
+      const fourth = await (await fetch(`${baseUrl}/api/release`)).json();
+      assert.equal(fourth.sha256, third.sha256);
+      const stats4 = getShaCacheStats();
+      assert.equal(stats4.hits - stats3.hits, 1, '换包后的下一次请求必须命中新键缓存');
+
+      // 对账通道：无凭据 403；有管理凭据才允许 fresh 重算
+      const forbidden = await fetch(`${baseUrl}/api/release?reconcile=1`);
+      assert.equal(forbidden.status, 403, 'reconcile 无管理凭据必须 403');
+      const reconciledRes = await fetch(`${baseUrl}/api/release?reconcile=1`, {
+        headers: { 'X-Admin-Token': adminToken },
+      });
+      assert.equal(reconciledRes.status, 200);
+      const reconciled = await reconciledRes.json();
+      assert.equal(reconciled.sha256, third.sha256, '对账重算结果必须与缓存一致');
+      const stats5 = getShaCacheStats();
+      assert.equal(stats5.fresh - stats4.fresh, 1, 'reconcile 必须走 fresh 重算');
     } finally {
       await closeServer(server, created.db);
       fs.rmSync(tmpDir, { recursive: true, force: true });

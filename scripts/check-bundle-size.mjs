@@ -11,6 +11,10 @@ import { fileURLToPath } from 'node:url';
  *   - <link rel="stylesheet">（首屏样式）
  * 体积按 gzip(level 9) 计算；超过阈值非零退出。
  *
+ * 接入点：`npm run build:web` 的后置步骤（内部就是 `npm run check:bundle`）。
+ * 放在构建之后而不是 test 里，是因为它量的是 apps/web/dist 的产物：
+ * 干净检出上 dist 不存在，挂到 test 会把「没构建」误判成「体积超标」。
+ *
  * 2026-12-05 实测 apps/web/dist：7 个文件，gzip 合计 240,034 B（约 234.4 KiB）。
  * 阈值加约 5% 余量：252,036 B（约 246.1 KiB）。
  */

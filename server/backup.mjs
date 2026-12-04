@@ -3,8 +3,16 @@
 //
 // 做什么：用 SQLite 的 VACUUM INTO 生成一致性快照（WAL 模式下 cp/rsync 热拷可能拿到
 //         半写状态，或漏掉 -wal 里已提交的事务），随后对快照做 PRAGMA integrity_check，
-//         并比对 users / sync_profiles / invite_codes / user_sessions 四张表的行数。
+//         并校验 users / sync_profiles / invite_codes / user_sessions 四张核心表都在快照里。
+//         行数只和「备份开始时的源库基线」做提示性对比（并发写不判失败，见 main 内说明）。
 //         跑完即退，无常驻进程，不修改源库。
+//
+// 命名规则（日备与标签备份必须互不重叠，否则标签备份会被日备清理误删）：
+//   日备：      xingce-daily-YYYYMMDD-HHMMSS.sqlite      ← 参与保留策略
+//   标签备份：  xingce-<tag>-YYYYMMDD-HHMMSS.sqlite      ← 永久保留，不参与清理
+//   （<tag> 只允许字母/数字/下划线/短横线，且不能是纯数字、不能是 daily——
+//     旧命名把 tag 追加在时间戳后面，`--tag 2` 会产出 xingce-<ts>-2.sqlite，
+//     与「同秒重跑追加 -2」的日备形状撞车而被 prune 掉。）
 //
 // 依赖：只用 Node 内置模块 + node:sqlite（Node 22 下属实验特性，启动会打印
 //       ExperimentalWarning，属正常；Node 22 若未默认启用，需 --experimental-sqlite，
@@ -16,11 +24,11 @@
 //   2 参数错误
 //   3 源库不可读（不存在、无权限、不是有效的 SQLite 文件）
 //   4 快照失败（备份目录不可写、磁盘满、VACUUM INTO 报错）
-//   5 校验失败（integrity_check 未通过，或四张表行数与源库不一致）
+//   5 校验失败（integrity_check 未通过、快照缺少核心表，或快照全库 0 行）
 //
 // 用法：
-//   node server/backup.mjs                      # 每日备份，日备保留最近 7 份
-//   node server/backup.mjs --tag predeploy      # 部署前手动备份，永久保留
+//   node server/backup.mjs                      # 每日备份，日备（xingce-daily-*）保留最近 7 份
+//   node server/backup.mjs --tag predeploy      # 部署前手动备份，xingce-predeploy-<ts>.sqlite 永久保留
 //   node server/backup.mjs --db <path> --out-dir <dir> --keep <n>
 //
 // 环境变量（命令行参数优先）：
@@ -77,7 +85,9 @@ function printUsage() {
       '用法：node server/backup.mjs [--tag <标签>] [--db <源库>] [--out-dir <目录>] [--keep <份数>]',
       `  默认源库：${DEFAULT_DB_PATH}`,
       `  默认目录：${DEFAULT_BACKUP_DIR}（不存在会自动创建，权限 700）`,
-      `  默认保留：日备最近 ${DEFAULT_KEEP_DAILY} 份；带 --tag 的备份永久保留、不参与清理`,
+      `  默认保留：日备（<库名>-daily-<时间戳>.sqlite）保留最近 ${DEFAULT_KEEP_DAILY} 份`,
+      '  带 --tag 的备份写成 <库名>-<tag>-<时间戳>.sqlite，永久保留、不参与清理',
+      '  --tag 只允许字母/数字/下划线/短横线（不能是纯数字，也不能是 daily）',
       '  退出码：0 成功 / 1 未预期异常 / 2 参数错误 / 3 源库不可读 / 4 快照失败 / 5 校验失败',
     ].join('\n')
   );
@@ -123,6 +133,14 @@ function parseArgs(argv) {
         // 标签只进文件名，限制字符集避免路径穿越和奇怪文件名
         if (!/^[A-Za-z0-9_-]{1,32}$/.test(value)) {
           fail(2, `--tag 只允许字母/数字/下划线/短横线，且不超过 32 字符，收到：${value}`);
+        }
+        // 纯数字 tag 会和「同秒重跑追加 -2」的尾巴混淆，daily 会撞日备命名空间：
+        // 两者都会被日备清理当成日备删掉，所以直接在参数层拒掉。
+        if (/^\d+$/.test(value)) {
+          fail(2, `--tag 不能是纯数字（会与同名冲突后缀混淆），收到：${value}`);
+        }
+        if (value.toLowerCase() === 'daily') {
+          fail(2, '--tag 不能是 daily（日备专用前缀，会被日备清理误删）');
         }
         opts.tag = value;
         break;
@@ -172,9 +190,38 @@ function countAll(db) {
   return counts;
 }
 
-/** 生成不冲突的目标文件名：同一秒重复执行时追加 -2、-3 */
+/**
+ * 在一个只读事务里把四张表的行数一次读完：四张表看到的是同一个快照。
+ * 只用于「基线 / 快照内部一致性」，不用于和 VACUUM 之后的行数做强相等比较
+ * —— VACUUM INTO 不能跑在事务里，两次读之间必然有并发写入的窗口。
+ */
+function countAllInReadTransaction(db) {
+  db.exec('BEGIN');
+  try {
+    const counts = countAll(db);
+    db.exec('COMMIT');
+    return counts;
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // 回滚失败不覆盖原始错误
+    }
+    throw err;
+  }
+}
+
+/**
+ * 生成不冲突的目标文件名：同一秒重复执行时追加 -2、-3。
+ * 日备与标签备份用互不重叠的固定形状：
+ *   <库名>-daily-YYYYMMDD-HHMMSS(-N)?.sqlite      只可能是日备
+ *   <库名>-<tag>-YYYYMMDD-HHMMSS(-N)?.sqlite      只可能是标签备份（tag 非纯数字、非 daily）
+ * 旧命名 `<库名>-<ts>-<tag>` 会把 tag 放到时间戳后面，`--tag 2` 产出的
+ * `xingce-20261205-041700-2.sqlite` 与日备冲突后缀完全同形，被清理误删。
+ */
 function pickTargetPath(outDir, dbBase, tag) {
-  const base = `${dbBase}-${timestamp()}${tag ? `-${tag}` : ''}`;
+  const prefix = tag ? `${dbBase}-${tag}` : `${dbBase}-daily`;
+  const base = `${prefix}-${timestamp()}`;
   for (let n = 1; n <= 100; n += 1) {
     const name = `${base}${n === 1 ? '' : `-${n}`}.sqlite`;
     const target = path.join(outDir, name);
@@ -184,11 +231,12 @@ function pickTargetPath(outDir, dbBase, tag) {
 }
 
 /**
- * 日备保留策略：只清理「xingce-YYYYMMDD-HHMMSS(-N)?.sqlite」形状的文件，保留最新 keep 份。
- * predeploy 等带标签的文件名多一段字母后缀，不匹配这个正则，因此永久保留。
+ * 日备保留策略：只清理「<库名>-daily-YYYYMMDD-HHMMSS(-N)?.sqlite」形状的文件，
+ * 保留最新 keep 份。带 tag 的文件名是「<库名>-<tag>-<时间戳>.sqlite」，
+ * 中间段是 tag 而不是 daily，因此永远不匹配这个正则、永久保留。
  */
 function pruneDailyBackups(outDir, dbBase, keep) {
-  const pattern = new RegExp(`^${escapeRegExp(dbBase)}-\\d{8}-\\d{6}(-\\d+)?\\.sqlite$`);
+  const pattern = new RegExp(`^${escapeRegExp(dbBase)}-daily-\\d{8}-\\d{6}(-\\d+)?\\.sqlite$`);
   let names;
   try {
     names = fs.readdirSync(outDir);
@@ -197,9 +245,23 @@ function pruneDailyBackups(outDir, dbBase, keep) {
     return { kept: 0, removed: [] };
   }
 
-  const daily = names.filter((name) => pattern.test(name)).sort().reverse();
+  // 按 mtime 降序（最新在前，同 mtime 再用文件名兜底），后面的 slice(keep) 才会
+  // 删掉「最旧的」而不是「最新的」。不能只按文件名字典序：同一秒重跑会产出
+  // ...-2/...-3，'.'(0x2E) 排在 '-'(0x2D) 之后，字典序会把最早那份当成最新。
+  const daily = names
+    .filter((name) => pattern.test(name))
+    .map((name) => {
+      let mtimeMs = 0;
+      try {
+        mtimeMs = fs.statSync(path.join(outDir, name)).mtimeMs;
+      } catch {
+        mtimeMs = 0;
+      }
+      return { name, mtimeMs };
+    })
+    .sort((a, b) => b.mtimeMs - a.mtimeMs || b.name.localeCompare(a.name));
   const removed = [];
-  for (const name of daily.slice(keep)) {
+  for (const { name } of daily.slice(keep)) {
     try {
       fs.unlinkSync(path.join(outDir, name));
       removed.push(name);
@@ -262,6 +324,16 @@ async function main() {
     dataVersionBefore = -1; // 只用于给并发写入加提示，取不到不影响备份
   }
 
+  // 行数基线：VACUUM 之前在一个只读事务里把四张表一次读完（同一个快照）。
+  // 只用于事后提示，不作为失败条件——见下方「为什么不再用强相等」的说明。
+  let sourceCounts = null;
+  try {
+    sourceCounts = countAllInReadTransaction(source);
+  } catch (err) {
+    log(`警告：读取源库行数基线失败（${err.message}），本次跳过行数对比`);
+    sourceCounts = null;
+  }
+
   try {
     fs.mkdirSync(opts.outDir, { recursive: true, mode: 0o700 });
     if (!fs.statSync(opts.outDir).isDirectory()) {
@@ -286,15 +358,6 @@ async function main() {
       // 清理失败不覆盖原始错误
     }
     fail(4, `快照失败：VACUUM INTO 未完成（${err.message}），源库未被修改`);
-  }
-
-  // 行数基线在快照之后读：并发写入的窗口缩到「VACUUM 内部事务 → 这条 COUNT」，
-  // 比先数源库再 VACUUM（窗口多出整个 VACUUM 时长）误报概率低得多。
-  let sourceCounts;
-  try {
-    sourceCounts = countAll(source);
-  } catch (err) {
-    fail(5, `校验失败：读取源库行数出错（${err.message}）`);
   }
 
   let fileSize = 0;
@@ -330,11 +393,39 @@ async function main() {
     fail(5, `校验失败：快照 integrity_check 未通过（${detail}）`);
   }
 
+  // 快照行数也在一个只读事务里读：快照是静态文件，这里只是让四张表看到同一个视图。
   let snapshotCounts;
   try {
-    snapshotCounts = countAll(snapshot);
+    snapshotCounts = countAllInReadTransaction(snapshot);
   } catch (err) {
     fail(5, `校验失败：快照缺少核心表或无法计数（${err.message}）`);
+  }
+
+  // 为什么不再用「源库行数 == 快照行数」做强判据：
+  // VACUUM INTO 不能跑在事务里（SQLite 直接拒绝），所以「基线 COUNT → VACUUM → 快照 COUNT」
+  // 之间必然存在并发写入窗口。合法的快照会被判失败 → prune 被跳过、timer 变红。
+  // 换成不会因并发写误报的硬判据：
+  //   ① 快照 integrity_check = ok（上面已判）
+  //   ② 四张核心表在快照里都存在且可计数（countRows 会抛 no such table）
+  //   ③ 全库四表合计 > 0（全空的快照基本等于指向了空库/坏库）
+  // 单表为 0 不判失败：invite_codes 用完、user_sessions 全员登出都是合法状态。
+  const invalidCounts = TABLES.filter(
+    (table) => !Number.isInteger(snapshotCounts[table]) || snapshotCounts[table] < 0
+  );
+  if (invalidCounts.length > 0) {
+    fail(5, `校验失败：快照行数非法（${invalidCounts.map((t) => `${t}=${snapshotCounts[t]}`).join('、')}）`);
+  }
+  const totalRows = TABLES.reduce((sum, table) => sum + snapshotCounts[table], 0);
+  if (totalRows <= 0) {
+    fail(
+      5,
+      `校验失败：快照里四张核心表全为 0 行（${target}）。` +
+        '大概率是 --db 指向了空的库文件，请确认源库路径后重跑'
+    );
+  }
+  const emptyTables = TABLES.filter((table) => snapshotCounts[table] === 0);
+  if (emptyTables.length > 0) {
+    log(`提示：以下核心表在快照里为 0 行（合法状态，仅提示）：${emptyTables.join('、')}`);
   }
 
   let dataVersionAfter = dataVersionBefore;
@@ -343,21 +434,39 @@ async function main() {
   } catch {
     // 读不到就按「没变化」处理，只影响提示文案
   }
-  const mismatched = TABLES.filter((table) => snapshotCounts[table] !== sourceCounts[table]);
-  if (mismatched.length > 0) {
-    const detail = mismatched
-      .map((table) => `${table} 源库 ${sourceCounts[table]} / 快照 ${snapshotCounts[table]}`)
-      .join('；');
-    const concurrencyHint =
-      dataVersionAfter !== dataVersionBefore
-        ? '；备份期间源库有写入提交，可能是并发写入导致，请重跑一次'
-        : '';
-    fail(5, `校验失败：快照行数与源库不一致（${detail}）${concurrencyHint}`);
+  if (sourceCounts) {
+    const drifted = TABLES.filter((table) => snapshotCounts[table] !== sourceCounts[table]);
+    if (drifted.length === 0) {
+      log('校验通过：快照行数与备份开始时的源库基线一致');
+    } else {
+      // 只提示不失败：这是 VACUUM 期间/之后源库有提交的正常结果，快照本身是某个一致时点。
+      const detail = drifted
+        .map((table) => `${table} 基线 ${sourceCounts[table]} / 快照 ${snapshotCounts[table]}`)
+        .join('；');
+      const concurrencyHint =
+        dataVersionAfter !== dataVersionBefore
+          ? '备份期间源库有写入提交，属正常并发'
+          : '未能观察到 data_version 变化，若持续出现请人工核对';
+      log(`提示：快照与基线行数不同（${detail}）；${concurrencyHint}，不判失败`);
+    }
   }
 
   const countsText = TABLES.map((table) => `${table}=${snapshotCounts[table]}`).join(' ');
   log(`备份完成：${target}（${(fileSize / 1024).toFixed(1)} KB）`);
-  log(`校验通过：integrity_check=ok ${countsText}`);
+  log(`校验通过：integrity_check=ok 四表齐全 ${countsText}`);
+
+  // 关掉只读连接再清理：Windows 下删除仍被进程打开的文件会 EBUSY
+  // （Linux 没这个限制，但提前释放句柄对恢复演练也更友好）。
+  try {
+    snapshot.close();
+  } catch {
+    // 关闭失败不影响备份结果
+  }
+  try {
+    source.close();
+  } catch {
+    // 同上
+  }
 
   // 日备清理与本次是否有标签无关：只清「日备形状」的文件，标签备份永远不匹配
   const { kept, removed } = pruneDailyBackups(opts.outDir, dbBase, opts.keep);

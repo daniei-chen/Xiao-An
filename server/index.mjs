@@ -46,16 +46,29 @@ const MIME_TYPES = {
 };
 
 const shaCache = new Map();
+const shaCacheStats = { hits: 0, misses: 0, fresh: 0 };
+
+// 缓存命中统计：只用于诊断与测试（证明 /api/release 真的走了缓存而不是每次重算）。
+export function getShaCacheStats() {
+  return { ...shaCacheStats, size: shaCache.size };
+}
 
 // 缓存键必须包含 ctimeMs：`cp -p` / `rsync -a` 会保留 mtime，新包字节数相同时
 // 旧的 size+mtime 键会命中旧 hash，把上一个包的 SHA 发出去 → 客户端校验失败拒装，
 // 而服务端日志一切正常。ctimeMs 无法被 utimes/cp -p 伪造，能挡住这条路径。
-// options.fresh=true 时跳过缓存直接重算（发版对账用，宁可慢也不发旧哈希）。
+// options.fresh=true 时跳过缓存直接重算——只留给显式对账（/api/release?reconcile=1，
+// 需管理凭据）：APK 5MB+ 时每次同步读盘 + SHA256 要 10–25ms，公开端点扛不住刷。
 function getFileSha256(filePath, stat, options = {}) {
   const key = `${filePath}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
   if (!options.fresh) {
     const cached = shaCache.get(key);
-    if (cached) return cached;
+    if (cached) {
+      shaCacheStats.hits += 1;
+      return cached;
+    }
+    shaCacheStats.misses += 1;
+  } else {
+    shaCacheStats.fresh += 1;
   }
   const hash = crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
   if (shaCache.size > 16) shaCache.clear();
@@ -211,28 +224,75 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
   // 旧行为是 `if (DatabaseSync)`——问的是「能不能用 sqlite」，而不是「数据在哪」。
   // 一旦 Node 升级/降级导致 node:sqlite 不可用，服务会静默切到 JSON 引擎，
   // 表现为「云端数据凭空清零」（SQLite 里的档案一个都读不到）。
-  // 现在三层判定：① 显式 storeEngine / XIAOAN_STORE（矛盾则拒启动）；
+  // 现在三层判定：① 显式 storeEngine / XIAOAN_STORE（对「原始值」做白名单校验，非法即拒启动；
+  // 两者都给了又不一致也拒启动，避免「以为钉的是 sqlite，实际跑的是 json」）；
   // ② data/engine.marker 存在就以它为准（marker=json 时即使有 node:sqlite 也用 json）；
   // ③ 都没有才按可用性判定，并原子写一次 marker（只写一次，显式指定时绝不写）。
-  const explicitEngine =
-    storeEngine === 'sqlite' || storeEngine === 'json'
-      ? storeEngine
-      : (process.env.XIAOAN_STORE || '').trim() === 'sqlite' || (process.env.XIAOAN_STORE || '').trim() === 'json'
-        ? (process.env.XIAOAN_STORE || '').trim()
-        : null;
-  if (explicitEngine && explicitEngine !== 'sqlite' && explicitEngine !== 'json') {
-    console.error(`[xiaoan-server] XIAOAN_STORE 只能是 sqlite 或 json，收到：${explicitEngine}`);
+  const rawEngineOption =
+    storeEngine === undefined || storeEngine === null ? '' : String(storeEngine).trim();
+  const rawEngineFromEnv = String(process.env.XIAOAN_STORE ?? '').trim();
+  // 白名单校验必须发生在「过滤」之前：旧写法先过滤成 null 再判断非法，条件恒为假，
+  // 于是 storeEngine: 'mysql' / XIAOAN_STORE=sqlite2 会静默降级为按可用性判定——
+  // 云上一旦 node:sqlite 缺失就悄悄切 JSON，表现为数据凭空清零。
+  for (const [source, raw] of [
+    ['storeEngine', rawEngineOption],
+    ['XIAOAN_STORE', rawEngineFromEnv],
+  ]) {
+    if (raw && raw !== 'sqlite' && raw !== 'json') {
+      console.error(`[xiaoan-server] ${source} 只能是 sqlite 或 json，收到：${raw}`);
+      process.exit(78);
+    }
+  }
+  if (rawEngineOption && rawEngineFromEnv && rawEngineOption !== rawEngineFromEnv) {
+    console.error(
+      `[xiaoan-server] 存储引擎配置冲突：storeEngine=${rawEngineOption} 但 XIAOAN_STORE=${rawEngineFromEnv}。` +
+        '两者必须一致，拒绝启动以免读写到错误的存储。'
+    );
     process.exit(78);
   }
+  const explicitEngine = rawEngineOption || rawEngineFromEnv || null;
   const markerPath = path.join(dataDir, 'engine.marker');
   let markerEngine = null;
-  if (fs.existsSync(markerPath)) {
+  // 只有 ENOENT（文件确实不存在）才允许「按可用性判定 + 写 marker」。
+  // 权限 / IO 错误 / JSON 损坏一律拒启动：静默当不存在会重写 marker，
+  // 把 sqlite 库当 json 用，云端看起来就是「数据被清空」。
+  try {
+    const rawMarker = fs.readFileSync(markerPath, 'utf8');
+    let parsed;
     try {
-      const parsed = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
-      if (parsed && (parsed.engine === 'sqlite' || parsed.engine === 'json')) markerEngine = parsed.engine;
-    } catch {
-      markerEngine = null;
+      parsed = JSON.parse(rawMarker);
+    } catch (err) {
+      console.error(
+        `[xiaoan-server] ${markerPath} 存在但不是合法 JSON（${err.message}），拒绝启动。` +
+          '请人工确认数据实际在 sqlite 还是 json 文件里，修正或删除 marker 后再启动。'
+      );
+      process.exit(78);
     }
+    if (!parsed || (parsed.engine !== 'sqlite' && parsed.engine !== 'json')) {
+      console.error(
+        `[xiaoan-server] ${markerPath} 内容非法（engine=${JSON.stringify(parsed?.engine)}），拒绝启动。` +
+          '请人工确认数据实际在 sqlite 还是 json 文件里，修正或删除 marker 后再启动。'
+      );
+      process.exit(78);
+    }
+    markerEngine = parsed.engine;
+  } catch (err) {
+    if (err && err.code === 'ENOENT') {
+      markerEngine = null;
+    } else {
+      console.error(
+        `[xiaoan-server] ${markerPath} 存在但读不出来（${err.code || err.message}），拒绝启动。` +
+          '引擎不明时静默降级会读写错存储，导致云端数据看起来被清空。'
+      );
+      process.exit(78);
+    }
+  }
+  if (explicitEngine && markerEngine && explicitEngine !== markerEngine) {
+    console.error(
+      `[xiaoan-server] 显式指定的引擎（${explicitEngine}）与 ${markerPath}（${markerEngine}）不一致，拒绝启动。` +
+        '确认数据实际在哪套存储后：要么改回正确引擎，要么删除 marker 再启动。'
+    );
+    process.exit(78);
   }
   const useSqlite = explicitEngine ? explicitEngine === 'sqlite' : markerEngine ? markerEngine === 'sqlite' : Boolean(DatabaseSync);
   if (useSqlite && !DatabaseSync) {
@@ -2342,6 +2402,17 @@ export function createSyncServer(options = {}) {
       }
 
       if (pathname === '/api/release' && (req.method === 'GET' || req.method === 'HEAD')) {
+        // 显式对账通道：?reconcile=1 跳过 SHA 缓存直接重算，只对持管理凭据的运维开放。
+        // 客户端启动检测更新永远走缓存（不传 reconcile）；APK 5MB+ 时每请求同步读盘 +
+        // SHA256 要 10–25ms 并阻塞事件循环，公开无认证端点扛不住 50–100 req/s 的刷。
+        const wantsReconcile = url.searchParams.get('reconcile') === '1';
+        if (wantsReconcile && !(adminConfigured() && adminAuthenticate(req).ok)) {
+          sendJson(res, 403, {
+            ok: false,
+            error: 'reconcile 需要管理员凭据（X-Admin-Token / Authorization / 管理会话 Cookie）',
+          });
+          return;
+        }
         const status = getReleaseStatus();
         const { manifest, apkInfo } = status;
         // 权威版本只来自 releases.json；清单缺失时不再编造，最多退回 APK 文件名里的版本。
@@ -2398,8 +2469,9 @@ export function createSyncServer(options = {}) {
         const downloadName =
           manifest?.latest?.downloadName ||
           (version ? `xiaoan-v${version}.apk` : 'xiaoan.apk');
-        // 这里是客户端做安装校验的唯一来源：永远重算，不吃缓存。
-        const sha256 = getFileSha256(apkInfo.fullPath, apkInfo.stat, { fresh: true });
+        // SHA 来自缓存（key 含 ctimeMs）：换包后 stat 变化必然换 key，不会发旧哈希；
+        // 只有 ?reconcile=1（管理凭据）才绕过缓存重算。
+        const sha256 = getFileSha256(apkInfo.fullPath, apkInfo.stat, wantsReconcile ? { fresh: true } : {});
         sendJson(res, 200, {
           ok: true,
           apkReady: true,

@@ -255,6 +255,11 @@ for (const claim of claims) {
 // ---------------------------------------------------------------------------
 let scanned = 0;
 let skipped = 0;
+// data-copy-skip 可以整段跳过（直到闭合标签），等于把这段文案从口径守卫里摘出去。
+// 不设上限时它就是个静默后门：加一个属性就能让任意多行文案不再被检查。
+// 上限按「总共跳过的行数」算，超过就失败，逼着改的人解释清楚而不是顺手扩大豁免。
+const MAX_SKIPPED_LINES = 10;
+const skipStarts = [];
 
 for (const entry of scopeIndex.values()) {
   if (entry.kind !== 'html') continue;
@@ -273,6 +278,7 @@ for (const entry of scopeIndex.values()) {
       const tag = tagMatch ? tagMatch[1] : '';
       if (tag && !line.includes(`</${tag}`)) skipUntilTag = tag;
       skipped += 1;
+      skipStarts.push(`${scope.file}:${i + 1}`);
       continue;
     }
 
@@ -291,6 +297,16 @@ for (const entry of scopeIndex.values()) {
         `      改口径请先更新 apps/web/scripts/copy-claims.json，再改页面`
     );
   }
+}
+
+// 跳过的行数设上限：超过就说明 data-copy-skip 被当成绕过口径检查的捷径
+if (skipped > MAX_SKIPPED_LINES) {
+  const where = skipStarts.slice(0, 5).join('、') + (skipStarts.length > 5 ? ' …' : '');
+  fail(
+    `data-copy-skip 跳过了 ${skipped} 行，超过上限 ${MAX_SKIPPED_LINES} 行（${where}）。\n` +
+      '      它会整段跳过 DOM 直到闭合标签，等于把文案摘出口径守卫；' +
+      '请缩小跳过范围，或把动态/示例文案改成不触发口径检查的写法'
+  );
 }
 
 // JSON scope 也要求被覆盖
@@ -316,6 +332,6 @@ const numericClaims = claims.filter((c) => /[0-9]/.test(render(c.template))).len
 console.log(
   `口径一致：${claims.length} 条白名单（其中 ${numericClaims} 条带数字，数字全部来自 facts）；` +
     `扫描 ${scopeIndex.size} 个区域 / ${scanned} 行待查文案，` +
-    `跳过 ${skipped} 行动态与示例（data-copy-skip）`
+    `跳过 ${skipped} 行动态与示例（data-copy-skip，上限 ${MAX_SKIPPED_LINES} 行）`
 );
 console.log('范围：server/portal/index.html 的 meta/og/hero/bento/邀请/footer + server/releases.json 的 subtitle');
