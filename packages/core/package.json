@@ -12,6 +12,6 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && node ../../scripts/sync-mp-core.mjs",
-    "test": "npm run build && node --test tests/core.test.mjs tests/legacy-payload.test.mjs tests/gates.test.mjs tests/batch3-exports.test.mjs tests/idiom-id-migration.test.mjs tests/number-series-fraction-reduced.test.mjs tests/number-series-ambiguity.test.mjs"
+    "test": "npm run build && node --test tests/core.test.mjs tests/legacy-payload.test.mjs tests/gates.test.mjs tests/batch3-exports.test.mjs tests/idiom-id-migration.test.mjs tests/number-series-fraction-reduced.test.mjs tests/number-series-ambiguity.test.mjs tests/generator-robustness.test.mjs"
   }
 }

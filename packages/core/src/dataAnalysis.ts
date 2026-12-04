@@ -233,6 +233,17 @@ const CITIES = ['华东地区', '长三角区域', '安徽省', '江苏省', '�
 const METRICS = ['高技术制造业产值', '规上工业增加值', '社会消费品零售总额', '数字经济核心产业营收', '外贸进出口总额'];
 const SUB_METRICS = ['其中软件与信息服务业', '其中新能源汽车出口', '其中线上实物商品零售', '其中专精特新企业产值'];
 
+// SUB_METRICS 统一带「其中」前缀：只有作插入语（「A 为 X；其中 B 为 Y」）时读得通。
+// 一旦前面紧跟年份就成了「2024年其中软件…」，句子被年份截断，
+// 所以带年份前缀的问句必须改用去掉前缀的指标名；「与上年相比，其中…」这类插入语保持原样。
+const SUB_METRIC_PREFIX = '其中';
+
+function subMetricName(subMetric: string): string {
+  return subMetric.startsWith(SUB_METRIC_PREFIX)
+    ? subMetric.slice(SUB_METRIC_PREFIX.length)
+    : subMetric;
+}
+
 const NICE_RATES = [
   { pct: 9.1, n: 11 },
   { pct: 11.1, n: 9 },
@@ -531,7 +542,7 @@ export function generateDataAnalysisQuestion(
         ? makeMaterial(
             `${year}年${city}产业结构统计：`,
             isLt
-              ? `${year}年${city}${metric}为${den}亿元，${subMetric}为${num}亿元。\n问：${subMetric}占${metric}的比重约为百分之几？`
+              ? `${year}年${city}${metric}为${den}亿元，${subMetric}为${num}亿元。\n问：${subMetricName(subMetric)}占${metric}的比重约为百分之几？`
               : `${year}年${city}${metric}为${num}亿元，上年同期重点园区产值为${den}亿元。\n问：前者约为后者的多少倍？`
           )
         : undefined;
@@ -584,7 +595,7 @@ export function generateDataAnalysisQuestion(
       presentation === 'material'
         ? makeMaterial(
             `${year}年${city}工业结构公报：`,
-            `${year}年${city}${metric}完成${B}亿元，${describeYoY(r2)}；${subMetric}完成${A}亿元，${describeYoY(r1)}。\n问：${year - 1}年${subMetric}占${metric}的比重约为百分之几？`,
+            `${year}年${city}${metric}完成${B}亿元，${describeYoY(r2)}；${subMetric}完成${A}亿元，${describeYoY(r1)}。\n问：${year - 1}年${subMetricName(subMetric)}占${metric}的比重约为百分之几？`,
             {
               title: `${city}比重专项数据`,
               headers: ['指标', '现期（亿元）', '同比增速'],
@@ -603,7 +614,7 @@ export function generateDataAnalysisQuestion(
       prompt:
         presentation === 'formula'
           ? `A=${A}(r₁=${r1}%)  B=${B}(r₂=${r2}%)`
-          : `求 ${year - 1} 年${subMetric}占${metric}的比重（%）`,
+          : `求 ${year - 1} 年${subMetricName(subMetric)}占${metric}的比重（%）`,
       subPrompt: '求基期比重（%）（允许误差 ±4%）',
       materialText: mat?.materialText,
       materialTable: mat?.materialTable,

@@ -64,7 +64,15 @@ const WORD_PAIRS = [
     ['689', '698'],
     ['1818', '1881'],
 ];
+// size 决定棋盘格数：0 会让 randInt(0, -1) 归一后返回 -1 或 0，
+// 前者让 targetIndex 落到 cells[-1]（undefined，永远判不中），后者给出空棋盘。
+// 校验必须先于 randInt/Array.from，否则静默产出不可玩的题。UI 只用 5/6/7，上限留足余量取 20。
+const WORD_SPOT_MIN_SIZE = 1;
+const WORD_SPOT_MAX_SIZE = 20;
 function createWordSpotPuzzle(size = 6) {
+    if (!Number.isInteger(size) || size < WORD_SPOT_MIN_SIZE || size > WORD_SPOT_MAX_SIZE) {
+        throw new Error(`createWordSpotPuzzle: size 必须是 ${WORD_SPOT_MIN_SIZE} 到 ${WORD_SPOT_MAX_SIZE} 的整数，收到 ${size}`);
+    }
     const [a, b] = (0, math_js_1.pickRandom)(WORD_PAIRS);
     const flip = Math.random() < 0.5;
     const normal = flip ? a : b;
@@ -305,7 +313,13 @@ function evaluate24Expression(expr, targetNumbers) {
 }
 // 7. Flash Memory grid
 function createFlashMemoryTargets(gridSize = 4, targetCount = 5) {
-    return shuffleArray(Array.from({ length: gridSize * gridSize }, (_, i) => i)).slice(0, targetCount);
+    const total = gridSize * gridSize;
+    // slice(0, targetCount) 对越界值是静默截断：-1 变成「去掉最后一个」（比请求少 1 个）、
+    // 17/16 也只能给 16 个，与调用方请求的数量不符且没有任何提示，这里显式拒绝。
+    if (!Number.isInteger(targetCount) || targetCount < 0 || targetCount > total) {
+        throw new Error(`createFlashMemoryTargets: targetCount 必须是 0 到 ${total} 的整数（棋盘 ${gridSize}×${gridSize}），收到 ${targetCount}`);
+    }
+    return shuffleArray(Array.from({ length: total }, (_, i) => i)).slice(0, targetCount);
 }
 // 8. Flash Math
 function createFlashMathRound(length = 5, maxVal = 35) {
@@ -336,7 +350,9 @@ function createStroopTrial() {
     return {
         word: wordObj.label,
         inkColor,
-        options: exports.STROOP_COLORS,
+        // 独立副本：返回模块常量本体时，任何消费方一次 options.sort()/原地交换都会
+        // 永久改写 STROOP_COLORS，污染后续所有试验。元素本身只读，浅拷贝即可。
+        options: [...exports.STROOP_COLORS],
     };
 }
 const CHIRAL_SHAPES = [
