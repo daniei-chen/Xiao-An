@@ -765,7 +765,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "处境困难",
         "subGroup": "不敢前进",
         "word": "望而生畏",
-        "explanation": "指看见了就害怕.(侧重情绪上的害怕)"
+        "explanation": "指看见了就害怕。"
     },
     {
         "id": "id_08_望而却步",
@@ -808,8 +808,8 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "处境困难",
         "subGroup": "不好抉择",
         "word": "进退失据",
-        "explanation": "（侧重很难抉择）",
-        "examTip": "侧重很难抉择"
+        "explanation": "前进后退都失去依据，形容处境为难、无处容身。",
+        "examTip": "侧重处境为难、无处容身"
     },
     {
         "id": "id_08_瞻前顾后",
@@ -1337,7 +1337,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "搭档配合",
         "subGroup": "合作配合",
         "word": "互为表里",
-        "explanation": "甲为乙的外表，乙为甲的内里；比喻互相依存，互相接受。"
+        "explanation": "甲为乙的外表，乙为甲的内里；比喻互相依存，互相接受。（与“相为表里”同义，题目中不互为干扰项）"
     },
     {
         "id": "id_13_交相辉映",
@@ -1483,7 +1483,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "错误做法 （寓言故事）",
         "subGroup": "错误做法",
         "word": "越俎代庖",
-        "explanation": "越：超过。俎：古代盛牛羊等祭品的器具。疱：厨师。比喻处理超过自己职权范围的事情。"
+        "explanation": "越：超过。俎：古代盛牛羊等祭品的器具。庖：厨师。比喻处理超过自己职权范围的事情。"
     },
     {
         "id": "id_16_削足适履",
@@ -1827,7 +1827,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "工作、学习状态",
         "subGroup": "尽心钻研 学习",
         "word": "心无旁骛",
-        "explanation": "旁：另外的。鹜：追求。心思没有另外的追求，形容心思集中，专心致志。"
+        "explanation": "旁：另外的。骛：追求。心思没有另外的追求，形容心思集中，专心致志。"
     },
     {
         "id": "id_19_乐此不疲",
@@ -2724,9 +2724,11 @@ exports.IDIOM_LIBRARY = [
         "id": "id_29_上行下效",
         "groupIndex": 29,
         "groupTitle": "领导力",
-        "subGroup": "以身作则",
+        "subGroup": "上下效法（多含贬义）",
         "word": "上行下效",
-        "explanation": "行：做。效：效法。指上面的人怎么做，下面的人就跟着怎么干。"
+        "explanation": "行：做。效：效法。指上面的人怎么做，下面的人就跟着怎么干。（多含贬义，指盲目效仿上级的不良做法）",
+        "examTip": "多含贬义，不能用于褒扬“以身作则”的正面语境",
+        "tone": "贬义"
     },
     {
         "id": "id_29_事必躬亲",
@@ -2888,7 +2890,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "干部易犯 错误",
         "subGroup": "爱慕名利 不务实",
         "word": "好高骛远",
-        "explanation": "鹜：通“务”，追求。指不切实际地追求过高、过远的目标。"
+        "explanation": "骛：追求。指不切实际地追求过高、过远的目标。"
     },
     {
         "id": "id_32_好大喜功",
@@ -3259,7 +3261,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "改变与不变",
         "subGroup": "长时间 繁荣昌盛",
         "word": "经久不衰",
-        "explanation": "1.精神饱满的状态，身体健壮的外表，或幼年期到成年期之间的时期的精神特征，青年人的活力或朝气。2.形容某事或某人经历很长时间仍旧保持较高的旺盛状态事例。"
+        "explanation": "经历很长时间仍然保持旺盛，不衰退。"
     },
     {
         "id": "id_35_长盛不衰",
@@ -3481,7 +3483,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "空谈与虚幻",
         "subGroup": "实现不了",
         "word": "空中楼阁",
-        "explanation": "悬在空中的楼阁。比喻崇高通达。后多用来比喻虚构的事物或脱离实际的空想。"
+        "explanation": "悬在空中的楼阁。比喻脱离实际的理论、计划或空想。"
     },
     {
         "id": "id_37_镜花水月",
@@ -3602,7 +3604,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "来者众多",
         "subGroup": "形容人多、人少",
         "word": "门庭冷落",
-        "explanation": "形容十分冷落，宾客稀少。"
+        "explanation": "形容十分冷落，宾客稀少。（与“门可罗雀”同义，题目中不互为干扰项）"
     },
     {
         "id": "id_39_门可罗雀",
@@ -3610,7 +3612,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "来者众多",
         "subGroup": "形容人多、人少",
         "word": "门可罗雀",
-        "explanation": "罗：张网捕捉。大门之前可以张起网来捕麻雀。形容十分冷落，宾客稀少。"
+        "explanation": "罗：张网捕捉。大门之前可以张起网来捕麻雀。形容十分冷落，宾客稀少。（与“门庭冷落”同义，题目中不互为干扰项）"
     },
     {
         "id": "id_39_人迹罕至",
@@ -3699,8 +3701,8 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "人多热闹",
         "subGroup": "形容孤独",
         "word": "孑然一身",
-        "explanation": "孑然：孤单的样子。指孤身一人。（常用褒义，形容追寻事业或理想）",
-        "examTip": "常用褒义，形容追寻事业或理想"
+        "explanation": "孑然：孤单的样子。指孤身一人。",
+        "examTip": "中性词，只表示孤身一人，不带褒贬"
     },
     {
         "id": "id_40_茕茕孑立",
@@ -3750,7 +3752,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "好坏掺杂",
         "subGroup": "好坏都有",
         "word": "良莠不齐",
-        "explanation": "莠：狗尾草，比喻坏人。指好人、坏人混在一起。（形容人或事物）",
+        "explanation": "莠：狗尾草，比喻坏人。指好人、坏人混在一起。（形容人或事物）（与“鱼龙混杂”同义，题目中不互为干扰项）",
         "examTip": "形容人或事物"
     },
     {
@@ -3759,7 +3761,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "好坏掺杂",
         "subGroup": "好坏都有",
         "word": "鱼龙混杂",
-        "explanation": "比喻坏人和好人混在一起。（形容人或事物）",
+        "explanation": "比喻坏人和好人混在一起。（形容人或事物）（与“良莠不齐”同义，题目中不互为干扰项）",
         "examTip": "形容人或事物"
     },
     {
@@ -3933,7 +3935,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "调查相关",
         "subGroup": "追寻真相",
         "word": "披沙拣金",
-        "explanation": "从大量数据中筛选有价值信息。"
+        "explanation": "从大量材料中挑选精华。"
     },
     {
         "id": "id_43_捕风捉影",
@@ -4360,12 +4362,12 @@ exports.IDIOM_LIBRARY = [
         "explanation": "嗤：讥笑。用鼻子发出笑声，表示轻蔑，不以为然。"
     },
     {
-        "id": "id_48_视如敝履",
+        "id": "id_48_视如敝屣",
         "groupIndex": 48,
         "groupTitle": "重视、重要相关",
         "subGroup": "不重视",
-        "word": "视如敝履",
-        "explanation": "敝履：破鞋子。像破烂鞋子一样看待。比喻非常轻视。"
+        "word": "视如敝屣",
+        "explanation": "敝屣：破鞋子。像破烂鞋子一样看待。比喻非常轻视。"
     },
     {
         "id": "id_48_不屑一顾",
@@ -5247,7 +5249,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "与观看欣赏相关",
         "subGroup": "美好事物（主语是物）",
         "word": "蔚为大观",
-        "explanation": "蔚：茂盛。大观：盛大的景象。发展成为盛大壮观的景象。形容事物美好繁多，给人一种盛大的印象。"
+        "explanation": "蔚：茂盛。大观：盛大的景象。发展成为盛大壮观的景象。形容事物美好繁多，给人一种盛大的印象。（与“洋洋大观”同义，题目中不互为干扰项）"
     },
     {
         "id": "id_59_洋洋大观",
@@ -5255,7 +5257,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "与观看欣赏相关",
         "subGroup": "美好事物（主语是物）",
         "word": "洋洋大观",
-        "explanation": "洋洋：盛大、众多的样子。大观：丰富多彩的景象。形容美好的事物众多丰盛。"
+        "explanation": "洋洋：盛大、众多的样子。大观：丰富多彩的景象。形容美好的事物众多丰盛。（与“蔚为大观”同义，题目中不互为干扰项）"
     },
     {
         "id": "id_59_琳琅满目",
@@ -5378,7 +5380,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "“说”相关",
         "subGroup": "形容 说话言辞",
         "word": "侃侃而谈",
-        "explanation": "侃侃：理直气壮，从容不迫。可以表示一个人在说话时表现出的自信和从容，也可以形容一个人善于交谈、风度翩翩。（褒义词）",
+        "explanation": "侃侃：理直气壮，从容不迫。形容理直气壮、从容不迫地说话。（褒义词）",
         "examTip": "褒义词",
         "tone": "褒义"
     },
@@ -5622,7 +5624,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "“写”相关",
         "subGroup": "形容文辞",
         "word": "佶屈聱牙",
-        "explanation": "佶曲：曲折。聱牙：不顺口。指文章读起来不顺口。"
+        "explanation": "佶屈：曲折。聱牙：不顺口。指文章读起来不顺口。"
     },
     {
         "id": "id_64_入木三分",
@@ -5854,11 +5856,11 @@ exports.IDIOM_LIBRARY = [
         "explanation": "比喻各种学术派别竞相争辩鸣放。"
     },
     {
-        "id": "id_66_百家齐放",
+        "id": "id_66_百花齐放",
         "groupIndex": 66,
         "groupTitle": "近似成语",
         "subGroup": "近似成语",
-        "word": "百家齐放",
+        "word": "百花齐放",
         "explanation": "各色的鲜花一齐开放。后多比喻文艺上不同的形式和风格自由地发展。"
     },
     {
@@ -6006,7 +6008,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "真题高频·实干与坚持",
         "subGroup": "长期坚持",
         "word": "持之以恒",
-        "explanation": "长久坚持下去，不半途而废。",
+        "explanation": "长久坚持下去，不半途而废。（与“久久为功”同义，题目中不互为干扰项）",
         "examTip": "侧重时间持久、不间断"
     },
     {
@@ -6015,7 +6017,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "真题高频·实干与坚持",
         "subGroup": "长期坚持",
         "word": "久久为功",
-        "explanation": "持之以恒、锲而不舍、驰而不息地长期努力以成大功。",
+        "explanation": "持之以恒、锲而不舍、驰而不息地长期努力以成大功。（与“持之以恒”同义，题目中不互为干扰项）",
         "examTip": "公考申论与言语极高频，强调长期战略定力"
     },
     {
@@ -6305,7 +6307,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "真题高频·规则与评判",
         "subGroup": "权威准则",
         "word": "金科玉律",
-        "explanation": "原指完善严谨的法律条文，现比喻不可变更的信条或法则（常含讽刺僵化意味）。",
+        "explanation": "原指完善严谨的法律条文，现比喻不可变更的信条或法则（常含讽刺僵化意味）。（与“玉圭金臬”同义，题目中不互为干扰项）",
         "examTip": "程度极重，常用于反面语境“不能奉为金科玉律”"
     },
     {
@@ -6314,7 +6316,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "真题高频·规则与评判",
         "subGroup": "权威准则",
         "word": "玉圭金臬",
-        "explanation": "比喻极高的准则或法度，同“金科玉律”，书面极生僻。",
+        "explanation": "比喻极高的准则或法度，同“金科玉律”，书面极生僻。（与“金科玉律”同义，题目中不互为干扰项）",
         "examTip": "安徽2026真题干扰项，语境无“不可更改法则”意则排除"
     },
     {
@@ -6359,7 +6361,7 @@ exports.IDIOM_LIBRARY = [
         "groupTitle": "真题高频·规则与评判",
         "subGroup": "相互关系",
         "word": "相为表里",
-        "explanation": "互为外部表现和内部实质，形容两者关系极为密切、不可分割。",
+        "explanation": "互为外部表现和内部实质，形容两者关系极为密切、不可分割。（与“互为表里”同义，题目中不互为干扰项）",
         "examTip": "强调表象与内里关系，不同于“相得益彰（互相配合效果更好）”"
     },
     {
