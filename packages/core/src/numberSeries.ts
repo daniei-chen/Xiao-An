@@ -38,6 +38,31 @@ function formatSeries(nums: (number | string)[], blankIndex: number): string {
     .join(' ， ');
 }
 
+/**
+ * 「交替差」读法：可见项相邻差依次为 d0、d1、d0、d1（且 d0 ≠ d1）时，
+ * 这是行测里极常见的一种读法，下一项应读作 v4 + d0。
+ * 返回 null 表示该形态不成立。
+ */
+function altDiffNext(v: number[]): number | null {
+  if (v.length < 5) return null;
+  const d0 = v[1] - v[0];
+  const d1 = v[2] - v[1];
+  if (v[3] - v[2] !== d0 || v[4] - v[3] !== d1) return null;
+  if (d0 === d1) return null; // 常数差就是普通等差数列，不算「交替」
+  return v[4] + d0;
+}
+
+/**
+ * 「奇偶分组」读法：奇位（第 1/3/5 项）本身等差时，按偶位的常数差外推下一项。
+ * 返回 null 表示该形态不成立（奇位无规律或完全不动）。
+ */
+function parityNext(v: number[]): number | null {
+  if (v.length < 5) return null;
+  if (v[2] - v[0] !== v[4] - v[2]) return null;
+  if (v[2] === v[0]) return null;
+  return v[3] + (v[3] - v[1]);
+}
+
 export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQuestion {
   if (type === 'basic') {
     const mode = pickRandom(['arith', 'geom', 'prime'] as const);
@@ -82,9 +107,45 @@ export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQu
       };
     }
     const primes = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41];
-    const startIdx = randInt(0, 6);
-    const offset = randInt(1, 5);
-    const seq = primes.slice(startIdx, startIdx + 6).map((p) => p + offset);
+    // 连续质数的间隔序列里含 2,4,2,4 这种形态（如 11,13,17,19,23），此时可见 5 项的相邻差
+    // 会让「交替差」和「奇偶分组」两种标准读法都给出答案——如果它和「下一个质数 + offset」
+    // 不同，就是二解题。只放出两种替代读法都不冲突的窗口（35 种组合里 30 种合法）。
+    let primeStartIndex = 0;
+    let primeOffset = 1;
+    let primeSeq: number[] = primes.slice(0, 6).map((p) => p + 1);
+    let primeFound = false;
+    for (let attempt = 0; attempt < 60 && !primeFound; attempt++) {
+      const candStart = randInt(0, 6);
+      const candOffset = randInt(1, 5);
+      const candSeq = primes.slice(candStart, candStart + 6).map((p) => p + candOffset);
+      const visible = candSeq.slice(0, 5);
+      const candAnswer = candSeq[5];
+      const alt = altDiffNext(visible);
+      const parity = parityNext(visible);
+      if ((alt !== null && alt !== candAnswer) || (parity !== null && parity !== candAnswer)) continue;
+      primeStartIndex = candStart;
+      primeOffset = candOffset;
+      primeSeq = candSeq;
+      primeFound = true;
+    }
+    if (!primeFound) {
+      // 确定性兜底：扫全部 35 种窗口取第一个无冲突的（第一个是质数 2..13 各加 1，
+      // 即 3,4,6,8,12,14，交替差与奇偶分组都不成立）。
+      for (let candStart = 0; candStart <= 6 && !primeFound; candStart++) {
+        for (let candOffset = 1; candOffset <= 5 && !primeFound; candOffset++) {
+          const candSeq = primes.slice(candStart, candStart + 6).map((p) => p + candOffset);
+          const visible = candSeq.slice(0, 5);
+          const alt = altDiffNext(visible);
+          const parity = parityNext(visible);
+          if ((alt !== null && alt !== candSeq[5]) || (parity !== null && parity !== candSeq[5])) continue;
+          primeStartIndex = candStart;
+          primeOffset = candOffset;
+          primeSeq = candSeq;
+          primeFound = true;
+        }
+      }
+    }
+    const seq = primeSeq;
     const blank = 5;
     return {
       id: uid('ns'),
@@ -97,7 +158,7 @@ export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQu
       expectedValue: seq[blank],
       tolerancePercent: 0,
       formula: '质数数列修正：连续质数 p + k',
-      explanation: `由连续质数 ${primes.slice(startIdx, startIdx + 6).join(', ')} 每项加 ${offset} 得到，答案 ${seq[blank]}`,
+      explanation: `由连续质数 ${primes.slice(primeStartIndex, primeStartIndex + 6).join(', ')} 每项加 ${primeOffset} 得到，答案 ${seq[blank]}`,
     };
   }
 
@@ -252,11 +313,21 @@ export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQu
   if (type === 'recurrence') {
     const mode = pickRandom(['sum_k', 'double_prev', 'mul_add'] as const);
     if (mode === 'sum_k') {
-      const a = randInt(1, 6);
-      const b = randInt(2, 9);
-      const k = pickRandom([-1, 0, 1, 2]);
-      const seq = [a, b];
-      for (let i = 2; i < 6; i++) seq.push(seq[i - 1] + seq[i - 2] + k);
+      // 首项与次项相同（a = b）时题面看不出从哪一项起递推，例如 3, 3, 7, 10 ...
+      // 重抽到 6 项互不相同；兜底 1,2,3,5,8,13（k = 0）已验证互异。
+      let k = 0;
+      let seq: number[] = [1, 2, 3, 5, 8, 13];
+      for (let attempt = 0; attempt < 60; attempt++) {
+        const candA = randInt(1, 6);
+        const candB = randInt(2, 9);
+        const candK = pickRandom([-1, 0, 1, 2]);
+        const cand = [candA, candB];
+        for (let i = 2; i < 6; i++) cand.push(cand[i - 1] + cand[i - 2] + candK);
+        if (new Set(cand).size !== cand.length) continue;
+        k = candK;
+        seq = cand;
+        break;
+      }
       return {
         id: uid('ns'),
         category: 'number_series',
@@ -272,10 +343,16 @@ export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQu
       };
     }
     if (mode === 'double_prev') {
-      const a = randInt(2, 5);
-      const b = randInt(4, 10);
-      const seq = [a, b];
-      for (let i = 2; i < 6; i++) seq.push(seq[i - 1] * 2 + seq[i - 2]);
+      let seq: number[] = [2, 4, 10, 24, 58, 140];
+      for (let attempt = 0; attempt < 60; attempt++) {
+        const candA = randInt(2, 5);
+        const candB = randInt(4, 10);
+        const cand = [candA, candB];
+        for (let i = 2; i < 6; i++) cand.push(cand[i - 1] * 2 + cand[i - 2]);
+        if (new Set(cand).size !== cand.length) continue;
+        seq = cand;
+        break;
+      }
       return {
         id: uid('ns'),
         category: 'number_series',
@@ -290,10 +367,19 @@ export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQu
         explanation: `2×${seq[4]} + ${seq[3]} = ${seq[5]}`,
       };
     }
-    const a = randInt(1, 3);
-    const b = randInt(2, 4);
-    const seq = [a, b];
-    for (let i = 2; i < 5; i++) seq.push(seq[i - 1] * seq[i - 2] + 1);
+    // 「3, 3, 10, 31」这种 a = b 的种子会让首两项重复，题面看不出从哪一项起递推。
+    // 重抽到 a ≠ b 且 5 项互不相同；兜底 1,3,4,13,53 已验证互异。
+    let seq: number[] = [1, 3, 4, 13, 53];
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const candA = randInt(1, 3);
+      const candB = randInt(2, 4);
+      if (candA === candB) continue;
+      const cand = [candA, candB];
+      for (let i = 2; i < 5; i++) cand.push(cand[i - 1] * cand[i - 2] + 1);
+      if (new Set(cand).size !== cand.length) continue;
+      seq = cand;
+      break;
+    }
     return {
       id: uid('ns'),
       category: 'number_series',
@@ -459,13 +545,24 @@ export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQu
   }
 
   if (type === 'alternate') {
-    const o0 = randInt(3, 12);
-    const od = randInt(3, 8);
-    const e0 = randInt(20, 40);
-    const ed = randInt(2, 6) * -1;
-    const seq = Array.from({ length: 7 }, (_, i) =>
-      i % 2 === 0 ? o0 + (i / 2) * od : e0 + ((i - 1) / 2) * ed
-    );
+    // 奇偶两列取值区间重叠时会出现可见项重复（如 11,25,17,23,23,21），题面就无法唯一确定分组。
+    // 重抽到可见项互不相同；兜底 3,40,6,38,9,36,12 已验证互异。
+    let seq: number[] = [3, 40, 6, 38, 9, 36, 12];
+    for (let attempt = 0; attempt < 80; attempt++) {
+      const candO0 = randInt(3, 12);
+      const candOd = randInt(3, 8);
+      const candE0 = randInt(20, 40);
+      const candEd = randInt(2, 6) * -1;
+      const cand = Array.from({ length: 7 }, (_, i) =>
+        i % 2 === 0 ? candO0 + (i / 2) * candOd : candE0 + ((i - 1) / 2) * candEd
+      );
+      if (new Set(cand).size !== cand.length) continue;
+      seq = cand;
+      break;
+    }
+    // 公差一律从最终数列反推，保证解析与题面永远一致。
+    const od = seq[2] - seq[0];
+    const ed = seq[3] - seq[1];
     return {
       id: uid('ns'),
       category: 'number_series',
@@ -521,13 +618,25 @@ export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQu
 
     if (shape === 'circle4') {
       // Three circles with [topLeft, topRight, bottomLeft, bottomRight] where center or bottomRight is derived
-      const groups = Array.from({ length: 3 }, () => {
-        const tl = randInt(2, 9);
-        const tr = randInt(2, 9);
-        const bl = randInt(1, 7);
-        const br = tl * tr - bl;
-        return [tl, tr, bl, br];
-      });
+      // 两类二解/零信息要避开：①前两组样例完全相同 ⇒ 题面零信息；②「(左上+右上)×左下 = 右下」
+      // 这条替代读法同时满足三组样例 ⇒ 两种规律都成立。
+      const buildCircles = (): number[][] =>
+        Array.from({ length: 3 }, () => {
+          const tl = randInt(2, 9);
+          const tr = randInt(2, 9);
+          const bl = randInt(1, 7);
+          return [tl, tr, bl, tl * tr - bl];
+        });
+      const circleIsClean = (groups: number[][]): boolean => {
+        if (groups[0].join(',') === groups[1].join(',')) return false;
+        return !groups.every(([tl, tr, bl, br]) => (tl + tr) * bl === br);
+      };
+      let groups = buildCircles();
+      for (let attempt = 0; attempt < 60 && !circleIsClean(groups); attempt++) {
+        groups = buildCircles();
+      }
+      // 兜底：三组互异且替代读法一组都不成立（3*3-2=7、(3+3)*2=12≠7，同理后两组）。
+      if (!circleIsClean(groups)) groups = [[3, 3, 2, 7], [6, 7, 4, 38], [7, 8, 5, 51]];
       const diagram: GraphicDiagram = {
         shape: 'circle4',
         items: groups.map((g, gi) =>
@@ -554,13 +663,23 @@ export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQu
     }
 
     // triangle: [top, left, right, center]
-    const tris = Array.from({ length: 3 }, () => {
+    // 顶角 = 右底角时 (顶+左)×右 与 顶×(左+右) 同时成立（如 6,2,6 → 48），形成二解。
+    // 重抽到三组样例都满足 top ≠ right；兜底三组已逐一验证两种读法结果不同。
+    const buildTri = (): number[] => {
       const top = randInt(2, 8);
       const left = randInt(2, 9);
       const right = randInt(1, 9);
-      const center = (top + left) * right;
-      return [top, left, right, center];
-    });
+      return [top, left, right, (top + left) * right];
+    };
+    const triIsClean = (t: number[]): boolean => {
+      if (t[0] === t[2]) return false;
+      return t[0] * (t[1] + t[2]) !== t[3];
+    };
+    let tris = Array.from({ length: 3 }, buildTri);
+    for (let attempt = 0; attempt < 60 && !tris.every(triIsClean); attempt++) {
+      tris = Array.from({ length: 3 }, buildTri);
+    }
+    if (!tris.every(triIsClean)) tris = [[2, 3, 1, 5], [3, 5, 2, 16], [4, 6, 3, 30]];
     const diagram: GraphicDiagram = {
       shape: 'triangle',
       items: tris.map((t, ti) =>

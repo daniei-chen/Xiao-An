@@ -549,6 +549,33 @@ function parseSimpleFraction(s) {
         return null;
     return [n, d];
 }
+/** 用户作答的小数位数；非纯小数写法（科学计数法等）返回 0。 */
+function decimalPlacesOf(s) {
+    const m = /^[+-]?\d*(?:\.(\d+))?$/.exec(s);
+    return m && m[1] ? m[1].length : 0;
+}
+/**
+ * 只接受与题目 unit 语义一致的同一个单位后缀。
+ * - 题目声明了单位（% / 倍 / 元 / 万元 / 亿元 / 个百分点）：只认该单位，
+ *   「个百分点」兼容「百分点」写法；带别的单位一律判错（`3.7倍` 不能当 `3.7%`）。
+ * - 题目没有 unit（纯数值题，如 21 - 27 =）：不接受任何单位后缀，
+ *   避免 `-6元` 被判对。用户只填数字时行为不变。
+ * 返回去掉后缀后的数值串；单位不匹配返回 null。
+ */
+function stripUnitSuffix(s, unit) {
+    const u = (unit ?? '').trim();
+    // 长后缀在前，避免「亿元」被「元」抢先匹配
+    const known = ['个百分点', '百分点', '亿元', '万元', '元', '%', '倍'];
+    const matched = known.find((suffix) => s.length > suffix.length && s.endsWith(suffix));
+    if (!u)
+        return matched ? null : s;
+    if (!matched)
+        return s; // 只填了数字，照旧按纯数值判
+    const aliases = u === '个百分点' || u === '百分点' ? ['个百分点', '百分点'] : [u];
+    if (!aliases.includes(matched))
+        return null;
+    return s.slice(0, s.length - matched.length);
+}
 function gradeAnswer(question, rawInput, toleranceMultiplier = 1) {
     const trimmed = normalizeMathInput(rawInput);
     if (question.answerType === 'choice' || question.answerType === 'text') {
@@ -576,7 +603,7 @@ function gradeAnswer(question, rawInput, toleranceMultiplier = 1) {
             absError: null,
         };
     }
-    const numericStr = trimmed.replace(/(?:亿元|万元|元|个百分点|百分点|%|倍)$/, '');
+    const numericStr = stripUnitSuffix(trimmed, question.unit) ?? '';
     const parsed = Number(numericStr);
     const expected = Number(question.expectedValue);
     if (!numericStr || Number.isNaN(parsed) || !Number.isFinite(parsed)) {
@@ -600,6 +627,14 @@ function gradeAnswer(question, rawInput, toleranceMultiplier = 1) {
     else {
         const allowedAbs = Math.max(Math.abs(expected) * (tol / 100), minAbs);
         correct = absDiff <= allowedAbs + 1e-9;
+    }
+    // 自定义除法的题干承诺「保留 1~2 位小数」，但 3% 相对容差（0.09 只有 0.0027）小于
+    // 1 位小数的舍入步长 0.05，会把正确舍入的 0.1 判错。这里承认「按用户所写位数正确舍入」也算对。
+    if (!correct && tol > 0 && question.subType === 'custom') {
+        const decimals = decimalPlacesOf(numericStr);
+        if (decimals > 0 && decimals <= 2) {
+            correct = Math.abs(parsed - roundTo(expected, decimals)) < 1e-9;
+        }
     }
     // Avoid misleading giant relative % (e.g. 400%) when expected is tiny and graded by minAbsTolerance
     const suppressRelPct = minAbs > 0 && Math.abs(expected) < minAbs * 3 && correct;
