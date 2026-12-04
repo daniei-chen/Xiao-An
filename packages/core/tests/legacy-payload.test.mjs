@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   createEmptyPayload,
   mergeSyncPayloads,
+  mergeSyncPayloadsWithStats,
   migratePayload,
   sanitizeImportedPayload,
 } from '../dist/esm/index.js';
@@ -882,6 +883,91 @@ test('未来 resetAt（时钟超前 / 手工改过 / 异地导出）导入后历
   // 同一份 JSON 再导入一次（此时水位已是 0）也不会开始吃新数据
   const reimported = mergeSyncPayloads(mergedLocal, migratePayload(raw));
   assert.deepEqual(reimported.records.map((r) => r.id).sort(), ['hist-1', 'hist-2', 'local-1']);
+});
+
+test('合并层直接收到未来 resetAt（不经 migratePayload）：记录一条不少，水位归 0', () => {
+  const day = 86_400_000;
+  const now = Date.now();
+  const rec = (id, ts) => ({
+    id,
+    timestamp: ts,
+    category: 'basic_calc',
+    subType: 'div',
+    subTypeLabel: '截位直除',
+    totalCount: 10,
+    correctCount: 8,
+    durationMs: 60_000,
+  });
+
+  // 一侧：清空前的历史 + 错题 + 成语进度（服务端 existing / 另一台设备都可能长这样）
+  const local = createEmptyPayload();
+  local.records = [
+    rec('local-old-1', now - 30 * day),
+    rec('local-old-2', now - 3 * day),
+    rec('local-new-1', now - 1 * day),
+  ];
+  local.mistakes = [
+    {
+      id: 'local-mis-1',
+      timestamp: now - 2 * day,
+      category: 'data_analysis',
+      subType: 'growth_amount',
+      subTypeLabel: '增长量',
+      prompt: 'A=401 B=723',
+      userAnswer: '312',
+      expectedAnswer: '322',
+      formula: 'B-A',
+      explanation: '历史错题',
+      mastered: false,
+    },
+  ];
+  local.idiomProgress = {
+    'i-old': {
+      idiomId: 'i-old',
+      level: 1,
+      nextReviewAt: 0,
+      seenCount: 1,
+      correctCount: 1,
+      wrongCount: 0,
+      lastSeenAt: now - 2 * day,
+    },
+  };
+
+  // 另一侧：设备时钟超前时点「清空记录」后同步 —— 未来水位 + 刚产生的 1 条记录
+  const future = createEmptyPayload();
+  future.resetAt = now + day;
+  future.records = [rec('remote-new', now - 1000)];
+
+  const all = ['local-new-1', 'local-old-1', 'local-old-2', 'remote-new'];
+  for (const [a, b, label] of [
+    [local, future, 'local ← future'],
+    [future, local, 'future ← local'],
+  ]) {
+    const { payload } = mergeSyncPayloadsWithStats(a, b);
+    assert.equal(payload.resetAt, 0, `${label}：未来水位必须归 0，不得写回合并结果`);
+    assert.deepEqual(payload.records.map((r) => r.id).sort(), all, `${label}：未来水位把历史记录清空了`);
+    assert.equal(payload.mistakes.length, 1, `${label}：未来水位清空了错题`);
+    assert.deepEqual(Object.keys(payload.idiomProgress), ['i-old'], `${label}：未来水位清空了成语进度`);
+  }
+
+  // 未来水位不具传染性：把合并结果（resetAt 已归 0）再合并一次，历史仍在
+  const twice = mergeSyncPayloadsWithStats(
+    mergeSyncPayloadsWithStats(local, future).payload,
+    createEmptyPayload()
+  ).payload;
+  assert.equal(twice.resetAt, 0);
+  assert.deepEqual(twice.records.map((r) => r.id).sort(), all);
+
+  // 对照：过去的合法水位在同一条路径上仍然过滤（证明加固没有放宽删除语义）
+  const past = createEmptyPayload();
+  past.resetAt = now - 2 * day;
+  const filtered = mergeSyncPayloadsWithStats(local, past).payload;
+  assert.equal(filtered.resetAt, now - 2 * day, '合法过去水位必须原样带出');
+  assert.deepEqual(
+    filtered.records.map((r) => r.id),
+    ['local-new-1'],
+    '合法水位仍必须过滤水位之前的记录，只保留水位之后的新记录'
+  );
 });
 
 test('反向夹具：合法过去水位仍然过滤旧记录并保留水位之后的新记录', () => {

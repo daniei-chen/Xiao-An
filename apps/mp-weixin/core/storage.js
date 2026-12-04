@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CURRENT_PAYLOAD_VERSION = exports.SYNC_LIMITS = exports.DEFAULT_PREFERENCES = exports.DEFAULT_PROFILE = void 0;
 exports.createEmptyPayload = createEmptyPayload;
+exports.sumRevealedLectureBlanks = sumRevealedLectureBlanks;
 exports.sanitizeImportedPayload = sanitizeImportedPayload;
 exports.migratePayload = migratePayload;
 exports.mergeSyncPayloadsWithStats = mergeSyncPayloadsWithStats;
@@ -14,6 +15,9 @@ exports.computeAbilityRadar = computeAbilityRadar;
 exports.findComparablePreviousRecord = findComparablePreviousRecord;
 exports.computeWeeklyGrowthSnapshot = computeWeeklyGrowthSnapshot;
 exports.formatMistakesForExport = formatMistakesForExport;
+// 讲义挖空数索引刻意来自 lectureMeta（轻量元数据），不要改成从 markLecture 引入：
+// storage 被首屏 import，引入 markLecture 会把 32 万字讲义正文拖回首屏。
+const lectureMeta_js_1 = require("./lectureMeta.js");
 exports.DEFAULT_PROFILE = {
     nickname: '上岸同学',
     avatarPreset: 'xiaoan',
@@ -155,6 +159,34 @@ function mergeLectureProgress(a, b) {
         }
     }
     return out;
+}
+/** 当前讲义专题的挖空数索引：topicId → 该专题现在真实有几处挖空。 */
+const CURRENT_LECTURE_BLANK_COUNTS = new Map(Object.entries(lectureMeta_js_1.MARK_LECTURE_TOPIC_BLANKS));
+/**
+ * 汇总「已翻考点」数（读取/展示侧夹紧版）。
+ *
+ * 存档里的 `totalBlanks` 记录的是写入当时专题的挖空数：`mk_27` 从 35 调整为 33 后，
+ * 改版前翻过该专题的老存档仍然存着 35。合并层 `mergeLectureProgress` 对 totalBlanks 取
+ * `Math.max`（语义是「两台设备取较大值」，必须保留），它永远降不下来；而聚合处若直接
+ * 按 `min(revealedCount, 存档 totalBlanks)` 求和，全专题完成时就会显示 `1824/1822`（超过总数）。
+ *
+ * 因此不改合并语义、也不做破坏性迁移（老存档一旦被改写会破坏 v3 存档的「无损」断言），
+ * 只在读取/展示时按「当前专题 blankCount」夹紧：每专题贡献 `min(已翻, min(存档总数, 当前总数))`。
+ * 当前题库里没有的专题（例如已下线的专题）按存档值兜底，行为与旧代码一致。
+ */
+function sumRevealedLectureBlanks(progress) {
+    if (!progress)
+        return 0;
+    let sum = 0;
+    for (const [topicId, state] of Object.entries(progress)) {
+        if (!state)
+            continue;
+        const storedTotal = state.totalBlanks ?? 0;
+        const currentTotal = CURRENT_LECTURE_BLANK_COUNTS.get(topicId);
+        const cap = currentTotal === undefined ? storedTotal : Math.min(storedTotal, currentTotal);
+        sum += Math.min(state.revealedCount ?? 0, cap);
+    }
+    return sum;
 }
 function mergeProfile(local, remote) {
     const a = { ...exports.DEFAULT_PROFILE, ...(local ?? {}) };
@@ -310,7 +342,12 @@ function migratePayload(raw) {
  */
 function toResetWatermark(value) {
     // 非法值一律按 0（不过滤）处理：宁可少删，也不能因为脏数据误删，或让过滤静默失效。
-    return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+    // 未来值同样视为非法（与 sanitizeImportedPayload 的口径一致）：设备时钟超前时「清空记录 + 同步」
+    // 会写入 now + N 的水位，若此处放行，服务端与所有设备的旧记录会被一次性清空，且未来 N 内
+    // 新产生的记录也会被持续过滤。合并层是各条路径（客户端 / 服务端 / 小程序）的唯一收口，必须自己挡住。
+    return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= Date.now()
+        ? value
+        : 0;
 }
 function mergeSyncPayloadsWithStats(local, remote) {
     const useRemotePrefs = (remote.updatedAt ?? 0) > (local.updatedAt ?? 0);

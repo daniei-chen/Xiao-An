@@ -20,6 +20,7 @@ import {
   IDIOM_GROUPS,
   IDIOM_LIBRARY,
   MARK_LECTURE_META,
+  MARK_LECTURE_TOPIC_BLANKS,
   MARK_LECTURE_PARTS,
   NUMBER_SERIES_TYPES,
   OFFICIAL_DOC_FORMATS,
@@ -249,7 +250,10 @@ test('cheatsheet constants available; storage merge keeps a lossless UNION of re
  * 不能把水位拉回 0，只测 T2 会漏掉这个真实场景。
  * ========================================================================== */
 
-const RESET_T = 1_800_000_000_000;
+// 水位必须是「过去」时间：合并层拒绝未来水位（> Date.now() 一律归 0，与 sanitizeImportedPayload 同口径），
+// 用未来常量会让下面这些用例从「验证水位过滤」退化成「验证未来值被拒绝」，反而失去守卫意义。
+// 取 now - 30 天，前后偏移（-5000ms ~ +1000ms）仍是过去时间。
+const RESET_T = Date.now() - 30 * 86_400_000;
 
 const makeRecord = (id, timestamp) => ({
   id,
@@ -1075,4 +1079,21 @@ test('预设 / 分段流结构契约：旧 id 保留、段 id 走新契约、题
   assert.deepEqual(DEFAULT_EXAM_TIMELINE, buildExamTimeline(examProfile));
   assert.deepEqual(FOCUS_PRESETS, buildFocusPresets(examProfile));
 });
+
+test('讲义专题挖空数索引与真实数据逐项一致（lectureMeta 不得引用讲义正文）', () => {
+  const real = new Map(
+    MARK_LECTURE_PARTS.flatMap((part) => part.topics.map((topic) => [topic.id, topic.blankCount]))
+  );
+  assert.deepEqual(
+    Object.keys(MARK_LECTURE_TOPIC_BLANKS).sort(),
+    [...real.keys()].sort(),
+    'lectureMeta 的专题清单必须与 markLecture 完全一致'
+  );
+  for (const [id, blanks] of real) {
+    assert.equal(MARK_LECTURE_TOPIC_BLANKS[id], blanks, `${id} 的挖空数索引已过期`);
+  }
+  const sum = Object.values(MARK_LECTURE_TOPIC_BLANKS).reduce((a, b) => a + b, 0);
+  assert.equal(sum, MARK_LECTURE_META.totalBlanks, '索引合计必须等于 totalBlanks');
+});
+
 
