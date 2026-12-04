@@ -936,9 +936,19 @@ test('S1 上限：未超限时 dropped 全为 0，且 mergeSyncPayloads 与 With
   a.records = [{ id: 'r1', timestamp: 10 }];
   const b = createEmptyPayload();
   b.records = [{ id: 'r2', timestamp: 20 }];
-  const withStats = mergeSyncPayloadsWithStats(a, b);
-  assert.deepEqual(withStats.dropped, { records: 0, mistakes: 0, focusSessions: 0, cognitiveScores: 0, mockExams: 0 });
-  assert.deepEqual(withStats.payload, mergeSyncPayloads(a, b));
+  // 两个函数各自取一次 Date.now() 写 updatedAt（storage.ts 的 Math.max(..., Date.now())）。
+  // 两次调用跨毫秒边界时 deepEqual 会因 1ms 差偶发变红——门禁假红比漏检更伤信任。
+  // 钉住时钟再比：既保留「逐字段一致」的原意（含 updatedAt），又不受真实时间影响。
+  const realNow = Date.now;
+  Date.now = () => 1_800_000_000_000;
+  try {
+    const withStats = mergeSyncPayloadsWithStats(a, b);
+    assert.deepEqual(withStats.dropped, { records: 0, mistakes: 0, focusSessions: 0, cognitiveScores: 0, mockExams: 0 });
+    assert.deepEqual(withStats.payload, mergeSyncPayloads(a, b));
+    assert.equal(withStats.payload.updatedAt, 1_800_000_000_000, 'updatedAt 必须取当前时钟');
+  } finally {
+    Date.now = realNow;
+  }
 });
 
 /* ============================================================================

@@ -17,8 +17,25 @@ import * as core from '../dist/esm/index.js';
 
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const CORE_DIR = path.resolve(TESTS_DIR, '..');
+const REPO_DIR = path.resolve(CORE_DIR, '..', '..');
 const DIST_INDEX = path.join(CORE_DIR, 'dist', 'esm', 'index.js');
 const SRC_DIR = path.join(CORE_DIR, 'src');
+const ROOT_PKG = path.join(REPO_DIR, 'package.json');
+const CORE_PKG = path.join(CORE_DIR, 'package.json');
+const SERVER_DIR = path.join(REPO_DIR, 'server');
+
+/**
+ * 纯判定函数：找出没被测试入口脚本点名的测试文件。
+ * 批次 3 与批次 7 各加了测试文件却没更新 package.json 的 test 脚本，
+ * 17 条断言因此长期不在门禁里——这条自检就是为防同类漏接。
+ * @param {string} testScript package.json 里 scripts.test 的原文
+ * @param {string[]} testFiles 仓库内测试文件的相对路径（与脚本里写法一致）
+ * @returns {string[]} 未被点名的文件
+ */
+export function findUnlistedTestFiles(testScript, testFiles) {
+  const tokens = String(testScript).split(/\s+/).filter(Boolean);
+  return testFiles.filter((rel) => !tokens.includes(rel));
+}
 
 /**
  * 纯判定函数：只比较两份 mtime，方便用假映射做反向夹具。
@@ -92,6 +109,49 @@ test('反向夹具：src 比 dist 新时必须判定为不新鲜', () => {
   // 同一时刻视为新鲜，避免构建与源码写入落在同一毫秒时误报。
   const same = { dist: 1_800_000_000_000, src: 1_800_000_000_000 };
   assert.equal(isDistFresh(same), true);
+});
+
+test('门禁自检：每个测试文件都必须被测试入口点名', () => {
+  const rootScript = String(JSON.parse(fs.readFileSync(ROOT_PKG, 'utf8')).scripts?.test ?? '');
+  const coreScript = String(JSON.parse(fs.readFileSync(CORE_PKG, 'utf8')).scripts?.test ?? '');
+
+  const coreNames = fs.readdirSync(TESTS_DIR).filter((name) => name.endsWith('.test.mjs')).sort();
+  const serverNames = fs.readdirSync(SERVER_DIR).filter((name) => name.endsWith('.test.mjs')).sort();
+
+  // 6 个 core 测试 + 1 个 server 测试；数量低于 7 说明有测试文件被误删或改名
+  assert.ok(
+    coreNames.length + serverNames.length >= 7,
+    `测试文件数量异常：core=${coreNames.join(', ')} server=${serverNames.join(', ')}`,
+  );
+
+  const rootMissing = findUnlistedTestFiles(rootScript, [
+    ...coreNames.map((name) => `packages/core/tests/${name}`),
+    ...serverNames.map((name) => `server/${name}`),
+  ]);
+  assert.deepEqual(rootMissing, [], `这些测试文件没接进根 npm test，等于不在门禁里：${rootMissing.join(', ')}`);
+
+  const coreMissing = findUnlistedTestFiles(coreScript, coreNames.map((name) => `tests/${name}`));
+  assert.deepEqual(coreMissing, [], `这些测试文件没接进 core 工作区的 test：${coreMissing.join(', ')}`);
+});
+
+test('反向夹具：漏接的测试文件必须被判定出来', () => {
+  const script = 'npm run build:core && node --test packages/core/tests/core.test.mjs server/server.test.mjs';
+
+  // 全部点名 → 空
+  assert.deepEqual(
+    findUnlistedTestFiles(script, ['packages/core/tests/core.test.mjs', 'server/server.test.mjs']),
+    [],
+  );
+
+  // 多出一个没点名的文件 → 必须被抓出来
+  assert.deepEqual(
+    findUnlistedTestFiles(script, [
+      'packages/core/tests/core.test.mjs',
+      'packages/core/tests/idiom-id-migration.test.mjs',
+      'server/server.test.mjs',
+    ]),
+    ['packages/core/tests/idiom-id-migration.test.mjs'],
+  );
 });
 
 test('导出棘轮：运行时导出被 tests/ 具名 import 的比例不低于基线', () => {

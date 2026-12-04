@@ -9,7 +9,7 @@
     "prebuild:web": "node scripts/gen-version.mjs",
     "prebuild:apk": "node scripts/gen-version.mjs",
     "build:core": "npm --workspace=@xingce/core run build",
-    "test": "npm run build:core && node --test packages/core/tests/core.test.mjs packages/core/tests/legacy-payload.test.mjs packages/core/tests/gates.test.mjs server/server.test.mjs",
+    "test": "npm run build:core && node --test packages/core/tests/core.test.mjs packages/core/tests/legacy-payload.test.mjs packages/core/tests/gates.test.mjs packages/core/tests/batch3-exports.test.mjs packages/core/tests/idiom-id-migration.test.mjs packages/core/tests/number-series-fraction-reduced.test.mjs server/server.test.mjs",
     "test:core": "npm --workspace=@xingce/core run test",
     "dev:server": "node server/index.mjs",
     "dev:web": "npm --workspace=@xingce/web run dev",
