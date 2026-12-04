@@ -241,14 +241,20 @@ export function sanitizeImportedPayload(raw: unknown): SyncPayload | null {
   const isObjWithId = (x: unknown) =>
     Boolean(x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string');
 
+  const now = Date.now();
+
   return {
     ...base,
     version: typeof obj.version === 'number' && Number.isFinite(obj.version) ? obj.version : base.version,
-    updatedAt: typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : Date.now(),
-    // 删除水位：clamp 到当前时间，防止被手工改过/时钟超前的 JSON 一票清空全部历史
+    updatedAt: typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : now,
+    // 删除水位：只接受「过去」的时间。resetAt = T 表示「T 之前的数据已删除」，未来值在语义上
+    // 不成立（时钟超前 / 手工改过 / 从时间不准的设备导出）。若像以前那样 clamp 到 now，等于按
+    // 「此刻」过滤，导入前的全部历史会被一票清空——保护不成立。故未来值一律判为非法 → 0
+    // （不过滤），与 merge 层 toResetWatermark「非法值 → 0，宁可少删也不误删」的口径一致。
+    // 不加 5 分钟容差：窗口内的合法水位（刚清空即导出）会被误判为 0，导致清空语义丢失、旧数据反而复活。
     resetAt:
-      typeof obj.resetAt === 'number' && Number.isFinite(obj.resetAt) && obj.resetAt > 0
-        ? Math.min(obj.resetAt, Date.now())
+      typeof obj.resetAt === 'number' && Number.isFinite(obj.resetAt) && obj.resetAt > 0 && obj.resetAt <= now
+        ? obj.resetAt
         : 0,
     preferences:
       obj.preferences && typeof obj.preferences === 'object' && !Array.isArray(obj.preferences)

@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createEmptyPayload, migratePayload } from '../dist/esm/index.js';
+import {
+  createEmptyPayload,
+  mergeSyncPayloads,
+  migratePayload,
+  sanitizeImportedPayload,
+} from '../dist/esm/index.js';
 
 /* ============================================================================
  * 升级无损：旧存档 JSON → 当前 SyncPayload
@@ -653,4 +658,288 @@ test('反向断言：v3 删掉一条记录后迁移结果必须也少那一条�
   assert.equal(trimmed.records.length, V3_RAW.records.length - 1, '删掉一条后迁移结果数量没有变化，说明断言是空守卫');
   assert.equal(trimmed.records.some((item) => item.id === removed.id), false, '被删掉的记录又出现了');
   assert.equal(intact.records.some((item) => item.id === removed.id), true, '原始夹具里本来就该有这条记录');
+});
+
+/* ============================================================================
+ * 边界：sanitizeImportedPayload 的 5 个已知丢数据点（+ 原型链键）
+ * ----------------------------------------------------------------------------
+ * 标注分两类：
+ *   【已知取舍】有正当理由（脏数据本就无法被 UI / 合并逻辑使用），行为保留；
+ *   【缺陷】会静默丢用户数据且没有正当理由，已在用例内写明。
+ * 上一轮列出的「未来 resetAt」缺陷已在 storage.ts 修复：未来值不再 clamp 到 now，
+ * 而是判为非法 → 0（不过滤）。本段用例与后面两条「未来 resetAt / 合法水位」用例
+ * 一起守住修复，避免回退。
+ * ========================================================================== */
+
+test('【已知取舍】结构外顶层 key：sanitize 丢弃，migratePayload 原位补回', () => {
+  const raw = {
+    ...V3_RAW,
+    legacyField: { note: 'v0.0.4 遗留补丁', nested: { applied: true, list: [1, 2, 3] } },
+    anotherLegacyField: ['x', 'y'],
+    undefinedLegacyField: undefined,
+  };
+
+  // 丢点确实在 sanitize 这一层：单独调用时结构外 key 全部消失（前提变了就说明行为已改）
+  const sanitized = sanitizeImportedPayload(raw);
+  assert.equal('legacyField' in sanitized, false, 'sanitize 本应丢弃结构外 key');
+  assert.equal('anotherLegacyField' in sanitized, false);
+
+  const migrated = migratePayload(raw);
+  // 内容原样：同一引用，不复制、不改写、不深合并
+  assert.equal(migrated.legacyField, raw.legacyField, '结构外字段必须原样保留');
+  assert.deepEqual(migrated.anotherLegacyField, ['x', 'y']);
+  // 原位 = 顶层，而不是被塞进 preferences / profile 之类的已知容器
+  assert.equal('legacyField' in migrated.preferences, false, '结构外字段不得被塞进 preferences');
+  assert.equal('legacyField' in migrated.profile, false, '结构外字段不得被塞进 profile');
+  // 只追加在已知键之后，且相互顺序与源对象一致
+  const knownKeys = new Set(Object.keys(createEmptyPayload()));
+  assert.deepEqual(
+    Object.keys(migrated).filter((key) => !knownKeys.has(key)),
+    ['legacyField', 'anotherLegacyField'],
+    '结构外 key 的集合或相互顺序变了'
+  );
+  // undefined 无法被 JSON 表达，也不该凭空落成一个 key
+  assert.equal('undefinedLegacyField' in migrated, false);
+  // 结构内字段仍以 sanitize 结果为准，不会被原始脏值回填
+  assert.equal(migrated.records.length, V3_RAW.records.length);
+  const dirtyKnown = migratePayload({ records: [{ note: 'no-id' }], legacyField: 1 });
+  assert.equal(dirtyKnown.records.length, 0, '结构内字段不得被原始脏值回填');
+  assert.equal(dirtyKnown.legacyField, 1, '回填结构内字段时不得连带丢掉结构外字段');
+});
+
+test('【已知取舍】六类集合里没有 string id 的条目整条丢弃（无法去重合并）', () => {
+  const raw = {
+    records: [
+      { id: 'r-keep', timestamp: 1 },
+      { timestamp: 2, note: '缺 id' },
+      { id: 7, timestamp: 3 },
+      { id: null, timestamp: 4 },
+      null,
+      42,
+      'not-an-object',
+      [],
+    ],
+    mistakes: [{ id: 'm-keep', timestamp: 5 }, { timestamp: 6 }],
+    focusSessions: [{ id: 'f-keep', timestamp: 7 }, {}],
+    cognitiveScores: [{ id: 'c-keep', timestamp: 8 }, { id: ['c'] }],
+    mockExams: [{ id: 'x-keep', timestamp: 9 }, { id: { v: 1 } }],
+    // 这里只缺 id；word 是好的，确保命中的是「无 id」而不是「无 word」
+    customIdioms: [{ id: 'ci-keep', word: '有的放矢', createdAt: 10 }, { word: '无 id 词条', createdAt: 11 }],
+  };
+  const migrated = migratePayload(raw);
+
+  assert.deepEqual(migrated.records.map((x) => x.id), ['r-keep']);
+  assert.deepEqual(migrated.mistakes.map((x) => x.id), ['m-keep']);
+  assert.deepEqual(migrated.focusSessions.map((x) => x.id), ['f-keep']);
+  assert.deepEqual(migrated.cognitiveScores.map((x) => x.id), ['c-keep']);
+  assert.deepEqual(migrated.mockExams.map((x) => x.id), ['x-keep']);
+  assert.deepEqual(migrated.customIdioms.map((x) => x.id), ['ci-keep']);
+  // 被丢的确实是「结构上无法合并」的条目：null / 数字 / 数组 / 无 id 对象一个不剩
+  assert.equal(migrated.records.some((x) => x.note === '缺 id'), false);
+
+  // 相邻缺口（未修，低危）：空字符串也是 string，能过校验；但 mergeById 用 id 做 Map key，
+  // 两条 id:'' 会在合并时塌缩成一条。迁移层不丢，这里只锁定事实。
+  const emptyId = migratePayload({
+    records: [{ id: '', timestamp: 1, tag: 'a' }, { id: '', timestamp: 2, tag: 'b' }],
+  });
+  assert.equal(emptyId.records.length, 2, '迁移层保留两条空 id 记录');
+  const mergedEmptyId = mergeSyncPayloads(emptyId, createEmptyPayload());
+  assert.equal(mergedEmptyId.records.length, 1, '合并层按 id 去重，空 id 塌缩（已知缺口）');
+});
+
+test('【已知取舍】customIdioms 缺 string word 的条目丢弃（无 word 无法展示/去重）', () => {
+  const raw = {
+    customIdioms: [
+      { id: 'w-keep', word: '有的放矢', createdAt: 5 },
+      { id: 'w-missing', createdAt: 4 },
+      { id: 'w-number', word: 123, createdAt: 3 },
+      { id: 'w-null', word: null, createdAt: 2 },
+      { id: 'w-array', word: ['词'], createdAt: 1 },
+      { id: 'w-empty', word: '', createdAt: 0 },
+    ],
+  };
+  const migrated = migratePayload(raw);
+  // 空串是 string，migrate 保留；缺 word / word 非 string 的整条丢
+  assert.deepEqual(migrated.customIdioms.map((x) => x.id), ['w-keep', 'w-empty']);
+
+  // 相邻事实（已知取舍）：空 word 虽能过迁移，但 mergeCustomIdioms 用 !item.word 判断，
+  // 合并时会被丢掉。空词条本身没有展示价值，归为取舍；记录在此避免误判成迁移层丢失。
+  const merged = mergeSyncPayloads(migrated, createEmptyPayload());
+  assert.deepEqual(merged.customIdioms.map((x) => x.id), ['w-keep']);
+});
+
+test('【已知取舍】申论 id 列表只保留 string，非字符串项被过滤', () => {
+  const raw = {
+    records: [],
+    shenlunSavedIds: ['sl-1', 42, null, 'sl-2', { id: 'sl-3' }, true, ['sl-4'], 'sl-1'],
+    shenlunMasteredIds: ['sl-1', 0, false, undefined, 'sl-5'],
+  };
+  const migrated = migratePayload(raw);
+  // 只做类型过滤：字符串全留（重复也留，迁移层不去重），非字符串全丢
+  assert.deepEqual(migrated.shenlunSavedIds, ['sl-1', 'sl-2', 'sl-1']);
+  assert.deepEqual(migrated.shenlunMasteredIds, ['sl-1', 'sl-5']);
+
+  // 相邻缺陷（未修，低危）：sanitizeImportedPayload 的 hasKnownKey 白名单只有
+  // records / mistakes / preferences / idiomProgress / focusSessions / theoryProgress /
+  // customIdioms。只带两个申论 id 列表的「局部存档」会被整体判成非法 JSON 回落成空 payload；
+  // 而这两个键又在 SYNC_PAYLOAD_KEYS 里，migratePayload 不会回填 → 这一份数据静默清零。
+  const onlyShenlun = migratePayload({
+    shenlunSavedIds: ['sl-1'],
+    shenlunMasteredIds: ['sl-2'],
+  });
+  assert.deepEqual(onlyShenlun.shenlunSavedIds, [], '当前行为（缺陷，未修）：只有申论 id 的存档被整体拒收');
+  assert.deepEqual(onlyShenlun.shenlunMasteredIds, []);
+});
+
+test('【已知取舍】非法 version / updatedAt / resetAt 被归一，迁移层不删数据', () => {
+  const before = Date.now();
+  const migrated = migratePayload({
+    records: [{ id: 'keep-1', timestamp: 1 }, { id: 'keep-2', timestamp: 2 }],
+    mistakes: [{ id: 'm-keep', timestamp: 3 }],
+    version: '3',
+    updatedAt: NaN,
+    resetAt: 'not-a-number',
+  });
+  const after = Date.now();
+
+  // version：任何非法 / 旧版本最终都写成 3（原值丢失，是迁移的定义，不是缺陷）
+  for (const bad of ['3', null, NaN, 0, -5, Infinity, 99]) {
+    assert.equal(migratePayload({ records: [], version: bad }).version, 3, `version=${String(bad)} 未归一到 3`);
+  }
+
+  // updatedAt：非法 → Date.now()（注意不是 0），且落在本次调用区间内
+  assert.ok(
+    migrated.updatedAt >= before && migrated.updatedAt <= after,
+    'updatedAt 非法值应回落为当前时间'
+  );
+  // 合法数值原样保留（含 0 / 负数 / 过去时间）
+  assert.equal(migratePayload({ records: [], updatedAt: 0 }).updatedAt, 0);
+  assert.equal(migratePayload({ records: [], updatedAt: -1 }).updatedAt, -1);
+  assert.equal(migratePayload({ records: [], updatedAt: 123 }).updatedAt, 123);
+
+  // resetAt：非法 → 0（不过滤）；合法历史水位原样保留；未来值 → 0（不 clamp）
+  for (const bad of ['x', NaN, -5, Infinity, null]) {
+    assert.equal(migratePayload({ records: [], resetAt: bad }).resetAt, 0, `resetAt=${String(bad)} 应归零`);
+  }
+  assert.equal(migratePayload({ records: [], resetAt: 1234 }).resetAt, 1234, '合法历史水位必须原样保留');
+  const future = Date.now() + 365 * 86_400_000;
+  const futureMigrated = migratePayload({ records: [], resetAt: future });
+  assert.equal(futureMigrated.resetAt, 0, '未来 resetAt 必须判为非法（0），不得 clamp 到 now');
+
+  // 安全底线（迁移层）：上面的归一不得顺手删掉任何集合
+  assert.equal(migrated.records.length, 2, '迁移层不得删记录');
+  assert.equal(migrated.mistakes.length, 1, '迁移层不得删错题');
+
+  // 修复后的行为：未来 resetAt 归 0 后不再过滤，历史记录一条不少（专项断言见下一条用例）
+  const futurePayload = migratePayload({
+    records: [{ id: 'old-1', timestamp: Date.now() - 86_400_000 }],
+    resetAt: Date.now() + 365 * 86_400_000,
+  });
+  assert.equal(futurePayload.records.length, 1, '迁移层仍保留记录');
+  assert.equal(futurePayload.resetAt, 0, '未来水位必须归 0');
+  const mergedFuture = mergeSyncPayloads(futurePayload, createEmptyPayload());
+  assert.equal(mergedFuture.records.length, 1, '未来 resetAt 不得清空历史');
+});
+
+test('未来 resetAt（时钟超前 / 手工改过 / 异地导出）导入后历史记录一条不少', () => {
+  const day = 86_400_000;
+  const now = Date.now();
+  const raw = {
+    version: 3,
+    updatedAt: now,
+    // 三种来源都会产生「未来水位」：时钟超前、手工改过、从时间不准的设备导出
+    resetAt: now + day,
+    records: [
+      { id: 'hist-1', timestamp: now - 30 * day, category: 'basic_calc', subType: 'div', subTypeLabel: '截位直除', totalCount: 10, correctCount: 8, durationMs: 60_000 },
+      { id: 'hist-2', timestamp: now - 3 * day, category: 'data_analysis', subType: 'base_share', subTypeLabel: '基期比重', totalCount: 10, correctCount: 7, durationMs: 90_000 },
+    ],
+    mistakes: [
+      { id: 'mis-1', timestamp: now - 2 * day, category: 'data_analysis', subType: 'growth_amount', subTypeLabel: '增长量', prompt: 'A=401 B=723', userAnswer: '312', expectedAnswer: '322', formula: 'B-A', explanation: '历史错题', mastered: false },
+    ],
+  };
+
+  const migrated = migratePayload(raw);
+  // 前提：迁移层不删（sanitize 只归一水位）
+  assert.equal(migrated.records.length, 2, '迁移层丢了历史记录');
+  assert.equal(migrated.resetAt, 0, '未来水位必须判为非法 0，不得 clamp 到 now');
+
+  // 与空存档合并：历史一条不少，水位保持 0（不会把导入前的数据判成已删除）
+  const mergedEmpty = mergeSyncPayloads(migrated, createEmptyPayload());
+  assert.equal(mergedEmpty.records.length, 2, '未来 resetAt 把导入前的历史清空了');
+  assert.deepEqual(mergedEmpty.records.map((r) => r.id).sort(), ['hist-1', 'hist-2']);
+  assert.equal(mergedEmpty.mistakes.length, 1, '未来 resetAt 清空了错题');
+  assert.equal(mergedEmpty.resetAt, 0);
+
+  // 与本地既有数据合并：本地与导入的历史都保留（并集），互不覆盖
+  const local = createEmptyPayload();
+  local.records = [
+    { id: 'local-1', timestamp: now - 10 * day, category: 'number_series', subType: 'power', subTypeLabel: '幂次数列', totalCount: 10, correctCount: 9, durationMs: 50_000 },
+  ];
+  const mergedLocal = mergeSyncPayloads(local, migrated);
+  assert.deepEqual(mergedLocal.records.map((r) => r.id).sort(), ['hist-1', 'hist-2', 'local-1']);
+  assert.equal(mergedLocal.resetAt, 0, '未来水位不得被写回合并结果');
+
+  // 同一份 JSON 再导入一次（此时水位已是 0）也不会开始吃新数据
+  const reimported = mergeSyncPayloads(mergedLocal, migratePayload(raw));
+  assert.deepEqual(reimported.records.map((r) => r.id).sort(), ['hist-1', 'hist-2', 'local-1']);
+});
+
+test('反向夹具：合法过去水位仍然过滤旧记录并保留水位之后的新记录', () => {
+  const day = 86_400_000;
+  const now = Date.now();
+  const watermark = now - 2 * day;
+  const raw = {
+    version: 3,
+    updatedAt: now,
+    resetAt: watermark,
+    records: [
+      { id: 'before-1', timestamp: watermark - 1000, category: 'basic_calc', subType: 'div', subTypeLabel: '截位直除', totalCount: 10, correctCount: 8, durationMs: 60_000 },
+      { id: 'before-2', timestamp: watermark - day, category: 'data_analysis', subType: 'base_share', subTypeLabel: '基期比重', totalCount: 10, correctCount: 7, durationMs: 90_000 },
+      { id: 'edge-1', timestamp: watermark, category: 'number_series', subType: 'power', subTypeLabel: '幂次数列', totalCount: 10, correctCount: 9, durationMs: 50_000 },
+      { id: 'after-1', timestamp: watermark + 1000, category: 'one_table', subType: 'double', subTypeLabel: '双基期', totalCount: 6, correctCount: 5, durationMs: 40_000 },
+    ],
+  };
+
+  const migrated = migratePayload(raw);
+  assert.equal(migrated.resetAt, watermark, '合法历史水位必须原样保留，不得被改写');
+  assert.equal(migrated.records.length, 4, '迁移层不得删记录（过滤发生在 merge 层）');
+
+  const merged = mergeSyncPayloads(migrated, createEmptyPayload());
+  // 「>= 水位」保留：水位当时与之后产生的记录留下，水位之前的全部视为已删除
+  assert.deepEqual(merged.records.map((r) => r.id).sort(), ['after-1', 'edge-1']);
+  assert.equal(merged.resetAt, watermark, '合并结果必须带出合法水位');
+
+  // 与本地旧数据合并时，旧数据同样被水位挡住（删除语义不回退）
+  const local = createEmptyPayload();
+  local.records = [{ id: 'local-old', timestamp: watermark - 3 * day, category: 'basic_calc', subType: 'div', subTypeLabel: '截位直除', totalCount: 10, correctCount: 6, durationMs: 60_000 }];
+  const mergedLocal = mergeSyncPayloads(local, migrated);
+  assert.deepEqual(mergedLocal.records.map((r) => r.id).sort(), ['after-1', 'edge-1'], '合法水位下旧记录不得复活');
+});
+
+test('【已知取舍】__proto__ / constructor / prototype 顶层键被拒绝，不污染原型链', () => {
+  // 必须用 JSON.parse 构造：对象字面量里的 __proto__ 会改原型，不会成为自有属性，
+  // 而磁盘上的存档 JSON 经 JSON.parse 后 __proto__ 是自有属性，才走得到迁移逻辑。
+  const evil = JSON.parse(
+    '{"records":[{"id":"r1","timestamp":1}],' +
+      '"__proto__":{"polluted":true},' +
+      '"constructor":{"prototype":{"polluted":true}},' +
+      '"prototype":{"polluted":true},' +
+      '"legacyField":{"safe":true}}'
+  );
+  assert.equal(Object.prototype.hasOwnProperty.call(evil, '__proto__'), true, '夹具前提：JSON.parse 产生自有 __proto__');
+
+  const migrated = migratePayload(evil);
+
+  // 全局原型未被污染
+  assert.equal(Object.prototype.hasOwnProperty.call(Object.prototype, 'polluted'), false, 'Object.prototype 被污染');
+  assert.equal({}.polluted, undefined, '任意空对象读到了 polluted');
+  assert.equal(Object.getPrototypeOf(migrated), Object.prototype, '迁移结果的 [[Prototype]] 被改写');
+  // 三个禁用键都没有变成迁移结果的自有属性（这才是 FORBIDDEN_KEYS 真正挡住的事）
+  for (const key of ['__proto__', 'constructor', 'prototype']) {
+    assert.equal(Object.prototype.hasOwnProperty.call(migrated, key), false, `${key} 不应成为自有属性`);
+  }
+  assert.equal(typeof migrated.constructor, 'function', 'constructor 被数据覆盖');
+  // 合法数据照常迁移
+  assert.equal(migrated.records.length, 1);
+  assert.deepEqual(migrated.legacyField, { safe: true });
 });
