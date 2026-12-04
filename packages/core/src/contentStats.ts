@@ -26,5 +26,5 @@ export const CONTENT_STATS = {
   /** Formal-term (colloquial -> official wording) pairs. */
   formalTermPairs: 46,
   /** Curated political-theory cards. */
-  theoryCards: 25,
+  theoryCards: 24,
 } as const;
