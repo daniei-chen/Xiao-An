@@ -83,14 +83,112 @@ function generateSolvedBoard(size, boxRows, boxCols) {
     }
     return board;
 }
+function popcount(mask) {
+    let n = 0;
+    while (mask) {
+        mask &= mask - 1;
+        n++;
+    }
+    return n;
+}
+/**
+ * Count solutions of a sudoku board, stopping early at `limit`.
+ * Used to guarantee the generated puzzle has exactly one solution, so the
+ * in-app "fill every cell to match solution" win condition is always reachable.
+ */
+function countSudokuSolutions(board, size, boxRows, boxCols, limit = 2) {
+    const boxesPerRow = size / boxCols;
+    const boxIndex = (r, c) => Math.floor(r / boxRows) * boxesPerRow + Math.floor(c / boxCols);
+    const rows = new Array(size).fill(0);
+    const cols = new Array(size).fill(0);
+    const boxes = new Array(size).fill(0);
+    const full = (1 << size) - 1;
+    const empties = [];
+    for (let i = 0; i < board.length; i++) {
+        const v = board[i];
+        if (v === 0) {
+            empties.push(i);
+            continue;
+        }
+        const bit = 1 << (v - 1);
+        const r = Math.floor(i / size);
+        const c = i % size;
+        rows[r] |= bit;
+        cols[c] |= bit;
+        boxes[boxIndex(r, c)] |= bit;
+    }
+    let count = 0;
+    const solve = () => {
+        if (count >= limit)
+            return;
+        let best = -1;
+        let bestMask = 0;
+        let bestCount = size + 1;
+        for (const idx of empties) {
+            if (board[idx] !== 0)
+                continue;
+            const r = Math.floor(idx / size);
+            const c = idx % size;
+            const mask = full & ~(rows[r] | cols[c] | boxes[boxIndex(r, c)]);
+            const n = popcount(mask);
+            if (n === 0)
+                return;
+            if (n < bestCount) {
+                bestCount = n;
+                best = idx;
+                bestMask = mask;
+                if (n === 1)
+                    break;
+            }
+        }
+        if (best === -1) {
+            count++;
+            return;
+        }
+        const r = Math.floor(best / size);
+        const c = best % size;
+        const b = boxIndex(r, c);
+        for (let v = 1; v <= size; v++) {
+            const bit = 1 << (v - 1);
+            if ((bestMask & bit) === 0)
+                continue;
+            board[best] = v;
+            rows[r] |= bit;
+            cols[c] |= bit;
+            boxes[b] |= bit;
+            solve();
+            board[best] = 0;
+            rows[r] &= ~bit;
+            cols[c] &= ~bit;
+            boxes[b] &= ~bit;
+            if (count >= limit)
+                return;
+        }
+    };
+    solve();
+    return count;
+}
 function createSudokuPuzzle(size = 6) {
     const boxRows = size === 4 ? 2 : size === 6 ? 2 : 3;
     const boxCols = size === 4 ? 2 : size === 6 ? 3 : 3;
     const solution = generateSolvedBoard(size, boxRows, boxCols);
     const blanksCount = size === 4 ? 7 : size === 6 ? 17 : 42;
-    const indices = shuffleArray(Array.from({ length: size * size }, (_, i) => i)).slice(0, blanksCount);
-    const blankSet = new Set(indices);
-    const puzzle = solution.map((val, idx) => (blankSet.has(idx) ? 0 : val));
+    // Dig holes one by one and only keep a removal when the puzzle still has a
+    // unique solution; that guarantees the visible answer equals `solution`.
+    const puzzle = [...solution];
+    let removed = 0;
+    for (const idx of shuffleArray(Array.from({ length: size * size }, (_, i) => i))) {
+        if (removed >= blanksCount)
+            break;
+        const backup = puzzle[idx];
+        puzzle[idx] = 0;
+        if (countSudokuSolutions(puzzle, size, boxRows, boxCols, 2) === 1) {
+            removed++;
+        }
+        else {
+            puzzle[idx] = backup;
+        }
+    }
     return { size, boxRows, boxCols, puzzle, solution };
 }
 // 5. Guess Number (1A2B)
@@ -163,7 +261,8 @@ function create24Puzzle() {
 }
 function evaluate24Expression(expr, targetNumbers) {
     const normalized = expr.replace(/×/g, '*').replace(/÷/g, '/').trim();
-    if (!/^[0-9+\-*/()\s]+$/.test(normalized)) {
+    // `**` is exponentiation, not one of the four allowed operations
+    if (!/^(?!.*\*\*)[0-9+\-*/()\s]+$/.test(normalized)) {
         return { valid: false, value: null, reason: '包含不支持的字符（仅支持整数与四则运算括号）' };
     }
     const rawTokens = normalized.match(/\d+/g) ?? [];

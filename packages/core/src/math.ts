@@ -519,7 +519,7 @@ export function generateBasicQuestion(
         expectedValue: pct,
         unit: '%',
         tolerancePercent: 3,
-        minAbsTolerance: 0.4,
+        minAbsTolerance: 0.05,
         formula: '分子添两零除分母，截两位或三位直除求比重',
         explanation: `${a} ÷ ${b} × 100% ≈ ${pct}%`,
       };
@@ -557,6 +557,7 @@ function normalizeMathInput(raw: string): string {
   // Convert full-width digits/signs/punctuation to ASCII and strip whitespace & optional trailing units
   return raw
     .replace(/[\uFF10-\uFF19]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/[,，]/g, '')
     .replace(/[－—–﹣]/g, '-')
     .replace(/[＋﹢]/g, '+')
     .replace(/[．。·]/g, '.')
@@ -609,7 +610,7 @@ export function gradeAnswer(
     };
   }
 
-  const numericStr = trimmed.replace(/(?:个百分点|百分点|%|倍)$/, '');
+  const numericStr = trimmed.replace(/(?:亿元|万元|元|个百分点|百分点|%|倍)$/, '');
   const parsed = Number(numericStr);
   const expected = Number(question.expectedValue);
   if (!numericStr || Number.isNaN(parsed) || !Number.isFinite(parsed)) {

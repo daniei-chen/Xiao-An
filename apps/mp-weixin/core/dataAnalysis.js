@@ -273,7 +273,7 @@ function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation 
             answerType: 'numeric',
             expectedValue: ans,
             tolerancePercent: 3,
-            minAbsTolerance: 2,
+            minAbsTolerance: 0.5,
             allowNegative: true,
             formula: '增长量 = 现期 × r / (1 + r)',
             explanation: `|r| ≈ 1/${picked.n}，${neg ? `下降量 ≈ -${cur}/(${picked.n}-1) ≈ ${(0, math_js_1.roundTo)(-cur / (picked.n - 1), 1)}` : `增长量 ≈ ${cur}/(${picked.n}+1) ≈ ${(0, math_js_1.roundTo)(cur / (picked.n + 1), 1)}`}，精确值 ${ans}`,
@@ -347,13 +347,12 @@ function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation 
         const a1 = scaleNum(difficulty, [220, 950], [1100, 7500], [3500, 22000]);
         const r1 = (0, math_js_1.roundTo)((0, math_js_1.randInt)(40, 320) / 10, 1);
         const b1 = a1 / (1 + r1 / 100);
-        const a2 = Math.round(b1 * (1 + (0, math_js_1.randInt)(50, 260) / 1000) * (Math.random() < 0.5 ? 0.94 : 1.07));
-        let r2 = (0, math_js_1.roundTo)((0, math_js_1.randInt)(40, 320) / 10, 1);
-        let b2 = a2 / (1 + r2 / 100);
-        if (Math.abs(b1 - b2) < 10) {
-            r2 = (0, math_js_1.roundTo)(r2 + 8, 1);
-            b2 = a2 / (1 + r2 / 100);
-        }
+        // 两基期必须拉开相对差距（≥3%），否则“首位直除”无法判断大小
+        const relGap = 0.03 + Math.random() * 0.12;
+        const r2 = (0, math_js_1.roundTo)((0, math_js_1.randInt)(40, 320) / 10, 1);
+        const b2Target = b1 * (1 + (Math.random() < 0.5 ? 1 : -1) * relGap);
+        const a2 = Math.max(10, Math.round(b2Target * (1 + r2 / 100)));
+        const b2 = a2 / (1 + r2 / 100);
         const winner = b1 >= b2 ? 'A' : 'B';
         return {
             id: (0, math_js_1.uid)('da'),
@@ -525,9 +524,22 @@ function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation 
         };
     }
     if (actual === 'avg_growth') {
-        const r1 = (0, math_js_1.roundTo)((Math.random() < 0.2 ? -1 : 1) * (0, math_js_1.randInt)(45, 290) / 10, 1);
-        const r2 = (0, math_js_1.roundTo)((Math.random() < 0.2 ? -1 : 1) * (0, math_js_1.randInt)(30, 220) / 10, 1);
-        const ans = (0, math_js_1.roundTo)(((r1 - r2) / (100 + r2)) * 100, 1);
+        let r1 = 0;
+        let r2 = 0;
+        let ans = 0;
+        // 近零答案的方向没有训练意义，且固定 ±0.4 会把正负号一起吞掉，故重抽
+        for (let attempt = 0; attempt < 40; attempt++) {
+            r1 = (0, math_js_1.roundTo)((Math.random() < 0.2 ? -1 : 1) * (0, math_js_1.randInt)(45, 290) / 10, 1);
+            r2 = (0, math_js_1.roundTo)((Math.random() < 0.2 ? -1 : 1) * (0, math_js_1.randInt)(30, 220) / 10, 1);
+            ans = (0, math_js_1.roundTo)(((r1 - r2) / (100 + r2)) * 100, 1);
+            if (Math.abs(ans) >= 3)
+                break;
+        }
+        if (Math.abs(ans) < 3) {
+            r2 = (0, math_js_1.roundTo)(r1 - 8, 1);
+            ans = (0, math_js_1.roundTo)(((r1 - r2) / (100 + r2)) * 100, 1);
+        }
+        const minAbs = Math.min(0.4, Math.abs(ans) * 0.5);
         const mat = presentation === 'material'
             ? makeMaterial(`${year}年${city}行业效益公报：`, `${year}年${city}${metric}同比增长${r1}%，同期参与统计的企业数量（或产量）同比增长${r2}%。\n问：${year}年平均每家企业产值（或单价）同比增长百分之几？`)
             : undefined;
@@ -545,7 +557,7 @@ function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation 
             expectedValue: ans,
             unit: '%',
             tolerancePercent: 5,
-            minAbsTolerance: 0.4,
+            minAbsTolerance: minAbs,
             allowNegative: true,
             formula: '平均数增长率 = (r₁ - r₂) / (1 + r₂)',
             explanation: `(${r1}% - ${r2}%) / (1 + ${r2}%) ≈ ${ans}%`,
@@ -560,7 +572,10 @@ function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation 
     const x2 = b2 * (r2 / 100);
     const cur1 = Math.round(b1 + x1);
     const cur2 = Math.round(b2 + x2);
-    const mixAns = (0, math_js_1.roundTo)(((cur1 + cur2 - (b1 + b2)) / (b1 + b2)) * 100, 1);
+    // 题干展示的是取整后的 cur1/cur2，答案必须按展示值反推，否则会出现 0.1pp 级偏差
+    const base1Shown = cur1 / (1 + r1 / 100);
+    const base2Shown = cur2 / (1 + r2 / 100);
+    const mixAns = (0, math_js_1.roundTo)(((cur1 + cur2 - (base1Shown + base2Shown)) / (base1Shown + base2Shown)) * 100, 1);
     const mat = presentation === 'material'
         ? makeMaterial(`${year}年上半年与下半年分阶段统计：`, `上半年${city}${metric}为${cur1}亿元，同比增长${r1}%；下半年为${cur2}亿元，同比增长${r2}%。\n问：全年${metric}同比增长率约为百分之几？`)
         : undefined;
@@ -583,7 +598,7 @@ function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation 
         explanation: `中间值为 ${(0, math_js_1.roundTo)((r1 + r2) / 2, 1)}%，按基期权重加权得整体增速约 ${mixAns}%`,
     };
 }
-function buildRealisticAbcdOptions(exactValue, unit, difficulty, allowNegative = false) {
+function buildRealisticAbcdOptions(exactValue, unit, difficulty, allowNegative = false, allowedAbs = 0) {
     // Real civil service exam option spacing:
     // easy: ~12-18% gap (first-digit truncation), medium: ~5-8% gap (2-digit), hard: ~2-3.5% gap (3-digit)
     const stepRatio = difficulty === 'easy'
@@ -593,47 +608,57 @@ function buildRealisticAbcdOptions(exactValue, unit, difficulty, allowNegative =
             : 0.028;
     const absVal = Math.abs(exactValue);
     const decimals = unit === '个百分点' || unit === '倍' ? 2 : absVal < 100 ? 1 : 0;
-    const baseStep = Math.max(absVal * stepRatio, decimals === 2 ? 0.35 : decimals === 1 ? 0.8 : 6);
+    const defaultMinGap = decimals === 2 ? 0.1 : decimals === 1 ? 0.4 : 3;
+    // 相邻选项间距必须大于 2 倍判题容差，否则干扰项本身也会被判对
+    const minGap = Math.max(defaultMinGap, allowedAbs * 2);
+    const baseStep = Math.max(absVal * stepRatio, decimals === 2 ? 0.35 : decimals === 1 ? 0.8 : 6, minGap);
     const exactRounded = (0, math_js_1.roundTo)(exactValue, decimals);
-    const minGap = decimals === 2 ? 0.1 : decimals === 1 ? 0.4 : 3;
+    // 用“最小刻度”为单位的整数运算，保证四舍五入后仍然严格唯一且升序
+    const unitStep = Math.pow(10, -decimals);
+    const exactUnits = Math.round(exactRounded / unitStep);
+    const minGapUnits = Math.max(1, Math.ceil(minGap / unitStep - 1e-9));
+    const baseStepUnits = Math.max(minGapUnits, Math.round(baseStep / unitStep));
     // For strictly positive metrics, avoid picking a high correctPos that would force negative distractors
-    const minPos = !allowNegative && exactRounded > 0 ? minGap : -Infinity;
+    const positiveOnly = !allowNegative && exactRounded > 0;
+    const minPosUnits = positiveOnly ? minGapUnits : -Infinity;
     let correctPos = (0, math_js_1.randInt)(0, 3);
-    if (!allowNegative && exactRounded > 0) {
-        const maxSlotsBelow = Math.min(3, Math.floor((exactRounded - minPos) / Math.max(minGap, baseStep * 0.9)));
+    if (positiveOnly) {
+        const room = exactUnits - minPosUnits;
+        const maxSlotsBelow = Math.min(3, Math.floor(room / Math.max(minGapUnits, Math.round(baseStepUnits * 1.15))));
         correctPos = (0, math_js_1.randInt)(0, Math.max(0, maxSlotsBelow));
     }
-    const values = new Array(4).fill(exactRounded);
-    for (let i = correctPos - 1; i >= 0; i--) {
-        const step = Math.max(minGap, baseStep * (0.88 + Math.random() * 0.24));
-        let candidate = (0, math_js_1.roundTo)(values[i + 1] - step, decimals);
-        if (candidate >= values[i + 1])
-            candidate = (0, math_js_1.roundTo)(values[i + 1] - minGap, decimals);
-        if (!allowNegative && exactRounded > 0 && candidate <= 0) {
-            candidate = (0, math_js_1.roundTo)(Math.max(minGap, values[i + 1] * 0.65), decimals);
+    const nextStep = () => Math.max(minGapUnits, Math.round(baseStepUnits * (0.88 + Math.random() * 0.24)));
+    let answerPos = correctPos;
+    let values = [];
+    for (let attempt = 0; attempt < 20; attempt++) {
+        values = new Array(4).fill(exactUnits);
+        for (let i = correctPos - 1; i >= 0; i--) {
+            values[i] = values[i + 1] - nextStep();
         }
-        values[i] = candidate;
+        for (let i = correctPos + 1; i < 4; i++) {
+            values[i] = values[i - 1] + nextStep();
+        }
+        if (!positiveOnly || values[0] >= minPosUnits)
+            break;
+        // 下方空间不足：把答案放在 A，避免出现非正选项
+        answerPos = 0;
+        values = new Array(4).fill(exactUnits);
+        for (let i = 1; i < 4; i++)
+            values[i] = values[i - 1] + nextStep();
+        break;
     }
-    for (let i = correctPos + 1; i < 4; i++) {
-        const step = Math.max(minGap, baseStep * (0.88 + Math.random() * 0.24));
-        let candidate = (0, math_js_1.roundTo)(values[i - 1] + step, decimals);
-        if (candidate <= values[i - 1])
-            candidate = (0, math_js_1.roundTo)(values[i - 1] + minGap, decimals);
-        values[i] = candidate;
-    }
-    // Final strict ascending guard (ensures uniqueness even after positivity clamping)
+    // Final strict ascending guard (ensures uniqueness even after any clamping)
     for (let i = 1; i < 4; i++) {
-        if (values[i] <= values[i - 1]) {
-            values[i] = (0, math_js_1.roundTo)(values[i - 1] + minGap, decimals);
-        }
+        if (values[i] <= values[i - 1])
+            values[i] = values[i - 1] + minGapUnits;
     }
     const letters = ['A', 'B', 'C', 'D'];
     const unitSuffix = unit ? (unit === '个百分点' ? ' 个百分点' : unit) : '';
     const options = letters.map((letter, idx) => ({
         id: letter,
-        label: `${letter}. ${values[idx]}${unitSuffix}`,
+        label: `${letter}. ${(0, math_js_1.roundTo)(values[idx] * unitStep, decimals)}${unitSuffix}`,
     }));
-    return { options, answerLetter: letters[correctPos] };
+    return { options, answerLetter: letters[answerPos] };
 }
 function convertQuestionToChoice(question, difficulty) {
     if (question.answerType !== 'numeric')
@@ -641,7 +666,11 @@ function convertQuestionToChoice(question, difficulty) {
     const numVal = Number(question.expectedValue);
     if (Number.isNaN(numVal))
         return question;
-    const { options, answerLetter } = buildRealisticAbcdOptions(numVal, question.unit, difficulty, Boolean(question.allowNegative) || numVal < 0);
+    // 与 gradeAnswer 完全一致的口径，保证选项间距覆盖判题容差
+    const baseTol = question.tolerancePercent ?? 0;
+    const tol = baseTol > 0 ? Math.max(0.5, baseTol) : 0;
+    const allowedAbs = Math.max(Math.abs(numVal) * (tol / 100), question.minAbsTolerance ?? 0);
+    const { options, answerLetter } = buildRealisticAbcdOptions(numVal, question.unit, difficulty, Boolean(question.allowNegative) || numVal < 0, allowedAbs);
     const gapHint = difficulty === 'easy'
         ? '选项首位差距较大 · 适合截两位秒杀'
         : difficulty === 'medium'

@@ -156,7 +156,7 @@ export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQu
     }
     // multi ratio
     const a0 = randInt(2, 5);
-    const ratios = [1, 2, 3, 4, 5];
+    const ratios = [2, 3, 4, 5, 6];
     const seq: number[] = [a0];
     for (let i = 0; i < 5; i++) seq.push(seq[i] * ratios[i]);
     return {
@@ -170,7 +170,7 @@ export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQu
       expectedValue: seq[5],
       tolerancePercent: 0,
       formula: '作商数列：相邻两项之比为等差数列',
-      explanation: `后项/前项依次为 ×1, ×2, ×3, ×4, ×5，故 ${seq[4]} × 5 = ${seq[5]}`,
+      explanation: `后项/前项依次为 ×2, ×3, ×4, ×5, ×6，故 ${seq[4]} × 6 = ${seq[5]}`,
     };
   }
 
@@ -342,14 +342,40 @@ export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQu
   if (type === 'fraction') {
     const mode = pickRandom(['independent', 'chain'] as const);
     if (mode === 'independent') {
-      const n0 = randInt(1, 4);
-      const d0 = randInt(3, 7);
-      const ns = Array.from({ length: 5 }, (_, i) => n0 + i * 2);
-      const ds = Array.from({ length: 5 }, (_, i) => d0 + i * 3 + i);
-      const formatted = ns.map((n, i) => {
-        const g = gcd(n, ds[i]);
-        return `${n / g}/${ds[i] / g}`;
-      });
+      let n0 = 1;
+      let d0 = 3;
+      let ns: number[] = [];
+      let ds: number[] = [];
+      let formatted: string[] = [];
+      // Reducible seeds like (2, 4) collapse every reduced term to 1/2, which
+      // makes the series meaningless. Require a coprime seed and distinct
+      // reduced terms; fall back to the always-safe 1/3 seed.
+      for (let attempt = 0; attempt < 60; attempt++) {
+        const candN = randInt(1, 4);
+        const candD = randInt(3, 7);
+        if (gcd(candN, candD) !== 1) continue;
+        const candNs = Array.from({ length: 5 }, (_, i) => candN + i * 2);
+        const candDs = Array.from({ length: 5 }, (_, i) => candD + i * 4);
+        const candFormatted = candNs.map((n, i) => {
+          const g = gcd(n, candDs[i]);
+          return `${n / g}/${candDs[i] / g}`;
+        });
+        if (new Set(candFormatted).size !== candFormatted.length) continue;
+        n0 = candN;
+        d0 = candD;
+        ns = candNs;
+        ds = candDs;
+        formatted = candFormatted;
+        break;
+      }
+      if (formatted.length === 0) {
+        ns = Array.from({ length: 5 }, (_, i) => n0 + i * 2);
+        ds = Array.from({ length: 5 }, (_, i) => d0 + i * 4);
+        formatted = ns.map((n, i) => {
+          const g = gcd(n, ds[i]);
+          return `${n / g}/${ds[i] / g}`;
+        });
+      }
       // To avoid ambiguity on reduced form, pick un-reduced or exact reduced expectation
       const ans = `${ns[4] / gcd(ns[4], ds[4])}/${ds[4] / gcd(ns[4], ds[4])}`;
       return {
