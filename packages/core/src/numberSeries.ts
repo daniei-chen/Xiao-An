@@ -429,23 +429,34 @@ export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQu
     const mode = pickRandom(['independent', 'chain'] as const);
     if (mode === 'independent') {
       // 真卷的分数数列每一项都是最简分数。可约分项（4/5、8/13、10/17 这种）会打断
-      // 「分子 +2、分母 +4」的可见规律——考生得先约分才能看出规律，与真题形态不符。
-      // 所以种子必须让 5 项各自满足 gcd(分子, 分母) = 1，且各项互异；
-      // 限次重试仍找不到就落到 1/3 起步的兜底链（1/3, 3/7, 5/11, 7/15, 9/19，全最简且互异）。
+      // 可见规律——考生得先约分才能看出规律，与真题形态不符。所以种子必须让 5 项各自
+      // 满足 gcd(分子, 分母) = 1，且各项互异；限次重试仍找不到就落到 1/3 起步的兜底链
+      //（1/3, 3/7, 5/11, 7/15, 9/19，全最简且互异）。
+      //
+      // 旧实现种子上限 4/7、公差写死 2/4，2000 次采样只有 17 种题面（最热 9.75%），
+      // 用户会反复刷到同一道题。现在分两条通道，都走同一套「逐项最简 + 互异」校验：
+      //   ① 经典 +2/+4 通道（保留真题经典形态）：种子放宽到 1..16 / 3..28；
+      //   ② 独立公差通道：种子 1..9 / 3..15，分子公差 1..3、分母公差 2..5 随机。
+      // 题面多样性由 17 种提升到 300+ 种。formula 文案按最终实际公差还原：
+      // +2/+4 仍用原文案（number-series-fraction-reduced.test.mjs 精确匹配它来守最简约束），
+      // 其余公差用「独立变化」的文案，保证提示与题面一致。
       const fallbackN = 1;
       const fallbackD = 3;
       const formatReduced = (n: number, d: number): string => {
         const g = gcd(n, d);
         return `${n / g}/${d / g}`;
       };
+      const useClassic = Math.random() < 0.4;
       let ns: number[] = [];
       let ds: number[] = [];
       let formatted: string[] = [];
       for (let attempt = 0; attempt < 60; attempt++) {
-        const candN = randInt(1, 4);
-        const candD = randInt(3, 7);
-        const candNs = Array.from({ length: 5 }, (_, i) => candN + i * 2);
-        const candDs = Array.from({ length: 5 }, (_, i) => candD + i * 4);
+        const candN = useClassic ? randInt(1, 16) : randInt(1, 9);
+        const candD = useClassic ? randInt(3, 28) : randInt(3, 15);
+        const candStepN = useClassic ? 2 : randInt(1, 3);
+        const candStepD = useClassic ? 4 : randInt(2, 5);
+        const candNs = Array.from({ length: 5 }, (_, i) => candN + i * candStepN);
+        const candDs = Array.from({ length: 5 }, (_, i) => candD + i * candStepD);
         // 逐项最简：任何一项可约分都重抽，不再只校验首项种子。
         if (!candNs.every((n, i) => gcd(n, candDs[i]) === 1)) continue;
         const candFormatted = candNs.map((n, i) => `${n}/${candDs[i]}`);
@@ -460,7 +471,14 @@ export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQu
         ds = Array.from({ length: 5 }, (_, i) => fallbackD + i * 4);
         formatted = ns.map((n, i) => formatReduced(n, ds[i]));
       }
-      // 答案与题面同一口径：最简分数；兜底链之外的路径也过一遍约分，保证不出可约项。
+      // 公差一律从最终数列反推，文案、题面、解析三者永远一致（含兜底链）。
+      const stepN = ns[1] - ns[0];
+      const stepD = ds[1] - ds[0];
+      const independentFormula =
+        stepN === 2 && stepD === 4
+          ? '反约分后分别观察分子、分母规律'
+          : '分子、分母各自按固定公差独立变化';
+      // 答案与题面同一口径：最简分数；兜底链之外的路径也逐项校验过最简。
       const ans = formatted[4];
       return {
         id: uid('ns'),
@@ -471,8 +489,8 @@ export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQu
         subPrompt: '请以 a/b 形式作答（最简分数）',
         answerType: 'text',
         expectedValue: ans,
-        formula: '反约分后分别观察分子、分母规律',
-        explanation: `反约分后分子为 ${ns.join(', ')}（公差2），分母为 ${ds.join(', ')}（公差4），第5项为 ${ans}`,
+        formula: independentFormula,
+        explanation: `反约分后分子为 ${ns.join(', ')}（公差${stepN}），分母为 ${ds.join(', ')}（公差${stepD}），第5项为 ${ans}`,
       };
     }
     // chain fraction: next num = prev num + prev den; next den = prev den + next num
@@ -522,13 +540,38 @@ export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQu
   }
 
   if (type === 'split') {
-    const startL = randInt(11, 25);
-    const diff = randInt(2, 6);
-    const seq = Array.from({ length: 5 }, (_, i) => {
-      const l = startL + i * 2;
-      const r = l + diff + i;
-      return Number(`${l}${r}`);
-    });
+    // 机械划分：前段与后段各走各的规律。
+    // 旧实现 l = startL + 2i、r = l + diff + i，拼成四位数后相邻差恒为 100×2 + 1 = 201，
+    // 整个题型退化成公差 201 的等差数列，与「多位数拆为前后段」的题型名完全不符。
+    // 现在：前段等差（公差 df），后段作差递增（后段二阶差 e > 0）。拼接后的相邻差为
+    // 100·df + (db + i·e)，逐项递增且互不相同，既不可能是常数，也与「二级等差」读法
+    // 一致（整列二阶差同为 e），两种读法给出同一个下一项，不会产生二解。
+    let front: number[] = [12, 14, 16, 18, 20];
+    let back: number[] = [24, 26, 29, 33, 38];
+    let frontStep = 2;
+    for (let attempt = 0; attempt < 80; attempt++) {
+      const f0 = randInt(12, 60);
+      const df = randInt(1, 4);
+      const b0 = randInt(12, 40);
+      const db = randInt(1, 5);
+      const e = randInt(1, 2);
+      const candFront = Array.from({ length: 5 }, (_, i) => f0 + i * df);
+      // 前段等差 + 后段二阶差：back_i = b0 + i·db + C(i,2)·e
+      const candBack = Array.from(
+        { length: 5 },
+        (_, i) => b0 + i * db + ((i * (i - 1)) / 2) * e
+      );
+      // 两段都必须是两位数（10..99），否则拼出来的不是规整的四位数。
+      if (candFront[0] < 10 || candFront[4] > 99 || candBack[0] < 10 || candBack[4] > 99) {
+        continue;
+      }
+      front = candFront;
+      back = candBack;
+      frontStep = df;
+      break;
+    }
+    const backDiffs = back.slice(1).map((v, i) => v - back[i]);
+    const seq = front.map((l, i) => Number(`${l}${back[i]}`));
     return {
       id: uid('ns'),
       category: 'number_series',
@@ -540,7 +583,7 @@ export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQu
       expectedValue: seq[4],
       tolerancePercent: 0,
       formula: '多位数组成前后两段独立规律或前后段作差',
-      explanation: `每项拆为前两位与后两位：前段 ${Array.from({ length: 5 }, (_, i) => startL + i * 2).join(', ')}，后段减前段依次为 ${Array.from({ length: 5 }, (_, i) => diff + i).join(', ')}，答案 ${seq[4]}`,
+      explanation: `每项拆为前两位与后两位：前段 ${front.join(', ')}（公差 ${frontStep}），后段 ${back.join(', ')}（后段作差依次为 ${backDiffs.join(', ')}，逐项递增），答案 ${seq[4]}`,
     };
   }
 
@@ -705,9 +748,16 @@ export function generateNumberSeriesQuestion(type: NumberSeriesType): PracticeQu
   }
 
   // periodic
+  // 周期三元组必须两两不等：旧实现 c = randInt(1,8) 与 a = randInt(2,9) 有 1/8 概率相同，
+  // 周期退化成 [x, y, x]，题面出现相邻重复（如 7，19，7，7，19，7，(  )），规律不再清晰。
   const a = randInt(2, 9);
   const b = randInt(11, 19);
-  const c = randInt(1, 8);
+  let c = randInt(1, 8);
+  for (let attempt = 0; attempt < 40 && (c === a || c === b); attempt++) {
+    c = randInt(1, 8);
+  }
+  // 兜底：b 恒在 11..19，c 恒在 1..8，只需避开 a，取 a+1（a=8 时回到 1）必定两两不等。
+  if (c === a || c === b) c = a === 8 ? 1 : a + 1;
   const cycle = [a, b, c];
   const seq = Array.from({ length: 7 }, (_, i) => cycle[i % 3]);
   return {

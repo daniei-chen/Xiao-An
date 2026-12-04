@@ -420,15 +420,35 @@ export function generateDataAnalysisQuestion(
   }
 
   if (actual === 'growth_compare') {
-    const a1 = scaleNum(difficulty, [200, 900], [1200, 6800], [3200, 19800]);
-    const r1 = roundTo(randInt(45, 280) / 10, 1);
-    const a2 = scaleNum(difficulty, [200, 900], [1200, 6800], [3200, 19800]);
-    let r2 = roundTo(randInt(45, 280) / 10, 1);
-    const g1 = (a1 * (r1 / 100)) / (1 + r1 / 100);
-    let g2 = (a2 * (r2 / 100)) / (1 + r2 / 100);
-    if (Math.abs(g1 - g2) < 8) {
-      r2 = roundTo(r2 + 6.5, 1);
-      g2 = (a2 * (r2 / 100)) / (1 + r2 / 100);
+    // 「一大一小看乘积」的估算方法要求两项同比增长量有显著差距。旧实现只在 |g1-g2| < 8
+    // 时把 r2 加 6.5 重算一次且不复查差距，仍会出 0.5% 级的擦边题（A 1974.22 vs B 1985）。
+    // 现在重抽到相对差 ≥5%（|g1-g2| / min(g1,g2)），并给一个满足约束的确定性兜底。
+    const RELATIVE_GAP = 0.05;
+    const growthOf = (a: number, r: number) => (a * (r / 100)) / (1 + r / 100);
+    const relativeGap = (x: number, y: number) => Math.abs(x - y) / Math.min(x, y);
+    let a1 = 0;
+    let r1 = 0;
+    let a2 = 0;
+    let r2 = 0;
+    let g1 = 0;
+    let g2 = 0;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      a1 = scaleNum(difficulty, [200, 900], [1200, 6800], [3200, 19800]);
+      r1 = roundTo(randInt(45, 280) / 10, 1);
+      a2 = scaleNum(difficulty, [200, 900], [1200, 6800], [3200, 19800]);
+      r2 = roundTo(randInt(45, 280) / 10, 1);
+      g1 = growthOf(a1, r1);
+      g2 = growthOf(a2, r2);
+      if (relativeGap(g1, g2) >= RELATIVE_GAP) break;
+    }
+    if (relativeGap(g1, g2) < RELATIVE_GAP) {
+      // 兜底：1500×120% 与 800×40% 的增量约为 818.18 与 228.57，相对差 258%，远超阈值。
+      a1 = 1500;
+      r1 = 120;
+      a2 = 800;
+      r2 = 40;
+      g1 = growthOf(a1, r1);
+      g2 = growthOf(a2, r2);
     }
     const winner = g1 >= g2 ? 'A' : 'B';
     const mat =
