@@ -1207,8 +1207,8 @@ export const SHENLUN_FORMAT_QUICK_RULES: ShenlunFormatQuickRule[] = [
     id: 'qr_full',
     category: '① 完整公文（全格式）',
     elements: '标题 + 顶格称谓 + 正文（开头/主体/结尾）+ 右下落款与日期',
-    signalWords: '公开信、倡议书、感谢信、建议书、通知、函、正式致辞',
-    pitfall: '高危扣分：看到“信、倡议、建议书、通知”，标题、称谓、结尾、落款一个都不许少！日期未知一律写 XXXX年XX月XX日。',
+    signalWords: '公开信、倡议书、感谢信、建议书、通知、函',
+    pitfall: '高危扣分：看到“信、倡议、建议书、通知”，标题、称谓、结尾、落款一个都不许少！日期未知一律写 XXXX年XX月XX日。致辞、讲话稿、发言稿、推介词属口头宣讲，走②号底牌，不写落款。',
   },
   {
     id: 'qr_recommend',
@@ -1234,5 +1234,11 @@ export const SHENLUN_FORMAT_QUICK_RULES: ShenlunFormatQuickRule[] = [
 ];
 
 export function buildDocFormatQuizBatch(count = 8): DocFormatQuizItem[] {
+  // slice(0, n) 对越界值是静默截断：count 为负时 slice(0, -1) 变成「去掉最后一项」，
+  // 于是 -1 返回 15 题、-5 返回 11 题，与调用方要的数量完全不符且没有任何提示；
+  // NaN 与小数也会被 slice 悄悄归零或截断。这里显式拒绝，与认知生成器同口径。
+  if (!Number.isInteger(count) || count < 0) {
+    throw new Error(`buildDocFormatQuizBatch: count 必须是 ≥0 的整数，收到 ${count}`);
+  }
   return shuffleArray(DOC_FORMAT_QUIZ).slice(0, Math.min(count, DOC_FORMAT_QUIZ.length));
 }
