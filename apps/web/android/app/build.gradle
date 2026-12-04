@@ -1,5 +1,18 @@
 apply plugin: 'com.android.application'
 
+// 版本号唯一权威来源：仓库根目录 version.json（零依赖，JsonSlurper 是 Gradle/Groovy 自带）。
+// 不要在这里写死 versionCode / versionName——历史上三处字面量各自漂移过。
+def xiaoanVersionFile = file('../../../../version.json')
+if (!xiaoanVersionFile.exists()) {
+    throw new GradleException("找不到版本源头 ${xiaoanVersionFile}，请确认仓库根目录 version.json 存在")
+}
+def xiaoanVersion = new groovy.json.JsonSlurper().parse(xiaoanVersionFile)
+def xiaoanVersionCode = (xiaoanVersion.versionCode ?: 0) as int
+def xiaoanVersionName = (xiaoanVersion.version ?: '').toString()
+if (xiaoanVersionCode <= 0 || !xiaoanVersionName) {
+    throw new GradleException("version.json 内容不合法：versionCode=${xiaoanVersionCode}, version=${xiaoanVersionName}")
+}
+
 android {
     namespace "com.xingce.assistant"
     compileSdk rootProject.ext.compileSdkVersion
@@ -7,8 +20,8 @@ android {
         applicationId "com.xingce.assistant"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 16
-        versionName "0.0.6"
+        versionCode xiaoanVersionCode
+        versionName xiaoanVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

@@ -1,5 +1,6 @@
 import { ThemeMode } from '@xingce/core';
 import { validateTheoryPack } from './theoryPackValidation';
+import { APP_VERSION, APP_VERSION_CODE } from './version.generated';
 
 export interface ApkDownloadProgressEvent {
   status: 'connecting' | 'downloading' | 'verifying' | 'permission_required' | 'ready' | 'cancelled' | 'error';
@@ -29,8 +30,9 @@ declare global {
   }
 }
 
-export const APP_VERSION = '0.0.6';
-export const APP_VERSION_CODE = 16;
+// 版本号唯一来源是根目录 version.json，由 scripts/gen-version.mjs 生成本文件同目录的
+// version.generated.ts。不要在这里手写字面量——否则前端版本会跟 APK/清单漂移。
+export { APP_VERSION, APP_VERSION_CODE };
 
 // Official production portal URL baked into native Android APK builds
 const DEFAULT_OFFICIAL_PORTAL_URL = 'https://kaogong.art';

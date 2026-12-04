@@ -1218,3 +1218,180 @@ test('S1 存储引擎钉死：显式指定不写 marker；未指定时按可用�
   }
 });
 
+// 发版一致性：RELEASE_STRICT 开关、清单缺失不编造版本、SHA-256 缓存不吃旧包哈希。
+// 默认（不传 strictMode / 不设 RELEASE_STRICT）必须与改造前行为一致，这里逐条钉住。
+test('release strictness: default mode keeps legacy fallback, strict mode refuses to guess, sha cache keys on ctimeMs', async () => {
+  const closeServer = async (server, db) => {
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
+    db.close?.();
+  };
+
+  // 1) 默认模式：health 明确报告 strictMode=false（其余字段照旧），便于外部验证开关状态
+  {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-strict-default-'));
+    const created = createSyncServer({
+      dataDir: tmpDir,
+      dbPath: path.join(tmpDir, 'test.sqlite'),
+      adminToken: 'xiaoan_admin_token_for_strict_default_2027',
+    });
+    const server = created.server;
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    try {
+      const health = await (await fetch(`${baseUrl}/api/health`)).json();
+      assert.equal(health.ok, true);
+      assert.equal(health.strictMode, false, '默认模式必须报告 strictMode=false');
+    } finally {
+      await closeServer(server, created.db);
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  }
+
+  // 2) 严格模式：清单点名的包不存在 → 不发 version，/download/apk 404
+  //    同一份磁盘状态在非严格模式下会退回 mtime 最新包（第 3 组），证明差异来自开关
+  {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-strict-missing-'));
+    const releasesDir = path.join(tmpDir, 'releases');
+    fs.mkdirSync(releasesDir, { recursive: true });
+    fs.writeFileSync(path.join(releasesDir, '小岸-v1.2.3.apk'), Buffer.alloc(4096, 7));
+    const manifestPath = path.join(tmpDir, 'releases.json');
+    fs.writeFileSync(
+      manifestPath,
+      JSON.stringify({
+        appName: '小岸',
+        latest: { version: '2.0.0', versionCode: 20, filename: '小岸-v2.0.0.apk' },
+        history: [],
+      }),
+      'utf8'
+    );
+    const created = createSyncServer({
+      dataDir: tmpDir,
+      dbPath: path.join(tmpDir, 'test.sqlite'),
+      releasesDir,
+      manifestPath,
+      strictMode: true,
+      adminToken: 'xiaoan_admin_token_for_strict_missing_2027',
+    });
+    const server = created.server;
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    try {
+      const rel = await (await fetch(`${baseUrl}/api/release`)).json();
+      assert.equal(rel.ok, true);
+      assert.equal(rel.apkReady, false, '严格模式下清单点名的包缺失就必须 apkReady=false');
+      assert.equal('version' in rel, false, '严格模式读不到权威版本时不得返回 version 字段');
+      assert.equal('versionCode' in rel, false, '严格模式不得返回 versionCode');
+
+      const health = await (await fetch(`${baseUrl}/api/health`)).json();
+      assert.equal(health.strictMode, true);
+      assert.equal(health.apkReady, false);
+
+      const dl = await fetch(`${baseUrl}/download/apk`, { redirect: 'manual' });
+      assert.equal(dl.status, 404, '严格模式不得把历史包当最新版下发');
+    } finally {
+      // 注意：这里不能删 tmpDir —— 第 3 组要用「同样的磁盘状态」验证非严格模式的兜底，
+      // 目录由第 3 组的 finally 统一清理。
+      await closeServer(server, created.db);
+    }
+
+    // 3) 同样的磁盘状态、非严格模式 → 退回 mtime 最新包（改造前的行为，默认必须保留）
+    const createdLegacy = createSyncServer({
+      dataDir: tmpDir,
+      dbPath: path.join(tmpDir, 'legacy.sqlite'),
+      releasesDir,
+      manifestPath,
+      adminToken: 'xiaoan_admin_token_for_strict_legacy_2027',
+    });
+    const legacyServer = createdLegacy.server;
+    await new Promise((resolve) => legacyServer.listen(0, '127.0.0.1', resolve));
+    const legacyUrl = `http://127.0.0.1:${legacyServer.address().port}`;
+    try {
+      const rel = await (await fetch(`${legacyUrl}/api/release`)).json();
+      assert.equal(rel.apkReady, true, '非严格模式保留 mtime 兜底');
+      assert.equal(rel.filename, '小岸-v1.2.3.apk');
+      const dl = await fetch(`${legacyUrl}/download/apk`, { method: 'HEAD' });
+      assert.equal(dl.status, 200);
+    } finally {
+      await closeServer(legacyServer, createdLegacy.db);
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  }
+
+  // 4) 清单整个缺失：严格模式不发 version（不编造 2.2.0-beta.1 这类假版本）
+  {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-strict-nomanifest-'));
+    const created = createSyncServer({
+      dataDir: tmpDir,
+      dbPath: path.join(tmpDir, 'test.sqlite'),
+      releasesDir: path.join(tmpDir, 'releases'),
+      manifestPath: path.join(tmpDir, 'missing-releases.json'),
+      strictMode: true,
+      adminToken: 'xiaoan_admin_token_for_strict_nomanifest_2027',
+    });
+    const server = created.server;
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    try {
+      const rel = await (await fetch(`${baseUrl}/api/release`)).json();
+      assert.equal(rel.ok, true);
+      assert.equal('version' in rel, false, '清单缺失时不得编造 version');
+      assert.equal(rel.apkReady, false);
+    } finally {
+      await closeServer(server, created.db);
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  }
+
+  // 5) SHA-256 缓存必须带 ctimeMs：同大小、同 mtime、不同内容的新包必须重算
+  //    （cp -p / rsync -a 保留 mtime，旧键会命中旧哈希 → 客户端校验失败拒装）
+  {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-sha-cache-'));
+    const releasesDir = path.join(tmpDir, 'releases');
+    fs.mkdirSync(releasesDir, { recursive: true });
+    const apkPath = path.join(releasesDir, '小岸-v3.0.0.apk');
+    fs.writeFileSync(apkPath, Buffer.alloc(4096, 7));
+    const stat1 = fs.statSync(apkPath);
+    const manifestPath = path.join(tmpDir, 'releases.json');
+    fs.writeFileSync(
+      manifestPath,
+      JSON.stringify({
+        appName: '小岸',
+        latest: { version: '3.0.0', versionCode: 30, filename: '小岸-v3.0.0.apk' },
+        history: [],
+      }),
+      'utf8'
+    );
+    const created = createSyncServer({
+      dataDir: tmpDir,
+      dbPath: path.join(tmpDir, 'test.sqlite'),
+      releasesDir,
+      manifestPath,
+      adminToken: 'xiaoan_admin_token_for_sha_cache_2027',
+    });
+    const server = created.server;
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    try {
+      const first = await (await fetch(`${baseUrl}/api/release`)).json();
+      assert.equal(first.sha256.length, 64);
+
+      // 同字节数、不同内容的替换包，并把 mtime 强行改回原值（模拟 cp -p / rsync -a）
+      // 先隔 10ms，确保 ctime 一定前进（避免极粗时间粒度下断言抖动）
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      fs.writeFileSync(apkPath, Buffer.alloc(4096, 9));
+      fs.utimesSync(apkPath, stat1.atime, stat1.mtime);
+      const stat2 = fs.statSync(apkPath);
+      assert.equal(stat2.size, stat1.size, '测试前提：替换包字节数必须相同');
+      assert.equal(Math.round(stat2.mtimeMs), Math.round(stat1.mtimeMs), '测试前提：mtime 必须被保留');
+      assert.notEqual(Math.round(stat2.ctimeMs), Math.round(stat1.ctimeMs), 'ctime 必须随写入变化');
+
+      const second = await (await fetch(`${baseUrl}/api/release`)).json();
+      assert.notEqual(second.sha256, first.sha256, '同大小同 mtime 的新包必须重新计算 SHA-256');
+    } finally {
+      await closeServer(server, created.db);
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  }
+});
+

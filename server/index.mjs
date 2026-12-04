@@ -47,10 +47,16 @@ const MIME_TYPES = {
 
 const shaCache = new Map();
 
-function getFileSha256(filePath, size, mtimeMs) {
-  const key = `${filePath}:${size}:${mtimeMs}`;
-  const cached = shaCache.get(key);
-  if (cached) return cached;
+// 缓存键必须包含 ctimeMs：`cp -p` / `rsync -a` 会保留 mtime，新包字节数相同时
+// 旧的 size+mtime 键会命中旧 hash，把上一个包的 SHA 发出去 → 客户端校验失败拒装，
+// 而服务端日志一切正常。ctimeMs 无法被 utimes/cp -p 伪造，能挡住这条路径。
+// options.fresh=true 时跳过缓存直接重算（发版对账用，宁可慢也不发旧哈希）。
+function getFileSha256(filePath, stat, options = {}) {
+  const key = `${filePath}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+  if (!options.fresh) {
+    const cached = shaCache.get(key);
+    if (cached) return cached;
+  }
   const hash = crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
   if (shaCache.size > 16) shaCache.clear();
   shaCache.set(key, hash);
@@ -63,33 +69,23 @@ function formatBytes(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+// 读不到（或读坏）发布清单时返回 null，由调用方决定降级方式。
+// 以前这里返回一份编造的 2.2.0-beta.1 / versionCode 7 清单，会把一个根本不存在的
+// 版本发给客户端，客户端拿着假版本号永远检测不到更新。
 function readReleaseManifest(manifestPath) {
   try {
-    if (fs.existsSync(manifestPath)) {
-      return JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    }
+    if (!fs.existsSync(manifestPath)) return null;
+    const parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    if (!parsed || typeof parsed !== 'object' || !parsed.latest) return null;
+    return parsed;
   } catch {
-    // fallback below
+    return null;
   }
-  return {
-    appName: '小岸',
-    slogan: '公考这一路，小岸陪着你',
-    subtitle: '行测速算 · 百词斩成语 · 思维提速 · 申论安徽三套卷',
-    latest: {
-      version: '2.2.0-beta.1',
-      versionCode: 7,
-      channel: 'beta',
-      releaseDate: '2026-12-03',
-      filename: '小岸-v2.2.0-beta.1.apk',
-      downloadName: 'xiaoan-v2.2.0-beta.1.apk',
-      minAndroid: 'Android 8.0+',
-      highlights: [],
-    },
-    history: [],
-  };
 }
 
-function resolveLatestApk(releasesDir, manifest) {
+// 严格模式（RELEASE_STRICT=1）：只认清单里点名的那个 APK，绝不按 mtime 猜。
+// 非严格模式（默认）保留历史行为：清单点名的文件不在时，取 releases/ 里 mtime 最新的 APK。
+function resolveLatestApk(releasesDir, manifest, strictMode = false) {
   const declaredName = manifest?.latest?.filename;
   if (declaredName) {
     const declaredPath = path.join(releasesDir, declaredName);
@@ -101,6 +97,7 @@ function resolveLatestApk(releasesDir, manifest) {
       };
     }
   }
+  if (strictMode) return null;
   if (!fs.existsSync(releasesDir)) return null;
   const apks = fs
     .readdirSync(releasesDir)
@@ -1344,6 +1341,12 @@ export function createSyncServer(options = {}) {
   const releasesDir = options.releasesDir ?? defaultReleasesDir;
   const manifestPath = options.manifestPath ?? defaultReleasesManifest;
   const dbPath = options.dbPath ?? path.join(dataDir, 'xingce.sqlite');
+  // RELEASE_STRICT=1 开启严格发版：只认清单点名的 APK，清单/APK 缺失就不下发 version。
+  // 默认 0（关），保持历史行为不变——ROLLOUT 阶段先观察，别一次性改线上语义。
+  const strictMode =
+    typeof options.strictMode === 'boolean'
+      ? options.strictMode
+      : String(process.env.RELEASE_STRICT ?? '0').trim() === '1';
   const adminToken = String(options.adminToken ?? process.env.ADMIN_TOKEN ?? '').trim();
   const adminUsername =
     String(options.adminUsername ?? process.env.ADMIN_USERNAME ?? 'admin').trim() || 'admin';
@@ -1395,8 +1398,8 @@ export function createSyncServer(options = {}) {
   // /api/release 仍会报旧版本，客户端检测不到更新。这里统一暴露给 /api/health 与启动日志。
   function getReleaseStatus() {
     const manifest = readReleaseManifest(manifestPath);
-    const apkInfo = resolveLatestApk(releasesDir, manifest);
-    const declaredVersion = manifest.latest?.version
+    const apkInfo = resolveLatestApk(releasesDir, manifest, strictMode);
+    const declaredVersion = manifest?.latest?.version
       ? String(manifest.latest.version).replace(/^v/i, '')
       : '';
     const fileVersion = apkInfo ? extractVersionFromFilename(apkInfo.filename, '') : '';
@@ -1405,7 +1408,10 @@ export function createSyncServer(options = {}) {
       apkInfo,
       declaredVersion,
       fileVersion,
-      mismatch: Boolean(declaredVersion && fileVersion && declaredVersion !== fileVersion),
+      // strictMode 下清单声明的文件名解析不到实际文件（或版本对不上）都算不一致
+      mismatch: Boolean(
+        declaredVersion && fileVersion && declaredVersion !== fileVersion
+      ) || Boolean(strictMode && declaredVersion && !apkInfo),
     };
   }
 
@@ -1458,8 +1464,8 @@ export function createSyncServer(options = {}) {
         sendJson(res, 200, {
           ok: true,
           service: 'xiaoan-server',
-          appName: manifest.appName || '小岸',
-          version: manifest.latest?.version || '0.0.6',
+          appName: manifest?.appName || '小岸',
+          version: manifest?.latest?.version || null,
           storageEngine: store.engine,
           profiles: store.count(),
           users: store.countUsers(),
@@ -1469,6 +1475,7 @@ export function createSyncServer(options = {}) {
           apkReady: Boolean(status.apkInfo),
           apkVersion: status.fileVersion || null,
           releaseMismatch: status.mismatch,
+          strictMode,
           adminFeedbackConfigured: adminToken.length >= 16,
           adminLoginConfigured: adminPasswordHash.length > 0 || adminPasswordPlain.length > 0,
           adminSessions: adminSessions.size(),
@@ -2038,8 +2045,11 @@ export function createSyncServer(options = {}) {
               syncs: sy.buckets,
             },
             system: {
-              version: release.manifest.latest?.version || '0.0.6',
-              versionCode: Number(release.manifest.latest?.versionCode ?? 16),
+              version: release.manifest?.latest?.version || null,
+              versionCode:
+                release.manifest?.latest?.versionCode == null
+                  ? null
+                  : Number(release.manifest.latest.versionCode),
               apkReady: Boolean(release.apkInfo),
               apkVersion: release.fileVersion || null,
               apkBytes: release.apkInfo ? release.apkInfo.stat.size : 0,
@@ -2332,57 +2342,76 @@ export function createSyncServer(options = {}) {
       }
 
       if (pathname === '/api/release' && (req.method === 'GET' || req.method === 'HEAD')) {
-        const { manifest, apkInfo } = getReleaseStatus();
-        const declaredVersion = manifest.latest?.version || '0.0.6';
-        const versionCode = Number(manifest.latest?.versionCode ?? 16);
-        const forceUpdate = Boolean(manifest.latest?.forceUpdate);
+        const status = getReleaseStatus();
+        const { manifest, apkInfo } = status;
+        // 权威版本只来自 releases.json；清单缺失时不再编造，最多退回 APK 文件名里的版本。
+        // 严格模式下清单声明的版本与 APK 实际版本对不上，也一律不下发 version——
+        // 宁可让客户端走 offline 降级，也不发一个对不上的版本号出去。
+        const fileVersion = status.fileVersion;
+        const manifestVersion = status.declaredVersion;
+        const versionConflict = Boolean(
+          strictMode && manifestVersion && fileVersion && manifestVersion !== fileVersion
+        );
+        const declaredVersion = manifestVersion || fileVersion;
+        const versionAllowed =
+          !versionConflict && Boolean(declaredVersion) && (!strictMode || Boolean(apkInfo));
+        const rawVersionCode = manifest?.latest?.versionCode;
+        const versionCode = rawVersionCode == null ? null : Number(rawVersionCode);
+        const versionFields = versionAllowed
+          ? { version: declaredVersion, ...(versionCode == null ? {} : { versionCode }) }
+          : {};
+        const forceUpdate = Boolean(manifest?.latest?.forceUpdate);
 
         if (!apkInfo) {
           sendJson(res, 200, {
             ok: true,
             apkReady: false,
-            appName: manifest.appName || '小岸',
-            slogan: manifest.slogan || '公考这一路，小岸陪着你',
-            subtitle: manifest.subtitle || '',
-            version: declaredVersion,
-            versionCode,
-            channel: manifest.latest?.channel ?? 'release',
+            appName: manifest?.appName || '小岸',
+            slogan: manifest?.slogan || '公考这一路，小岸陪着你',
+            subtitle: manifest?.subtitle || '',
+            ...versionFields,
+            channel: manifest?.latest?.channel ?? 'release',
             forceUpdate,
-            releaseDate: manifest.latest?.releaseDate ?? new Date().toISOString().slice(0, 10),
-            minAndroid: manifest.latest?.minAndroid ?? 'Android 8.0+',
-            filename: manifest.latest?.filename || `小岸-v${declaredVersion}.apk`,
-            downloadName: manifest.latest?.downloadName || `xiaoan-v${declaredVersion}.apk`,
+            releaseDate: manifest?.latest?.releaseDate ?? new Date().toISOString().slice(0, 10),
+            minAndroid: manifest?.latest?.minAndroid ?? 'Android 8.0+',
+            filename:
+              manifest?.latest?.filename ||
+              (declaredVersion ? `小岸-v${declaredVersion}.apk` : '小岸.apk'),
+            downloadName:
+              manifest?.latest?.downloadName ||
+              (declaredVersion ? `xiaoan-v${declaredVersion}.apk` : 'xiaoan.apk'),
             sizeBytes: 0,
             sizeText: '待发布打包',
             sha256: '',
             updatedAt: Date.now(),
             downloadUrl: '/download/apk',
-            mirrorDownloadUrl: manifest.latest?.mirrorDownloadUrl || '',
+            mirrorDownloadUrl: manifest?.latest?.mirrorDownloadUrl || '',
             portalUrl: '/',
             webAppUrl: '/app/',
-            highlights: manifest.latest?.highlights ?? [],
-            history: manifest.history ?? [],
+            highlights: manifest?.latest?.highlights ?? [],
+            history: manifest?.history ?? [],
           });
           return;
         }
 
-        const version = manifest.latest?.version
-          ? String(manifest.latest.version).replace(/^v/i, '')
-          : extractVersionFromFilename(apkInfo.filename, '0.0.6');
-        const downloadName = manifest.latest?.downloadName || `xiaoan-v${version}.apk`;
-        const sha256 = getFileSha256(apkInfo.fullPath, apkInfo.stat.size, apkInfo.stat.mtimeMs);
+        const version = manifestVersion || fileVersion;
+        const downloadName =
+          manifest?.latest?.downloadName ||
+          (version ? `xiaoan-v${version}.apk` : 'xiaoan.apk');
+        // 这里是客户端做安装校验的唯一来源：永远重算，不吃缓存。
+        const sha256 = getFileSha256(apkInfo.fullPath, apkInfo.stat, { fresh: true });
         sendJson(res, 200, {
           ok: true,
           apkReady: true,
-          appName: manifest.appName || '小岸',
-          slogan: manifest.slogan || '公考这一路，小岸陪着你',
-          subtitle: manifest.subtitle || '',
-          version,
-          versionCode,
-          channel: manifest.latest?.channel ?? 'release',
+          appName: manifest?.appName || '小岸',
+          slogan: manifest?.slogan || '公考这一路，小岸陪着你',
+          subtitle: manifest?.subtitle || '',
+          ...versionFields,
+          channel: manifest?.latest?.channel ?? 'release',
           forceUpdate,
-          releaseDate: manifest.latest?.releaseDate ?? new Date(apkInfo.stat.mtimeMs).toISOString().slice(0, 10),
-          minAndroid: manifest.latest?.minAndroid ?? 'Android 8.0+',
+          releaseDate:
+            manifest?.latest?.releaseDate ?? new Date(apkInfo.stat.mtimeMs).toISOString().slice(0, 10),
+          minAndroid: manifest?.latest?.minAndroid ?? 'Android 8.0+',
           filename: apkInfo.filename,
           downloadName,
           sizeBytes: apkInfo.stat.size,
@@ -2390,11 +2419,11 @@ export function createSyncServer(options = {}) {
           sha256,
           updatedAt: apkInfo.stat.mtimeMs,
           downloadUrl: '/download/apk',
-          mirrorDownloadUrl: manifest.latest?.mirrorDownloadUrl || '',
+          mirrorDownloadUrl: manifest?.latest?.mirrorDownloadUrl || '',
           portalUrl: '/',
           webAppUrl: '/app/',
-          highlights: manifest.latest?.highlights ?? [],
-          history: manifest.history ?? [],
+          highlights: manifest?.latest?.highlights ?? [],
+          history: manifest?.history ?? [],
         });
         return;
       }
@@ -2407,7 +2436,7 @@ export function createSyncServer(options = {}) {
         const manifest = readReleaseManifest(manifestPath);
         let apkInfo = null;
         if (pathname === '/download/apk') {
-          apkInfo = resolveLatestApk(releasesDir, manifest);
+          apkInfo = resolveLatestApk(releasesDir, manifest, strictMode);
         } else {
           const reqFile = safeDecodeURIComponent(pathname.slice('/download/'.length));
           if (reqFile === null) {
@@ -2427,12 +2456,14 @@ export function createSyncServer(options = {}) {
         }
         const version = extractVersionFromFilename(
           apkInfo.filename,
-          manifest.latest?.version || '0.0.6'
+          manifest?.latest?.version ? String(manifest.latest.version).replace(/^v/i, '') : ''
         );
         const downloadName =
-          manifest.latest?.filename === apkInfo.filename && manifest.latest?.downloadName
+          manifest?.latest?.filename === apkInfo.filename && manifest?.latest?.downloadName
             ? manifest.latest.downloadName
-            : `xiaoan-v${version}.apk`;
+            : version
+              ? `xiaoan-v${version}.apk`
+              : 'xiaoan.apk';
 
         // Zero-copy kernel sendfile delegation when behind Nginx (supports full Range/206 & HTTP/2)
         if (req.headers['x-accel-support'] === '1') {
@@ -2652,12 +2683,43 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (releaseStatus.mismatch) {
     console.warn(
       '[xiaoan-server] ⚠️ releases.json 声明版本 ' +
-        releaseStatus.declaredVersion +
+        (releaseStatus.declaredVersion || '(空)') +
         ' 与实际安装包 ' +
-        releaseStatus.apkInfo.filename +
+        (releaseStatus.apkInfo ? releaseStatus.apkInfo.filename : '(缺失)') +
         '（' +
-        releaseStatus.fileVersion +
+        (releaseStatus.fileVersion || '未知') +
         '）不一致，客户端检测不到更新，请同步更新 server/releases.json'
+    );
+  }
+  // version.json 是唯一权威版本源，releases.json 手写但必须与之一致。
+  // 只告警不拒启动：线上宁可带着提示跑起来，也不能因为一个字段缺失就起不来。
+  try {
+    const authorityPath = path.join(rootDir, 'version.json');
+    const authority = JSON.parse(fs.readFileSync(authorityPath, 'utf8'));
+    const declared = releaseStatus.manifest?.latest ?? {};
+    const authorityVersion = String(authority.version ?? '').trim();
+    const authorityCode = Number(authority.versionCode);
+    const declaredVersion = String(declared.version ?? '').replace(/^v/i, '').trim();
+    const declaredCode = Number(declared.versionCode);
+    const problems = [];
+    if (authorityVersion && declaredVersion && authorityVersion !== declaredVersion) {
+      problems.push(`version.json=${authorityVersion} 但 releases.json=${declaredVersion}`);
+    }
+    if (Number.isFinite(authorityCode) && Number.isFinite(declaredCode) && authorityCode !== declaredCode) {
+      problems.push(`versionCode version.json=${authorityCode} 但 releases.json=${declaredCode}`);
+    }
+    if (problems.length > 0) {
+      console.error(
+        '[xiaoan-server] ❌ 版本源头不一致：' +
+          problems.join('；') +
+          '。请先运行 node scripts/gen-version.mjs 并同步 server/releases.json，再重新发版。'
+      );
+    }
+  } catch (err) {
+    console.error(
+      '[xiaoan-server] ❌ 读取权威版本 version.json 失败：' +
+        (err instanceof Error ? err.message : String(err)) +
+        '，发版一致性无法校验'
     );
   }
   server.listen(port, host, () => {
