@@ -622,7 +622,7 @@ export const POLITICAL_THEORY_CARDS: PoliticalTheoryCard[] = [
     title: '要素价格“主要由市场决定”、自然垄断改革与“市场主导”有效投资',
     sourceName: '《中共中央关于进一步全面深化改革、推进中国式现代化的决定》',
     sourceDate: '2024-07-18',
-    sourceLocation: '第二部分第（5）、（6）项《构建高水平社会主义市场经济体制》',
+    sourceLocation: '第二部分《构建高水平社会主义市场经济体制》（要素价格、自然垄断改革与有效投资相关条目）',
     auditStatus: '已核验',
     updatedAt: '2026-12-04',
     originalQuote:
