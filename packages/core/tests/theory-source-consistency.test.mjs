@@ -40,6 +40,24 @@ function parseOrdinal(location) {
   return { part, nums };
 }
 
+/**
+ * 把 sourceName 归一成「文件标识」，否则同一份文件的两种写法会被当成两份文件，
+ * 守卫永远判不出冲突（实测：th_04 写「党的二十届三中全会《决定》 / 党章与宪法基本经济制度表述」，
+ * th_18 写「《中共中央关于进一步全面深化改革、推进中国式现代化的决定》」——同一份文件）。
+ * 规则：先查别名表，再退回到 sourceName 里第一个《》的书名号内容。
+ */
+const SOURCE_ALIASES = [
+  [/二十届三中全会《决定》|进一步全面深化改革、推进中国式现代化的决定/, '二十届三中全会《决定》'],
+];
+function normalizeSource(sourceName) {
+  const s = String(sourceName || '');
+  for (const [re, canonical] of SOURCE_ALIASES) {
+    if (re.test(s)) return canonical;
+  }
+  const m = /《([^》]+)》/.exec(s);
+  return m ? m[1] : s;
+}
+
 test('政治理论卡：同一文件同一部分的序数不得安上不同的条目标题', () => {
   // 键 = 文件 + 部分 + 序数；值 = 该序数被安上的条目标题
   const claimed = new Map();
@@ -54,7 +72,7 @@ test('政治理论卡：同一文件同一部分的序数不得安上不同的�
     const itemTitle = titleMatch ? titleMatch[1] : '';
 
     for (const num of parsed.nums) {
-      const key = `${card.sourceName}｜第${parsed.part}部分｜第${num}`;
+      const key = `${normalizeSource(card.sourceName)}｜第${parsed.part}部分｜第${num}`;
       const prev = claimed.get(key);
       if (prev !== undefined && prev.itemTitle !== itemTitle) {
         conflicts.push(
@@ -81,6 +99,40 @@ test('反向夹具：解析器确实能抓到互斥的序数声明', () => {
   assert.equal(a.part, b.part, '两者应当属于同一部分');
   // 「五」与「5」必须归一到同一序数，否则守卫会漏
   assert.ok(a.nums.includes('5') && b.nums.includes('5'), '「五」与「5」必须归一为同一序数');
+});
+
+test('反向夹具：把 th_18 改回修复前的写法，主守卫必须报出冲突', () => {
+  // 上一版反向夹具只验证了解析器，没验证主守卫本身——而主守卫的键原本用 sourceName，
+  // 两卡引同一份文件却写法不同（th_04「党的二十届三中全会《决定》/党章…」vs
+  // th_18「《中共中央关于进一步全面深化改革…的决定》」），导致守卫判不出冲突。
+  // 这条断言直接锁住「守卫会红」这件事：把 th_18 改回带序数的旧写法，必须检测到冲突。
+  const broken = POLITICAL_THEORY_CARDS.map((card) =>
+    card.id === 'th_18_factor_price_and_investment'
+      ? { ...card, sourceLocation: '第二部分第（5）、（6）项《构建高水平社会主义市场经济体制》' }
+      : card,
+  );
+
+  const claimed = new Map();
+  const conflicts = [];
+  for (const card of broken) {
+    const parsed = parseOrdinal(card.sourceLocation);
+    if (!parsed) continue;
+    const itemTitle = (/《([^》]+)》/.exec(card.sourceLocation) || [])[1] || '';
+    for (const num of parsed.nums) {
+      const key = `${normalizeSource(card.sourceName)}｜第${parsed.part}部分｜第${num}`;
+      const prev = claimed.get(key);
+      if (prev !== undefined && prev.itemTitle !== itemTitle) {
+        conflicts.push(`${prev.cardId} vs ${card.id} @ ${key}`);
+      } else if (prev === undefined) {
+        claimed.set(key, { cardId: card.id, itemTitle });
+      }
+    }
+  }
+
+  assert.ok(
+    conflicts.length > 0,
+    '把 th_18 改回旧写法后主守卫必须报出冲突——若这里不红，说明守卫的键设计漏掉了「同一文件不同措辞」的情况',
+  );
 });
 
 test('政治理论卡：每张卡的出处三要素齐备且不自相矛盾', () => {
