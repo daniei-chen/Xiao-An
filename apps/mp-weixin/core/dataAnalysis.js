@@ -193,6 +193,19 @@ function makeMaterial(headline, paragraph, table) {
         materialTable: table,
     };
 }
+// 负增长在正文中写“同比下降X%”，避免“同比增长-12.1%”这种读起来别扭的表述；
+// 材料表格的增速列仍保留带符号原值（表里写负号是正常的）。
+function describeYoY(rate) {
+    return rate < 0 ? `同比下降${Math.abs(rate)}%` : `同比增长${rate}%`;
+}
+// 解析里的线性项统一写成“1 + 12.3%”/“1 - 12.3%”，避免“1 + -12.3%”的符号黏连。
+function linearTerm(rate) {
+    return rate < 0 ? `1 - ${Math.abs(rate)}%` : `1 + ${rate}%`;
+}
+// “r₁ - r₂”在 r₂ 为负时写成“r₁ + |r₂|”。
+function subtractRate(a, b) {
+    return b < 0 ? `${a}% + ${Math.abs(b)}%` : `${a}% - ${b}%`;
+}
 function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation = 'formula') {
     const allTypes = [
         'base_period',
@@ -220,7 +233,7 @@ function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation 
         const rate = (0, math_js_1.roundTo)((neg ? -1 : 1) * (0, math_js_1.randInt)(32, 285) / 10, 1);
         const ans = (0, math_js_1.roundTo)(cur / (1 + rate / 100), 1);
         const mat = presentation === 'material'
-            ? makeMaterial(`${year}年${city}${metric}统计情况：`, `${year}年，${city}${metric}为${cur}亿元，同比增长${rate}%（上年同期增速为${(0, math_js_1.roundTo)(rate + 2.4, 1)}%）。\n问：${year - 1}年${city}${metric}约为多少亿元？`, {
+            ? makeMaterial(`${year}年${city}${metric}统计情况：`, `${year}年，${city}${metric}为${cur}亿元，${describeYoY(rate)}（上年同期增速为${(0, math_js_1.roundTo)(rate + 2.4, 1)}%）。\n问：${year - 1}年${city}${metric}约为多少亿元？`, {
                 title: `${city}核心指标（亿元）`,
                 headers: ['指标', `${year}年`, '同比增长'],
                 rows: [
@@ -242,7 +255,7 @@ function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation 
             expectedValue: ans,
             tolerancePercent: 3,
             formula: '基期 = 现期 / (1 + r)',
-            explanation: `${cur} / (1 + ${rate}%) = ${cur} / ${(0, math_js_1.roundTo)(1 + rate / 100, 3)} ≈ ${ans}`,
+            explanation: `${cur} / (${linearTerm(rate)}) = ${cur} / ${(0, math_js_1.roundTo)(1 + rate / 100, 3)} ≈ ${ans}`,
         };
     }
     if (actual === 'growth_amount') {
@@ -252,7 +265,7 @@ function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation 
         const rate = neg ? -picked.pct : picked.pct;
         const ans = (0, math_js_1.roundTo)((cur * (rate / 100)) / (1 + rate / 100), 1);
         const mat = presentation === 'material'
-            ? makeMaterial(`${year}年${city}产业经济快报：`, `${year}年全年，${city}${metric}达到${cur}亿元，同比增速为${rate}%。\n问：${year}年该项指标比上年增减约多少亿元？`, {
+            ? makeMaterial(`${year}年${city}产业经济快报：`, `${year}年全年，${city}${metric}达到${cur}亿元，${describeYoY(rate)}。\n问：${year}年该项指标比上年增减约多少亿元？`, {
                 title: `${city}同比变化快报`,
                 headers: ['项目', '现期总量（亿元）', '同比增速'],
                 rows: [
@@ -431,13 +444,33 @@ function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation 
         };
     }
     if (actual === 'base_share') {
-        const B = scaleNum(difficulty, [450, 1200], [1800, 8600], [4500, 28000]);
-        const A = Math.round(B * ((0, math_js_1.randInt)(18, 68) / 100));
-        const r1 = (0, math_js_1.roundTo)((Math.random() < 0.3 ? -1 : 1) * (0, math_js_1.randInt)(40, 240) / 10, 1);
-        const r2 = (0, math_js_1.roundTo)((Math.random() < 0.3 ? -1 : 1) * (0, math_js_1.randInt)(35, 220) / 10, 1);
-        const ans = (0, math_js_1.roundTo)(((A / B) * (1 + r2 / 100) / (1 + r1 / 100)) * 100, 1);
+        let B = 0;
+        let A = 0;
+        let r1 = 0;
+        let r2 = 0;
+        let baseShare = 0;
+        // 基期子项必须仍小于基期整体：r1 为负、r2 为正时修正系数可达 1.6+，
+        // 会把基期比重推到 100% 以上（部分大于整体）。这里留 5 个百分点余量重抽，
+        // 同时避免 99.x% 这种“看起来像 100%”的擦边题。
+        for (let attempt = 0; attempt < 60; attempt++) {
+            B = scaleNum(difficulty, [450, 1200], [1800, 8600], [4500, 28000]);
+            A = Math.round(B * ((0, math_js_1.randInt)(18, 68) / 100));
+            r1 = (0, math_js_1.roundTo)((Math.random() < 0.3 ? -1 : 1) * (0, math_js_1.randInt)(40, 240) / 10, 1);
+            r2 = (0, math_js_1.roundTo)((Math.random() < 0.3 ? -1 : 1) * (0, math_js_1.randInt)(35, 220) / 10, 1);
+            baseShare = (A / B) * ((1 + r2 / 100) / (1 + r1 / 100)) * 100;
+            if (baseShare > 0 && baseShare <= 95)
+                break;
+        }
+        if (!(baseShare > 0 && baseShare <= 95)) {
+            // 兜底：两期增速取同一小正值，修正系数恒为 1，基期比重 = 现期比重 40%
+            r1 = 2.5;
+            r2 = 2.5;
+            A = Math.round(B * 0.4);
+            baseShare = (A / B) * 100;
+        }
+        const ans = (0, math_js_1.roundTo)(baseShare, 1);
         const mat = presentation === 'material'
-            ? makeMaterial(`${year}年${city}工业结构公报：`, `${year}年${city}${metric}完成${B}亿元，同比增长${r2}%；${subMetric}完成${A}亿元，同比增长${r1}%。\n问：${year - 1}年${subMetric}占${metric}的比重约为百分之几？`, {
+            ? makeMaterial(`${year}年${city}工业结构公报：`, `${year}年${city}${metric}完成${B}亿元，${describeYoY(r2)}；${subMetric}完成${A}亿元，${describeYoY(r1)}。\n问：${year - 1}年${subMetric}占${metric}的比重约为百分之几？`, {
                 title: `${city}比重专项数据`,
                 headers: ['指标', '现期（亿元）', '同比增速'],
                 rows: [
@@ -501,7 +534,7 @@ function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation 
             r2 = (0, math_js_1.roundTo)(r1 - 6.2, 1);
         const diff = (0, math_js_1.roundTo)(((A / B) * ((r1 - r2) / 100) / (1 + r1 / 100)) * 100, 2);
         const mat = presentation === 'material'
-            ? makeMaterial(`${year}年${city}结构变动分析：`, `${year}年${city}${metric}为${B}亿元，同比增长${r2}%；${subMetric}为${A}亿元，同比增长${r1}%。\n问：与上年相比，${subMetric}占${metric}的比重变化了多少个百分点？（上升填正，下降填负）`)
+            ? makeMaterial(`${year}年${city}结构变动分析：`, `${year}年${city}${metric}为${B}亿元，${describeYoY(r2)}；${subMetric}为${A}亿元，${describeYoY(r1)}。\n问：与上年相比，${subMetric}占${metric}的比重变化了多少个百分点？（上升填正，下降填负）`)
             : undefined;
         return {
             id: (0, math_js_1.uid)('da'),
@@ -541,7 +574,7 @@ function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation 
         }
         const minAbs = Math.min(0.4, Math.abs(ans) * 0.5);
         const mat = presentation === 'material'
-            ? makeMaterial(`${year}年${city}行业效益公报：`, `${year}年${city}${metric}同比增长${r1}%，同期参与统计的企业数量（或产量）同比增长${r2}%。\n问：${year}年平均每家企业产值（或单价）同比增长百分之几？`)
+            ? makeMaterial(`${year}年${city}行业效益公报：`, `${year}年${city}${metric}${describeYoY(r1)}，同期参与统计的企业数量（或产量）${describeYoY(r2)}。\n问：${year}年平均每家企业产值（或单价）同比增长百分之几？`)
             : undefined;
         return {
             id: (0, math_js_1.uid)('da'),
@@ -560,7 +593,7 @@ function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation 
             minAbsTolerance: minAbs,
             allowNegative: true,
             formula: '平均数增长率 = (r₁ - r₂) / (1 + r₂)',
-            explanation: `(${r1}% - ${r2}%) / (1 + ${r2}%) ≈ ${ans}%`,
+            explanation: `(${subtractRate(r1, r2)}) / (${linearTerm(r2)}) ≈ ${ans}%`,
         };
     }
     // mix_growth

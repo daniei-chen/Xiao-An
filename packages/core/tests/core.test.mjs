@@ -1176,3 +1176,98 @@ test('回归：百化分 note 真实性 + 数独/闪电心算/舒尔特对非法
   assert.ok(round.numbers[0] > 0, '首项必须为正');
 });
 
+test('data_analysis: base_share 基期比重恒 ≤95% 且可独立重算；正文与解析无负号黏连', () => {
+  const difficulties = ['easy', 'medium', 'hard'];
+  const presentations = ['formula', 'material'];
+  const parseRate = (cell) => Number.parseFloat(String(cell).replace('%', ''));
+
+  let sampled = 0;
+  let over95 = 0;
+  let maxShare = 0;
+  let negativeNarrative = 0;
+
+  for (const difficulty of difficulties) {
+    for (const presentation of presentations) {
+      // 72 批 × 50 题 = 3600 题/组合，6 组合合计 21600 题
+      for (let batchIndex = 0; batchIndex < 72; batchIndex += 1) {
+        const batch = generateDataAnalysisBatch('base_share', difficulty, 50, presentation, 'fill');
+        for (const q of batch) {
+          sampled += 1;
+          assert.equal(q.subType, 'base_share', 'base_share 题目的 subType 必须保持 base_share');
+          assert.ok(q.subTypeLabel, 'base_share 题目必须带 subTypeLabel');
+
+          let A;
+          let B;
+          let r1;
+          let r2;
+          if (presentation === 'material') {
+            assert.equal(q.materialTable?.rows?.length, 2, 'material 模式必须给出两行数据表');
+            const rows = q.materialTable.rows;
+            A = Number(rows[0][1]);
+            r1 = parseRate(rows[0][2]);
+            B = Number(rows[1][1]);
+            r2 = parseRate(rows[1][2]);
+            // 材料表增速列保留带符号原值，负号不能被正文的“同比”措辞规则一起吞掉
+            assert.equal(String(rows[0][2]), `${r1}%`, '表格增速列不得丢掉负号');
+            assert.equal(String(rows[1][2]), `${r2}%`, '表格增速列不得丢掉负号');
+            assert.ok(!/同比增长\s*-/.test(q.materialText), `正文不得出现“同比增长-”：${q.materialText}`);
+            assert.ok(!/同比增速为\s*-/.test(q.materialText), `正文不得出现“同比增速为-”：${q.materialText}`);
+            if (/同比下降/.test(q.materialText)) negativeNarrative += 1;
+          } else {
+            const m = /A=(\d+)\(r₁=(-?[\d.]+)%\)\s+B=(\d+)\(r₂=(-?[\d.]+)%\)/.exec(q.prompt);
+            assert.ok(m, `无法从题干解析 A/B/r：${q.prompt}`);
+            A = Number(m[1]);
+            r1 = Number(m[2]);
+            B = Number(m[3]);
+            r2 = Number(m[4]);
+          }
+
+          // 用表格/题干里的展示值独立重算，不依赖 expectedValue
+          const recomputed = (A / B) * ((1 + r2 / 100) / (1 + r1 / 100)) * 100;
+          assert.ok(recomputed > 0, `基期比重必须为正：${recomputed}`);
+          assert.ok(
+            recomputed <= 95,
+            `基期比重必须 ≤95%（不得出现部分大于整体）：${recomputed.toFixed(3)}（A=${A}, B=${B}, r1=${r1}%, r2=${r2}%）`
+          );
+          assert.ok(
+            Math.abs(q.expectedValue - recomputed) <= 0.15,
+            `expectedValue=${q.expectedValue} 与按表格/题干独立重算的 ${recomputed.toFixed(3)} 不符`
+          );
+          assert.ok(!/\+ -/.test(q.explanation), `解析不得出现“+ -”黏连：${q.explanation}`);
+          assert.ok(!/ - -/.test(q.explanation), `解析不得出现“- -”黏连：${q.explanation}`);
+          over95 += recomputed > 95 ? 1 : 0;
+          maxShare = Math.max(maxShare, recomputed);
+        }
+      }
+    }
+  }
+
+  assert.equal(sampled, 21600, '采样量必须覆盖 3 难度 × 2 呈现');
+  assert.equal(over95, 0, `基期比重越过 95% 的题目数必须为 0，实际 ${over95}（max=${maxShare.toFixed(3)}）`);
+
+  // 全题型正文与解析回归：负增长只写“同比下降”，且表格负号保留
+  const allTypes = DATA_ANALYSIS_ITEMS.filter((item) => item.id !== 'one_table').map((item) => item.id);
+  let textChecked = 0;
+  let negativeAcrossTypes = 0;
+  for (const type of allTypes) {
+    for (const difficulty of difficulties) {
+      for (const presentation of presentations) {
+        for (let i = 0; i < 40; i += 1) {
+          const q = generateDataAnalysisBatch(type, difficulty, 1, presentation, 'fill')[0];
+          textChecked += 1;
+          const text = q.materialText ?? '';
+          assert.ok(!/同比增长\s*-/.test(text), `${type}/${presentation} 正文出现“同比增长-”：${text}`);
+          assert.ok(!/同比增速为\s*-/.test(text), `${type}/${presentation} 正文出现“同比增速为-”：${text}`);
+          assert.ok(!/\+ -/.test(q.explanation), `${type} 解析出现“+ -”黏连：${q.explanation}`);
+          assert.ok(!/ - -/.test(q.explanation), `${type} 解析出现“- -”黏连：${q.explanation}`);
+          if (/同比下降/.test(text)) negativeAcrossTypes += 1;
+        }
+      }
+    }
+  }
+  assert.equal(textChecked, allTypes.length * 3 * 2 * 40, '全题型文案检查覆盖面不足');
+  assert.ok(negativeNarrative + negativeAcrossTypes > 0, '负增长路径必须被样本覆盖（应出现“同比下降”）');
+});
+
+
+
