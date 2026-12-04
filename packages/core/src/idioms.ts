@@ -550,11 +550,43 @@ export function buildIdiomStudyQueue(
   return shuffleArray(picked);
 }
 
+/** 题干句首不允许出现的标点：剥掉括注/异形别名后常会留下这些「孤儿」标点。 */
+const LEADING_PUNCTUATION_REGEX = /^[，。；：、！？,.!?;:…—·\s]+/;
+
+const isHanChar = (ch: string): boolean => /[\u4e00-\u9fa5]/.test(ch);
+
+/**
+ * 把目标词打码成「（ ____ ）」。
+ * 打码位置若紧邻汉字，说明目标词可能只是更长词语的一部分（如「水中捞月」后接「亮」= 月亮），
+ * 直接挖掉会留下「指在（ ____ ）亮。」这类病句。这类情况下把打码范围扩展到最近的标点/边界，
+ * 让挖空处左右不同时紧邻汉字，保证不会把完整词语拆开。
+ */
+function maskTargetWord(text: string, word: string): string {
+  if (!word) return text;
+  const placeholder = '（ ____ ）';
+  let out = '';
+  let cursor = 0;
+  let idx = text.indexOf(word, cursor);
+  while (idx !== -1) {
+    let start = idx;
+    let end = idx + word.length;
+    if ((start > 0 && isHanChar(text[start - 1])) || (end < text.length && isHanChar(text[end]))) {
+      while (start > 0 && isHanChar(text[start - 1])) start -= 1;
+      while (end < text.length && isHanChar(text[end])) end += 1;
+    }
+    out += text.slice(cursor, start) + placeholder;
+    cursor = end;
+    idx = text.indexOf(word, cursor);
+  }
+  return out + text.slice(cursor);
+}
+
 /**
  * Mask the target word inside its explanation to build the stem.
  * - 先剥掉「（侧重…）」「（多含…）」「（多用于…）」「（一般不…）」这类辨析/用法括注，
  *   否则题干直接把辨析答案（用法、感情色彩、主语范围）写给答题者；
- * - 再把目标词本身替换成 ____，并去掉「同“xxx”/也作“xxx”」这类异形提示。
+ * - 再把目标词本身替换成 ____，并去掉「同“xxx”/也作“xxx”」这类异形提示；
+ * - 剥掉这些前缀后留下的前导标点（如「，原指…」）也要清掉，否则题干以逗号开头。
  */
 export function buildMaskedClue(target: IdiomEntry): string {
   const raw = (target.explanation ?? '').trim();
@@ -569,11 +601,13 @@ export function buildMaskedClue(target: IdiomEntry): string {
   clue = clue.replace(/[同也]作?(?:[“"][^”"]+[”"])+/g, '');
   if (clue.replace(/[^\u4e00-\u9fa5]/g, '').length === 0) clue = raw;
 
-  // 3) 目标词自身必须打码
-  const escaped = target.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  clue = clue.replace(new RegExp(escaped, 'g'), '（ ____ ）');
+  // 3) 异形提示被剥掉后，句首常残留「，」「、」这类前导标点，先清掉再打码
+  clue = clue.replace(LEADING_PUNCTUATION_REGEX, '');
 
-  // 4) 压缩空标点，统一句号
+  // 4) 目标词自身必须打码（避免把更长词语挖成病句，见 maskTargetWord）
+  clue = maskTargetWord(clue, target.word);
+
+  // 5) 压缩空标点，统一句号
   clue = clue.replace(/[。；;，,]{2,}/g, '。').replace(/[。；;，,\s]+$/, '');
   return `${clue}。`;
 }

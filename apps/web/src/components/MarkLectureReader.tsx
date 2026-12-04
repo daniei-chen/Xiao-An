@@ -20,6 +20,7 @@ import {
   MarkLectureTopic,
   POL_ECON_QUIZZES,
   PracticeRecord,
+  sumRevealedLectureBlanks,
   uid,
 } from '@xingce/core';
 import { SegmentedControl } from './SegmentedControl';
@@ -134,7 +135,9 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
   );
 
   const totalRevealedBlanks = useMemo(
-    () => Object.values(lectureProgress).reduce((acc, p) => acc + Math.min(p.revealedCount, p.totalBlanks), 0),
+    // 老存档的 totalBlanks 可能大于当前专题 blankCount（mk_27 曾为 35，现为 33），
+    // 聚合时必须按当前值夹紧，否则会显示 1824/1822。
+    () => sumRevealedLectureBlanks(lectureProgress),
     [lectureProgress]
   );
 

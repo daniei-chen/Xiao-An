@@ -40,6 +40,7 @@ import {
   computeIdiomSummary,
   computeTheorySummary,
   pickTodayTheoryCard,
+  sumRevealedLectureBlanks,
 } from '@xingce/core';
 import { CupertinoDatePicker } from '../components/CupertinoDatePicker';
 import { computeDaysUntil, getUpcomingExamPresets } from '../utils/examPresets';
@@ -190,7 +191,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
   const lectureStats = useMemo(() => {
     const vals = Object.values(lectureProgress);
     const mastered = vals.filter((v) => v.mastered).length;
-    const revealed = vals.reduce((s, v) => s + Math.min(v.revealedCount, v.totalBlanks), 0);
+    const revealed = sumRevealedLectureBlanks(lectureProgress);
     return { mastered, revealed };
   }, [lectureProgress]);
 
