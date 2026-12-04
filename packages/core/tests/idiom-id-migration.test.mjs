@@ -187,14 +187,25 @@ test('clamp 口径：客户端合并自己的存档时未来水位截到 now 仍
   clearedLocal.resetAt = now + 180_000; // 设备时钟快了 3 分钟时点了清空
   const cloud = createEmptyPayload();
   cloud.records = [makeRecord('old_1', now - day), makeRecord('old_2', now - 2 * day)];
-  const clamped = mergeSyncPayloadsWithStats(clearedLocal, cloud, { localResetAt: 'clamp' });
+  // 合并函数内部会再取一次 Date.now() 做 clamp。两次取时跨毫秒边界时，
+  // clamp 后的水位会略大于这里先取到的 now，assert.ok(resetAt <= now) 就会偶发变红
+  // （实测 200000 次里 54 次，约每 3700 次一次）。钉住时钟再比，语义不变且不再假红。
+  const realNow = Date.now;
+  Date.now = () => now;
+  let clamped;
+  let strict;
+  try {
+    clamped = mergeSyncPayloadsWithStats(clearedLocal, cloud, { localResetAt: 'clamp' });
+    // 对照组：同一份数据走默认 strict（远端/导入路径）必须归 0 且保留全部记录
+    strict = mergeSyncPayloadsWithStats(clearedLocal, cloud);
+  } finally {
+    Date.now = realNow;
+  }
   assert.ok(clamped.payload.resetAt > 0, 'clamp 口径下水位不得被归 0（否则清空被静默撤销）');
   assert.ok(clamped.payload.resetAt <= now, '水位必须截到 now 以内');
   assert.equal(clamped.payload.records.length, 0, '旧记录不得复活');
   assert.equal(clamped.dropped.records, 0, 'clamp 是按水位过滤，不是按上限截断');
 
-  // 对照组：同一份数据走默认 strict（远端/导入路径）必须归 0 且保留全部记录
-  const strict = mergeSyncPayloadsWithStats(clearedLocal, cloud);
   assert.equal(strict.payload.resetAt, 0, 'strict 口径下未来水位必须归 0（防一票清空）');
   assert.equal(strict.payload.records.length, 2, 'strict 口径下记录一条不少');
 });
