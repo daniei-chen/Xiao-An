@@ -13,6 +13,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 test('sync server health, merge sync, portal, /app routing, and APK Range download', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-sync-'));
   const adminToken = 'xiaoan_admin_token_for_tests_2027';
+  // 版本从 version.json 读，不写死——否则每次发版都要改测试（这正是版本号漂移的来源之一）
+  const versionInfo = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'version.json'), 'utf8')
+  );
   const { server, db } = createSyncServer({
     dataDir: tmpDir,
     dbPath: path.join(tmpDir, 'test.sqlite'),
@@ -62,16 +66,22 @@ test('sync server health, merge sync, portal, /app routing, and APK Range downlo
     assert.equal(relRes.status, 200);
     const relJson = await relRes.json();
     assert.equal(relJson.ok, true);
-    assert.equal(relJson.version, '0.0.8');
-    assert.equal(relJson.versionCode, 18);
-    assert.match(relJson.mirrorDownloadUrl, /v0\.0\.8\/xiaoan-v0\.0\.8\.apk$/);
+    assert.equal(relJson.version, versionInfo.version, 'release 版本必须与 version.json 一致');
+    assert.equal(relJson.versionCode, versionInfo.versionCode, 'versionCode 必须与 version.json 一致');
+    assert.match(
+      relJson.mirrorDownloadUrl,
+      new RegExp(`v${versionInfo.version.replace(/\./g, '\\.')}/xiaoan-v${versionInfo.version.replace(/\./g, '\\.')}\\.apk$`)
+    );
 
     // 5a. Verify Nginx X-Accel-Redirect fast-path header delegation
     const accelRes = await fetch(`${baseUrl}/download/apk`, {
       headers: { 'X-Accel-Support': '1' },
     });
     assert.equal(accelRes.status, 200);
-    assert.match(accelRes.headers.get('x-accel-redirect') || '', /^\/_internal_releases\/.*0\.0\.8\.apk$/);
+    assert.match(
+      accelRes.headers.get('x-accel-redirect') || '',
+      new RegExp(`^/_internal_releases/.*${versionInfo.version.replace(/\./g, '\\.')}\\.apk$`)
+    );
     assert.equal(relJson.version.endsWith('.apk'), false);
     assert.ok(relJson.sizeBytes > 100000);
     assert.equal(relJson.sha256.length, 64);
