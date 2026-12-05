@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.IDIOM_CONTEXT_DRILLS = void 0;
 exports.getSimilarWordsForDrill = getSimilarWordsForDrill;
 exports.buildIdiomContextBatch = buildIdiomContextBatch;
+exports.idiomDrillToPracticeQuestion = idiomDrillToPracticeQuestion;
 const cognitive_js_1 = require("./cognitive.js");
 const idioms_js_1 = require("./idioms.js");
 const idiomContextDrillsMore_js_1 = require("./idiomContextDrillsMore.js");
@@ -1519,4 +1520,39 @@ function buildIdiomContextBatch(tag = 'all', count = 10) {
             answerIndex: nextAnswerIdx,
         };
     });
+}
+/**
+ * 把逻辑填空题（`IdiomContextDrill`）转成错题重练可用的 `PracticeQuestion`（选择题）。
+ *
+ * 为什么需要：错题本「重练」入口只收 `questionSnapshot`（见 ReviewPage 的
+ * `filter((m) => !m.mastered && m.questionSnapshot)`）。逻辑填空错题此前不带 snapshot，
+ * 于是永远进不了重练队列——用户答错的题记进了错题本，却无法重练。
+ *
+ * 形状契约（与 `gradeAnswer` / `PracticeRunner` 对齐）：
+ * - `answerType: 'choice'` 时，`expectedValue` 必须是**正确选项的 id**（大写比较），
+ *   用户提交的是选项 id（`handleSubmit(opt.id)`），不是选项文本；
+ * - 选项渲染为 `{id}. {label}`，故 id 用 A/B/C/D；
+ * - `prompt` 用带空的原句，`formula`/`explanation` 复用 keyPoint/analysis。
+ *
+ * 注意：这里**不**打乱选项（选项顺序原样保留），因为错题重练要还原用户当时看到的那题。
+ */
+function idiomDrillToPracticeQuestion(drill) {
+    const letters = ['A', 'B', 'C', 'D'];
+    const options = drill.options.map((text, idx) => ({
+        id: letters[idx] ?? String(idx),
+        label: text,
+    }));
+    const answerId = options[drill.answerIndex]?.id ?? 'A';
+    return {
+        id: drill.id,
+        category: 'idioms',
+        subType: 'idiom_context',
+        subTypeLabel: `逻辑填空·${drill.tag}`,
+        prompt: drill.sentence,
+        answerType: 'choice',
+        expectedValue: answerId,
+        options,
+        formula: drill.keyPoint,
+        explanation: drill.analysis,
+    };
 }

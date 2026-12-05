@@ -37,6 +37,7 @@ interface BasicCalcPageProps {
   onOpenScratchpad: () => void;
   onOpenCheatsheet: () => void;
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
+  onMistake?: (mistake: MistakeItem) => void;
   onBack: () => void;
 }
 
@@ -57,6 +58,7 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
   onOpenScratchpad,
   onOpenCheatsheet,
   onCompleteSession,
+  onMistake,
   onBack,
 }) => {
   const [selectedType, setSelectedType] = useState<BasicCalcType>(initialType ?? 'two_add_sub');
@@ -183,6 +185,7 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
         onOpenCheatsheet={onOpenCheatsheet}
         onRestart={startPractice}
         onComplete={onCompleteSession}
+        onMistake={onMistake}
         onExit={() => setQuestions(null)}
       />
     );

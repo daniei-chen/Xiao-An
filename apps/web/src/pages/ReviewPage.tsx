@@ -48,6 +48,7 @@ interface ReviewPageProps {
   onOpenScratchpad: () => void;
   onOpenCheatsheet: () => void;
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
+  onMistake?: (mistake: MistakeItem) => void;
   initialSection?: 'overview' | 'mistakes' | 'history';
 }
 
@@ -124,6 +125,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   onOpenScratchpad,
   onOpenCheatsheet,
   onCompleteSession,
+  onMistake,
   initialSection,
 }) => {
   const [section, setSection] = useState<'overview' | 'mistakes' | 'history'>(initialSection ?? 'overview');
@@ -340,6 +342,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         onOpenCheatsheet={onOpenCheatsheet}
         onRestart={startFilteredRetry}
         onComplete={onCompleteSession}
+        onMistake={onMistake}
         onExit={() => setRetryQuestions(null)}
       />
     );

@@ -589,8 +589,44 @@ export function mergeSyncPayloadsWithStats(
     keep(remote.mockExams ?? []),
     SYNC_LIMITS.mockExams
   );
+  // 前向兼容：保留两侧的**未知顶层键**。
+  // 为什么：合并输出是字面量对象，只带本版本认识的字段。新版客户端的字段遇到旧版服务端时，
+  // 会被静默丢弃——服务端存不下、返回的 payload 也没有，客户端再把合并结果写回本地，
+  // 这个字段就彻底丢了（跨版本同步的数据丢失）。
+  // 做法：先展开未知键，再让下面的已知键字面量覆盖（已知键永远以合并逻辑为准）。
+  // 风险边界：同步接口有 4MB 请求体上限（server 的 readJsonBody 默认值），不会无界增长。
+  // 注意：不在 sanitizeImportedPayload 里删字段——那会破坏升级无损契约（见 13 号复核）。
+  const KNOWN_TOP_KEYS = new Set([
+    'version',
+    'updatedAt',
+    'resetAt',
+    'profile',
+    'preferences',
+    'records',
+    'mistakes',
+    'focusSessions',
+    'cognitiveScores',
+    'mockExams',
+    'idiomProgress',
+    'idiomXp',
+    'idiomBestStreak',
+    'customIdioms',
+    'shenlunSavedIds',
+    'shenlunMasteredIds',
+    'theoryProgress',
+    'lectureProgress',
+    'dailyCheckIn',
+  ]);
+  const unknownTop: Record<string, unknown> = {};
+  for (const src of [local, remote] as unknown as Record<string, unknown>[]) {
+    if (!src || typeof src !== 'object') continue;
+    for (const [key, value] of Object.entries(src)) {
+      if (!KNOWN_TOP_KEYS.has(key)) unknownTop[key] = value;
+    }
+  }
   return {
     payload: {
+    ...unknownTop,
     version: Math.max(local.version ?? 3, remote.version ?? 3),
     updatedAt: Math.max(local.updatedAt ?? 0, remote.updatedAt ?? 0, Date.now()),
     resetAt,

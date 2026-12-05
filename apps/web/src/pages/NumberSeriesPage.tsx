@@ -18,6 +18,7 @@ interface NumberSeriesPageProps {
   onOpenScratchpad: () => void;
   onOpenCheatsheet: () => void;
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
+  onMistake?: (mistake: MistakeItem) => void;
   onBack: () => void;
 }
 
@@ -27,6 +28,7 @@ export const NumberSeriesPage: React.FC<NumberSeriesPageProps> = ({
   onOpenScratchpad,
   onOpenCheatsheet,
   onCompleteSession,
+  onMistake,
   onBack,
 }) => {
   const [selected, setSelected] = useState<NumberSeriesType[]>(() =>
@@ -55,6 +57,7 @@ export const NumberSeriesPage: React.FC<NumberSeriesPageProps> = ({
         onOpenCheatsheet={onOpenCheatsheet}
         onRestart={startPractice}
         onComplete={onCompleteSession}
+        onMistake={onMistake}
         onExit={() => setQuestions(null)}
       />
     );

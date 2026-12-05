@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { IDIOM_CONTEXT_DRILLS, CONTENT_STATS, buildIdiomContextBatch } from '../dist/esm/index.js';
+import { IDIOM_CONTEXT_DRILLS, CONTENT_STATS, buildIdiomContextBatch, gradeAnswer, idiomDrillToPracticeQuestion } from '../dist/esm/index.js';
 
 /* ============================================================================
  * 题库内容断言（加题的前置条件）
@@ -242,4 +242,55 @@ test('内容断言 6（守护）：安徽真题条数与文件数一致，来源
     if (!hit) missing.push(String(y));
   }
   assert.deepEqual(missing, [], `这些年份的安徽卷 PDF 在考情分析/ 下找不到：${missing.join(', ')}`);
+});
+
+// 逻辑填空错题必须能被「重练」：ReviewPage 的重练队列只收带 questionSnapshot 的错题
+// （filter((m) => !m.mastered && m.questionSnapshot)）。此前 IdiomContextRunner 建的错题不带 snapshot，
+// 于是逻辑填空答错的题永远进不了重练队列——记进了错题本却无法重练。
+// 这条钉死「合成的 snapshot 是合法且可判分的选择题」，判据用 gradeAnswer 真判一次，不看形状。
+test('逻辑填空错题快照：idiomDrillToPracticeQuestion 必须产出可被重练判分的选择题', () => {
+  const drills = allDrills();
+  assert.ok(drills.length > 0, '应有逻辑填空题');
+
+  for (const d of drills) {
+    const q = idiomDrillToPracticeQuestion(d);
+
+    // 1. 形状：选择题、四选项、id 为 A/B/C/D、expectedValue 指向正确选项 id
+    assert.equal(q.answerType, 'choice', `${d.id} snapshot 必须是选择题`);
+    assert.equal(q.options.length, 4, `${d.id} snapshot 必须 4 个选项`);
+    assert.deepEqual(q.options.map((o) => o.id), ['A', 'B', 'C', 'D'], `${d.id} 选项 id 必须是 A/B/C/D`);
+    const correctId = q.options[d.answerIndex].id;
+    assert.equal(q.expectedValue, correctId, `${d.id} expectedValue 必须等于正确选项 id`);
+
+    // 2. 真判分（这才是重练能用的关键）：选对判对、选错判错
+    const right = gradeAnswer(q, correctId);
+    assert.equal(right.correct, true, `${d.id} 选正确项必须判对`);
+    assert.equal(
+      right.expectedDisplay,
+      q.options[d.answerIndex].label,
+      `${d.id} 判分后应回显正确选项原文`
+    );
+    const wrongId = q.options[(d.answerIndex + 1) % 4].id;
+    const wrong = gradeAnswer(q, wrongId);
+    assert.equal(wrong.correct, false, `${d.id} 选错误项必须判错`);
+
+    // 3. 还原度：prompt / 解析必须与原题一致（重练要看到原题）
+    assert.equal(q.prompt, d.sentence, `${d.id} snapshot 的题干必须等于原句`);
+    assert.equal(q.explanation, d.analysis, `${d.id} snapshot 的解析必须等于原解析`);
+  }
+});
+
+// 反向夹具：把 expectedValue 指向错误选项（模拟「合成时用错答案」），上一条的判分断言必须判红。
+test('反向夹具：snapshot 的 expectedValue 指错选项时，判分断言必须判红', () => {
+  const d = allDrills()[0];
+  const q = idiomDrillToPracticeQuestion(d);
+  // 构造「答案指向错误选项」的坏快照
+  const bad = { ...q, expectedValue: q.options[(d.answerIndex + 1) % 4].id };
+  const rightId = q.options[d.answerIndex].id;
+  // 用坏快照去判「正确选项」——必须判错，证明上一条的判分判据真的锁住了「答案正确」这个性质
+  assert.equal(
+    gradeAnswer(bad, rightId).correct,
+    false,
+    'expectedValue 指错时，选真正确项必须判错——否则上一条判据是假的'
+  );
 });

@@ -204,6 +204,12 @@ export const App: React.FC = () => {
     store.addMistakes(mistakes);
   };
 
+  // 答错当场落库：PracticeRunner 的 toast 此刻已承诺「已记入错题本」，
+  // 落库必须跟上，否则用户中途退出这一轮错题就丢了（此前要等整轮结束才落库）。
+  const handleMistake = (mistake: Parameters<typeof store.addMistakes>[0][number]) => {
+    store.addMistakes([mistake]);
+  };
+
   const inPracticeSubpage = activeTab === 'practice' && practiceRoute.view !== 'home';
 
   const navTabs = [
@@ -367,6 +373,7 @@ export const App: React.FC = () => {
               onOpenCheatsheet={() => setCheatsheetOpen(true)}
               onRestart={() => setWarmupQuestions(generateDailyWarmupBatch())}
               onComplete={handleCompleteSession}
+              onMistake={handleMistake}
               onExit={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -381,6 +388,7 @@ export const App: React.FC = () => {
               onOpenScratchpad={() => setScratchpadOpen(true)}
               onOpenCheatsheet={() => setCheatsheetOpen(true)}
               onCompleteSession={handleCompleteSession}
+              onMistake={handleMistake}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -396,6 +404,7 @@ export const App: React.FC = () => {
               onOpenCheatsheet={() => setCheatsheetOpen(true)}
               onOpenOneTable={() => setPracticeRoute({ view: 'one_table' })}
               onCompleteSession={handleCompleteSession}
+              onMistake={handleMistake}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -428,6 +437,7 @@ export const App: React.FC = () => {
               onOpenScratchpad={() => setScratchpadOpen(true)}
               onOpenCheatsheet={() => setCheatsheetOpen(true)}
               onCompleteSession={handleCompleteSession}
+              onMistake={handleMistake}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -460,6 +470,7 @@ export const App: React.FC = () => {
             onOpenScratchpad={() => setScratchpadOpen(true)}
             onOpenCheatsheet={() => setCheatsheetOpen(true)}
             onCompleteSession={handleCompleteSession}
+            onMistake={handleMistake}
           />
         </Suspense>
       )}

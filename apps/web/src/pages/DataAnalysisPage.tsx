@@ -27,6 +27,7 @@ interface DataAnalysisPageProps {
   onOpenCheatsheet: () => void;
   onOpenOneTable: () => void;
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
+  onMistake?: (mistake: MistakeItem) => void;
   onBack: () => void;
 }
 
@@ -47,6 +48,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   onOpenCheatsheet,
   onOpenOneTable,
   onCompleteSession,
+  onMistake,
   onBack,
 }) => {
   const [configuringType, setConfiguringType] = useState<DataAnalysisType | null>(null);
@@ -95,6 +97,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
         onOpenCheatsheet={onOpenCheatsheet}
         onRestart={() => launchDrill(activeType)}
         onComplete={onCompleteSession}
+        onMistake={onMistake}
         onExit={() => {
           setQuestions(null);
           setConfiguringType(null);

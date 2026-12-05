@@ -50,6 +50,14 @@ interface PracticeRunnerProps {
   onOpenCheatsheet: () => void;
   onRestart: () => void;
   onComplete: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
+  /**
+   * 答错时**立即**落库的单条回调（可选）。
+   * 为什么需要：答错瞬间 toast 就说「小岸已记入错题本」，但此前错题要等整轮结束
+   * （finalizeSession → onComplete）才写进存储——用户中途退出/关掉应用，这轮错题就丢了，
+   * 与 toast 的承诺不符。传入此回调后，答错当场落库；整轮结束时不再重复添加这些题。
+   * 不传则保持旧行为（整轮末一次性落库），向后兼容。
+   */
+  onMistake?: (mistake: MistakeItem) => void;
   onExit: () => void;
 }
 
@@ -82,6 +90,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
   onOpenCheatsheet,
   onRestart,
   onComplete,
+  onMistake,
   onExit,
 }) => {
   const [activeQuestions, setActiveQuestions] = useState<PracticeQuestion[]>(questions);
@@ -162,6 +171,27 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
     [activeQuestions.length]
   );
 
+  // 已经在答错瞬间通过 onMistake 落库过的「那条作答记录」，整轮结束时不再重复添加。
+  // 用 WeakSet 按 log 对象引用去重，而不是按 question.id——若同一轮里出现两道同 id 的题
+  //（生成器理论上不该，但按 id 去重会连带把第二条错题也吞掉，造成静默丢数据）。
+  const emittedLogsRef = useRef<WeakSet<AnswerLogItem>>(new WeakSet());
+
+  const buildMistake = (l: AnswerLogItem): MistakeItem => ({
+    id: uid('mis'),
+    timestamp: Date.now(),
+    category: l.question.category,
+    subType: l.question.subType,
+    subTypeLabel: l.question.subTypeLabel,
+    prompt: l.question.prompt,
+    materialText: l.question.materialText,
+    userAnswer: l.result.userAnswer,
+    expectedAnswer: l.result.expectedDisplay,
+    formula: l.question.formula,
+    explanation: l.question.explanation,
+    mastered: false,
+    questionSnapshot: l.question,
+  });
+
   const finalizeSession = (finalLogs: AnswerLogItem[], totalDurationMs: number) => {
     setFinished(true);
     const correctCount = finalLogs.filter((l) => l.result.correct).length;
@@ -186,23 +216,11 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
       evaluationKind: 'objective',
     };
     setCompletedRecord(record);
+    // 已即时落库过的作答记录不再重复添加（避免同一题进两次错题本）。
     const mistakes: MistakeItem[] = finalLogs
       .filter((l) => !l.result.correct)
-      .map((l) => ({
-        id: uid('mis'),
-        timestamp: Date.now(),
-        category: l.question.category,
-        subType: l.question.subType,
-        subTypeLabel: l.question.subTypeLabel,
-        prompt: l.question.prompt,
-        materialText: l.question.materialText,
-        userAnswer: l.result.userAnswer,
-        expectedAnswer: l.result.expectedDisplay,
-        formula: l.question.formula,
-        explanation: l.question.explanation,
-        mastered: false,
-        questionSnapshot: l.question,
-      }));
+      .filter((l) => !emittedLogsRef.current.has(l))
+      .map(buildMistake);
     onComplete(record, mistakes);
   };
 
@@ -260,8 +278,16 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
           ? 1.6
           : 1;
     const res = gradeAnswer(answerTarget, raw, tolMul);
-    const nextLogs = [...logs, { question: answerTarget, result: res }];
+    const logItem = { question: answerTarget, result: res };
+    const nextLogs = [...logs, logItem];
     setLogs(nextLogs);
+
+    // 答错当场落库：toast 此时已经承诺「已记入错题本」，落库必须跟上，
+    // 否则用户中途退出这一轮错题就丢了。整轮结束时按 emittedLogsRef 去重，不会重复添加。
+    if (!res.correct && onMistake && !emittedLogsRef.current.has(logItem)) {
+      emittedLogsRef.current.add(logItem);
+      onMistake(buildMistake(logItem));
+    }
 
     const nextStreak = res.correct ? streak + 1 : 0;
     setStreak(nextStreak);

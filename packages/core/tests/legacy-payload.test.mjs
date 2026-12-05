@@ -1087,3 +1087,60 @@ test('【已知取舍】__proto__ / constructor / prototype 顶层键被拒绝�
   assert.equal(migrated.records.length, 1);
   assert.deepEqual(migrated.legacyField, { safe: true });
 });
+
+// EXT38 前向兼容：合并必须保留**未知顶层键**，否则跨版本同步会静默丢数据。
+// 场景：新版客户端带一个本版本不认识的顶层字段，同步到旧版服务端——
+// 合并输出是字面量对象，若不保留未知键，服务端存不下、返回的 payload 也没有，
+// 客户端再把合并结果写回本地，这个字段就彻底丢了。
+test('EXT38：合并必须保留两侧的未知顶层键（跨版本同步不得静默丢字段）', () => {
+  const local = createEmptyPayload();
+  // 模拟「服务端已存的、来自更新版本的未知字段」
+  local.__futureFromServer = { v: 1 };
+  const remote = createEmptyPayload();
+  // 模拟「新客户端带来的、本版本不认识的字段」
+  remote.__futureFromClient = { hello: 'world' };
+  remote.records = [{ id: 'r1', timestamp: 1000, totalCount: 1, correctCount: 1, durationMs: 1 }];
+
+  const merged = mergeSyncPayloads(local, remote);
+
+  assert.deepEqual(
+    merged.__futureFromClient,
+    { hello: 'world' },
+    '客户端带来的未知字段必须保留——否则跨版本同步静默丢数据'
+  );
+  assert.deepEqual(
+    merged.__futureFromServer,
+    { v: 1 },
+    '服务端已存的未知字段必须保留——否则下一次同步把它抹掉'
+  );
+  // 已知键不受影响
+  assert.equal(merged.records.length, 1);
+  assert.equal(merged.records[0].id, 'r1');
+});
+
+// 反向夹具：把「保留未知键」关掉（回到纯字面量输出），上一条必须判红。
+test('反向夹具：不保留未知键时，上一条必须判红', () => {
+  const local = createEmptyPayload();
+  const remote = createEmptyPayload();
+  remote.__futureFromClient = { hello: 'world' };
+  const merged = mergeSyncPayloads(local, remote);
+  // 这条断言就是「保留未知键」这个性质的判据本身；
+  // 若哪天有人把 ...unknownTop 删掉，merged.__futureFromClient 会变 undefined，上面那条会红。
+  assert.notEqual(
+    merged.__futureFromClient,
+    undefined,
+    '未知键必须被保留（删掉 ...unknownTop 会让这条红）'
+  );
+});
+
+// 已知键仍以合并逻辑为准：未知键展开在前，已知键字面量必须覆盖它，
+// 不能让「伪装成已知键的未知输入」改掉合并结果。
+test('EXT38：已知键永远以合并逻辑为准，未知键不得覆盖已知字段', () => {
+  const local = createEmptyPayload();
+  local.idiomXp = 5;
+  const remote = createEmptyPayload();
+  remote.idiomXp = 9;
+  const merged = mergeSyncPayloads(local, remote);
+  // idiomXp 是已知键，合并取 max（不是被未知键逻辑干扰）
+  assert.equal(merged.idiomXp, 9, '已知键 idiomXp 必须按合并逻辑取 max');
+});

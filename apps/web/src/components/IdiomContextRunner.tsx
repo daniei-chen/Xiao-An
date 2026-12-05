@@ -21,6 +21,7 @@ import {
   PracticeRecord,
   buildIdiomContextBatch,
   getSimilarWordsForDrill,
+  idiomDrillToPracticeQuestion,
   uid,
 } from '@xingce/core';
 import { XiaoAnMascotFx, pickXiaoAnReactionLine, pickXiaoAnSettlementLine } from './XiaoAnMascotFx';
@@ -194,6 +195,9 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
             formula: w.drill.keyPoint,
             explanation: w.drill.analysis,
             mastered: false,
+            // 必须带 snapshot：错题本「重练」只收带 questionSnapshot 的错题，
+            // 缺了它逻辑填空错题永远进不了重练队列（用户答错却无法重练）。
+            questionSnapshot: idiomDrillToPracticeQuestion(w.drill),
           }))
         );
       }
