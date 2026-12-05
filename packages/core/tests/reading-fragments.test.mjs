@@ -23,9 +23,9 @@ const OFFICIAL_ANSWERS = {
   rf26_59: '生命活动是一种复杂系统的整体行为',
   rf26_60: '晚安牛奶的助眠效果主要源自心理作用',
   rf26_61: '④③②⑥⑤①',
-  rf26_62: '社交软件的算法可能导致网络行为高度两极化',
+  rf26_62: '智能社会对社会心态治理提出了新的挑战',
   rf26_63: '普惠金融体系建设有必要完善风险共担机制',
-  rf26_64: '仿生学与机械工程的有机融合',
+  rf26_64: '传感技术与控制理论的集成突破',
   rf26_65: '进而提高城市系统的整体运行效率',
   rf26_66: '能否对“低空风怪”作出预警',
   rf26_67: '雌熊带幼熊靠近湖畔是为了捕食鲑鱼',
@@ -150,6 +150,62 @@ test('反向夹具：打乱后答案仍然指向原正确项', () => {
     const shuffledAnswer = item.options[item.answerIndex];
     assert.equal(shuffledAnswer, originalAnswer, `${item.id} 打乱后答案内容变了`);
   }
+});
+
+test('同题选项排列必须真的被打乱（挡住「只打乱题序」的退化实现）', () => {
+  // 为什么需要这条：原先的主判据是「20 次组卷 answerIndex 序列 ≥15 种」。
+  // 静态答案位置分布是 A5/B2/C5/D3，**只要打乱题序**，序列就会变 —— 所以
+  // 「关掉选项打乱」的退化实现照样能过（已实测：11 条断言全绿）。
+  // 这条改为按题锁定：同一题 id 在多次组卷中必须出现 ≥2 种**选项排列**，
+  // 且每次的正确答案文本都必须等于静态数据的正确答案文本。
+  const byId = new Map(READING_FRAGMENT_DRILLS.map((d) => [d.id, d]));
+  const arrangements = new Map();
+  for (let round = 0; round < 30; round += 1) {
+    for (const item of buildReadingFragmentBatch(15)) {
+      const original = byId.get(item.id);
+      const expectedText = original.options[original.answerIndex];
+      // 答案文本稳定：打乱只改位置，不改「哪个是对的」
+      assert.equal(
+        item.options[item.answerIndex],
+        expectedText,
+        `${item.id} 第 ${round} 轮：打乱后正确答案文本变了`,
+      );
+      // 选项排列去重键：四个选项按顺序拼接
+      const key = item.options.join('|');
+      if (!arrangements.has(item.id)) arrangements.set(item.id, new Set());
+      arrangements.get(item.id).add(key);
+    }
+  }
+  const stuck = [];
+  for (const [id, set] of arrangements) {
+    if (set.size < 2) stuck.push(`${id}（30 次组卷只有 ${set.size} 种排列）`);
+  }
+  assert.deepEqual(
+    stuck,
+    [],
+    `这些题的选项排列从未变化——选项打乱可能已失效：\n  ${stuck.join('\n  ')}`,
+  );
+});
+
+test('反向夹具：关掉选项打乱时上一条必须判红', () => {
+  // 用「只打乱题序、不打乱选项」的假实现走同一套判据，确认它会被抓出来。
+  const byId = new Map(READING_FRAGMENT_DRILLS.map((d) => [d.id, d]));
+  const fakeBatch = () =>
+    READING_FRAGMENT_DRILLS.map((d) => ({ ...d }));
+  const arrangements = new Map();
+  for (let round = 0; round < 30; round += 1) {
+    for (const item of fakeBatch()) {
+      const key = item.options.join('|');
+      if (!arrangements.has(item.id)) arrangements.set(item.id, new Set());
+      arrangements.get(item.id).add(key);
+    }
+  }
+  const stuck = [...arrangements.entries()].filter(([, set]) => set.size < 2).map(([id]) => id);
+  assert.equal(
+    stuck.length,
+    READING_FRAGMENT_DRILLS.length,
+    '不打乱选项时全部 15 题都应判为「排列从未变化」——证明上一条判据有效',
+  );
 });
 
 test('反向夹具：组卷非法入参必须显式拒绝', () => {
