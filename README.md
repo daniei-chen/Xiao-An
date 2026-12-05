@@ -173,15 +173,21 @@ Xiao-An/
 
 ### 本地开发与自行构建
 
+> **版本号只有一个权威源：仓库根目录的 `version.json`**（`version` + `versionCode`）。
+> Gradle（`apps/web/android/app/build.gradle`）与前端派生文件 `apps/web/src/utils/version.generated.ts` 都读它；
+> `npm test` 开头会跑 `version:check`，派生文件与 `version.json` 不一致即失败。
+> 发版时改 `version.json` → `npm run build:apk` → `deploy/publish-apk.sh`；
+> **不要**在 `build.gradle` 里写死 `versionCode` / `versionName`，也不要手改 `version.generated.ts`
+> （历史上这三处字面量各自漂移过）。
+
 ```bash
 # 1. 克隆仓库并安装依赖
 git clone https://github.com/daniei-chen/Xiao-An.git
 cd Xiao-An
 npm install
 
-# 2. 运行核心算法与服务端自动化测试
-npm run test:core
-node --test server/server.test.mjs
+# 2. 运行全量门禁（core 110 条 + server 11 条 = 121，含版本一致性检查）
+npm test
 
 # 3. 构建 Web 生产包并启动本地全栈服务（官网 / + 在线版 /app/ + 发布接口）
 npm run build:web

@@ -15,8 +15,13 @@ import { fileURLToPath } from 'node:url';
  * 放在构建之后而不是 test 里，是因为它量的是 apps/web/dist 的产物：
  * 干净检出上 dist 不存在，挂到 test 会把「没构建」误判成「体积超标」。
  *
- * 2026-12-05 实测 apps/web/dist：7 个文件，gzip 合计 240,034 B（约 234.4 KiB）。
- * 阈值加约 5% 余量：252,036 B（约 246.1 KiB）。
+ * 阈值 252,036 B（约 246.1 KiB）是按早期实测值加约 5% 余量定的；当前实测已逼近它
+ * （2026-12-05 实测 249,304 B，余量仅 2,732 B ≈ 1.1%）。
+ * 不要在这里写死「实测值」——它每次加题库都会变，写死必然过期（这条注释此前就过期过一次）。
+ * 当前实测值看 `npm run build:web` 的输出；余量见 `check:bundle` 打印的差值。
+ *
+ * 注意：这里只统计 index.html 里必须加载的资源（入口 script / modulepreload / 首屏样式）。
+ * 懒加载分块不计入，所以新功能走懒加载不会被这个守卫拦。
  */
 const MAX_FIRST_SCREEN_GZIP_BYTES = 252_036;
 
