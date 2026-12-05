@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.6"><img src="https://img.shields.io/badge/最新版本-v0.0.6-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.6" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.7"><img src="https://img.shields.io/badge/最新版本-v0.0.7-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.7" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -168,7 +168,7 @@ Xiao-An/
 
 ### 直接使用（无需配置环境）
 - **访问官网与扫码下载**：[https://kaogong.art/download](https://kaogong.art/download)
-- **GitHub Releases 下载 APK**：[xiaoan-v0.0.6.apk](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.6)（内置真 IPv4 优先直连应用内更新弹窗 + SHA-256 强制校验，支持从 `v0.0.1`–`v0.0.3` 无损覆盖升级，本地记录与个人词条完整保留）
+- **GitHub Releases 下载 APK**：[xiaoan-v0.0.7.apk](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.7)（内置真 IPv4 优先直连应用内更新弹窗 + SHA-256 强制校验，支持从 `v0.0.1`–`v0.0.6` 无损覆盖升级，本地记录与个人词条完整保留）
 - **浏览器 / iPad 免安装在线刷题**：[https://kaogong.art/app/](https://kaogong.art/app/)
 
 ### 本地开发与自行构建
