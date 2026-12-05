@@ -54,6 +54,52 @@ function fail(code, message) {
   process.exit(code);
 }
 
+/**
+ * 校验失败的快照必须移出「日备保留窗口」。
+ *
+ * 为什么：`pruneDailyBackups` 按 mtime 保留最新 keep 份日备。校验失败时快照文件已经落盘，
+ * 如果留在原地，它会按 mtime 参与排序并占掉一个保留名额——keep=7 实际只剩 6 份有效备份；
+ * 连续失败几次，保留窗口里就主要是坏快照，而恢复时通常取最新那份，等于备份形同虚设。
+ *
+ * 做法：改名为 `<原名>.failed`。
+ * - 保留现场（坏快照是「为什么校验不过」的证据，直接删掉就没法排查）；
+ * - `.failed` 后缀使它既不匹配日备正则（不占保留名额），也不会被当成有效备份恢复。
+ *
+ * VACUUM 失败路径本来就 `fs.rmSync` 删残文件（见 main 内注释「避免被误当成有效备份」），
+ * 校验失败路径必须做等价的事，否则两条路径语义不一致。
+ */
+function quarantineSnapshot(target) {
+  if (!target) return;
+  const failedPath = `${target}.failed`;
+  try {
+    fs.renameSync(target, failedPath);
+    log(`已把未通过校验的快照移出保留窗口：${path.basename(failedPath)}（保留现场，不参与日备保留与恢复）`);
+  } catch (err) {
+    // 改名失败（跨设备 / 权限）就退而求其次删掉：宁可丢现场，也不能让坏快照占保留名额。
+    try {
+      fs.rmSync(target, { force: true });
+      log(`警告：无法把坏快照改名为 .failed（${err.message}），已直接删除 ${path.basename(target)}`);
+    } catch (rmErr) {
+      logError(`警告：坏快照既无法改名也无法删除，可能仍占用保留名额：${path.basename(target)}（${rmErr.message}）`);
+    }
+  }
+}
+
+/** 校验失败统一出口：先关掉仍开着的快照句柄、隔离坏快照，再按约定退出码退出。 */
+function failValidation(target, message, openSnapshot) {
+  // 必须先关句柄再改名：Windows 下 rename 仍被进程打开的文件会 EBUSY/EPERM
+  //（Linux 没这个限制，但提前释放句柄对恢复演练也更友好）。
+  if (openSnapshot) {
+    try {
+      openSnapshot.close();
+    } catch {
+      // 关闭失败不阻断隔离：后面改名失败会退化成删除并记警告
+    }
+  }
+  quarantineSnapshot(target);
+  fail(5, message);
+}
+
 function intFromEnv(name, fallback) {
   const raw = process.env[name];
   if (!raw) return fallback;
@@ -364,7 +410,7 @@ async function main() {
   try {
     fileSize = fs.statSync(target).size;
   } catch {
-    fail(5, `校验失败：快照文件写入后不可见：${target}`);
+    failValidation(target, `校验失败：快照文件写入后不可见：${target}`);
   }
   try {
     fs.chmodSync(target, 0o600);
@@ -376,7 +422,7 @@ async function main() {
   try {
     snapshot = new DatabaseSync(target, { readOnly: true });
   } catch (err) {
-    fail(5, `校验失败：快照无法以只读方式打开（${err.message}）`);
+    failValidation(target, `校验失败：快照无法以只读方式打开（${err.message}）`);
   }
 
   let integrityRows;
@@ -386,11 +432,11 @@ async function main() {
       .all()
       .map((row) => String(Object.values(row)[0]));
   } catch (err) {
-    fail(5, `校验失败：快照 integrity_check 执行出错（${err.message}）`);
+    failValidation(target, `校验失败：快照 integrity_check 执行出错（${err.message}）`, snapshot);
   }
   if (integrityRows.length !== 1 || integrityRows[0] !== 'ok') {
     const detail = integrityRows.slice(0, 5).join('；').slice(0, 500);
-    fail(5, `校验失败：快照 integrity_check 未通过（${detail}）`);
+    failValidation(target, `校验失败：快照 integrity_check 未通过（${detail}）`, snapshot);
   }
 
   // 快照行数也在一个只读事务里读：快照是静态文件，这里只是让四张表看到同一个视图。
@@ -398,7 +444,7 @@ async function main() {
   try {
     snapshotCounts = countAllInReadTransaction(snapshot);
   } catch (err) {
-    fail(5, `校验失败：快照缺少核心表或无法计数（${err.message}）`);
+    failValidation(target, `校验失败：快照缺少核心表或无法计数（${err.message}）`, snapshot);
   }
 
   // 为什么不再用「源库行数 == 快照行数」做强判据：
@@ -413,14 +459,15 @@ async function main() {
     (table) => !Number.isInteger(snapshotCounts[table]) || snapshotCounts[table] < 0
   );
   if (invalidCounts.length > 0) {
-    fail(5, `校验失败：快照行数非法（${invalidCounts.map((t) => `${t}=${snapshotCounts[t]}`).join('、')}）`);
+    failValidation(target, `校验失败：快照行数非法（${invalidCounts.map((t) => `${t}=${snapshotCounts[t]}`).join('、')}）`, snapshot);
   }
   const totalRows = TABLES.reduce((sum, table) => sum + snapshotCounts[table], 0);
   if (totalRows <= 0) {
-    fail(
-      5,
+    failValidation(
+      target,
       `校验失败：快照里四张核心表全为 0 行（${target}）。` +
-        '大概率是 --db 指向了空的库文件，请确认源库路径后重跑'
+        '大概率是 --db 指向了空的库文件，请确认源库路径后重跑',
+      snapshot
     );
   }
   const emptyTables = TABLES.filter((table) => snapshotCounts[table] === 0);

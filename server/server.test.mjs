@@ -1589,4 +1589,334 @@ test('官网邀请码申请：kind=invite 不被改写、后台可按 kind 筛�
   }
 });
 
+// JSON 引擎注销必须落盘：只删内存 usersMap 时 users.json 里账号还在，
+// 进程一重启账号就复活——用户以为注销了，实际还能用原密码登录。
+// 这条必须钉死「重启后原密码登不进去」，不能只断言内存里删掉了。
+test('JSON 引擎：注销账号后重启服务，原密码必须登不进去（账号不得复活）', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-json-delete-'));
+  const adminToken = 'xiaoan_admin_token_for_json_delete_2027';
+  const password = 'pw-json-delete-8821';
+
+  const first = createSyncServer({
+    dataDir: tmpDir,
+    dbPath: path.join(tmpDir, 'test.sqlite'),
+    adminToken,
+    storeEngine: 'json',
+  });
+  await new Promise((resolve) => first.server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${first.server.address().port}`;
+
+  let username = '';
+  try {
+    const inviteRes = await fetch(`${baseUrl}/api/admin/invites`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+      body: JSON.stringify({ count: 1, maxUses: 1, note: 'json 注销测试', expiresInDays: 0 }),
+    });
+    assert.equal(inviteRes.status, 200);
+    const inviteCode = (await inviteRes.json()).codes[0].code;
+
+    username = 'jsondeluser';
+    const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password, inviteCode }),
+    });
+    assert.equal(regRes.status, 200, '注册应成功');
+    const token = (await regRes.json()).token;
+    assert.ok(token, '注册应返回 token');
+
+    const delRes = await fetch(`${baseUrl}/api/auth/delete-account`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ password }),
+    });
+    assert.equal(delRes.status, 200, '注销应成功');
+    assert.equal((await delRes.json()).deleted, true);
+
+    // 断言一：users.json 落盘文件里不得再有该账号（这才是「真删了」）
+    const usersOnDisk = JSON.parse(fs.readFileSync(path.join(tmpDir, 'users.json'), 'utf8'));
+    const stillThere = Object.values(usersOnDisk).some((u) => u && u.username === username);
+    assert.equal(stillThere, false, '注销后 users.json 里不得再有该账号——否则重启即复活');
+  } finally {
+    first.server.closeAllConnections?.();
+    await new Promise((resolve) => first.server.close(resolve));
+    first.db.close?.();
+  }
+
+  // 断言二：同一 dataDir 起第二个实例 = 模拟进程重启，原密码必须登不进去
+  const second = createSyncServer({
+    dataDir: tmpDir,
+    dbPath: path.join(tmpDir, 'test.sqlite'),
+    adminToken,
+    storeEngine: 'json',
+  });
+  await new Promise((resolve) => second.server.listen(0, '127.0.0.1', resolve));
+  const secondUrl = `http://127.0.0.1:${second.server.address().port}`;
+  try {
+    const loginRes = await fetch(`${secondUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    assert.equal(loginRes.status, 401, '注销后重启，原密码必须登不进去（账号复活 = 注销失效）');
+  } finally {
+    second.server.closeAllConnections?.();
+    await new Promise((resolve) => second.server.close(resolve));
+    second.db.close?.();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+// 反向夹具不做成常驻测试：它要改写真实 server/index.mjs 再导入，失败时可能留下被改坏的源码。
+// 「缺 flushUsers 会被判红」改为人工变异验证（见 DEV_LOG 2026-12-05 深夜条目）。
+
+// 备份校验失败时，坏快照必须移出「日备保留窗口」。
+// 为什么：pruneDailyBackups 按 mtime 保留最新 keep 份日备。校验失败时快照已落盘，
+// 留在原地就会占掉一个保留名额（keep=7 实际只剩 6 份有效备份），连续失败几次窗口里就主要是坏快照。
+// 这里用「四张核心表全 0 行」的合法 SQLite 库触发 totalRows<=0 校验失败（退出码 5），
+// 断言：目录里不再有 *.sqlite（有效日备形状），而是出现 *.sqlite.failed。
+test('备份：校验失败的快照必须隔离为 .failed，不得占用日备保留名额', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { DatabaseSync } = await import('node:sqlite');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-backup-quarantine-'));
+  const dbPath = path.join(tmpDir, 'xingce.sqlite');
+  const outDir = path.join(tmpDir, 'backups');
+
+  // 造一个「结构合法但四张核心表全 0 行」的库：能过 integrity_check，但会触发 totalRows<=0 校验失败。
+  const db = new DatabaseSync(dbPath);
+  try {
+    for (const t of ['users', 'sync_profiles', 'invite_codes', 'user_sessions']) {
+      db.exec(`CREATE TABLE ${t} (id TEXT PRIMARY KEY)`);
+    }
+  } finally {
+    db.close();
+  }
+
+  try {
+    const res = spawnSync(
+      process.execPath,
+      [path.join(__dirname, 'backup.mjs'), '--db', dbPath, '--out-dir', outDir, '--keep', '2'],
+      { encoding: 'utf8' }
+    );
+    assert.equal(res.status, 5, `空库应触发校验失败（退出码 5），实际 ${res.status}；stderr=${res.stderr}`);
+
+    const names = fs.readdirSync(outDir);
+    const validDaily = names.filter((n) => /^xingce-daily-\d{8}-\d{6}(-\d+)?\.sqlite$/.test(n));
+    const failed = names.filter((n) => n.endsWith('.sqlite.failed'));
+    assert.equal(
+      validDaily.length,
+      0,
+      `校验失败的快照不得以有效日备形状留在目录里（否则会占保留名额）：${JSON.stringify(names)}`
+    );
+    assert.equal(failed.length, 1, `坏快照应被隔离为 .failed，实际目录：${JSON.stringify(names)}`);
+    assert.match(res.stdout, /移出保留窗口/, '应记录已把坏快照移出保留窗口');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+// 反向夹具：把 quarantineSnapshot 摘掉（回到修复前），上一条的判据必须判红。
+// backup.mjs 只依赖 node:fs / node:path，所以可以整份拷到临时目录、改掉、真的跑一遍，
+// 用行为验证判据有效——不是 grep 源码自证。
+test('反向夹具：坏快照不隔离时，上一条的判据必须判红', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { DatabaseSync } = await import('node:sqlite');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-backup-neg-'));
+  const dbPath = path.join(tmpDir, 'xingce.sqlite');
+  const outDir = path.join(tmpDir, 'backups');
+
+  const src = fs.readFileSync(path.join(__dirname, 'backup.mjs'), 'utf8').replace(/\r\n/g, '\n');
+  // 修复后 failValidation 会先 quarantineSnapshot(target)。摘掉这一行 = 回到修复前的行为。
+  const mutated = src.replace(
+    '  quarantineSnapshot(target);\n  fail(5, message);',
+    '  fail(5, message);'
+  );
+  assert.notEqual(mutated, src, '变异必须真的改动了源码（否则这条夹具是假的）');
+  const mutatedPath = path.join(tmpDir, 'backup-mutated.mjs');
+  fs.writeFileSync(mutatedPath, mutated);
+
+  const db = new DatabaseSync(dbPath);
+  try {
+    for (const t of ['users', 'sync_profiles', 'invite_codes', 'user_sessions']) {
+      db.exec(`CREATE TABLE ${t} (id TEXT PRIMARY KEY)`);
+    }
+  } finally {
+    db.close();
+  }
+
+  try {
+    const res = spawnSync(
+      process.execPath,
+      [mutatedPath, '--db', dbPath, '--out-dir', outDir, '--keep', '2'],
+      { encoding: 'utf8' }
+    );
+    assert.equal(res.status, 5, '空库仍应触发校验失败');
+
+    const names = fs.readdirSync(outDir);
+    const validDaily = names.filter((n) => /^xingce-daily-\d{8}-\d{6}(-\d+)?\.sqlite$/.test(n));
+    const failed = names.filter((n) => n.endsWith('.sqlite.failed'));
+    // 修复前：坏快照以有效日备形状留在目录里，会占掉一个保留名额。
+    assert.equal(validDaily.length, 1, '摘掉隔离后，坏快照必须仍以有效日备形状残留——证明上一条判据能抓到这个回归');
+    assert.equal(failed.length, 0, '摘掉隔离后不应出现 .failed');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+// 探活告警必须可靠送达：原实现「先写 alerted=1 再 notify，且 notify 恒返回 0」，
+// webhook 临时不可用时这条「探活失败」被永久吞掉，之后每 5 分钟看到 alerted=1 直接跳过——监控等于瞎了。
+// 这条用真实 healthcheck.sh + 本地 HTTP 假服务验证「未送达就不落标志、下次继续重试」。
+// 注意：必须用异步 spawn —— spawnSync 会阻塞本进程事件循环，
+// 脚本里的 curl 就永远等不到本进程 HTTP 服务的响应（只会 8 秒超时），测试会假失败。
+test('探活：webhook 不可用时不得落盘 alerted（否则告警被永久吞掉），恢复可用后必须送达', async (t) => {
+  const { spawn, spawnSync } = await import('node:child_process');
+  const http = await import('node:http');
+  if (spawnSync('bash', ['-c', 'true'], { encoding: 'utf8' }).status !== 0) {
+    t.skip('需要 bash 才能跑 deploy/healthcheck.sh');
+    return;
+  }
+
+  const hits = [];
+  const server = http.createServer((req, res) => {
+    if (req.url === '/unhealthy') { res.writeHead(500); res.end('down'); return; }
+    if (req.url === '/hook-fail') { res.writeHead(500); res.end('reject'); return; }
+    if (req.url === '/hook-ok') {
+      let body = '';
+      req.on('data', (c) => { body += c; });
+      req.on('end', () => { hits.push(body); res.writeHead(200); res.end('ok'); });
+      return;
+    }
+    res.writeHead(404); res.end();
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-healthcheck-'));
+  const stateDir = tmpDir.replace(/\\/g, '/');
+  const scriptPath = path.join(__dirname, '..', 'deploy', 'healthcheck.sh').replace(/\\/g, '/');
+  const readAlerted = () =>
+    fs.existsSync(path.join(tmpDir, 'alerted'))
+      ? fs.readFileSync(path.join(tmpDir, 'alerted'), 'utf8').trim()
+      : '0';
+  const run = (env) =>
+    new Promise((resolve) => {
+      const child = spawn('bash', [scriptPath], {
+        env: { ...process.env, STATE_DIR: stateDir, CERT_CHECK: '/nonexistent-cert-check', ...env },
+      });
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', (c) => { stdout += c; });
+      child.stderr.on('data', (c) => { stderr += c; });
+      child.on('close', (status) => resolve({ status, stdout, stderr }));
+    });
+
+  try {
+    // A. webhook 不可用：失败告警不得落盘 alerted=1，必须保留重试
+    const r1 = await run({
+      HEALTH_URL: `${base}/unhealthy`,
+      ALERT_WEBHOOK_URL: `${base}/hook-fail`,
+      FAIL_THRESHOLD: '1',
+    });
+    assert.equal(r1.status, 1, `不健康应退出 1，实际 ${r1.status}；stderr=${r1.stderr}`);
+    assert.notEqual(readAlerted(), '1', 'webhook 不可用时不得落盘 alerted=1——否则这条告警被永久吞掉');
+    assert.match(r1.stdout, /未送达/, '应记录告警未送达并保留重试');
+
+    // 再跑一次：必须继续重试，而不是因为 alerted=1 静默跳过
+    const r2 = await run({
+      HEALTH_URL: `${base}/unhealthy`,
+      ALERT_WEBHOOK_URL: `${base}/hook-fail`,
+      FAIL_THRESHOLD: '1',
+    });
+    assert.equal(r2.status, 1);
+    assert.match(r2.stdout, /未送达/, '第二次仍应重试，而不是因为 alerted=1 跳过');
+    assert.notEqual(readAlerted(), '1', '仍未送达时 alerted 仍不得为 1');
+
+    // B. webhook 恢复可用：这次必须真的送达并落盘
+    const r3 = await run({
+      HEALTH_URL: `${base}/unhealthy`,
+      ALERT_WEBHOOK_URL: `${base}/hook-ok`,
+      FAIL_THRESHOLD: '1',
+    });
+    assert.equal(r3.status, 1);
+    assert.equal(readAlerted(), '1', 'webhook 可用时必须送达并落盘 alerted=1');
+    // 用「命中次数」而不是匹配中文正文：Windows Git Bash（MSYS2）下 tr/printf 会把 UTF-8 多字节
+    // 搅成乱码（生产 Linux 是 UTF-8 locale，不受影响），按中文子串断言会假红。
+    assert.equal(hits.length, 1, `webhook 可用时必须真的送达一次告警，实际收到 ${hits.length} 次`);
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+// 引擎恢复通知只发一次：原实现 `elif [ -f engine_alerted ]` 只判文件存在、且写 0 不删文件，
+// 于是引擎恢复后每 5 分钟重复发「已恢复」，直到有人手工删文件。
+test('探活：存储引擎恢复通知只发一次（不得每 5 分钟重复刷屏）', async (t) => {
+  const { spawn, spawnSync } = await import('node:child_process');
+  const http = await import('node:http');
+  if (spawnSync('bash', ['-c', 'true'], { encoding: 'utf8' }).status !== 0) {
+    t.skip('需要 bash 才能跑 deploy/healthcheck.sh');
+    return;
+  }
+
+  const hits = [];
+  const server = http.createServer((req, res) => {
+    if (req.url === '/healthy') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{"ok":true,"apkReady":true,"releaseMismatch":false,"storageEngine":"sqlite"}');
+      return;
+    }
+    if (req.url === '/hook-ok') {
+      let body = '';
+      req.on('data', (c) => { body += c; });
+      req.on('end', () => { hits.push(body); res.writeHead(200); res.end('ok'); });
+      return;
+    }
+    res.writeHead(404); res.end();
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-healthcheck-engine-'));
+  const stateDir = tmpDir.replace(/\\/g, '/');
+  const scriptPath = path.join(__dirname, '..', 'deploy', 'healthcheck.sh').replace(/\\/g, '/');
+  // 预置「之前告警过」
+  fs.writeFileSync(path.join(tmpDir, 'engine_alerted'), '1\n');
+  const run = () =>
+    new Promise((resolve) => {
+      const child = spawn('bash', [scriptPath], {
+        env: {
+          ...process.env,
+          STATE_DIR: stateDir,
+          CERT_CHECK: '/nonexistent-cert-check',
+          HEALTH_URL: `${base}/healthy`,
+          ALERT_WEBHOOK_URL: `${base}/hook-ok`,
+        },
+      });
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', (c) => { stdout += c; });
+      child.stderr.on('data', (c) => { stderr += c; });
+      child.on('close', (status) => resolve({ status, stdout, stderr }));
+    });
+
+  try {
+    assert.equal((await run()).status, 0, '健康应退出 0');
+    assert.equal((await run()).status, 0, '第二次健康也应退出 0');
+    // 两次运行里，唯一的通知就是「引擎已恢复」（健康分支 alerted=0 不发主恢复通知）。
+    // 修复前 `-f` 只判文件存在 → 第二次运行还会再发一次「已恢复」，这里会是 2。
+    // 用命中次数而不是匹配中文正文（Windows Git Bash 下 UTF-8 会被 tr 搅成乱码，见上一条注释）。
+    assert.equal(
+      hits.length,
+      1,
+      `引擎恢复通知必须只发一次，实际发了 ${hits.length} 次（原实现会每 5 分钟重复）`
+    );
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 

@@ -982,7 +982,12 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
       flushSessions();
       map.delete(`user:${userId}`);
       flush();
-      return usersMap.delete(userId);
+      const removed = usersMap.delete(userId);
+      // 必须落盘：只删内存 usersMap 的话 users.json 里账号还在，
+      // 进程一重启（JSON 引擎每次启动都从 users.json 重载）账号就复活——
+      // 用户以为注销了，实际还能用原密码登录。三个调用点（自助注销 / 邀请码回滚 / 管理员删除）都走这里。
+      if (removed) flushUsers();
+      return removed;
     },
     listUsersAdmin(limit = 200) {
       return [...usersMap.values()]

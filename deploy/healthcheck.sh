@@ -28,7 +28,7 @@ notify() {
   text=$(printf '%s' "$text" | tr -d '"\\' | tr '\n' ' ')
   if [ -z "$ALERT_WEBHOOK_URL" ]; then
     log "未配置 ALERT_WEBHOOK_URL，仅记录：$text"
-    return 0
+    return 0 # 没配渠道 = 无可重试，按「已处理」返回，避免调用方死循环重试
   fi
   case "$ALERT_WEBHOOK_KIND" in
     wecom)  body="{\"msgtype\":\"text\",\"text\":{\"content\":\"$text\"}}" ;;
@@ -37,13 +37,22 @@ notify() {
   esac
   if curl -fsS --max-time 8 -H 'Content-Type: application/json' -d "$body" "$ALERT_WEBHOOK_URL" >/dev/null 2>&1; then
     log "通知已发送（$ALERT_WEBHOOK_KIND）"
-  else
-    log "通知发送失败（不影响探活结论）"
+    return 0
   fi
+  log "通知发送失败"
+  return 1
 }
 
 command -v curl >/dev/null 2>&1 || { log "缺少 curl，无法探活"; exit 2; }
 mkdir -p "$STATE_DIR" 2>/dev/null || true
+# 告警状态（fails / alerted / engine_alerted）全靠这个目录持久化。
+# 不可写时若继续跑：失败告警会每 5 分钟重复尝试、恢复状态永远清不掉，
+# 表现为「告警刷屏」或「状态错乱」，且根因（目录权限）没人看得见。宁可显式失败。
+if ! touch "$STATE_DIR/.writable-probe" 2>/dev/null; then
+  log "状态目录不可写：$STATE_DIR —— 告警状态无法持久化，探活无法可靠工作，请检查目录权限/属主"
+  exit 2
+fi
+rm -f "$STATE_DIR/.writable-probe" 2>/dev/null || true
 
 fails=$(cat "$STATE_DIR/fails" 2>/dev/null || echo 0)
 alerted=$(cat "$STATE_DIR/alerted" 2>/dev/null || echo 0)
@@ -69,6 +78,8 @@ fi
 if [ "$healthy" -eq 1 ]; then
   printf '0\n' > "$STATE_DIR/fails"
   if [ "$alerted" = "1" ]; then
+    # 恢复通知：先清标志再发。丢一条「已恢复」可以接受，
+    # 但若保留 alerted=1 直到发送成功，下一次真故障会被当成「已告警过」而静默跳过。
     printf '0\n' > "$STATE_DIR/alerted"
     notify "【小岸】已恢复：$HEALTH_URL 正常响应"
   else
@@ -82,12 +93,19 @@ if [ "$healthy" -eq 1 ]; then
   # 表现为档案凭空消失；只记日志等于没人知道。
   if [ "$engine_json" = "1" ]; then
     if [ "$(cat "$STATE_DIR/engine_alerted" 2>/dev/null || echo 0)" != "1" ]; then
-      printf '1\n' > "$STATE_DIR/engine_alerted"
-      notify "【小岸】存储引擎异常：storageEngine=json（预期 sqlite）。云端档案可能读不到，表现为数据被清空。请立即检查 /opt/xiaoan/server/data/engine.marker 与 xingce.sqlite"
+      # 失败类告警：必须「送达成功」才落标志，否则 webhook 临时挂掉就把这条告警永久吞掉。
+      if notify "【小岸】存储引擎异常：storageEngine=json（预期 sqlite）。云端档案可能读不到，表现为数据被清空。请立即检查 /opt/xiaoan/server/data/engine.marker 与 xingce.sqlite"; then
+        printf '1\n' > "$STATE_DIR/engine_alerted"
+      else
+        log "存储引擎告警未送达：保留 engine_alerted=0，下次探活（约 5 分钟后）重试直到送达"
+      fi
     else
       log "存储引擎仍为 json（已告警过，不重复通知）"
     fi
-  elif [ -f "$STATE_DIR/engine_alerted" ]; then
+  elif [ "$(cat "$STATE_DIR/engine_alerted" 2>/dev/null || echo 0)" = "1" ]; then
+    # 只在「之前真的告警过」时发恢复通知。
+    # 原写法判 `[ -f 文件 ]` 且只写 0 不删文件 —— 文件永远存在，
+    # 于是引擎恢复后每 5 分钟重复发「已恢复」，直到有人手工删文件。
     printf '0\n' > "$STATE_DIR/engine_alerted"
     notify "【小岸】存储引擎已恢复：storageEngine=sqlite"
   fi
@@ -114,7 +132,13 @@ fails=$((fails + 1))
 printf '%s\n' "$fails" > "$STATE_DIR/fails"
 log "异常：连续第 $fails 次未取到正常响应（curl_rc=$curl_rc）"
 if [ "$alerted" != "1" ] && [ "$fails" -ge "$FAIL_THRESHOLD" ]; then
-  printf '1\n' > "$STATE_DIR/alerted"
-  notify "【小岸】探活失败：$HEALTH_URL 连续 $fails 次无正常响应（约 $((fails * 5)) 分钟）。请先 systemctl status xiaoan.service，必要时 systemctl restart xiaoan.service 止血"
+  # 原写法先写 alerted=1 再 notify，而 notify 恒返回 0：
+  # webhook 临时不可用时这条「探活失败」就被永久吞掉 —— 之后每 5 分钟看到 alerted=1 直接跳过，
+  # 监控等于瞎了。改为「送达成功才落标志」，未送达则下次探活继续重试。
+  if notify "【小岸】探活失败：$HEALTH_URL 连续 $fails 次无正常响应（约 $((fails * 5)) 分钟）。请先 systemctl status xiaoan.service，必要时 systemctl restart xiaoan.service 止血"; then
+    printf '1\n' > "$STATE_DIR/alerted"
+  else
+    log "探活失败告警未送达：保留 alerted=0，下次探活（约 5 分钟后）重试直到送达"
+  fi
 fi
 exit 1
