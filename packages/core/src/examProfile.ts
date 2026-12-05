@@ -29,7 +29,7 @@ export type SectionId =
   | 'sheet';
 
 /** 每个数值都必须能说清出处；`'待核实'` 只允许与 `value: null` 同时出现。 */
-export type ExamSource = '卷面已核' | '经验值' | '待核实';
+export type ExamSource = '回忆版已核' | '经验值' | '待核实';
 
 export interface SourcedNumber {
   /** 未核时为 null —— 不允许用区间中值、默认值或 0 顶替。 */
@@ -42,7 +42,7 @@ export interface SourcedNumber {
 export interface ExamSectionProfile {
   id: SectionId;
   label: string;
-  /** 卷面顺序（1 起）。仅在卷面已核的板块之间有确定含义。 */
+  /** 卷面顺序（1 起）。仅在回忆版已核的板块之间有确定含义。 */
   order: number;
   questionCount: SourcedNumber;
   /** 板块级官方时间。整卷只公布总时长，故当前全部待核实。 */
@@ -148,7 +148,7 @@ export const ANHUI_2026_EXAM_PROFILE: ExamProfile = {
       order: 1,
       questionCount: sourced(
         12,
-        '卷面已核',
+        '回忆版已核',
         '2026 安徽《行测》网友回忆版 p.2–4：Q1–Q12 连续 12 道；其余板块分界未核，不能据此反推。'
       ),
       officialMinutes: sourced(null, '待核实', SECTION_UNVERIFIED_EVIDENCE),

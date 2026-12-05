@@ -972,7 +972,7 @@ test('考试参数表：未核的题量一律 null（不填区间中值），每
   const politics = getSectionProfile(examProfile.id, 'politics');
   assert.ok(politics, '缺政治理论板块');
   assert.equal(politics.questionCount.value, 12, '政治理论 Q1–Q12 已过卷面');
-  assert.equal(politics.questionCount.source, '卷面已核');
+  assert.equal(politics.questionCount.source, '回忆版已核');
 
   for (const id of ['common', 'quant', 'verbal', 'judgment', 'data', 'sheet']) {
     const section = getSectionProfile(examProfile.id, id);
