@@ -13,8 +13,9 @@
 | 为什么必须这个顺序 | ① 是"替换静态产物、无需重启、秒级回滚"；② 是"改 core dist、必须重启、影响所有在线用户下次打开"。先上可秒回滚的那一步，才有资格动第二步 |
 | 顺序的盲点 | ① **只对 Web/在线版生效**；APK 里的前端不会因服务端更新而变。0.0.6 客户端在本轮拿不到校验，所以 ② 的安全性不来自 ①，而来自"包本身合法"（§4.4 的本地校验命令必跑） |
 | 备份 | 严格需要 2 份整站 + 1 份 dist 目录 + 数据库快照；见 §5、§6 |
-| 当前阻断项 | `packages/core/tests/core.test.mjs:443` 仍断言 `2026.12.w3` 与 22 篇，而 `theory.ts:3` 已是 `2026.12.w4`、25 篇 → **按当前工作区，这条测试会失败**（静态读码判定，本轮未运行）。不修就不能发 |
-| 不可逆点 | 只有 ③ 一个：APK 装上去就降不回来（同包名低 versionCode 不允许覆盖安装） |
+| 当前阻断项 | ~~`core.test.mjs:443` 断言 `2026.12.w3` / 22 篇~~ **已解决**（2026-12-05）：`theory.ts` 现为 `2026.12.w5` / 24 篇，测试断言已改成「形如 `2026.12.w\d+`」的形态校验 + 「不得少于 22 张」的下限，不再写死版本号与篇数。门禁 121 条全绿 |
+| **新的阻断项（未解决）** | 生产 `deploy/xiaoan.service` **没有设 `RELEASE_STRICT`**，strictMode 默认关。后果：先改 `releases.json` 再打 APK，服务端会返回新版本号但文件还是旧包 → 客户端下载旧包、sha256 校验通过（从真实文件算的）、同 versionCode 重装成功 → 再次提示更新 → **无限更新循环，所有用户**。发 v0.0.8 前必须开 `RELEASE_STRICT=1`（或把发布做成原子：build → 三方断言 → publish） |
+| 不可逆点 | 只有 ③ 一个：APK 装上去就降不回来（同包名低 versionCode 不允许覆盖安装）。**`KEEP=3` 不是回滚能力，是取证能力**——APK 出事的正确动作永远是前滚（发更高 versionCode 的修复包），不是回退 |
 
 ---
 
@@ -470,6 +471,30 @@ curl -s https://kaogong.art/api/health
 - 不在 ① 之前构建 APK（那样包里没有校验，等于把 ① 白做）。
 - 不在同一窗口顺手改 `releases.json` 之外的东西（一次只验证一件事）。
 - 不在 ③ 之前删 `releases/` 里的旧包。
+
+---
+
+## 7.5 发版 preflight（v0.0.8 起，每条都对应一次真实踩坑）
+
+**本地（发包前）**
+
+1. **`npm test` 全绿**。门禁 121 条（core 110 + server 11），开头会跑 `version:check`。
+2. **`npm run test:server:node22` 通过**。生产是 Node v22.23.3，本地可能是 v24；这条用 `npx -y node@22.23.3` 跑服务端测试。**首次会下载约 50 MB 二进制，离线环境直接失败**——发版前先预热一次。
+   ⚠️ 它必须接在 `build:core` 之后（脚本已写好）。单独裸跑会报「找不到 `packages/core/dist/esm/...`」，那是**构建缺失不是测试失败**，容易被误读成 Node 22 不兼容。
+3. **三处版本一致**：`version.json` 的 `versionCode` == `releases.json.latest.versionCode` == **APK 真实 versionCode**（用 `aapt2 dump badging <apk>` 读，不要信文件名——文件名会撒谎）。
+4. **`mirrorDownloadUrl` 指向的 GitHub Release 真实存在**。v0.0.6 就因为从没创建过 Release，镜像一直是死链，而客户端真的会拿它当备源重试。
+5. **脚本执行位**：从 Windows 打包上传的 `.sh` 会丢 exec 位（`sudo <path>` 报 `command not found`）。本轮踩了两次（`healthcheck.sh`、`publish-apk.sh`）。上传后 `chmod 755`。
+6. **行尾必须是 LF**。Windows 编辑器写成 CRLF 后，Linux 上 bash 会报 `bad interpreter` 或命令名带 `\r`。上传前检查：`grep -c $'\r' <file>` 应为 0。
+7. **tar 包不含 `server/data`**。本地的 `server/data/` 是测试库，拷上去会覆盖生产数据。打包后 `tar -tzf` 确认一遍。
+8. **体积守卫**：`npm run build:web` 的 `check:bundle` 通过。当前首屏 249,304 B / 上限 252,036 B，**余量只有 2,732 B**；注意懒加载分块不计入守卫，新功能走懒加载不会被拦。
+
+**服务端（发布后）**
+
+9. **`/api/release`**：`versionCode` 是新值、`sha256` 与本地包一致、`forceUpdate=false`、`apkReady=true`。
+10. **`/api/health`**：`releaseMismatch=false`、`storageEngine=sqlite`（翻成 json 是「数据看起来被清空」级事故，探活会单独告警）。
+11. **`/download/apk`**：HTTP 200 且 `Content-Length` 等于本地文件大小。
+
+**更新日志必须写的一句**：**「APK 需更新到 x.y.z 才能看到新题」**。Web 打开即最新，未更新的 APK 停在旧内容——同一个版本号下 Web 和 APK 看到的题量不同，这是三处口径之外的第四处，**无法自动化，只能人工勾**。
 
 ---
 
