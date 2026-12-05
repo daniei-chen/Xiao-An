@@ -98,6 +98,34 @@ test('片段阅读：材料与解析非空，且解析不得含「待补」这�
   }
 });
 
+test('片段阅读：解析不得用选项字母指代选项（运行时选项会被打乱）', () => {
+  // 为什么需要这条：buildReadingFragmentBatch 每次都打乱选项并重算 answerIndex，
+  // 所以「故 A」「D 的……」这类按位置指代，在用户看到的排列里会指错对象——
+  // 用户读到「故 C」时，C 位已经是另一个选项了。解析必须引用选项原文（位置无关）。
+  // 字母只允许出现在 sourceTag / OFFICIAL_ANSWERS 这类出处记录里，那里说的是原卷。
+  // rf26_61 的 ①②③④⑤⑥ 是材料里的句子序号，不是选项字母，不受影响。
+  const offenders = [];
+  for (const d of READING_FRAGMENT_DRILLS) {
+    const found = d.analysis.match(/(?<![A-Za-z])[ABCD](?![A-Za-z])/g);
+    if (found) offenders.push(`${d.id}：解析含选项字母 ${[...new Set(found)].join('、')}`);
+  }
+  assert.deepEqual(
+    offenders,
+    [],
+    `这些题的解析用字母指代选项，而运行时选项会打乱——必须改成引用选项原文：\n  ${offenders.join('\n  ')}`,
+  );
+});
+
+test('反向夹具：解析里写回选项字母时上一条必须判红', () => {
+  // 用一条带字母的假解析走同一套判据，确认它会被抓出来（而不是判据本身写错）。
+  const fakeAnalysis = '材料总领句在首句，故 A。B 未覆盖总论点；C 是局部后果；D 是引申。';
+  const found = fakeAnalysis.match(/(?<![A-Za-z])[ABCD](?![A-Za-z])/g);
+  assert.deepEqual([...new Set(found)], ['A', 'B', 'C', 'D'], '带字母的解析必须被判出来');
+  // 反向确认：纯中文解析（哪怕含①②③④⑤⑥句子序号）不会被误判
+  const cleanAnalysis = '④先介绍对象；③紧承说明；②引出制度；⑥说明用途；⑤总结价值；①收尾。故 ④③②⑥⑤①。';
+  assert.equal(cleanAnalysis.match(/(?<![A-Za-z])[ABCD](?![A-Za-z])/g), null, '句子序号不得被误判为选项字母');
+});
+
 test('组卷：答案位置必须真的被打散（不能蒙同一字母）', () => {
   // 15 题随机分配时「每位 ≥N」在数学上就不稳定（实测 500 次采样：某位 0 道约 8%、
   // 某位 <2 约 32%），所以**不能断言分布均匀**——偶发误红的门禁会训练人忽略失败。
