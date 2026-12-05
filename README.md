@@ -200,6 +200,37 @@ npm run build:apk
 
 ---
 
+## 协作约定（多 agent 开发）
+
+> **改代码前先读 `AGENTS.md`。** 完整规则在 `D:\AI\Gemini\小岸\AGENTS.md`，
+> 当前状态与踩过的坑在 `D:\AI\Gemini\小岸\DEV_LOG.md`。
+
+### 开发日志是强制的
+
+**每次改动进入 `main` 必须在 `DEV_LOG.md` 追加一条**，格式见该文件末尾「日志规范」。
+
+写「为什么」不写「是什么」——「是什么」看代码。认知修正（我以为是这样、查了发现不是）
+与被门禁抓到的缺陷**必须记**。**日志缺失的提交视为未完成。**
+
+理由：不同 agent 不断接手时，代码只能告诉下一个 agent「是什么」，
+只有日志能告诉它「为什么」和「别再踩哪个坑」。
+
+### 三条最容易出人命的硬约束
+
+1. **不换 Android 签名** —— 换签名 = 用户无法覆盖安装 + 丢本地记录
+2. **`capacitor.config.ts` 的 `androidScheme` 必须保持 `'http'`** —— 改 https 会让
+   WebView origin 变化、localStorage 读不到，**所有用户本地数据凭空消失**
+3. **`storage.ts` 绝不能 import `markLecture.js`** —— 会把 32 万字讲义拖进首屏
+
+### 门禁
+
+`npm test`（174 条）必须全绿。新增测试文件要同时接进**两处**入口
+（根 `package.json` 与 `packages/core/package.json`），否则门禁自检会红。
+
+完整 9 条硬约束、协作边界、发版 preflight、PowerShell 陷阱表见 `AGENTS.md`。
+
+---
+
 <div align="center">
   <sub><strong>道阻且长，行则将至。公考这一路，小岸陪着你。✦</strong></sub><br />
   <sub><a href="https://kaogong.art">kaogong.art</a> · <a href="https://kaogong.art/app/">在线网页版</a> · <a href="https://kaogong.art/changelog">更新日志</a></sub>
