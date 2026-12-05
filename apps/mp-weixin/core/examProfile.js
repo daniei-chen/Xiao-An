@@ -54,7 +54,7 @@ exports.ANHUI_2026_EXAM_PROFILE = {
             id: 'politics',
             label: '政治理论',
             order: 1,
-            questionCount: sourced(12, '卷面已核', '2026 安徽《行测》网友回忆版 p.2–4：Q1–Q12 连续 12 道；其余板块分界未核，不能据此反推。'),
+            questionCount: sourced(12, '回忆版已核', '2026 安徽《行测》网友回忆版 p.2–4：Q1–Q12 连续 12 道；其余板块分界未核，不能据此反推。'),
             officialMinutes: sourced(null, '待核实', SECTION_UNVERIFIED_EVIDENCE),
             suggestedMinutes: sourced(10, '经验值', '沿用常识 10 分钟（v0.0.6）；12 道组合判断题约每题 50 秒，无独立依据 → hardPreset=false。'),
             hardPreset: false,
