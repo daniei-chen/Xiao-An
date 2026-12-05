@@ -387,6 +387,10 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
               padding: '16px 15px',
               borderRadius: 18,
               boxShadow: 'var(--shadow-elevated)',
+              // 限制栏宽：与讲义正文同一个 720px 上限。1380px 宽屏下不限会变成一行 70+ 字，
+              // 中文阅读的舒适行长约 40 字（见 theme.css .mark-lecture-body）。
+              maxWidth: 720,
+              margin: '0 auto',
             }}
           >
             {renderSentenceWithBlanks(

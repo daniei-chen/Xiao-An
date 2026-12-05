@@ -1694,7 +1694,14 @@ html {
   .tablet-only-card {
     display: block;
   }
+}
 
+/* 两栏网格单独用 1080 门槛（不是 900）：900 视口下侧栏占 214px，内容区仅约 686px，
+   两栏各约 355/315px——短题干在 40px 字号下会变成一行七到九个字，不能读。
+   代价是 900–1080 的设备（iPad 横屏 1024、iPad Pro 12.9 竖屏 1024）退回单栏内容区，
+   但它们仍保留侧栏与平板卡片，不是整体失去宽屏体验。
+   刻意不整体抬断点：那样会让这些主力平板形态一起降级。 */
+@media (min-width: 1080px) {
   .tablet-home-grid {
     grid-template-columns: 1.06fr 0.94fr;
     gap: 16px;
