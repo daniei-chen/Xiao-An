@@ -5,8 +5,8 @@
 #   1. 先全部校验、后动线上文件：任何一步校验不过就退出，releases/ 里一个字节都不变。
 #   2. 原子替换：先写临时名再 rename，不会出现「旧包已删、新包未到」的空窗，
 #      也不会让 /api/release 短暂返回 apkReady:false。
-#   3. 不再删除历史包：原子替换后只保留最近 KEEP 个 APK（默认 3，**含本次新包**，
-#      即新包 + 2 个历史包），被清掉的 APK 连同它的 sidecar 一起清；
+#   3. 不再删除历史包：原子替换后只保留最近 KEEP 个 APK（默认 5，**含本次新包**，
+#      即新包 + 4 个历史包），被清掉的 APK 连同它的 sidecar 一起清；
 #      APK 已不存在的孤儿 sidecar 也会一并回收。
 #   4. 生成 <downloadName>.release-manifest.json（纯 ASCII 文件名），
 #      内含 version / versionCode / sizeBytes / sha256 / signerSha256，
@@ -17,12 +17,12 @@
 #
 # 用法：
 #   deploy/publish-apk.sh /path/to/app-release.apk
-#   APP_ROOT=/opt/xiaoan KEEP=3 deploy/publish-apk.sh ./app-release.apk
+#   APP_ROOT=/opt/xiaoan KEEP=5 deploy/publish-apk.sh ./app-release.apk
 #
 # 环境变量：
 #   APP_ROOT     线上部署根目录（默认 /opt/xiaoan），需含 releases/ 与 server/releases.json
 #   REPO_ROOT    仓库根目录（默认脚本上一级），需含 version.json 与 scripts/
-#   KEEP         保留的 APK 总份数（默认 3，含本次新包）
+#   KEEP         保留的 APK 总份数（默认 5，含本次新包）
 #   RELEASES_JSON  覆盖 releases.json 路径（默认 $APP_ROOT/server/releases.json）
 #   FORCE_REPLACE  设为 1 才允许用内容不同的包覆盖同名旧包（默认拒绝）
 set -Eeuo pipefail
@@ -44,7 +44,7 @@ fi
 
 APP_ROOT="${APP_ROOT:-/opt/xiaoan}"
 REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-KEEP="${KEEP:-3}"
+KEEP="${KEEP:-5}"
 RELEASES_DIR="$APP_ROOT/releases"
 RELEASES_JSON="${RELEASES_JSON:-$APP_ROOT/server/releases.json}"
 VERSION_JSON="$REPO_ROOT/version.json"
@@ -205,7 +205,7 @@ if [ "$RELINK_DOWNLOAD" = "1" ]; then
   log "已把 downloadName 别名 $DOWNLOAD_NAME 重新链接到新包"
 fi
 
-# ---- 7. 保留最近 KEEP 个 APK（含本次新包；默认 3 = 新包 + 2 个历史包） ----
+# ---- 7. 保留最近 KEEP 个 APK（含本次新包；默认 5 = 新包 + 4 个历史包） ----
 prune_dir() {
   local dir="$1" keep="$2" old name
   local -a removed=()
@@ -259,7 +259,7 @@ prune_dir "$RELEASES_DIR" "$KEEP"
 
 # ---- 8. 结果 ----
 log "✅ 已发布 $DISPLAY_NAME"
-log "   保留策略   releases/ 里保留最近 $KEEP 个 APK（含本次新包，默认 3 = 新包 + 2 个历史包）"
+log "   保留策略   releases/ 里保留最近 $KEEP 个 APK（含本次新包，默认 5 = 新包 + 4 个历史包）"
 log "   version      $APK_VERSION (versionCode $APK_CODE)"
 log "   size         $APK_SIZE bytes"
 log "   sha256       $APK_SHA256"

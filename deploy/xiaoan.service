@@ -10,6 +10,13 @@ WorkingDirectory=/opt/xiaoan
 Environment=NODE_ENV=production
 Environment=HOST=127.0.0.1
 Environment=PORT=3870
+# 严格发版：只认 releases.json 点名的那个 APK，清单/APK 对不上就**不下发 version**
+# （客户端走 offline 降级），而不是按 mtime 猜一个包下发。
+# 不开这条的风险：先改 releases.json 再打 APK 时，服务端会返回新版本号但文件还是旧包，
+# 客户端下载旧包、sha256 校验通过（从真实文件算的）、同 versionCode 重装成功 → 再次提示更新
+# → 所有用户陷入无限更新循环。
+# 生产用 drop-in 单独开（见 deploy/xiaoan-release-strict.conf），不要改主单元，便于单独回滚。
+Environment=RELEASE_STRICT=1
 # 可选：管理员读取反馈列表的口令（至少 16 位）。建议放权限 600 的独立文件，不要直接写在本单元里
 # EnvironmentFile=/etc/xiaoan.env
 # 可选：关闭访问日志（默认开启）

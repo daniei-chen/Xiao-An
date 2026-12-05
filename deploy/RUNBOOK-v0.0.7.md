@@ -14,8 +14,8 @@
 | 顺序的盲点 | ① **只对 Web/在线版生效**；APK 里的前端不会因服务端更新而变。0.0.6 客户端在本轮拿不到校验，所以 ② 的安全性不来自 ①，而来自"包本身合法"（§4.4 的本地校验命令必跑） |
 | 备份 | 严格需要 2 份整站 + 1 份 dist 目录 + 数据库快照；见 §5、§6 |
 | 当前阻断项 | ~~`core.test.mjs:443` 断言 `2026.12.w3` / 22 篇~~ **已解决**（2026-12-05）：`theory.ts` 现为 `2026.12.w5` / 24 篇，测试断言已改成「形如 `2026.12.w\d+`」的形态校验 + 「不得少于 22 张」的下限，不再写死版本号与篇数。门禁 121 条全绿 |
-| **新的阻断项（未解决）** | 生产 `deploy/xiaoan.service` **没有设 `RELEASE_STRICT`**，strictMode 默认关。后果：先改 `releases.json` 再打 APK，服务端会返回新版本号但文件还是旧包 → 客户端下载旧包、sha256 校验通过（从真实文件算的）、同 versionCode 重装成功 → 再次提示更新 → **无限更新循环，所有用户**。发 v0.0.8 前必须开 `RELEASE_STRICT=1`（或把发布做成原子：build → 三方断言 → publish） |
-| 不可逆点 | 只有 ③ 一个：APK 装上去就降不回来（同包名低 versionCode 不允许覆盖安装）。**`KEEP=3` 不是回滚能力，是取证能力**——APK 出事的正确动作永远是前滚（发更高 versionCode 的修复包），不是回退 |
+| **新的阻断项（已解决 2026-12-05）** | 生产 `xiaoan.service` 原本没设 `RELEASE_STRICT`，strictMode 默认关。后果：先改 `releases.json` 再打 APK，服务端会返回新版本号但文件还是旧包 → 客户端下载旧包、sha256 校验通过（从真实文件算的）、同 versionCode 重装成功 → 再次提示更新 → **无限更新循环，所有用户**。现已加 drop-in `deploy/xiaoan-release-strict.conf` 开启 `RELEASE_STRICT=1`（清单点名的 APK 不在或版本对不上就不下发 version，客户端走 offline 降级） |
+| 不可逆点 | 只有 ③ 一个：APK 装上去就降不回来（同包名低 versionCode 不允许覆盖安装）。**`KEEP` 不是回滚能力，是取证能力**——APK 出事的正确动作永远是前滚（发更高 versionCode 的修复包），不是回退。KEEP 已从 3 提到 5，多留两个取证源 |
 
 ---
 
@@ -230,7 +230,7 @@ curl -s https://kaogong.art/api/content/theory | head -c 300                    
 # 再执行发布：deploy/publish-apk.sh <apk>
 ```
 
-> ✅ `deploy/publish-apk.sh` 已改为**原子替换 + 保留最近 KEEP 个 APK**（默认 3，**含本次新包**，即新包 + 2 个历史包），不再 `rm` 全部 APK。发布前会校验：`version.json` / `server/releases.json` / APK 实测的 `version` 与 `versionCode` 三者一致；`releases.json` 的 `filename`（中文落盘名）与 `downloadName`（ASCII 下载名）指向**同一个物理文件**；同名旧包内容不同则默认**拒发**（保住回滚源，确需覆盖设 `FORCE_REPLACE=1`）。被清掉的历史包连同它的 sidecar 一起删，APK 已不存在的孤儿 sidecar 也会回收。
+> ✅ `deploy/publish-apk.sh` 已改为**原子替换 + 保留最近 KEEP 个 APK**（默认 5，**含本次新包**，即新包 + 4 个历史包），不再 `rm` 全部 APK。发布前会校验：`version.json` / `server/releases.json` / APK 实测的 `version` 与 `versionCode` 三者一致；`releases.json` 的 `filename`（中文落盘名）与 `downloadName`（ASCII 下载名）指向**同一个物理文件**；同名旧包内容不同则默认**拒发**（保住回滚源，确需覆盖设 `FORCE_REPLACE=1`）。被清掉的历史包连同它的 sidecar 一起删，APK 已不存在的孤儿 sidecar 也会回收。
 >
 > ⚠️ 仍然建议在 ③ 之前留一份 `/opt/xiaoan-releases.pre-v0.0.7/`：脚本只保留 3 个，更早的包（含 0.0.4）会被清理；而"已装用户无法降级"这条不可逆风险没有变。
 
