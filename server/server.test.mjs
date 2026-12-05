@@ -1919,4 +1919,50 @@ test('探活：存储引擎恢复通知只发一次（不得每 5 分钟重复�
   }
 });
 
+// 版本口径必须统一到 version.json（唯一源）。
+// 之前三处各写各的：README 徽章 v0.0.7、portal/index.html 4 处 fallback v0.0.6、
+// portal/app.js 缺 version 时回退 v0.0.1 —— 官网在 /api/release 返回前（或失败时）
+// 会给访客看到错误的旧版本号，GitHub 首页徽章也长期指错版本。
+// 这条把「硬编码版本号必须等于 version.json」钉死，防止再次静默漂移。
+test('版本口径：README / portal 硬编码版本号必须与 version.json 一致', () => {
+  const versionJson = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'version.json'), 'utf8')
+  );
+  const current = versionJson.version; // 如 "0.0.8"
+  const withV = `v${current}`;
+
+  // 1. README 徽章与下载链接里的「最新版本」
+  const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
+  const readmeVersions = [...readme.matchAll(/releases\/tag\/(v\d+\.\d+\.\d+)/g)].map((m) => m[1]);
+  assert.ok(readmeVersions.length > 0, 'README 应有 releases/tag 链接');
+  for (const v of readmeVersions) {
+    assert.equal(v, withV, `README 的 releases 链接版本 ${v} 与 version.json（${withV}）不一致`);
+  }
+
+  // 2. portal/index.html 里作为「初始值」的版本号（JS 拉 /api/release 前会显示）。
+  // 只钉这 4 个 id 锚定的元素，不扫全文——否则将来页面里若合法出现历史版本号（如更新日志片段）会假红。
+  const portalHtml = fs.readFileSync(path.join(__dirname, 'portal', 'index.html'), 'utf8');
+  for (const id of ['nav-version', 'hero-apk-badge', 'rel-version', 'cl-current-ver']) {
+    const el = portalHtml.match(new RegExp(`id="${id}"[^>]*>([^<]*)<`));
+    assert.ok(el, `portal/index.html 应有 id=${id} 的版本元素`);
+    const found = el[1].match(/v(\d+\.\d+\.\d+)/);
+    assert.ok(found, `portal/index.html 的 ${id} 应含版本号，实际内容：${el[1]}`);
+    assert.equal(
+      `v${found[1]}`,
+      withV,
+      `portal/index.html 的 ${id} 版本号 v${found[1]} 与 version.json（${withV}）不一致`
+    );
+  }
+
+  // 3. portal/app.js 在 /api/release 缺 version 时的回退值
+  const portalJs = fs.readFileSync(path.join(__dirname, 'portal', 'app.js'), 'utf8');
+  const fallback = portalJs.match(/data\.version \? `v\$\{data\.version\}` : '(v\d+\.\d+\.\d+)'/);
+  assert.ok(fallback, 'portal/app.js 应有 version 回退表达式');
+  assert.equal(
+    fallback[1],
+    withV,
+    `portal/app.js 的 version 回退值 ${fallback[1]} 与 version.json（${withV}）不一致`
+  );
+});
+
 
