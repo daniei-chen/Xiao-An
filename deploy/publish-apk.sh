@@ -107,6 +107,49 @@ APK_SIGNER="$(json_get "$MANIFEST_FILE" signerSha256)"
 [ -n "$APK_VERSION" ] || die "无法从 APK 读出 versionName"
 [ -n "$APK_SHA256" ] || die "无法计算 APK SHA-256"
 
+# ---- 2b. 签名硬约束：签名不得变更（AGENTS.md 硬约束第 1 条）----
+# 为什么必须硬比对：换签名 = 用户无法覆盖安装 + 丢本地记录。此前这里只把 signerSha256
+# 打进日志（第 8 步），没有任何拦截——用错 keystore 打出的包会被照常发出去。
+#
+# 比对基准（按优先级）：
+#   1. 显式 EXPECTED_SIGNER_SHA256（钉死某个指纹）；
+#   2. 否则取 releases/ 里「上一版已发布 APK」的 sidecar 里的 signerSha256
+#      —— 这直接强制「不得换签名」，且不需要在脚本里硬编码一个可能记错的指纹；
+#   3. 两者都拿不到 → 拒发（无法验证签名，绝不盲发）。除非显式 ALLOW_UNVERIFIED_SIGNER=1。
+#
+# 指纹口径：必须是 make-release-manifest.mjs 从 APK 签名块算出的 **DER 摘要**，
+# 不是 keytool / openssl x509 -fingerprint 的 X.509 摘要（本仓库这张证书两者不同）。
+if [ -z "$APK_SIGNER" ]; then
+  if [ "${ALLOW_UNSIGNED:-0}" = "1" ]; then
+    log "⚠️ APK 无 v2/v3 签名（signerSha256 为空），已按 ALLOW_UNSIGNED=1 放行"
+  else
+    die "APK 没有 v2/v3 签名（signerSha256 为空），拒发未签名包。若确需发布请显式 ALLOW_UNSIGNED=1"
+  fi
+fi
+
+EXPECTED_SIGNER="${EXPECTED_SIGNER_SHA256:-}"
+if [ -z "$EXPECTED_SIGNER" ] && [ -d "$RELEASES_DIR" ]; then
+  # 取最新一份 sidecar 的 signerSha256 作为「不得换签名」的基准
+  PREV_SIDECAR="$(ls -1t "$RELEASES_DIR"/*.release-manifest.json 2>/dev/null | head -n 1 || true)"
+  if [ -n "$PREV_SIDECAR" ]; then
+    EXPECTED_SIGNER="$(json_get "$PREV_SIDECAR" signerSha256)"
+    [ -n "$EXPECTED_SIGNER" ] && log "签名基准取自上一版 sidecar：$(basename "$PREV_SIDECAR")"
+  fi
+fi
+
+if [ -z "$EXPECTED_SIGNER" ]; then
+  if [ "${ALLOW_UNVERIFIED_SIGNER:-0}" = "1" ]; then
+    log "⚠️ 无法确定签名基准（无 EXPECTED_SIGNER_SHA256 且无历史 sidecar），已按 ALLOW_UNVERIFIED_SIGNER=1 放行"
+  else
+    die "无法确定签名基准：无 EXPECTED_SIGNER_SHA256，且 releases/ 里没有可参照的历史 sidecar。拒绝盲发（换签名会导致用户无法覆盖安装并丢本地记录）。首次发版请显式设置 EXPECTED_SIGNER_SHA256，或临时 ALLOW_UNVERIFIED_SIGNER=1"
+  fi
+else
+  if [ "$APK_SIGNER" != "$EXPECTED_SIGNER" ]; then
+    die "签名与基准不一致，已拒发：APK=$APK_SIGNER 基准=$EXPECTED_SIGNER。换签名会导致用户无法覆盖安装并丢本地记录（AGENTS.md 硬约束）。若确实要换签名，请先确认影响并显式更新 EXPECTED_SIGNER_SHA256"
+  fi
+  log "签名校验通过：$APK_SIGNER"
+fi
+
 # ---- 3. 三处版本对账（全在临时目录里做，失败即退出，线上不动） ----
 MISMATCH=0
 check_same() {

@@ -1461,6 +1461,20 @@ export function createSyncServer(options = {}) {
 
   // 发布清单与实际安装包是否一致：manifest 声明的版本与 releases/ 里 APK 文件名版本不符时，
   // /api/release 仍会报旧版本，客户端检测不到更新。这里统一暴露给 /api/health 与启动日志。
+  // 读 APK 的 sidecar（<downloadName>.release-manifest.json）。
+  // 这个文件由 scripts/make-release-manifest.mjs 从 APK 字节里算出 version/versionCode/sha256/signerSha256，
+  // 是「APK 自己说话」的权威来源——服务端零依赖也能据此核对真实版本，不必解二进制 AndroidManifest。
+  function readApkSidecar(releasesDir, manifest) {
+    const downloadName = manifest?.latest?.downloadName;
+    if (!downloadName || typeof downloadName !== 'string') return null;
+    const sidecarPath = path.join(releasesDir, `${downloadName}.release-manifest.json`);
+    try {
+      if (!fs.existsSync(sidecarPath)) return null;
+      return JSON.parse(fs.readFileSync(sidecarPath, 'utf8'));
+    } catch {
+      return null;
+    }
+  }
   function getReleaseStatus() {
     const manifest = readReleaseManifest(manifestPath);
     const apkInfo = resolveLatestApk(releasesDir, manifest, strictMode);
@@ -1468,6 +1482,27 @@ export function createSyncServer(options = {}) {
       ? String(manifest.latest.version).replace(/^v/i, '')
       : '';
     const fileVersion = apkInfo ? extractVersionFromFilename(apkInfo.filename, '') : '';
+    // 严格模式额外核对 sidecar 里的真实版本（从 APK 字节算出），而不是只信文件名。
+    // 为什么：只判「清单点名的文件存在 + 文件名版本对得上」的话，「旧 APK 改名 + 手改清单」就能过。
+    // publish-apk.sh 每次发布都会写 sidecar，所以严格模式下缺 sidecar 本身就是可疑信号。
+    let sidecarMismatch = false;
+    if (strictMode && apkInfo && declaredVersion) {
+      const sidecar = readApkSidecar(releasesDir, manifest);
+      if (!sidecar) {
+        sidecarMismatch = true; // 严格模式拿不到权威版本 = 无法证明这个 APK 是声明的版本
+      } else {
+        const sidecarVersion = sidecar.version ? String(sidecar.version).replace(/^v/i, '') : '';
+        if (sidecarVersion && sidecarVersion !== declaredVersion) {
+          sidecarMismatch = true; // sidecar（真实版本）≠ 清单声明 → 包被换过 / 文件名被改过
+        } else {
+          const declaredCode = manifest?.latest?.versionCode;
+          const sidecarCode = sidecar.versionCode;
+          if (declaredCode != null && sidecarCode != null && Number(declaredCode) !== Number(sidecarCode)) {
+            sidecarMismatch = true;
+          }
+        }
+      }
+    }
     return {
       manifest,
       apkInfo,
@@ -1476,7 +1511,7 @@ export function createSyncServer(options = {}) {
       // strictMode 下清单声明的文件名解析不到实际文件（或版本对不上）都算不一致
       mismatch: Boolean(
         declaredVersion && fileVersion && declaredVersion !== fileVersion
-      ) || Boolean(strictMode && declaredVersion && !apkInfo),
+      ) || Boolean(strictMode && declaredVersion && !apkInfo) || sidecarMismatch,
     };
   }
 
@@ -2430,8 +2465,13 @@ export function createSyncServer(options = {}) {
           strictMode && manifestVersion && fileVersion && manifestVersion !== fileVersion
         );
         const declaredVersion = manifestVersion || fileVersion;
+        // 严格模式下只要有任何不一致（文件名版本对不上 / 清单点名的包缺失 / sidecar 真实版本对不上），
+        // 都不下发 version——否则「旧 APK 改名 + 手改清单」仍会被下发一个假版本号。
         const versionAllowed =
-          !versionConflict && Boolean(declaredVersion) && (!strictMode || Boolean(apkInfo));
+          !versionConflict &&
+          (!strictMode || !status.mismatch) &&
+          Boolean(declaredVersion) &&
+          (!strictMode || Boolean(apkInfo));
         const rawVersionCode = manifest?.latest?.versionCode;
         const versionCode = rawVersionCode == null ? null : Number(rawVersionCode);
         const versionFields = versionAllowed

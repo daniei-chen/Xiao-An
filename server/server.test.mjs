@@ -1965,4 +1965,80 @@ test('版本口径：README / portal 硬编码版本号必须与 version.json �
   );
 });
 
+// EXT19 严格模式必须核对 APK 的真实版本（sidecar），不能只信「清单点名的文件存在 + 文件名版本对得上」。
+// 否则「旧 APK 改名成新版本文件名 + 手改清单」就能过——文件名版本与清单一致，文件也存在。
+// sidecar 由 make-release-manifest.mjs 从 APK 字节算出，是零依赖的权威真实版本来源。
+test('EXT19 严格模式：sidecar 真实版本与清单声明不符时必须判不一致且不下发 version（挡改名旧包）', async () => {
+  const mkFixture = (label, sidecarVersion) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), `xingce-${label}-`));
+    const relDir = path.join(dir, 'releases');
+    fs.mkdirSync(relDir, { recursive: true });
+    // 磁盘上放一个「文件名版本 = 清单声明版本」的 APK（模拟改名后的旧包）
+    fs.writeFileSync(path.join(relDir, '小岸-v2.0.0.apk'), Buffer.alloc(4096, 7));
+    const manPath = path.join(dir, 'releases.json');
+    fs.writeFileSync(
+      manPath,
+      JSON.stringify({
+        appName: '小岸',
+        latest: {
+          version: '2.0.0',
+          versionCode: 20,
+          filename: '小岸-v2.0.0.apk',
+          downloadName: 'xiaoan-v2.0.0.apk',
+        },
+        history: [],
+      }),
+      'utf8'
+    );
+    // sidecar 里的 version 是「从 APK 字节算出的真实版本」
+    // sidecar 命名 = <downloadName>.release-manifest.json，downloadName 含 .apk（与 publish-apk.sh 一致）
+    if (sidecarVersion !== null) {
+      fs.writeFileSync(
+        path.join(relDir, 'xiaoan-v2.0.0.apk.release-manifest.json'),
+        JSON.stringify({ version: sidecarVersion, versionCode: 20, sha256: 'x', signerSha256: 'y' }),
+        'utf8'
+      );
+    }
+    return { dir, relDir, manPath };
+  };
+
+  const run = async (fx) => {
+    const created = createSyncServer({
+      dataDir: fx.dir,
+      dbPath: path.join(fx.dir, 'test.sqlite'),
+      releasesDir: fx.relDir,
+      manifestPath: fx.manPath,
+      strictMode: true,
+      adminToken: 'xiaoan_admin_token_for_ext19_2027',
+    });
+    await new Promise((resolve) => created.server.listen(0, '127.0.0.1', resolve));
+    const baseUrl = `http://127.0.0.1:${created.server.address().port}`;
+    try {
+      const rel = await (await fetch(`${baseUrl}/api/release`)).json();
+      const health = await (await fetch(`${baseUrl}/api/health`)).json();
+      return { rel, health };
+    } finally {
+      created.server.closeAllConnections?.();
+      await new Promise((resolve) => created.server.close(resolve));
+      created.db.close?.();
+      fs.rmSync(fx.dir, { recursive: true, force: true });
+    }
+  };
+
+  // A) sidecar 真实版本 = 1.0.0（改名旧包）≠ 清单声明 2.0.0 → 必须判不一致且不下发 version
+  const bad = await run(mkFixture('ext19-mismatch', '1.0.0'));
+  assert.equal(bad.health.releaseMismatch, true, 'sidecar 真实版本与清单不符必须判 releaseMismatch=true');
+  assert.equal('version' in bad.rel, false, '改名旧包不得下发 version（否则客户端拿到假版本号）');
+
+  // B) sidecar 真实版本 = 2.0.0（正常发布）→ 不判不一致，正常下发
+  const good = await run(mkFixture('ext19-ok', '2.0.0'));
+  assert.equal(good.health.releaseMismatch, false, 'sidecar 真实版本与清单一致不得误判');
+  assert.equal(good.rel.version, '2.0.0', '一致时正常下发 version');
+
+  // C) 严格模式缺 sidecar → 无法证明 APK 真实版本，判不一致（publish-apk.sh 每次都会写 sidecar）
+  const none = await run(mkFixture('ext19-nosidecar', null));
+  assert.equal(none.health.releaseMismatch, true, '严格模式缺 sidecar 必须判不一致（无法验证真实版本）');
+  assert.equal('version' in none.rel, false, '缺 sidecar 时不得下发 version');
+});
+
 
