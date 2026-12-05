@@ -30,3 +30,4 @@ __exportStar(require("./theory.js"), exports);
 __exportStar(require("./markLecture.js"), exports);
 __exportStar(require("./lectureMeta.js"), exports);
 __exportStar(require("./contentStats.js"), exports);
+__exportStar(require("./dailyTask.js"), exports);

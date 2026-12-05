@@ -1,5 +1,6 @@
 import {
   CognitiveScore,
+  DailyCheckInState,
   FocusSession,
   IdiomEntry,
   IdiomMemoryState,
@@ -59,6 +60,9 @@ export function createEmptyPayload(): SyncPayload {
     shenlunMasteredIds: [],
     theoryProgress: {},
     lectureProgress: {},
+    // 从未打卡：显式给 undefined（键存在但无值），与 mergeDailyCheckIn「两侧都缺就返回 undefined」
+    // 的口径一致——不凭空造一条 {streakDays:0} 记录。
+    dailyCheckIn: undefined,
   };
 }
 
@@ -297,6 +301,41 @@ function mergeProfile(local?: UserProfile, remote?: UserProfile): UserProfile {
   const a = { ...DEFAULT_PROFILE, ...(local ?? {}) };
   const b = { ...DEFAULT_PROFILE, ...(remote ?? {}) };
   return (b.updatedAt ?? 0) > (a.updatedAt ?? 0) ? { ...a, ...b } : { ...b, ...a };
+}
+
+/**
+ * 打卡状态合并（v0.0.8）。
+ *
+ * 与 `idiomXp` / `idiomBestStreak` 同口径：**没有时间戳，水位管不到，合并永远取最大**。
+ * 天数取最大是「不归零」留存设计的核心——用户点一次「清空学习记录」不该抹掉 60 天坚持。
+ *
+ * 脏数据一律归零而不是透传：负数天数、非数字 todayDone、非字符串日期都按 0 / '' 处理。
+ * 两侧都缺字段时返回 undefined（保持「从未打卡」语义，不凭空造一条 0 值记录）。
+ */
+function mergeDailyCheckIn(
+  local: DailyCheckInState | undefined,
+  remote: DailyCheckInState | undefined
+): DailyCheckInState | undefined {
+  if (!local && !remote) return undefined;
+  const pick = (v: DailyCheckInState | undefined) => ({
+    streakDays:
+      typeof v?.streakDays === 'number' && Number.isFinite(v.streakDays) && v.streakDays > 0
+        ? Math.floor(v.streakDays)
+        : 0,
+    lastCheckInDate: typeof v?.lastCheckInDate === 'string' ? v.lastCheckInDate : '',
+    todayDone:
+      typeof v?.todayDone === 'number' && Number.isFinite(v.todayDone) && v.todayDone > 0
+        ? Math.floor(v.todayDone)
+        : 0,
+  });
+  const a = pick(local);
+  const b = pick(remote);
+  return {
+    streakDays: Math.max(a.streakDays, b.streakDays),
+    // 日期串 YYYY-MM-DD 字典序即时间序，直接比较即可
+    lastCheckInDate: a.lastCheckInDate >= b.lastCheckInDate ? a.lastCheckInDate : b.lastCheckInDate,
+    todayDone: Math.max(a.todayDone, b.todayDone),
+  };
 }
 
 function mergeCustomIdioms(a: IdiomEntry[], b: IdiomEntry[]): IdiomEntry[] {
@@ -587,6 +626,11 @@ export function mergeSyncPayloadsWithStats(
       mergeLectureProgress(local.lectureProgress ?? {}, remote.lectureProgress ?? {}),
       (v) => v.lastStudiedAt ?? 0
     ),
+    // 打卡状态与 idiomXp / idiomBestStreak 同类：**没有时间戳、水位管不到**，
+    // 所以刻意不参与水位过滤，合并永远取最大——否则「清空学习记录」会把 60 天坚持归零，
+    // 且清空后会被云端原样带回来（见本文件 mergeSyncPayloads 的客户端义务）。
+    // 天数取最大（不归零是留存设计）、todayDone 取较大者、日期串取字典序较大者。
+    dailyCheckIn: mergeDailyCheckIn(local.dailyCheckIn, remote.dailyCheckIn),
     },
     dropped: {
       records: records.dropped,

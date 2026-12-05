@@ -356,4 +356,22 @@ export interface SyncPayload {
   shenlunMasteredIds?: string[];
   theoryProgress?: Record<string, TheoryMemoryState>;
   lectureProgress?: Record<string, LectureTopicProgress>;
+  /**
+   * 今日任务打卡状态（v0.0.8）。
+   *
+   * 与 `idiomXp` / `idiomBestStreak` 同类：**没有时间戳、水位管不到**，合并永远取最大。
+   * 因此 `clearLocalRecords` 必须保留它——否则用户点一次「清空学习记录」，
+   * 60 天坚持归零，且清空后会被云端原样带回来（见 storage.ts 的客户端义务）。
+   */
+  dailyCheckIn?: DailyCheckInState;
+}
+
+/** 今日任务打卡状态。定义在 types 以免 core 模块互相 import 成环。 */
+export interface DailyCheckInState {
+  /** 累计打卡天数（不归零：断一天不清零）。 */
+  streakDays: number;
+  /** 最后一次完成任务的本地日期（YYYY-MM-DD）。 */
+  lastCheckInDate: string;
+  /** 今日已完成题量。 */
+  todayDone: number;
 }

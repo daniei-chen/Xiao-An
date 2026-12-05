@@ -14,3 +14,4 @@ export * from './theory.js';
 export * from './markLecture.js';
 export * from './lectureMeta.js';
 export * from './contentStats.js';
+export * from './dailyTask.js';
