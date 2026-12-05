@@ -13,6 +13,13 @@ export const CONTENT_STATS = {
   logicFillDrills: 147,
   /** Subset of logicFillDrills tagged as Anhui real exam questions. */
   anhuiDrills: 50,
+  /**
+   * 2026 安徽卷片段阅读与语句表达（Q56–Q70）。
+   *
+   * 刻意与 `anhuiDrills` 分开：那一个保持「逻辑填空」语义，首页副标题的
+   * 「逻辑填空 N 题」不能被片段阅读稀释成错误承诺。
+   */
+  readingFragments: 15,
   /** Thematic groups in the idiom library. */
   idiomGroups: 70,
   /** Unique built-in idioms. */

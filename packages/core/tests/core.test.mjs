@@ -27,6 +27,7 @@ import {
   PERCENT_FRACTIONS,
   POLITICAL_THEORY_CARDS,
   POL_ECON_QUIZZES,
+  READING_FRAGMENT_DRILLS,
   SHENLUN_COUNTERMEASURES,
   SHENLUN_FORMAT_QUICK_RULES,
   THEORY_PACK_VERSION,
@@ -645,6 +646,11 @@ test('content stats mirror the real built-in libraries (first-screen bundle guar
   assert.equal(CONTENT_STATS.anhuiCaseMaterials, ANHUI_CASE_MATERIALS.length);
   assert.equal(CONTENT_STATS.formalTermPairs, FORMAL_TERM_PAIRS.length);
   assert.equal(CONTENT_STATS.theoryCards, POLITICAL_THEORY_CARDS.length);
+  assert.equal(
+    CONTENT_STATS.readingFragments,
+    READING_FRAGMENT_DRILLS.length,
+    '片段阅读条数与 contentStats.readingFragments 不一致（首页会显示过期数字）'
+  );
 });
 
 test('P0 grading & puzzle regression fixes: full-width/units, equivalent fractions, near-zero suppression, Bulls&Cows duplicates, positive-only ABCD', () => {
