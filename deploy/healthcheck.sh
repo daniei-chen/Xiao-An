@@ -56,10 +56,14 @@ curl_rc=$?
 healthy=0
 apk_ready=1
 mismatch=0
+engine_json=0
 if [ "$curl_rc" -eq 0 ] && [ -n "$body" ]; then
   printf '%s' "$body" | grep -q '"ok":true' && healthy=1
   printf '%s' "$body" | grep -q '"apkReady":false' && apk_ready=0
   printf '%s' "$body" | grep -q '"releaseMismatch":true' && mismatch=1
+  # 存储引擎翻转是「数据看起来被清空」级事故（SQLite 库读不到、切到 JSON 引擎），
+  # 与发版通道异常不同档：必须告警，不能只记日志。
+  printf '%s' "$body" | grep -q '"storageEngine":"json"' && engine_json=1
 fi
 
 if [ "$healthy" -eq 1 ]; then
@@ -68,10 +72,24 @@ if [ "$healthy" -eq 1 ]; then
     printf '0\n' > "$STATE_DIR/alerted"
     notify "【小岸】已恢复：$HEALTH_URL 正常响应"
   else
-    log "正常 apkReady=$apk_ready releaseMismatch=$mismatch"
+    log "正常 apkReady=$apk_ready releaseMismatch=$mismatch engine_json=$engine_json"
   fi
   if [ "$apk_ready" = "0" ] || [ "$mismatch" = "1" ]; then
     log "警告：服务存活但发版通道异常（apkReady=$apk_ready releaseMismatch=$mismatch）"
+  fi
+  # 存储引擎翻转到 json：单独告警档（不是警告档），且用独立状态文件防刷屏。
+  # 语义上这是「云端数据看起来被清空」——SQLite 库读不到时服务会静默切 JSON 引擎，
+  # 表现为档案凭空消失；只记日志等于没人知道。
+  if [ "$engine_json" = "1" ]; then
+    if [ "$(cat "$STATE_DIR/engine_alerted" 2>/dev/null || echo 0)" != "1" ]; then
+      printf '1\n' > "$STATE_DIR/engine_alerted"
+      notify "【小岸】存储引擎异常：storageEngine=json（预期 sqlite）。云端档案可能读不到，表现为数据被清空。请立即检查 /opt/xiaoan/server/data/engine.marker 与 xingce.sqlite"
+    else
+      log "存储引擎仍为 json（已告警过，不重复通知）"
+    fi
+  elif [ -f "$STATE_DIR/engine_alerted" ]; then
+    printf '0\n' > "$STATE_DIR/engine_alerted"
+    notify "【小岸】存储引擎已恢复：storageEngine=sqlite"
   fi
   # TLS 证书到期检查：与上面同属「警告」档，只记日志、不发告警，不影响退出码。
   # 取不到证书（DNS/网络/工具缺失）时静默跳过，避免每 5 分钟刷一条噪音。
