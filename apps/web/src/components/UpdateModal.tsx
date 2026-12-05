@@ -127,7 +127,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     <div className="modal-backdrop" onClick={handleClose}>
       <div
         className="modal-sheet"
-        style={{ maxWidth: 440, borderRadius: 28, padding: '18px 20px 22px' }}
+        style={{ maxWidth: 440, borderRadius: 24, padding: '18px 20px 22px' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-grabber" />
@@ -145,7 +145,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               }}
             />
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 17, fontWeight: 800 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 16, fontWeight: 800 }}>
                 <span>小岸有新版本啦</span>
                 <Sparkles size={15} color="var(--accent)" />
               </div>
@@ -213,7 +213,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             style={{
               marginTop: 10,
               padding: '8px 12px',
-              borderRadius: 12,
+              borderRadius: 14,
               background: 'var(--surface-alt)',
               display: 'flex',
               alignItems: 'center',

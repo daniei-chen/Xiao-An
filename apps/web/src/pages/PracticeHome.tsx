@@ -481,7 +481,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
          =================================================================== */}
       {homeCat === 'recommended' && (
         <>
-          <div className="card" style={{ padding: '13px 15px', borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="card" style={{ padding: '13px 15px', borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 14, fontWeight: 700, letterSpacing: '-0.02em' }}>今天有几分钟？</span>
@@ -543,7 +543,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
                     <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text)' }}>{task.title}</span>
                     <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--accent)', flexShrink: 0 }}>{task.badge}</span>
                   </div>
-                  <span style={{ fontSize: 11.5, color: 'var(--text-muted)', lineHeight: 1.38, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%' }}>
+                  <span style={{ fontSize: 11.5, color: 'var(--text-muted)', lineHeight: 1.4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%' }}>
                     {task.reason}
                   </span>
                 </button>
@@ -555,7 +555,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 11 }}>
             <div
               className="card card-blue card-interactive"
-              style={{ padding: 15, borderRadius: 22, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 132 }}
+              style={{ padding: 15, borderRadius: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 132 }}
               onClick={() => setHomeCat('quant')}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -574,7 +574,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
 
             <div
               className="card card-interactive"
-              style={{ padding: 15, borderRadius: 22, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 132 }}
+              style={{ padding: 15, borderRadius: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 132 }}
               onClick={() => onNavigate({ view: 'idioms', initialMode: 'hub' })}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -593,7 +593,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
 
             <div
               className="card card-interactive"
-              style={{ padding: 15, borderRadius: 22, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 132 }}
+              style={{ padding: 15, borderRadius: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 132 }}
               onClick={() => onNavigate({ view: 'theory', initialSection: 'lecture' })}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -612,7 +612,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
 
             <div
               className="card card-interactive"
-              style={{ padding: 15, borderRadius: 22, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 132 }}
+              style={{ padding: 15, borderRadius: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 132 }}
               onClick={() => onNavigate({ view: 'shenlun', initialTab: 'countermeasures' })}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -635,10 +635,10 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
             <div
               className="card card-interactive"
               onClick={() => onNavigate({ view: 'warmup' })}
-              style={{ padding: '13px 16px', borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
+              style={{ padding: '13px 16px', borderRadius: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-                <div style={{ width: 38, height: 38, borderRadius: 12, background: 'var(--accent-soft)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <div style={{ width: 38, height: 38, borderRadius: 14, background: 'var(--accent-soft)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                   <Flame size={19} strokeWidth={2.2} />
                 </div>
                 <div>
@@ -651,20 +651,20 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
               </span>
             </div>
 
-            <div className="card tabular" style={{ padding: '12px 15px', borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <div className="card tabular" style={{ padding: '12px 15px', borderRadius: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                 <div>
-                  <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--text)' }}>{todayStats.totalQ}</div>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{todayStats.totalQ}</div>
                   <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>今日刷题</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 17, fontWeight: 800, color: todayStats.acc !== null && todayStats.acc >= 80 ? 'var(--good)' : 'var(--accent)' }}>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: todayStats.acc !== null && todayStats.acc >= 80 ? 'var(--good)' : 'var(--accent)' }}>
                     {todayStats.acc !== null ? `${todayStats.acc}%` : '--'}
                   </div>
                   <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>正确率</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--text)' }}>{todayStats.focusMins}m</div>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{todayStats.focusMins}m</div>
                   <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>专注</div>
                 </div>
               </div>
@@ -691,7 +691,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 600, color: 'var(--accent)', background: 'var(--surface-elevated)', padding: '3.5px 10px', borderRadius: 999 }}>
                 <Target size={12.5} /> 核心提分模块
               </div>
-              <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: '-0.025em', marginTop: 10, color: 'var(--text)' }}>
+              <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.025em', marginTop: 10, color: 'var(--text)' }}>
                 资料分析专项
               </div>
               <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 3 }}>
@@ -700,14 +700,14 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 15 }}>
                 <button type="button" className="btn" style={{ flexDirection: 'column', alignItems: 'flex-start', padding: '12px 13px', borderRadius: 18, gap: 3 }} onClick={() => onNavigate({ view: 'one_table' })}>
                   <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--accent)' }}>一表通算</span>
+                    <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--accent)' }}>一表通算</span>
                     <ArrowUpRight size={15} color="var(--accent)" />
                   </div>
                   <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>随机 / 自定义验算</span>
                 </button>
                 <button type="button" className="btn" style={{ flexDirection: 'column', alignItems: 'flex-start', padding: '12px 13px', borderRadius: 18, gap: 3 }} onClick={() => onNavigate({ view: 'data_analysis' })}>
                   <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 15, fontWeight: 700 }}>专项训练</span>
+                    <span style={{ fontSize: 16, fontWeight: 700 }}>专项训练</span>
                     <ArrowUpRight size={15} color="var(--text-muted)" />
                   </div>
                   <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>13 专项 · 支持四选一</span>
@@ -718,7 +718,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 11 }}>
               <div className="card card-interactive" onClick={() => onNavigate({ view: 'basic_calc' })} style={{ padding: 16, minHeight: 132, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ width: 40, height: 40, borderRadius: 12, background: 'linear-gradient(160deg, #1E90FF 0%, #007AFF 100%)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 16 }}>±×</span>
+                  <span style={{ width: 40, height: 40, borderRadius: 14, background: 'linear-gradient(160deg, #1E90FF 0%, #007AFF 100%)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 16 }}>±×</span>
                   <ChevronRight size={16} color="var(--text-muted)" />
                 </div>
                 <div>
@@ -729,7 +729,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
 
               <div className="card card-interactive" onClick={() => onNavigate({ view: 'number_series' })} style={{ padding: 16, minHeight: 132, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ width: 40, height: 40, borderRadius: 12, background: theme === 'dark' ? '#fff' : '#111318', color: theme === 'dark' ? '#000' : '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 15 }}>2ⁿ</span>
+                  <span style={{ width: 40, height: 40, borderRadius: 14, background: theme === 'dark' ? '#fff' : '#111318', color: theme === 'dark' ? '#000' : '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 16 }}>2ⁿ</span>
                   <ChevronRight size={16} color="var(--text-muted)" />
                 </div>
                 <div>
@@ -743,7 +743,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
           <div className="tablet-home-col">
             <div className="card" style={{ padding: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 15, fontWeight: 700 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 16, fontWeight: 700 }}>
                   <Zap size={15} color="var(--accent)" /> 高频专项直达（一键 10 题）
                 </span>
               </div>
@@ -772,7 +772,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
               </div>
               <div className="tabular" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 7 }}>
                 {QUICK_FRACTIONS.map((item) => (
-                  <div key={item.frac} style={{ background: 'var(--surface-elevated)', borderRadius: 12, padding: '7px 5px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
+                  <div key={item.frac} style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '7px 5px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>{item.frac}</div>
                     <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', marginTop: 1 }}>{item.pct}</div>
                   </div>
@@ -791,11 +791,11 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
           <div className="card card-blue" style={{ padding: 18, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ width: 44, height: 44, borderRadius: 14, background: 'var(--surface-elevated)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, boxShadow: 'var(--shadow-elevated)' }}>
+                <div style={{ width: 44, height: 44, borderRadius: 14, background: 'var(--surface-elevated)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, boxShadow: 'var(--shadow-elevated)' }}>
                   {idiomStats.rank.badge}
                 </div>
                 <div>
-                  <div style={{ fontSize: 17, fontWeight: 800 }}>逻辑填空 · 高频成语库</div>
+                  <div style={{ fontSize: 16, fontWeight: 800 }}>逻辑填空 · 高频成语库</div>
                   <div className="tabular" style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
                     {CONTENT_STATS.idiomGroups} 组 {idiomStats.totalCount} 词 · 已掌握 {idiomStats.masteredCount} · 待复习 {idiomStats.dueCount}
                   </div>
@@ -824,8 +824,8 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
 
           <div className="card" style={{ padding: 18, borderRadius: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 11 }}>
             <div>
-              <div style={{ fontSize: 15.5, fontWeight: 800 }}>自定义补录 · 实时防重复查重</div>
-              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.55, marginTop: 5 }}>
+              <div style={{ fontSize: 16.5, fontWeight: 800 }}>自定义补录 · 实时防重复查重</div>
+              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.5, marginTop: 5 }}>
                 做真题遇到软件里还没收录的新成语？随手补充进个人记忆清单，自动全库查重防重复，并同步进入艾宾浩斯每日复习！每道逻辑填空选完还会展示「近似易混词辨析」。
               </div>
             </div>
@@ -851,10 +851,10 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700, color: '#0055EE', background: 'var(--surface-elevated)', padding: '3px 10px', borderRadius: 999 }}>
                 <Layers size={12} /> 蓝字填空 · 点开翻答案 · 再点隐藏
               </div>
-              <div style={{ fontSize: 18, fontWeight: 800, marginTop: 10 }}>
+              <div style={{ fontSize: 16, fontWeight: 800, marginTop: 10 }}>
                 马克 2026–2027 政治理论讲义
               </div>
-              <div className="tabular" style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.55 }}>
+              <div className="tabular" style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
                 {MARK_LECTURE_META.partCount} 大部分（含《政治经济学》选学 + 15 道随堂练习）· {MARK_LECTURE_META.topicCount} 专题 · {MARK_LECTURE_META.totalBlanks} 处考点。已翻看 {lectureStats.revealed} 处 · 已掌握 {lectureStats.mastered} 专题。
               </div>
             </div>
@@ -872,7 +872,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ width: 38, height: 38, borderRadius: 12, background: 'linear-gradient(155deg, #0EA5E9 0%, #0284C7 100%)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <span style={{ width: 38, height: 38, borderRadius: 14, background: 'linear-gradient(155deg, #0EA5E9 0%, #0284C7 100%)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Compass size={19} />
                   </span>
                   <div>
@@ -884,7 +884,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
                 </div>
               </div>
               {todayTheory ? (
-                <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--text-secondary)', background: 'var(--surface)', padding: '9px 12px', borderRadius: 13 }}>
+                <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--text-secondary)', background: 'var(--surface)', padding: '9px 12px', borderRadius: 14 }}>
                   今日推荐：<strong style={{ color: 'var(--text)' }}>{todayTheory.card.title}</strong>
                 </div>
               ) : null}
@@ -911,7 +911,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
           <div className="card card-blue" style={{ padding: 18, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ width: 42, height: 42, borderRadius: 13, background: 'linear-gradient(155deg, #1E90FF 0%, #007AFF 100%)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                <span style={{ width: 42, height: 42, borderRadius: 14, background: 'linear-gradient(155deg, #1E90FF 0%, #007AFF 100%)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                   <FileText size={20} />
                 </span>
                 <div>
@@ -961,7 +961,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
             <div className="modal-grabber" />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <div>
-                <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.02em' }}>目标考试倒计时</div>
+                <div style={{ fontSize: 16, fontWeight: 700, letterSpacing: '-0.02em' }}>目标考试倒计时</div>
                 <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 1 }}>常用公考一键预设，可在下方日历微调日期</div>
               </div>
               <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={() => setCountdownSheetOpen(false)}>
@@ -1001,7 +1001,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
                 value={draftName}
                 onChange={(e) => setDraftName(e.target.value)}
               />
-              <span className="tabular" style={{ fontSize: 11.5, fontWeight: 700, color: draftDate ? 'var(--accent)' : 'var(--text-muted)', background: 'var(--accent-soft)', padding: '8px 10px', borderRadius: 12, whiteSpace: 'nowrap', flexShrink: 0 }}>
+              <span className="tabular" style={{ fontSize: 11.5, fontWeight: 700, color: draftDate ? 'var(--accent)' : 'var(--text-muted)', background: 'var(--accent-soft)', padding: '8px 10px', borderRadius: 14, whiteSpace: 'nowrap', flexShrink: 0 }}>
                 {draftDate || '点下方选日'}
               </span>
             </div>

@@ -27,7 +27,7 @@ export const Heatmap28: React.FC<{ cells: HeatmapDayCell[]; theme: 'light' | 'da
             title={`${c.label} · ${c.count} 题`}
             style={{
               aspectRatio: '1.18',
-              borderRadius: 9,
+              borderRadius: 10,
               background: palette[c.level],
               display: 'flex',
               alignItems: 'center',
@@ -61,7 +61,7 @@ export const Heatmap28: React.FC<{ cells: HeatmapDayCell[]; theme: 'light' | 'da
               style={{
                 width: 10,
                 height: 10,
-                borderRadius: 3,
+                borderRadius: 6,
                 background: palette[lv],
                 display: 'inline-block',
               }}

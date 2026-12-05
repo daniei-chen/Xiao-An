@@ -145,7 +145,7 @@ export const Calc24Game: React.FC<SharedGameProps> = ({
                 className="tile-btn tile-pressable"
                 style={{
                   height: 66,
-                  borderRadius: 16,
+                  borderRadius: 18,
                   fontSize: 24,
                   fontWeight: 800,
                   opacity: used ? 0.35 : 1,
@@ -165,7 +165,7 @@ export const Calc24Game: React.FC<SharedGameProps> = ({
           style={{
             marginTop: 14,
             minHeight: 50,
-            borderRadius: 16,
+            borderRadius: 18,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -184,7 +184,7 @@ export const Calc24Game: React.FC<SharedGameProps> = ({
               key={op}
               type="button"
               className="tile-btn tile-pressable"
-              style={{ fontSize: 17, fontWeight: 700, minHeight: 42 }}
+              style={{ fontSize: 16, fontWeight: 700, minHeight: 42 }}
               onClick={() => appendOp(op)}
             >
               {op}
@@ -235,7 +235,7 @@ export const Calc24Game: React.FC<SharedGameProps> = ({
               color: 'var(--accent)',
               background: 'var(--accent-soft)',
               padding: '6px 12px',
-              borderRadius: 12,
+              borderRadius: 14,
               display: 'inline-block',
             }}
           >
@@ -329,7 +329,7 @@ export const FlashMemoryGame: React.FC<SharedGameProps> = ({
         className="card"
         style={{
           padding: '12px 15px',
-          borderRadius: 20,
+          borderRadius: 24,
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -548,7 +548,7 @@ export const FlashMathGame: React.FC<SharedGameProps> = ({
               key={stepIdx}
               className="anim-pop"
               style={{
-                fontSize: 54,
+                fontSize: 56,
                 fontWeight: 800,
                 letterSpacing: '-0.03em',
                 color: round.numbers[stepIdx] >= 0 ? 'var(--text)' : 'var(--accent)',
@@ -736,7 +736,7 @@ export const StroopGame: React.FC<SharedGameProps> = ({
               key={c.id}
               type="button"
               className="tile-btn tile-pressable"
-              style={{ minHeight: 48, fontSize: 15, fontWeight: 700 }}
+              style={{ minHeight: 48, fontSize: 16, fontWeight: 700 }}
               onClick={() => pick(c.id)}
             >
               {c.label}
@@ -879,7 +879,7 @@ export const ShapeRotateGame: React.FC<SharedGameProps> = ({
           第 <strong className="tabular">{step}/{TOTAL}</strong> 题 · 选出由基准图
           <strong style={{ color: 'var(--accent)' }}>纯平面旋转</strong>得到的图形（非镜像）
         </div>
-        <div className="surface-pill" style={{ display: 'inline-flex', padding: 13, borderRadius: 20 }}>
+        <div className="surface-pill" style={{ display: 'inline-flex', padding: 13, borderRadius: 24 }}>
           <MiniPolySvg grid={trial.reference} size={88} accentFill />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, marginTop: 15 }}>

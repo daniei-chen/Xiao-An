@@ -224,7 +224,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
           </button>
         </div>
 
-        <div className="card card-blue anim-pop" style={{ textAlign: 'center', padding: '22px 18px', borderRadius: 26 }}>
+        <div className="card card-blue anim-pop" style={{ textAlign: 'center', padding: '22px 18px', borderRadius: 24 }}>
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
             <XiaoAnMascotFx mood={acc >= 80 ? 'celebrate' : 'encourage'} size="lg" />
           </div>
@@ -234,11 +234,11 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
           <div
             className="tabular"
             style={{
-              fontSize: 46,
+              fontSize: 42,
               fontWeight: 800,
               letterSpacing: '-0.04em',
               color: acc >= 80 ? 'var(--good)' : acc >= 60 ? 'var(--accent)' : 'var(--bad)',
-              lineHeight: 1.08,
+              lineHeight: 1.1,
             }}
           >
             {acc}%
@@ -270,7 +270,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
         <div className="section-label">本轮真题陷阱复盘</div>
         <div className="tablet-2col" style={{ gap: 9 }}>
           {logs.map((item, idx) => (
-            <div key={`${item.drill.id}-${idx}`} className="card" style={{ padding: '13px 15px', borderRadius: 20 }}>
+            <div key={`${item.drill.id}-${idx}`} className="card" style={{ padding: '13px 15px', borderRadius: 24 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                 <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '2px 8px', borderRadius: 999 }}>
                   #{idx + 1} · {item.drill.tag}
@@ -279,7 +279,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
                   {item.correct ? '✓ 精准拿捏' : `× 选了 ${item.drill.options[item.pickedIndex]}`}
                 </span>
               </div>
-              <div style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--text)' }}>
+              <div style={{ fontSize: 13.5, lineHeight: 1.7, color: 'var(--text)' }}>
                 {renderSentenceWithBlanks(item.drill.sentence, item.drill.options[item.drill.answerIndex], true)}
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 7, lineHeight: 1.5 }}>
@@ -381,7 +381,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
             style={{
               fontSize: 16.5,
               fontWeight: 600,
-              lineHeight: 1.82,
+              lineHeight: 1.8,
               color: 'var(--text)',
               background: 'var(--surface-elevated)',
               padding: '16px 15px',
@@ -468,7 +468,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
           </div>
 
           {answered ? (
-            <div className="card anim-pop" style={{ padding: '14px 16px', borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 9 }}>
+            <div className="card anim-pop" style={{ padding: '14px 16px', borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 9 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
                 <XiaoAnMascotFx
                   mood={isRightPick ? (streak >= 3 ? 'streak' : 'happy') : 'oops'}
@@ -476,7 +476,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
                   badge={isRightPick ? (streak >= 3 ? `×${streak}` : '✓') : '×'}
                 />
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 15, fontWeight: 800, color: isRightPick ? 'var(--good)' : 'var(--bad)' }}>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: isRightPick ? 'var(--good)' : 'var(--bad)' }}>
                     {isRightPick ? '✓ 语境判断精准！' : `× 正解：${current.options[current.answerIndex]}`}
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
@@ -485,11 +485,11 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
                 </div>
               </div>
 
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '7px 11px', borderRadius: 12 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '7px 11px', borderRadius: 14 }}>
                 🎯 考点拆解：{current.keyPoint}
               </div>
 
-              <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+              <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
                 {current.analysis}
               </div>
 
@@ -498,7 +498,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
                 <div
                   style={{
                     background: 'var(--surface)',
-                    borderRadius: 15,
+                    borderRadius: 18,
                     padding: '11px 12px',
                     display: 'flex',
                     flexDirection: 'column',
@@ -517,7 +517,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
                           fontSize: 12.5,
                           lineHeight: 1.5,
                           background: 'var(--surface-elevated)',
-                          borderRadius: 11,
+                          borderRadius: 14,
                           padding: '7px 10px',
                           boxShadow: 'var(--shadow-elevated)',
                         }}

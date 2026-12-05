@@ -120,7 +120,7 @@ export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose 
         <div className="modal-grabber" />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <div>
-            <div style={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.02em' }}>高频速查与闪卡</div>
+            <div style={{ fontSize: 16, fontWeight: 700, letterSpacing: '-0.02em' }}>高频速查与闪卡</div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 1 }}>3D 抽背 · 百化分 · 平方立方 · 核心公式</div>
           </div>
           <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={onClose}>
@@ -242,7 +242,7 @@ export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose 
               </>
             ) : (
               <div className="card" style={{ textAlign: 'center', padding: '32px 18px' }}>
-                <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--good)' }}>本组全部秒记通关！</div>
+                <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--good)' }}>本组全部秒记通关！</div>
                 <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 6 }}>
                   数资敏感度 +1，可以换一组或重新洗牌巩固
                 </div>
@@ -310,7 +310,7 @@ export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose 
                 key={f.id}
                 style={{
                   background: 'var(--surface)',
-                  borderRadius: 16,
+                  borderRadius: 18,
                   padding: 14,
                   border: '0.5px solid var(--border)',
                 }}
@@ -333,7 +333,7 @@ export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose 
                 key={t.id}
                 style={{
                   background: 'var(--surface)',
-                  borderRadius: 16,
+                  borderRadius: 18,
                   padding: 13,
                   border: '0.5px solid var(--border)',
                 }}

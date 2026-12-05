@@ -205,7 +205,7 @@ body,
   backdrop-filter: blur(28px) saturate(200%);
   -webkit-backdrop-filter: blur(28px) saturate(200%);
   border: 0.5px solid rgba(0, 0, 0, 0.08);
-  border-radius: 22px;
+  border-radius: 24px;
   padding: 13px 20px;
   box-shadow:
     0 20px 52px -8px rgba(0, 0, 0, 0.18),
@@ -256,7 +256,7 @@ body,
   align-items: center;
   gap: 10px;
   padding: 10px 10px 10px 14px;
-  border-radius: 16px;
+  border-radius: 18px;
   background: var(--surface-elevated);
   color: var(--text);
   border: 1px solid rgba(255, 59, 48, 0.3);
@@ -318,7 +318,7 @@ body,
   inset: 0;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  border-radius: 26px;
+  border-radius: 24px;
   border: 0.5px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -411,7 +411,7 @@ body,
   border: none;
   background: transparent;
   color: var(--accent);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -462,7 +462,7 @@ body,
 }
 
 .top-bar-title {
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.035em;
   line-height: 1.1;
@@ -523,7 +523,7 @@ body,
 /* Apple Squircle Bento Cards */
 .card {
   background: var(--surface);
-  border-radius: 26px;
+  border-radius: 24px;
   padding: 18px;
   border: 0.5px solid var(--border);
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, border-color 0.18s ease;
@@ -569,7 +569,7 @@ body,
   border: 0.5px solid var(--border);
   background: var(--surface-elevated);
   color: var(--text);
-  border-radius: 16px;
+  border-radius: 18px;
   padding: 11px 17px;
   font-size: 14.5px;
   font-weight: 600;
@@ -656,7 +656,7 @@ body,
   display: grid;
   background: var(--surface-alt);
   padding: 3px;
-  border-radius: 13px;
+  border-radius: 14px;
   user-select: none;
 }
 
@@ -779,7 +779,7 @@ body,
 .settings-icon {
   width: 30px;
   height: 30px;
-  border-radius: 8px;
+  border-radius: 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -931,7 +931,7 @@ body,
   backdrop-filter: blur(36px) saturate(210%);
   -webkit-backdrop-filter: blur(36px) saturate(210%);
   border: 0.5px solid var(--border-strong);
-  border-radius: 26px;
+  border-radius: 24px;
   padding: 10px 10px 11px;
   box-shadow:
     0 14px 36px -6px rgba(0, 0, 0, 0.11),
@@ -988,7 +988,7 @@ body,
   background: var(--surface-elevated);
   color: var(--text);
   border-radius: 14px;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 500;
   cursor: pointer;
   display: flex;
@@ -1023,7 +1023,7 @@ body,
 .keypad-key--submit {
   background: var(--accent);
   color: #ffffff;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   box-shadow: 0 4px 12px rgba(0, 122, 255, 0.32);
 }
@@ -1067,7 +1067,7 @@ body,
   background: var(--surface-elevated);
   border: 1px solid var(--border-strong);
   color: var(--text);
-  border-radius: 13px;
+  border-radius: 14px;
   padding: 11px 14px;
   font-size: 14.5px;
   outline: none;
@@ -1190,7 +1190,7 @@ html {
   z-index: 48;
   max-width: none;
   padding: 6px 14px 12px;
-  border-radius: 26px;
+  border-radius: 24px;
   background: rgba(248, 248, 250, 0.94);
   backdrop-filter: blur(40px) saturate(210%);
   -webkit-backdrop-filter: blur(40px) saturate(210%);
@@ -1340,7 +1340,7 @@ html {
     flex-direction: column;
     align-items: stretch;
     padding: 16px 13px;
-    border-radius: 28px;
+    border-radius: 24px;
     background: rgba(250, 250, 252, 0.86);
     backdrop-filter: blur(40px) saturate(210%);
     -webkit-backdrop-filter: blur(40px) saturate(210%);
@@ -1381,7 +1381,7 @@ html {
   .tablet-sidebar-logo {
     width: 42px;
     height: 42px;
-    border-radius: 12px;
+    border-radius: 14px;
     flex-shrink: 0;
     box-shadow: 0 4px 12px rgba(0, 122, 255, 0.22);
   }
@@ -1428,7 +1428,7 @@ html {
     border: none;
     background: transparent;
     color: var(--text-secondary);
-    border-radius: 15px;
+    border-radius: 18px;
     padding: 11px 14px;
     display: flex;
     flex-direction: row;
@@ -1531,7 +1531,7 @@ html {
     width: 48px;
     height: 48px;
     margin: 0 auto;
-    border-radius: 16px;
+    border-radius: 18px;
   }
 
   .tablet-sidebar.tablet-sidebar--collapsed .tablet-tool-item {
@@ -1638,7 +1638,7 @@ html {
 
   .modal-sheet {
     max-width: 520px;
-    border-radius: 28px;
+    border-radius: 24px;
     max-height: 88dvh;
     padding: 18px 24px 24px;
   }
@@ -1842,7 +1842,7 @@ html {
   inset: 0;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  border-radius: 28px;
+  border-radius: 24px;
   border: 0.5px solid var(--border);
   padding: 24px 20px;
   display: flex;
@@ -1958,7 +1958,7 @@ html {
 .xiaoan-spark--3 {
   bottom: 2px;
   left: -10px;
-  font-size: 9px;
+  font-size: 10px;
   color: var(--accent);
   animation: xiaoanSpark3 0.7s ease-out 0.1s both;
 }
@@ -1981,7 +1981,7 @@ html {
   gap: 13px;
   width: 100%;
   padding: 16px 18px;
-  border-radius: 26px;
+  border-radius: 24px;
   text-align: left;
   cursor: pointer;
   font: inherit;
@@ -2019,7 +2019,7 @@ html {
 .profile-entry-label {
   flex: 1;
   min-width: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--text);
   white-space: nowrap;
@@ -2045,7 +2045,7 @@ html {
 }
 
 .profile-subtitle {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 800;
   color: var(--text);
 }
@@ -2172,7 +2172,7 @@ html {
 .mark-cloze-btn {
   display: inline;
   border: 1px dashed rgba(0, 96, 255, 0.45);
-  border-radius: 7px;
+  border-radius: 10px;
   padding: 1px 7px;
   margin: 0 2px;
   font-family: inherit;
@@ -2234,7 +2234,7 @@ html {
   font-weight: 700;
   background: rgba(0, 102, 255, 0.07);
   padding: 0 3px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
 [data-theme='dark'] .mark-blue-highlight {

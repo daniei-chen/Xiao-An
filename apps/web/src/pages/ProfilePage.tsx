@@ -425,7 +425,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             </div>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>{profile.nickname}</span>
+                <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{profile.nickname}</span>
                 <span
                   style={{
                     fontSize: 11,
@@ -622,7 +622,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   <Cloud size={15.5} />
                 </span>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 15, fontWeight: 700 }}>
+                  <div style={{ fontSize: 16, fontWeight: 700 }}>
                     {authUser ? '小岸账号 · @' + (authUser.username || '已登录') : '本地访客 · 未登录云同步'}
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
@@ -644,7 +644,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                       alignItems: 'center',
                       gap: 7,
                       padding: '9px 12px',
-                      borderRadius: 12,
+                      borderRadius: 14,
                       background: 'var(--surface-elevated)',
                       fontSize: 12.5,
                       color: syncStatus === 'error' ? 'var(--bad)' : 'var(--text-secondary)',
@@ -701,7 +701,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                       }}
                     >
                       <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--bad)' }}>注销账号（不可恢复）</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                         将永久删除云端账号、头像昵称与全部云同步数据；本机学习记录会保留。输入当前密码确认。
                       </div>
                       <input
@@ -932,7 +932,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     {preferences.theme === 'dark' ? <Sun size={15.5} /> : <Moon size={15.5} />}
                   </span>
                   <div>
-                    <div style={{ fontSize: 15, fontWeight: 600 }}>OLED 纯黑模式</div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>OLED 纯黑模式</div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>亮白 / 纯黑高对比护眼</div>
                   </div>
                 </div>
@@ -956,7 +956,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     <Keyboard size={15.5} />
                   </span>
                   <div>
-                    <div style={{ fontSize: 15, fontWeight: 600 }}>键盘排序</div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>键盘排序</div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>正序 / 倒序 / 乱序</div>
                   </div>
                 </div>
@@ -980,7 +980,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     <Type size={15.5} />
                   </span>
                   <div>
-                    <div style={{ fontSize: 15, fontWeight: 600 }}>讲义阅读字号</div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>讲义阅读字号</div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>小 / 中 / 大 · 仅作用于讲义正文</div>
                   </div>
                 </div>
@@ -1004,7 +1004,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     <Gauge size={15.5} />
                   </span>
                   <div>
-                    <div style={{ fontSize: 15, fontWeight: 600 }}>估算容差</div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>估算容差</div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>控制资料速算判分严格度</div>
                   </div>
                 </div>
@@ -1028,7 +1028,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     <PenTool size={15.5} />
                   </span>
                   <div>
-                    <div style={{ fontSize: 15, fontWeight: 600 }}>触控笔防误触</div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>触控笔防误触</div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>草稿板忽略手掌触控</div>
                   </div>
                 </div>
@@ -1050,7 +1050,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     <Volume2 size={15.5} />
                   </span>
                   <div>
-                    <div style={{ fontSize: 15, fontWeight: 600 }}>答题音效与差异震动</div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>答题音效与差异震动</div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>对错区分清脆提示音与震感</div>
                   </div>
                 </div>
@@ -1072,7 +1072,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     <Zap size={15.5} />
                   </span>
                   <div>
-                    <div style={{ fontSize: 15, fontWeight: 600 }}>浮窗附带公式提示</div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>浮窗附带公式提示</div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>中央自动浮窗同时显示公式</div>
                   </div>
                 </div>
@@ -1105,22 +1105,22 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 </div>
                 <div className="tabular" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
                   <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '10px 8px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
-                    <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--text)' }}>{localStats.totalQuestions}</div>
+                    <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text)' }}>{localStats.totalQuestions}</div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>累计刷题</div>
                   </div>
                   <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '10px 8px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
-                    <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--accent)' }}>
+                    <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--accent)' }}>
                       {localStats.masteredIdioms}
                       {localStats.customIdiomsCount > 0 ? ' (+' + localStats.customIdiomsCount + '自建)' : ''}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>成语掌握 / 清单</div>
                   </div>
                   <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '10px 8px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
-                    <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--good)' }}>{localStats.theoryReadCount}</div>
+                    <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--good)' }}>{localStats.theoryReadCount}</div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>理论精选已读</div>
                   </div>
                   <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '10px 8px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
-                    <div style={{ fontSize: 19, fontWeight: 800, color: localStats.pendingMistakes > 0 ? 'var(--bad)' : 'var(--good)' }}>
+                    <div style={{ fontSize: 20, fontWeight: 800, color: localStats.pendingMistakes > 0 ? 'var(--bad)' : 'var(--good)' }}>
                       {localStats.pendingMistakes}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>待攻错题</div>
@@ -1131,7 +1131,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     fontSize: 11.5,
                     color: 'var(--text-muted)',
                     background: 'var(--surface-alt)',
-                    borderRadius: 12,
+                    borderRadius: 14,
                     padding: '8px 11px',
                     lineHeight: 1.5,
                   }}
@@ -1174,7 +1174,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   onChange={handleFileChange}
                 />
                 {backupMsg ? (
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', textAlign: 'center', lineHeight: 1.45 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', textAlign: 'center', lineHeight: 1.5 }}>
                     {backupMsg}
                   </div>
                 ) : null}
@@ -1317,7 +1317,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                           ? 'var(--good)'
                           : 'var(--text-secondary)',
                     background: 'var(--surface-alt)',
-                    borderRadius: 12,
+                    borderRadius: 14,
                     padding: '8px 11px',
                     lineHeight: 1.5,
                   }}
@@ -1360,7 +1360,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-grabber" />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <span style={{ fontSize: 17, fontWeight: 700 }}>粘贴文本备份恢复</span>
+              <span style={{ fontSize: 16, fontWeight: 700 }}>粘贴文本备份恢复</span>
               <button
                 type="button"
                 className="btn btn-icon"

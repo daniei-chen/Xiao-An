@@ -420,7 +420,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
           <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)', marginBottom: 4 }}>
             {pickXiaoAnSettlementLine(acc)}
           </div>
-          <div className="tabular" style={{ fontSize: 46, fontWeight: 800, letterSpacing: '-0.04em', color: acc >= 80 ? 'var(--good)' : acc >= 60 ? 'var(--accent)' : 'var(--bad)' }}>
+          <div className="tabular" style={{ fontSize: 42, fontWeight: 800, letterSpacing: '-0.04em', color: acc >= 80 ? 'var(--good)' : acc >= 60 ? 'var(--accent)' : 'var(--bad)' }}>
             {acc}%
           </div>
           <div
@@ -448,7 +448,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
               background: 'var(--surface-elevated)',
               boxShadow: 'var(--shadow-elevated)',
               fontSize: 12,
-              lineHeight: 1.55,
+              lineHeight: 1.5,
               color: 'var(--text-secondary)',
               display: 'flex',
               flexDirection: 'column',
@@ -494,7 +494,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
               <div
                 key={item.question.id}
                 className="card"
-                style={{ padding: '12px 14px', borderRadius: 20 }}
+                style={{ padding: '12px 14px', borderRadius: 24 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
@@ -515,7 +515,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
                     <span
                       className="tabular"
                       style={{
-                        fontSize: 15.5,
+                        fontSize: 16.5,
                         fontWeight: 700,
                         color: 'var(--text)',
                         overflow: 'hidden',
@@ -604,7 +604,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
                 </div>
 
                 {showExplanation ? (
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6, lineHeight: 1.45 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6, lineHeight: 1.5 }}>
                     {item.question.explanation}
                   </div>
                 ) : null}
@@ -661,7 +661,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span
                 style={{
-                  fontSize: 15.5,
+                  fontSize: 16.5,
                   fontWeight: 800,
                   color: toast.correct ? 'var(--good)' : 'var(--bad)',
                 }}
@@ -702,7 +702,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
           <ChevronLeft size={20} /> 返回
         </button>
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 15.5, fontWeight: 700, letterSpacing: '-0.015em' }}>{title}</div>
+          <div style={{ fontSize: 16.5, fontWeight: 700, letterSpacing: '-0.015em' }}>{title}</div>
           {navSub ? <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{navSub}</div> : null}
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
@@ -809,7 +809,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
       {/* Material text / table when presentation === material */}
       {displayQuestion?.materialText ? (
         <div className="card" style={{ padding: 14 }}>
-          <div style={{ fontSize: 13.5, lineHeight: 1.65, whiteSpace: 'pre-line' }}>
+          <div style={{ fontSize: 13.5, lineHeight: 1.7, whiteSpace: 'pre-line' }}>
             {displayQuestion.materialText}
           </div>
           {displayQuestion.materialTable ? (
@@ -895,7 +895,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
             fontSize: (displayQuestion?.prompt.length ?? 0) > 18 ? (isWideTablet ? 22 : 20) : isWideTablet ? 40 : 34,
             fontWeight: 700,
             letterSpacing: '-0.025em',
-            lineHeight: 1.35,
+            lineHeight: 1.4,
             wordBreak: 'break-word',
           }}
         >
@@ -962,8 +962,8 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
                   style={{
                     justifyContent: isFour ? 'flex-start' : 'space-between',
                     padding: isFour ? '13px 13px' : '14px 16px',
-                    borderRadius: 16,
-                    fontSize: 15,
+                    borderRadius: 18,
+                    fontSize: 16,
                     gap: 10,
                   }}
                   onClick={() => handleSubmit(opt.id)}
@@ -987,7 +987,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
                       >
                         {opt.id}
                       </span>
-                      <span style={{ fontWeight: 700, fontSize: 15.5, color: 'var(--text)' }}>
+                      <span style={{ fontWeight: 700, fontSize: 16.5, color: 'var(--text)' }}>
                         {cleanVal}
                       </span>
                     </>
@@ -1105,19 +1105,19 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
           </div>
           <div className="tabular" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
             <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '10px 8px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>
+              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>
                 {logs.filter((l) => l.result.correct).length}/{logs.length}
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>已答对</div>
             </div>
             <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '10px 8px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--accent)' }}>
+              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent)' }}>
                 {logs.length > 0 ? `${Math.round((logs.filter((l) => l.result.correct).length / logs.length) * 100)}%` : '--'}
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>实时正确率</div>
             </div>
             <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '10px 8px', textAlign: 'center', boxShadow: 'var(--shadow-elevated)' }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>
+              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>
                 {logs.length > 0 ? `${(elapsedMs / 1000 / logs.length).toFixed(1)}s` : '--'}
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>均题耗时</div>

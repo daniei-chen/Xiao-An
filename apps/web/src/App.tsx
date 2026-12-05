@@ -538,7 +538,7 @@ export const App: React.FC = () => {
 
       {store.sessionExpired ? (
         <div className="session-banner anim-pop" role="alert">
-          <span style={{ flex: 1, fontSize: 13, fontWeight: 600, lineHeight: 1.45 }}>
+          <span style={{ flex: 1, fontSize: 13, fontWeight: 600, lineHeight: 1.5 }}>
             登录已过期，请重新登录（学习记录已保留在本机）
           </span>
           <button

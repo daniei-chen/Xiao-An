@@ -446,9 +446,9 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                 </div>
 
                 <div className="tabular" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
-                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 15 }}>
+                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 18 }}>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>速算/专项（客观题）</div>
-                    <div style={{ fontSize: 17, fontWeight: 800, marginTop: 3 }}>
+                    <div style={{ fontSize: 16, fontWeight: 800, marginTop: 3 }}>
                       {weeklyGrowth.speedQuestions > 0 ? `${weeklyGrowth.speedQuestions} 题` : '本周未练'}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
@@ -458,9 +458,9 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                     </div>
                   </div>
 
-                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 15 }}>
+                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 18 }}>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>成语积累（辨析与自评分开）</div>
-                    <div style={{ fontSize: 17, fontWeight: 800, marginTop: 3 }}>
+                    <div style={{ fontSize: 16, fontWeight: 800, marginTop: 3 }}>
                       {weeklyGrowth.idiomQuizReviewed + weeklyGrowth.idiomCardSelfRated > 0
                         ? `${weeklyGrowth.idiomQuizReviewed} 测 · ${weeklyGrowth.idiomCardSelfRated} 卡`
                         : '本周未练'}
@@ -470,9 +470,9 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                     </div>
                   </div>
 
-                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 15 }}>
+                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 18 }}>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>政治理论精选</div>
-                    <div style={{ fontSize: 17, fontWeight: 800, marginTop: 3 }}>
+                    <div style={{ fontSize: 16, fontWeight: 800, marginTop: 3 }}>
                       {weeklyGrowth.theoryReadThisWeek > 0 ? `已读 ${weeklyGrowth.theoryReadThisWeek} 篇` : '本周未读'}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
@@ -480,9 +480,9 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                     </div>
                   </div>
 
-                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 15 }}>
+                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 18 }}>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>专注计时</div>
-                    <div style={{ fontSize: 17, fontWeight: 800, marginTop: 3 }}>
+                    <div style={{ fontSize: 16, fontWeight: 800, marginTop: 3 }}>
                       {weeklyGrowth.focusMinutesThisWeek > 0 ? `${weeklyGrowth.focusMinutesThisWeek} 分钟` : '本周未记'}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
@@ -504,7 +504,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                         background: 'var(--surface)',
                         padding: '10px 12px',
                         borderRadius: 14,
-                        lineHeight: 1.55,
+                        lineHeight: 1.5,
                       }}
                     >
                       同一速算专项在相同题量、难度与容差条件下完成 2 轮以上后，这里会展示真实前后对比，不混比不同规格数据。
@@ -558,7 +558,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                       background: 'var(--accent-soft)',
                       padding: '9px 12px',
                       borderRadius: 14,
-                      lineHeight: 1.55,
+                      lineHeight: 1.5,
                     }}
                   >
                     {weeklyGrowth.highlights.map((h, i) => (
@@ -591,7 +591,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                       className="surface-pill"
                       style={{
                         padding: '10px 13px',
-                        borderRadius: 15,
+                        borderRadius: 18,
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 6,
@@ -651,7 +651,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                     className="surface-pill"
                     style={{
                       padding: '11px 13px',
-                      borderRadius: 16,
+                      borderRadius: 18,
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
@@ -677,7 +677,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                       <span
                         style={{
-                          fontSize: 18,
+                          fontSize: 16,
                           fontWeight: 800,
                           color: m.totalScore >= 75 ? 'var(--good)' : 'var(--accent)',
                         }}
@@ -707,7 +707,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
       {/* ===================== 2. 分类错题本 (Unified Filter Card) ===================== */}
       {section === 'mistakes' && (
         <>
-          <div className="card" style={{ padding: 13, borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="card" style={{ padding: 13, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="pill-scroll tabular">
               {CATEGORY_META.filter((c) => c.id !== 'cognitive').map((c) => {
                 const cnt = activeCountByCat[c.id] || 0;
@@ -772,7 +772,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                 <button
                   type="button"
                   className="btn"
-                  style={{ padding: '8px 10px', fontSize: 12, color: 'var(--bad)', borderRadius: 12, boxShadow: 'none' }}
+                  style={{ padding: '8px 10px', fontSize: 12, color: 'var(--bad)', borderRadius: 14, boxShadow: 'none' }}
                   onClick={onClearMastered}
                 >
                   清已掌握
@@ -841,13 +841,13 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                         </button>
                       </div>
                     </div>
-                    <div style={{ fontSize: 15, fontWeight: 700, marginTop: 8 }}>{m.prompt}</div>
+                    <div style={{ fontSize: 16, fontWeight: 700, marginTop: 8 }}>{m.prompt}</div>
                     <div className="tabular" style={{ fontSize: 12.5, marginTop: 5 }}>
                       <span style={{ color: 'var(--bad)' }}>错填：{m.userAnswer}</span>
                       {' ｜ '}
                       <span style={{ color: 'var(--good)', fontWeight: 700 }}>正解：{m.expectedAnswer}</span>
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.45 }}>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.5 }}>
                       {m.explanation}
                     </div>
                   </div>
@@ -892,7 +892,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                       className="surface-pill tabular"
                       style={{
                         padding: '11px 13px',
-                        borderRadius: 16,
+                        borderRadius: 18,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -952,7 +952,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-grabber" />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <span style={{ fontSize: 17, fontWeight: 700 }}>记录一次套卷模考</span>
+              <span style={{ fontSize: 16, fontWeight: 700 }}>记录一次套卷模考</span>
               <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={() => setMockSheetOpen(false)}>
                 <X size={15} />
               </button>

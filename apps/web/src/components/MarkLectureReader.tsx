@@ -265,7 +265,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
     const acc = Math.round((quizHits / Math.max(1, POL_ECON_QUIZZES.length)) * 100);
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div className="card" style={{ padding: '12px 14px', borderRadius: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className="card" style={{ padding: '12px 14px', borderRadius: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <button
             type="button"
             className="btn btn-tonal btn-pill"
@@ -280,14 +280,14 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
         </div>
 
         {quizDone ? (
-          <div className="card card-blue anim-pop" style={{ textAlign: 'center', padding: '24px 18px', borderRadius: 26 }}>
+          <div className="card card-blue anim-pop" style={{ textAlign: 'center', padding: '24px 18px', borderRadius: 24 }}>
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
               <XiaoAnMascotFx mood={acc >= 80 ? 'celebrate' : 'encourage'} size="lg" />
             </div>
             <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)', marginBottom: 4 }}>
               {pickXiaoAnSettlementLine(acc)}
             </div>
-            <div className="tabular" style={{ fontSize: 46, fontWeight: 800, color: acc >= 80 ? 'var(--good)' : 'var(--accent)' }}>
+            <div className="tabular" style={{ fontSize: 42, fontWeight: 800, color: acc >= 80 ? 'var(--good)' : 'var(--accent)' }}>
               {acc}%
             </div>
             <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
@@ -304,7 +304,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
           </div>
         ) : (
           <div className="card" style={{ padding: '18px 16px', borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ fontSize: 15.5, fontWeight: 700, lineHeight: 1.65, color: 'var(--text)' }}>
+            <div style={{ fontSize: 16.5, fontWeight: 700, lineHeight: 1.7, color: 'var(--text)' }}>
               {quizIdx + 1}. {curQ.question}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -323,7 +323,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
                       justifyContent: 'space-between',
                       textAlign: 'left',
                       padding: '12px 14px',
-                      borderRadius: 15,
+                      borderRadius: 18,
                       fontSize: 13.5,
                       lineHeight: 1.5,
                       border: answered && isRight
@@ -349,14 +349,14 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
               })}
             </div>
             {quizPicked !== null ? (
-              <div className="anim-pop" style={{ background: 'var(--surface)', padding: '12px 14px', borderRadius: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="anim-pop" style={{ background: 'var(--surface)', padding: '12px 14px', borderRadius: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
                   <XiaoAnMascotFx
                     mood={quizPicked === curQ.answerIndex ? 'happy' : 'oops'}
                     size="sm"
                     badge={quizPicked === curQ.answerIndex ? '✓' : '×'}
                   />
-                  <div style={{ fontSize: 13, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
+                  <div style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
                     <strong style={{ color: quizPicked === curQ.answerIndex ? 'var(--good)' : 'var(--bad)' }}>
                       {quizPicked === curQ.answerIndex ? '✓ 精准拿捏：' : `× 正解 ${String.fromCharCode(65 + curQ.answerIndex)}：`}
                     </strong>
@@ -392,7 +392,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
         {/* Topic Header & Cloze Controls */}
-        <div className="card card-blue" style={{ padding: '14px 16px', borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="card card-blue" style={{ padding: '14px 16px', borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <button
               type="button"
@@ -435,7 +435,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
             <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent)' }}>
               {part.partLabel} · {part.partTitle} · {topic.topicLabel}
             </div>
-            <h2 style={{ margin: '3px 0 0', fontSize: 18, fontWeight: 800, lineHeight: 1.4, color: 'var(--text)' }}>
+            <h2 style={{ margin: '3px 0 0', fontSize: 16, fontWeight: 800, lineHeight: 1.4, color: 'var(--text)' }}>
               {topic.title}
             </h2>
           </div>
@@ -560,7 +560,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
                     fontSize: 'calc(14.5px * var(--reader-font-scale, 1))',
                     fontWeight: 700,
                     color: 'var(--text)',
-                    lineHeight: 1.65,
+                    lineHeight: 1.7,
                   }}
                 >
                   {renderInline()}
@@ -573,7 +573,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
                 style={{
                   margin: 0,
                   fontSize: 'calc(14.5px * var(--reader-font-scale, 1))',
-                  lineHeight: 1.92,
+                  lineHeight: 1.8,
                   color: 'var(--text)',
                   wordBreak: 'break-word',
                 }}
@@ -730,7 +730,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
                 className="card tile-pressable"
                 style={{
                   padding: '14px 16px',
-                  borderRadius: 20,
+                  borderRadius: 24,
                   cursor: 'pointer',
                   display: 'flex',
                   flexDirection: 'column',
@@ -759,7 +759,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
                     ) : null}
                   </div>
                 </div>
-                <div style={{ fontSize: 15.5, fontWeight: 800, lineHeight: 1.4, color: 'var(--text)' }}>
+                <div style={{ fontSize: 16.5, fontWeight: 800, lineHeight: 1.4, color: 'var(--text)' }}>
                   {topic.title}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>

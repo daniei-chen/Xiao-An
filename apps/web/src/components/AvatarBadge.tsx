@@ -68,7 +68,7 @@ export const AvatarBadge: React.FC<AvatarBadgeProps> = ({
           style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
         />
       ) : (
-        <span style={{ fontSize: Math.round(size * 0.46), lineHeight: 1 }}>{preset.emoji}</span>
+        <span style={{ fontSize: Math.round(size * 0.46), lineHeight: 1.1 }}>{preset.emoji}</span>
       )}
     </div>
   );

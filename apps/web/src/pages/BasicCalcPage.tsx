@@ -245,7 +245,7 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
         className="card tablet-calc-grid"
         style={{
           padding: 10,
-          borderRadius: 22,
+          borderRadius: 24,
         }}
       >
         {BASIC_CALC_TYPES.map((t) => {
@@ -311,7 +311,7 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
         <button
           type="button"
           className="btn btn-primary btn-pill"
-          style={{ padding: '14px', fontSize: 15.5, width: '100%' }}
+          style={{ padding: '14px', fontSize: 16.5, width: '100%' }}
           onClick={startPractice}
         >
           开始练习
@@ -320,13 +320,13 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
 
       {/* Export + History Row */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <button type="button" className="btn btn-tonal" style={{ borderRadius: 16 }} onClick={handleExport}>
+        <button type="button" className="btn btn-tonal" style={{ borderRadius: 18 }} onClick={handleExport}>
           <Download size={15} /> 导出题目
         </button>
         <button
           type="button"
           className="btn btn-tonal"
-          style={{ borderRadius: 16 }}
+          style={{ borderRadius: 18 }}
           onClick={() => setHistorySheetOpen(true)}
         >
           <History size={15} /> 历史记录
@@ -392,7 +392,7 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
       </div>
 
       {nBackHelpOpen ? (
-        <div className="card" style={{ padding: '11px 14px', borderRadius: 16, fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+        <div className="card" style={{ padding: '11px 14px', borderRadius: 18, fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
           <strong>N-back 记忆计算：</strong>开启 1-back 后，看第 1 题先心算记住答案；看到第 2 题时输入第 1 题的答案，同时记住第 2 题答案（2-back 延迟两题），高强度锻炼行测工作记忆与抗干扰心算。
         </div>
       ) : null}
@@ -452,7 +452,7 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
                         key={op}
                         type="button"
                         className={`tile-btn ${draftConfig.ops.includes(op) ? 'active' : ''}`}
-                        style={{ fontSize: 17 }}
+                        style={{ fontSize: 16 }}
                         onClick={() => toggleCustomOp(op)}
                       >
                         {op}
@@ -689,9 +689,9 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
               style={{
                 background: 'var(--surface)',
                 padding: 12,
-                borderRadius: 16,
+                borderRadius: 18,
                 fontSize: 12,
-                lineHeight: 1.55,
+                lineHeight: 1.5,
                 maxHeight: '42dvh',
                 overflowY: 'auto',
                 whiteSpace: 'pre-wrap',

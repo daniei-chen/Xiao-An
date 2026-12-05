@@ -126,7 +126,7 @@ export const CognitivePage: React.FC<CognitivePageProps> = ({
 
       <div className="tablet-2col">
         {categories.map((cat) => (
-          <div key={cat} className="card" style={{ padding: '12px 13px 13px', borderRadius: 22 }}>
+          <div key={cat} className="card" style={{ padding: '12px 13px 13px', borderRadius: 24 }}>
             <div
               style={{
                 display: 'flex',

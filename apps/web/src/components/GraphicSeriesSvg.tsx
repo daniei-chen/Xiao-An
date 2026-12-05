@@ -19,13 +19,13 @@ export const GraphicSeriesSvg: React.FC<{ diagram: GraphicDiagram }> = ({ diagra
             key={idx}
             style={{
               height: 54,
-              borderRadius: 12,
+              borderRadius: 14,
               border: cell.isBlank ? '2px dashed var(--accent)' : '1px solid var(--border-strong)',
               background: cell.isBlank ? 'var(--surface-alt)' : 'var(--surface)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: 18,
+              fontSize: 16,
               fontWeight: 700,
             }}
           >
@@ -71,7 +71,7 @@ export const GraphicSeriesSvg: React.FC<{ diagram: GraphicDiagram }> = ({ diagra
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: 15,
+                  fontSize: 16,
                   fontWeight: 700,
                   borderRight: ci % 2 === 0 ? '1px solid var(--border)' : 'none',
                   borderBottom: ci < 2 ? '1px solid var(--border)' : 'none',

@@ -113,7 +113,7 @@ export const CognitiveResultCard: React.FC<CognitiveResultCardProps> = ({
       : `${sec.toFixed(2)}s`;
 
   return (
-    <div className="card card-blue anim-pop" style={{ padding: '22px 18px', borderRadius: 26, textAlign: 'center' }}>
+    <div className="card card-blue anim-pop" style={{ padding: '22px 18px', borderRadius: 24, textAlign: 'center' }}>
       {/* Celebratory Badge */}
       <div
         style={{
@@ -151,11 +151,11 @@ export const CognitiveResultCard: React.FC<CognitiveResultCardProps> = ({
       <div
         className="tabular"
         style={{
-          fontSize: 44,
+          fontSize: 42,
           fontWeight: 800,
           letterSpacing: '-0.04em',
           color: isNewRecord ? 'var(--good)' : 'var(--accent)',
-          lineHeight: 1.08,
+          lineHeight: 1.1,
         }}
       >
         {primaryDisplay ?? `${sec.toFixed(2)}s`}
@@ -170,13 +170,13 @@ export const CognitiveResultCard: React.FC<CognitiveResultCardProps> = ({
         style={{
           marginTop: 14,
           padding: '10px 14px',
-          borderRadius: 16,
+          borderRadius: 18,
           background: 'var(--surface-elevated)',
           boxShadow: 'var(--shadow-elevated)',
           fontSize: 13,
           fontWeight: 700,
           color: isNewRecord ? 'var(--good)' : 'var(--text)',
-          lineHeight: 1.45,
+          lineHeight: 1.5,
         }}
       >
         {broadcastLine}
@@ -195,7 +195,7 @@ export const CognitiveResultCard: React.FC<CognitiveResultCardProps> = ({
         <div
           style={{
             background: 'var(--surface-elevated)',
-            borderRadius: 15,
+            borderRadius: 18,
             padding: '10px 8px',
             boxShadow: 'var(--shadow-elevated)',
           }}
@@ -210,7 +210,7 @@ export const CognitiveResultCard: React.FC<CognitiveResultCardProps> = ({
         <div
           style={{
             background: 'var(--surface-elevated)',
-            borderRadius: 15,
+            borderRadius: 18,
             padding: '10px 8px',
             boxShadow: 'var(--shadow-elevated)',
           }}
@@ -225,7 +225,7 @@ export const CognitiveResultCard: React.FC<CognitiveResultCardProps> = ({
         <div
           style={{
             background: 'var(--surface-elevated)',
-            borderRadius: 15,
+            borderRadius: 18,
             padding: '10px 8px',
             boxShadow: 'var(--shadow-elevated)',
           }}

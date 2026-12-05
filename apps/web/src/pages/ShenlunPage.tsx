@@ -85,7 +85,7 @@ function renderClozeText(
           }}
           style={{
             border: 'none',
-            borderRadius: 7,
+            borderRadius: 10,
             padding: '1px 7px',
             margin: '0 2px',
             fontSize: 'inherit',
@@ -305,11 +305,11 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
 
         <div className="tablet-game-stage" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {fqDone ? (
-            <div className="card card-blue anim-pop" style={{ textAlign: 'center', padding: '26px 18px', borderRadius: 26 }}>
+            <div className="card card-blue anim-pop" style={{ textAlign: 'center', padding: '26px 18px', borderRadius: 24 }}>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--accent)', fontSize: 12.5, fontWeight: 700 }}>
                 <Award size={15} /> 公文格式避坑快测完成
               </div>
-              <div className="tabular" style={{ fontSize: 48, fontWeight: 800, color: acc >= 80 ? 'var(--good)' : 'var(--accent)', margin: '8px 0 4px' }}>
+              <div className="tabular" style={{ fontSize: 42, fontWeight: 800, color: acc >= 80 ? 'var(--good)' : 'var(--accent)', margin: '8px 0 4px' }}>
                 {acc}%
               </div>
               <div className="tabular" style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>
@@ -334,7 +334,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
               </div>
 
               <div className="card" style={{ padding: '18px 16px', borderRadius: 24 }}>
-                <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.55, color: 'var(--text)' }}>
+                <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.5, color: 'var(--text)' }}>
                   {cur.question}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginTop: 16 }}>
@@ -353,7 +353,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                         style={{
                           justifyContent: 'space-between',
                           padding: '13px 14px',
-                          borderRadius: 16,
+                          borderRadius: 18,
                           textAlign: 'left',
                           fontSize: 14,
                           border:
@@ -382,11 +382,11 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                 </div>
 
                 {fqPicked !== null ? (
-                  <div className="anim-pop" style={{ marginTop: 14, padding: '12px 14px', borderRadius: 16, background: 'var(--surface-alt)' }}>
+                  <div className="anim-pop" style={{ marginTop: 14, padding: '12px 14px', borderRadius: 18, background: 'var(--surface-alt)' }}>
                     <div style={{ fontSize: 12.5, fontWeight: 700, color: fqPicked === cur.answerIndex ? 'var(--good)' : 'var(--bad)', marginBottom: 4 }}>
                       {fqPicked === cur.answerIndex ? '✓ 判断准确！' : '× 易错提醒'}
                     </div>
-                    <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                    <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                       {cur.explanation}
                     </div>
                     <button
@@ -453,7 +453,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
       {tab === 'countermeasures' && (
         <>
           {/* 4-Step Framework & Cloze Study Bar */}
-          <div className="card card-blue" style={{ padding: '13px 15px', borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="card card-blue" style={{ padding: '13px 15px', borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <button
                 type="button"
@@ -552,7 +552,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                   className="card"
                   style={{
                     padding: '15px 16px',
-                    borderRadius: 22,
+                    borderRadius: 24,
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 9,
@@ -573,7 +573,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                       >
                         {item.category}
                       </span>
-                      <div style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--text)', marginTop: 6, lineHeight: 1.35 }}>
+                      <div style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--text)', marginTop: 6, lineHeight: 1.4 }}>
                         {item.actionTitle}
                       </div>
                     </div>
@@ -647,11 +647,11 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                   <div
                     style={{
                       fontSize: 13.5,
-                      lineHeight: 1.68,
+                      lineHeight: 1.7,
                       color: 'var(--text)',
                       background: 'var(--surface-elevated)',
                       padding: '11px 13px',
-                      borderRadius: 15,
+                      borderRadius: 18,
                       boxShadow: 'var(--shadow-elevated)',
                     }}
                   >
@@ -665,7 +665,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                     )}
                   </div>
 
-                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                     🎯 <strong style={{ color: 'var(--accent)' }}>考场用法：</strong>
                     {item.examTip}
                   </div>
@@ -681,10 +681,10 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
          ===================================================================== */}
       {tab === 'formats' && (
         <>
-          <div className="card card-blue" style={{ padding: '14px 16px', borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 11 }}>
+          <div className="card card-blue" style={{ padding: '14px 16px', borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 11 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <div>
-                <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>
+                <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>
                   16 种高频公文格式 + 考场 10 秒判定 4 张底牌
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
@@ -697,13 +697,13 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
             </div>
             <div className="tablet-2col" style={{ gap: 8 }}>
               {SHENLUN_FORMAT_QUICK_RULES.map((rule) => (
-                <div key={rule.id} style={{ background: 'var(--surface-elevated)', borderRadius: 15, padding: '10px 12px', boxShadow: 'var(--shadow-elevated)' }}>
+                <div key={rule.id} style={{ background: 'var(--surface-elevated)', borderRadius: 18, padding: '10px 12px', boxShadow: 'var(--shadow-elevated)' }}>
                   <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent)' }}>{rule.category}</div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', marginTop: 3 }}>{rule.elements}</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.45 }}>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.5 }}>
                     常见文种：{rule.signalWords}
                   </div>
-                  <div style={{ fontSize: 11, color: '#B45309', marginTop: 3, lineHeight: 1.45 }}>
+                  <div style={{ fontSize: 11, color: '#B45309', marginTop: 3, lineHeight: 1.5 }}>
                     ⚠ {rule.pitfall}
                   </div>
                 </div>
@@ -736,7 +736,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                   className="card"
                   style={{
                     padding: '14px 15px',
-                    borderRadius: 22,
+                    borderRadius: 24,
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 10,
@@ -810,7 +810,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                       <div
                         style={{
                           background: 'var(--surface-elevated)',
-                          borderRadius: 16,
+                          borderRadius: 18,
                           padding: '14px 15px',
                           border: '1px dashed rgba(0, 122, 255, 0.28)',
                           boxShadow: 'var(--shadow-elevated)',
@@ -841,7 +841,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                       </div>
 
                       {/* Structure Rules */}
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.55, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: 3 }}>
                         <div><strong style={{ color: 'var(--text)' }}>标题写法：</strong>{doc.titleRule}</div>
                         <div><strong style={{ color: 'var(--text)' }}>称谓规则：</strong>{doc.salutationRule}</div>
                         <div><strong style={{ color: 'var(--text)' }}>落款日期：</strong>{doc.closingRule}</div>
@@ -854,7 +854,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                           color: 'var(--bad)',
                           background: 'rgba(255, 59, 48, 0.08)',
                           padding: '8px 11px',
-                          borderRadius: 12,
+                          borderRadius: 14,
                           lineHeight: 1.5,
                         }}
                       >
@@ -892,7 +892,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                  <span style={{ fontSize: 17, fontWeight: 800, color: 'var(--text)' }}>{activeProfile.name}</span>
+                  <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{activeProfile.name}</span>
                   <span
                     style={{
                       fontSize: 11,
@@ -921,10 +921,10 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
               </button>
             </div>
 
-            <div style={{ fontSize: 13, color: 'var(--text)', lineHeight: 1.55 }}>
+            <div style={{ fontSize: 13, color: 'var(--text)', lineHeight: 1.5 }}>
               <strong>核心命题方向：</strong>{activeProfile.coreFocus}
             </div>
-            <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+            <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
               🎯 <strong style={{ color: 'var(--accent)' }}>阅卷高分视角：</strong>{activeProfile.toneGuide}
             </div>
 
@@ -940,7 +940,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                   flexDirection: 'column',
                   gap: 8,
                   fontSize: 12.5,
-                  lineHeight: 1.6,
+                  lineHeight: 1.7,
                 }}
               >
                 <div style={{ fontWeight: 800, color: 'var(--accent)', fontSize: 13.5 }}>高分拟题示范</div>
@@ -977,7 +977,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                   className="card"
                   style={{
                     padding: '16px 16px',
-                    borderRadius: 22,
+                    borderRadius: 24,
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 9,
@@ -998,7 +998,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                       >
                         {item.topic}
                       </span>
-                      <div style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--text)', marginTop: 6, lineHeight: 1.35 }}>
+                      <div style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--text)', marginTop: 6, lineHeight: 1.4 }}>
                         {item.title}
                       </div>
                     </div>
@@ -1041,7 +1041,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                     </div>
                   </div>
 
-                  <div style={{ fontSize: 13.5, lineHeight: 1.65, color: 'var(--text-secondary)' }}>
+                  <div style={{ fontSize: 13.5, lineHeight: 1.7, color: 'var(--text-secondary)' }}>
                     {item.summary}
                   </div>
 
@@ -1050,19 +1050,19 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                     style={{
                       background: 'var(--surface-elevated)',
                       borderLeft: '3px solid var(--accent)',
-                      borderRadius: 12,
+                      borderRadius: 14,
                       padding: '9px 12px',
                       fontSize: 13,
                       fontWeight: 700,
                       color: 'var(--text)',
-                      lineHeight: 1.55,
+                      lineHeight: 1.5,
                       boxShadow: 'var(--shadow-elevated)',
                     }}
                   >
                     ✨ 金句：「{item.goldenSentence}」
                   </div>
 
-                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', lineHeight: 1.45 }}>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', lineHeight: 1.5 }}>
                     📌 {item.examAngle}
                   </div>
                 </div>
@@ -1101,7 +1101,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                     style={{
                       marginTop: 7,
                       padding: '7px 11px',
-                      borderRadius: 11,
+                      borderRadius: 14,
                       fontSize: 13.5,
                       fontWeight: 700,
                       background: revealed ? 'rgba(52, 199, 89, 0.12)' : 'var(--accent-soft)',
@@ -1125,7 +1125,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
           {savedIds.length === 0 ? (
             <div className="card" style={{ textAlign: 'center', padding: '36px 20px', borderRadius: 24 }}>
               <BookMarked size={28} color="var(--accent)" style={{ marginBottom: 8 }} />
-              <div style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--text)' }}>还没有收藏申论素材</div>
+              <div style={{ fontSize: 16.5, fontWeight: 700, color: 'var(--text)' }}>还没有收藏申论素材</div>
               <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }}>
                 在「对策积累」「公文格式」「安徽A/B/C」中点击星标 ⭐，即可沉淀你的专属考前速背手册
               </div>
@@ -1133,26 +1133,26 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
           ) : (
             <div className="tablet-2col" style={{ gap: 11 }}>
               {SHENLUN_COUNTERMEASURES.filter((c) => savedSet.has(c.id)).map((item) => (
-                <div key={item.id} className="card" style={{ padding: '14px 15px', borderRadius: 20 }}>
+                <div key={item.id} className="card" style={{ padding: '14px 15px', borderRadius: 24 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>对策 · {item.category}</span>
                     <button type="button" className="btn btn-icon" style={{ width: 28, height: 28, color: '#F59E0B' }} onClick={() => onToggleSaved(item.id)}>
                       <Star size={14} fill="#F59E0B" />
                     </button>
                   </div>
-                  <div style={{ fontSize: 15, fontWeight: 800, marginTop: 4 }}>{item.actionTitle}</div>
-                  <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.6 }}>{item.fullTemplate}</div>
+                  <div style={{ fontSize: 16, fontWeight: 800, marginTop: 4 }}>{item.actionTitle}</div>
+                  <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.7 }}>{item.fullTemplate}</div>
                 </div>
               ))}
               {OFFICIAL_DOC_FORMATS.filter((d) => savedSet.has(d.id)).map((doc) => (
-                <div key={doc.id} className="card" style={{ padding: '14px 15px', borderRadius: 20 }}>
+                <div key={doc.id} className="card" style={{ padding: '14px 15px', borderRadius: 24 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>公文格式 · {doc.group}</span>
                     <button type="button" className="btn btn-icon" style={{ width: 28, height: 28, color: '#F59E0B' }} onClick={() => onToggleSaved(doc.id)}>
                       <Star size={14} fill="#F59E0B" />
                     </button>
                   </div>
-                  <div style={{ fontSize: 15, fontWeight: 800, marginTop: 4 }}>{doc.name}</div>
+                  <div style={{ fontSize: 16, fontWeight: 800, marginTop: 4 }}>{doc.name}</div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 7 }}>
                     {elementBadge(doc.hasTitle, '标题')}
                     {elementBadge(doc.hasSalutation, '称谓')}
@@ -1163,15 +1163,15 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                 </div>
               ))}
               {ANHUI_CASE_MATERIALS.filter((c) => savedSet.has(c.id)).map((item) => (
-                <div key={item.id} className="card" style={{ padding: '14px 15px', borderRadius: 20 }}>
+                <div key={item.id} className="card" style={{ padding: '14px 15px', borderRadius: 24 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>安徽 {item.paper} 卷 · {item.topic}</span>
                     <button type="button" className="btn btn-icon" style={{ width: 28, height: 28, color: '#F59E0B' }} onClick={() => onToggleSaved(item.id)}>
                       <Star size={14} fill="#F59E0B" />
                     </button>
                   </div>
-                  <div style={{ fontSize: 15, fontWeight: 800, marginTop: 4 }}>{item.title}</div>
-                  <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.55 }}>{item.summary}</div>
+                  <div style={{ fontSize: 16, fontWeight: 800, marginTop: 4 }}>{item.title}</div>
+                  <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.5 }}>{item.summary}</div>
                   <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)', marginTop: 7 }}>✨ 「{item.goldenSentence}」</div>
                 </div>
               ))}

@@ -541,7 +541,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
         <div className="modal-grabber" />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <div>
-            <div style={{ fontSize: 17, fontWeight: 800 }}>补充个人成语 / 记忆词条</div>
+            <div style={{ fontSize: 16, fontWeight: 800 }}>补充个人成语 / 记忆词条</div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
               自动实时核对全库 {summary.totalCount} 词与个人清单，杜绝重复收录
             </div>
@@ -569,7 +569,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                   style={{
                     marginTop: 7,
                     padding: '9px 11px',
-                    borderRadius: 13,
+                    borderRadius: 14,
                     background: 'rgba(255, 159, 10, 0.14)',
                     border: '1px solid rgba(217, 119, 6, 0.28)',
                     fontSize: 12,
@@ -737,7 +737,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
           <div style={{ width: 54 }} />
         </div>
 
-        <div className="card card-blue anim-pop" style={{ textAlign: 'center', padding: '22px 18px', borderRadius: 26 }}>
+        <div className="card card-blue anim-pop" style={{ textAlign: 'center', padding: '22px 18px', borderRadius: 24 }}>
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
             <XiaoAnMascotFx mood={acc >= 80 ? 'celebrate' : 'encourage'} size="lg" />
           </div>
@@ -764,12 +764,12 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
           <div
             className="tabular"
             style={{
-              fontSize: 48,
+              fontSize: 42,
               fontWeight: 800,
               letterSpacing: '-0.04em',
               color: acc >= 80 ? 'var(--good)' : 'var(--accent)',
               marginTop: 8,
-              lineHeight: 1.05,
+              lineHeight: 1.1,
             }}
           >
             {acc}%
@@ -787,16 +787,16 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
               marginTop: 16,
             }}
           >
-            <div style={{ background: 'var(--surface-elevated)', borderRadius: 15, padding: '10px 8px', boxShadow: 'var(--shadow-elevated)' }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--good)' }}>{firstTryRight}</div>
+            <div style={{ background: 'var(--surface-elevated)', borderRadius: 18, padding: '10px 8px', boxShadow: 'var(--shadow-elevated)' }}>
+              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--good)' }}>{firstTryRight}</div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>首遍秒杀</div>
             </div>
-            <div style={{ background: 'var(--surface-elevated)', borderRadius: 15, padding: '10px 8px', boxShadow: 'var(--shadow-elevated)' }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: '#D97706' }}>{conqueredMistakes}</div>
+            <div style={{ background: 'var(--surface-elevated)', borderRadius: 18, padding: '10px 8px', boxShadow: 'var(--shadow-elevated)' }}>
+              <div style={{ fontSize: 16, fontWeight: 800, color: '#D97706' }}>{conqueredMistakes}</div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>回炉攻克</div>
             </div>
-            <div style={{ background: 'var(--surface-elevated)', borderRadius: 15, padding: '10px 8px', boxShadow: 'var(--shadow-elevated)' }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--accent)' }}>🔥 {sessionBestStreak}</div>
+            <div style={{ background: 'var(--surface-elevated)', borderRadius: 18, padding: '10px 8px', boxShadow: 'var(--shadow-elevated)' }}>
+              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent)' }}>🔥 {sessionBestStreak}</div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>最高连斩</div>
             </div>
           </div>
@@ -868,7 +868,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                   fontSize: 12,
                   color: 'var(--text-secondary)',
                   marginTop: 5,
-                  lineHeight: 1.45,
+                  lineHeight: 1.5,
                   display: '-webkit-box',
                   WebkitLineClamp: 2,
                   WebkitBoxOrient: 'vertical',
@@ -1081,7 +1081,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
               style={{
                 fontSize: 16.5,
                 fontWeight: 600,
-                lineHeight: 1.65,
+                lineHeight: 1.7,
                 color: 'var(--text)',
                 background: 'var(--surface-elevated)',
                 padding: '15px 15px',
@@ -1172,7 +1172,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                       flexDirection: 'column',
                       alignItems: 'flex-start',
                       padding: '15px 14px',
-                      borderRadius: 20,
+                      borderRadius: 24,
                       gap: 5,
                       border: showGreen
                         ? '1.5px solid var(--good)'
@@ -1212,7 +1212,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                     </div>
                     <div
                       style={{
-                        fontSize: 19,
+                        fontSize: 20,
                         fontWeight: 800,
                         letterSpacing: '0.02em',
                         color: showGreen ? 'var(--good)' : showRed ? 'var(--bad)' : 'var(--text)',
@@ -1227,7 +1227,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                           fontSize: 11,
                           color: 'var(--text-secondary)',
                           textAlign: 'left',
-                          lineHeight: 1.38,
+                          lineHeight: 1.4,
                           display: '-webkit-box',
                           WebkitLineClamp: 2,
                           WebkitBoxOrient: 'vertical',
@@ -1245,7 +1245,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
 
             {/* Post-Answer Instant Discrimination Card */}
             {answered ? (
-              <div className="card anim-pop" style={{ padding: '14px 16px', borderRadius: 22 }}>
+              <div className="card anim-pop" style={{ padding: '14px 16px', borderRadius: 24 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 11, marginBottom: 8 }}>
                   <XiaoAnMascotFx
                     mood={isCorrectPick ? (streak >= 3 ? 'streak' : 'happy') : 'oops'}
@@ -1253,7 +1253,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                     badge={isCorrectPick ? (streak >= 3 ? `×${streak}` : '✓') : '×'}
                   />
                   <div style={{ flex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 15.5, fontWeight: 800, color: isCorrectPick ? 'var(--good)' : 'var(--bad)' }}>
+                    <span style={{ fontSize: 16.5, fontWeight: 800, color: isCorrectPick ? 'var(--good)' : 'var(--bad)' }}>
                       {isCorrectPick ? '✓ 辨析精准！' : `× 正确答案：${currentItem.idiom.word}`}
                     </span>
                     {currentItem.idiom.examTip ? (
@@ -1272,7 +1272,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                     ) : null}
                   </div>
                 </div>
-                <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                   <strong style={{ color: 'var(--text)' }}>{currentItem.idiom.word}：</strong>
                   {currentItem.idiom.explanation}
                 </div>
@@ -1371,7 +1371,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
         </div>
 
         {requeueToast ? (
-          <div className="anim-pop" style={{ padding: '7px 12px', borderRadius: 12, background: 'rgba(255,159,10,0.14)', color: '#B45309', fontSize: 12, fontWeight: 700, textAlign: 'center' }}>
+          <div className="anim-pop" style={{ padding: '7px 12px', borderRadius: 14, background: 'rgba(255,159,10,0.14)', color: '#B45309', fontSize: 12, fontWeight: 700, textAlign: 'center' }}>
             🔁 {requeueToast}
           </div>
         ) : null}
@@ -1433,7 +1433,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
               {/* Back Face */}
               <div className="idiom-flip-face idiom-flip-face--back">
                 <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <span style={{ fontSize: 22, fontWeight: 800, color: 'var(--accent)' }}>{idiom.word}</span>
+                  <span style={{ fontSize: 20, fontWeight: 800, color: 'var(--accent)' }}>{idiom.word}</span>
                   {idiom.tone ? (
                     <span
                       style={{
@@ -1455,11 +1455,11 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                     width: '100%',
                     textAlign: 'left',
                     fontSize: 14.5,
-                    lineHeight: 1.65,
+                    lineHeight: 1.7,
                     color: 'var(--text)',
                     background: 'var(--surface-elevated)',
                     padding: '13px 14px',
-                    borderRadius: 16,
+                    borderRadius: 18,
                     boxShadow: 'var(--shadow-elevated)',
                   }}
                 >
@@ -1477,7 +1477,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                       color: 'var(--accent)',
                       background: 'var(--accent-soft)',
                       padding: '7px 11px',
-                      borderRadius: 12,
+                      borderRadius: 14,
                     }}
                   >
                     🎯 高频考点：{idiom.examTip}
@@ -1494,11 +1494,11 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                       color: 'var(--text-secondary)',
                       background: 'var(--surface-elevated)',
                       padding: '9px 11px',
-                      borderRadius: 12,
+                      borderRadius: 14,
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 4,
-                      lineHeight: 1.48,
+                      lineHeight: 1.5,
                     }}
                   >
                     {idiom.collocation ? (
@@ -1552,8 +1552,8 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                           color: 'var(--text-secondary)',
                           background: 'var(--surface-elevated)',
                           padding: '8px 10px',
-                          borderRadius: 12,
-                          lineHeight: 1.45,
+                          borderRadius: 14,
+                          lineHeight: 1.5,
                         }}
                       >
                         <strong style={{ color: 'var(--text)' }}>{peekSibling.word}：</strong>
@@ -1571,7 +1571,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
             <button
               type="button"
               className="btn btn-primary btn-pill"
-              style={{ width: '100%', padding: '14px', fontSize: 15.5 }}
+              style={{ width: '100%', padding: '14px', fontSize: 16.5 }}
               onClick={() => {
                 triggerHaptic('light');
                 setFlipped(true);
@@ -1665,7 +1665,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                 style={{
                   width: 40,
                   height: 40,
-                  borderRadius: 13,
+                  borderRadius: 14,
                   background: 'var(--surface-elevated)',
                   boxShadow: 'var(--shadow-elevated)',
                   display: 'flex',
@@ -1739,7 +1739,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                   boxShadow: 'var(--shadow-elevated)',
                 }}
               >
-                <div style={{ fontSize: 17, fontWeight: 800, color: k.color }}>{k.value}</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: k.color }}>{k.value}</div>
                 <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 1 }}>{k.label}</div>
               </div>
             ))}
@@ -1917,7 +1917,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                     className="surface-pill"
                     style={{
                       padding: '11px 13px',
-                      borderRadius: 16,
+                      borderRadius: 18,
                       cursor: 'pointer',
                       display: 'flex',
                       flexDirection: 'column',
@@ -1927,7 +1927,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                        <span style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--text)' }}>{entry.word}</span>
+                        <span style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--text)' }}>{entry.word}</span>
                         <span
                           style={{
                             fontSize: 10.5,
@@ -1961,7 +1961,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                       style={{
                         fontSize: 12,
                         color: 'var(--text-secondary)',
-                        lineHeight: 1.45,
+                        lineHeight: 1.5,
                         display: '-webkit-box',
                         WebkitLineClamp: 2,
                         WebkitBoxOrient: 'vertical',
@@ -2079,7 +2079,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
             <div className="modal-grabber" />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 22, fontWeight: 800, color: 'var(--accent)' }}>{inspectIdiom.word}</span>
+                <span style={{ fontSize: 20, fontWeight: 800, color: 'var(--accent)' }}>{inspectIdiom.word}</span>
                 {inspectIdiom.tone ? (
                   <span
                     style={{
@@ -2105,11 +2105,11 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                 ? '个人记忆清单 · 我的摘录'
                 : `第${inspectIdiom.groupIndex}组 · ${inspectIdiom.groupTitle} / ${inspectIdiom.subGroup}`}
             </div>
-            <div style={{ fontSize: 14.5, lineHeight: 1.65, color: 'var(--text)', background: 'var(--surface)', padding: '13px 14px', borderRadius: 16 }}>
+            <div style={{ fontSize: 14.5, lineHeight: 1.7, color: 'var(--text)', background: 'var(--surface)', padding: '13px 14px', borderRadius: 18 }}>
               {inspectIdiom.explanation}
             </div>
             {inspectIdiom.examTip ? (
-              <div style={{ marginTop: 9, fontSize: 12.5, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '7px 11px', borderRadius: 12 }}>
+              <div style={{ marginTop: 9, fontSize: 12.5, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '7px 11px', borderRadius: 14 }}>
                 🎯 考点侧重：{inspectIdiom.examTip}
               </div>
             ) : null}

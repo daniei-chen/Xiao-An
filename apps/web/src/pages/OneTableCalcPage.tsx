@@ -203,7 +203,7 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
         >
           <XiaoAnMascotFx mood={hud.ok ? 'happy' : 'oops'} size="sm" badge={hud.ok ? '✓' : '×'} />
           <div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: hud.ok ? 'var(--good)' : 'var(--bad)' }}>
+            <div style={{ fontSize: 16, fontWeight: 700, color: hud.ok ? 'var(--good)' : 'var(--bad)' }}>
               {hud.title}
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{hud.sub}</div>
@@ -295,7 +295,7 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
                 onChange={(e) => handleCustomFieldChange('r1', e.target.value)}
               />
             ) : (
-              <span style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--accent)' }}>{inputData.r1}%</span>
+              <span style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--accent)' }}>{inputData.r1}%</span>
             )}
           </div>
           <div className="surface-pill" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: 14, padding: '10px 12px' }}>
@@ -310,7 +310,7 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
                 onChange={(e) => handleCustomFieldChange('r2', e.target.value)}
               />
             ) : (
-              <span style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--accent)' }}>{inputData.r2}%</span>
+              <span style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--accent)' }}>{inputData.r2}%</span>
             )}
           </div>
         </div>
@@ -358,7 +358,7 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
       <div className={isWideTablet ? 'tablet-split' : undefined} style={!isWideTablet ? { display: 'flex', flexDirection: 'column', gap: 10 } : undefined}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
       {/* 13 Blank Fields: organized in 3 clear semantic sections */}
-      <div className="card tabular" style={{ padding: 12, borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="card tabular" style={{ padding: 12, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.02em', paddingLeft: 2 }}>
           一 · 基期与增长量
         </div>

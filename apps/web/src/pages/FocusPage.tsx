@@ -309,7 +309,7 @@ export const FocusPage: React.FC<FocusPageProps> = ({
             <button
               type="button"
               className="btn btn-primary btn-pill"
-              style={{ minWidth: 146, height: 46, fontSize: 15 }}
+              style={{ minWidth: 146, height: 46, fontSize: 16 }}
               onClick={() => (isTimeline ? toggleTimelineRun() : toggleSingleRun())}
             >
               {dialRunning ? (
@@ -398,7 +398,7 @@ export const FocusPage: React.FC<FocusPageProps> = ({
                       onClick={() => selectTimelineStage(idx)}
                       style={{
                         padding: '10px 12px',
-                        borderRadius: 15,
+                        borderRadius: 18,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -528,7 +528,7 @@ export const FocusPage: React.FC<FocusPageProps> = ({
                     alignItems: 'center',
                     gap: 6,
                     padding: '6px 10px',
-                    borderRadius: 16,
+                    borderRadius: 18,
                     borderColor: presetId === 'custom' ? 'var(--accent)' : 'var(--border)',
                   }}
                 >

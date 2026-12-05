@@ -186,7 +186,7 @@ export const SchulteGame: React.FC<SharedGameProps & { rolling?: boolean }> = ({
               style={{
                 width: 36,
                 height: 36,
-                borderRadius: 11,
+                borderRadius: 14,
                 background: 'var(--accent-soft)',
                 color: 'var(--accent)',
                 display: 'flex',
@@ -220,14 +220,14 @@ export const SchulteGame: React.FC<SharedGameProps & { rolling?: boolean }> = ({
                     gap: 3,
                     minHeight: 74,
                     padding: '10px 8px',
-                    borderRadius: 16,
+                    borderRadius: 18,
                   }}
                   onClick={() => {
                     triggerHaptic('light');
                     setSize(item.size);
                   }}
                 >
-                  <span style={{ fontSize: 18, fontWeight: 800 }}>{item.label}</span>
+                  <span style={{ fontSize: 16, fontWeight: 800 }}>{item.label}</span>
                   <span
                     style={{
                       fontSize: 10.5,
@@ -273,7 +273,7 @@ export const SchulteGame: React.FC<SharedGameProps & { rolling?: boolean }> = ({
           <button
             type="button"
             className="btn btn-primary btn-pill"
-            style={{ width: '100%', marginTop: 14, padding: '14px 18px', fontSize: 15.5 }}
+            style={{ width: '100%', marginTop: 14, padding: '14px 18px', fontSize: 16.5 }}
             onClick={() => startMatch(size)}
           >
             <Play size={16} fill="currentColor" /> 开始 {size}×{size} 挑战
@@ -320,7 +320,7 @@ export const SchulteGame: React.FC<SharedGameProps & { rolling?: boolean }> = ({
         className="card tabular"
         style={{
           padding: '11px 14px',
-          borderRadius: 20,
+          borderRadius: 24,
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -352,7 +352,7 @@ export const SchulteGame: React.FC<SharedGameProps & { rolling?: boolean }> = ({
         </div>
 
         <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', lineHeight: 1.1 }}>
+          <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', lineHeight: 1.1 }}>
             {(elapsedMs / 1000).toFixed(2)}s
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
@@ -576,13 +576,13 @@ export const WordSpotGame: React.FC<SharedGameProps> = ({
                 key={s}
                 type="button"
                 className={`tile-btn tile-pressable ${active ? 'active' : ''}`}
-                style={{ flexDirection: 'column', gap: 3, minHeight: 74, borderRadius: 16 }}
+                style={{ flexDirection: 'column', gap: 3, minHeight: 74, borderRadius: 18 }}
                 onClick={() => {
                   triggerHaptic('light');
                   setGridSize(s);
                 }}
               >
-                <span style={{ fontSize: 18, fontWeight: 800 }}>{label}</span>
+                <span style={{ fontSize: 16, fontWeight: 800 }}>{label}</span>
                 <span style={{ fontSize: 10.5, color: active ? '#fff' : best ? 'var(--accent)' : 'var(--text-muted)' }}>
                   {best ? `最佳 ${(best / 1000).toFixed(2)}s` : '暂未挑战'}
                 </span>
@@ -634,7 +634,7 @@ export const WordSpotGame: React.FC<SharedGameProps> = ({
         className="card tabular"
         style={{
           padding: '12px 15px',
-          borderRadius: 20,
+          borderRadius: 24,
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -644,7 +644,7 @@ export const WordSpotGame: React.FC<SharedGameProps> = ({
         <span style={{ fontWeight: 700, fontSize: 14.5 }}>
           第 {round}/{TOTAL_ROUNDS} 轮 · 找出唯一不同项
         </span>
-        <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--accent)' }}>
+        <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent)' }}>
           {(elapsedMs / 1000).toFixed(1)}s
         </span>
       </div>
@@ -673,7 +673,7 @@ export const WordSpotGame: React.FC<SharedGameProps> = ({
                 position: 'relative',
                 overflow: 'visible',
                 aspectRatio: '1',
-                borderRadius: 11,
+                borderRadius: 14,
                 border: isWrong
                   ? '1.5px solid var(--bad)'
                   : isHit
@@ -805,7 +805,7 @@ export const SudokuGame: React.FC<SharedGameProps> = ({
         className="card"
         style={{
           padding: '11px 13px',
-          borderRadius: 20,
+          borderRadius: 24,
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -834,7 +834,7 @@ export const SudokuGame: React.FC<SharedGameProps> = ({
           gridTemplateColumns: `repeat(${size}, 1fr)`,
           gap: size === 9 ? 3 : 4,
           padding: 10,
-          borderRadius: 22,
+          borderRadius: 24,
         }}
       >
         {board.map((val, idx) => {
@@ -889,7 +889,7 @@ export const SudokuGame: React.FC<SharedGameProps> = ({
         className="card tabular"
         style={{
           padding: 10,
-          borderRadius: 20,
+          borderRadius: 24,
           display: 'grid',
           gridTemplateColumns: `repeat(${size <= 6 ? size : 5}, 1fr)`,
           gap: 7,
@@ -900,7 +900,7 @@ export const SudokuGame: React.FC<SharedGameProps> = ({
             key={n}
             type="button"
             className="tile-btn tile-pressable"
-            style={{ fontSize: 17, fontWeight: 700 }}
+            style={{ fontSize: 16, fontWeight: 700 }}
             onClick={() => fillNumber(n)}
           >
             {n}
@@ -1024,8 +1024,8 @@ export const GuessNumberGame: React.FC<SharedGameProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div className="card" style={{ borderRadius: 22 }}>
-        <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 11, lineHeight: 1.55 }}>
+      <div className="card" style={{ borderRadius: 24 }}>
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 11, lineHeight: 1.5 }}>
           系统随机生成 4 位不重复数字。<strong style={{ color: 'var(--accent)' }}>A</strong>{' '}
           表示数字且位置均对，<strong style={{ color: 'var(--text)' }}>B</strong>{' '}
           表示数字对但位置不对。
@@ -1047,7 +1047,7 @@ export const GuessNumberGame: React.FC<SharedGameProps> = ({
         {msg ? <div style={{ fontSize: 12, color: 'var(--bad)', marginTop: 7, fontWeight: 600 }}>{msg}</div> : null}
       </div>
 
-      <div className="card tabular" style={{ display: 'flex', flexDirection: 'column', gap: 7, borderRadius: 22 }}>
+      <div className="card tabular" style={{ display: 'flex', flexDirection: 'column', gap: 7, borderRadius: 24 }}>
         {history.length === 0 ? (
           <div style={{ fontSize: 13, color: 'var(--text-muted)', textAlign: 'center', padding: 14 }}>
             暂无猜测记录，先输入第一组试探吧
@@ -1062,7 +1062,7 @@ export const GuessNumberGame: React.FC<SharedGameProps> = ({
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 padding: '9px 13px',
-                borderRadius: 13,
+                borderRadius: 14,
               }}
             >
               <span style={{ fontSize: 14, fontWeight: 600 }}>

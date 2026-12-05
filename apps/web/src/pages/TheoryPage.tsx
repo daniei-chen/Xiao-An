@@ -235,7 +235,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
           <button type="button" className="ios-back-btn" onClick={() => setActiveCardId(null)}>
             <ChevronLeft size={21} /> 全部精选
           </button>
-          <span style={{ fontWeight: 700, fontSize: 15.5 }}>{activeCard.dayTag}</span>
+          <span style={{ fontWeight: 700, fontSize: 16.5 }}>{activeCard.dayTag}</span>
           <button
             type="button"
             className="btn btn-icon"
@@ -295,7 +295,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
             ) : null}
           </div>
 
-          <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800, lineHeight: 1.4, color: 'var(--text)' }}>
+          <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, lineHeight: 1.4, color: 'var(--text)' }}>
             {activeCard.title}
           </h2>
         </div>
@@ -304,7 +304,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
         <div className="tablet-split tablet-split--equal" style={{ alignItems: 'start' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
             {/* Strict Separation 1: Original Basis */}
-            <div className="card" style={{ padding: '16px 17px', borderRadius: 22 }}>
+            <div className="card" style={{ padding: '16px 17px', borderRadius: 24 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                 <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--accent)' }}>
                   📜 原文依据（出处与原文）
@@ -321,7 +321,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
                   background: 'var(--surface)',
                   borderRadius: '0 14px 14px 0',
                   fontSize: 14,
-                  lineHeight: 1.75,
+                  lineHeight: 1.8,
                   color: 'var(--text)',
                 }}
               >
@@ -334,14 +334,14 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
             </div>
 
             {/* Strict Separation 2: Xiao-An Plain Explanation */}
-            <div className="card" style={{ padding: '16px 17px', borderRadius: 22 }}>
+            <div className="card" style={{ padding: '16px 17px', borderRadius: 24 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                 <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text)' }}>
                   💡 小岸简洁说明
                 </span>
                 <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>保留原文限定 · 与原文区分</span>
               </div>
-              <div style={{ fontSize: 14, lineHeight: 1.72, color: 'var(--text-secondary)' }}>
+              <div style={{ fontSize: 14, lineHeight: 1.7, color: 'var(--text-secondary)' }}>
                 {activeCard.plainExplain}
               </div>
             </div>
@@ -349,24 +349,24 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
             {/* Key Distinction Contrast Card */}
-            <div className="card" style={{ padding: '16px 17px', borderRadius: 22 }}>
+            <div className="card" style={{ padding: '16px 17px', borderRadius: 24 }}>
               <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--accent)', marginBottom: 10 }}>
                 ⚖️ 一个值得记住的区别 · {activeCard.keyDistinction.title}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
-                <div style={{ background: 'var(--surface)', borderRadius: 15, padding: '11px 12px' }}>
+                <div style={{ background: 'var(--surface)', borderRadius: 18, padding: '11px 12px' }}>
                   <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)', marginBottom: 5 }}>
                     {activeCard.keyDistinction.leftLabel}
                   </div>
-                  <div style={{ fontSize: 12.5, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
+                  <div style={{ fontSize: 12.5, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
                     {activeCard.keyDistinction.leftText}
                   </div>
                 </div>
-                <div style={{ background: 'var(--surface)', borderRadius: 15, padding: '11px 12px' }}>
+                <div style={{ background: 'var(--surface)', borderRadius: 18, padding: '11px 12px' }}>
                   <div style={{ fontSize: 12, fontWeight: 800, color: '#059669', marginBottom: 5 }}>
                     {activeCard.keyDistinction.rightLabel}
                   </div>
-                  <div style={{ fontSize: 12.5, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
+                  <div style={{ fontSize: 12.5, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
                     {activeCard.keyDistinction.rightText}
                   </div>
                 </div>
@@ -374,7 +374,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
             </div>
 
             {/* Interactive Comprehension Check (Never framed as exam-spotting) */}
-            <div className="card" style={{ padding: '16px 17px', borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 13 }}>
+            <div className="card" style={{ padding: '16px 17px', borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 13 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                   <HelpCircle size={15} color="var(--accent)" /> 回忆小测（{activeCard.quizzes.length} 题）
@@ -387,7 +387,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
                 const answered = picked !== undefined;
                 return (
                   <div key={qIdx} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 700, lineHeight: 1.55, color: 'var(--text)' }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 700, lineHeight: 1.5, color: 'var(--text)' }}>
                       {qIdx + 1}. {q.question}
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -411,7 +411,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
                               borderRadius: 14,
                               fontSize: 13,
                               fontWeight: showGreen || showRed ? 700 : 500,
-                              lineHeight: 1.45,
+                              lineHeight: 1.5,
                               border: showGreen
                                 ? '1.5px solid var(--good)'
                                 : showRed
@@ -439,7 +439,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
                         className="anim-pop"
                         style={{
                           fontSize: 12.5,
-                          lineHeight: 1.55,
+                          lineHeight: 1.5,
                           color: 'var(--text-secondary)',
                           background: 'var(--surface)',
                           padding: '10px 12px',
@@ -643,7 +643,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
                     style={{
                       width: 38,
                       height: 38,
-                      borderRadius: 12,
+                      borderRadius: 14,
                       background: 'var(--surface-elevated)',
                       boxShadow: 'var(--shadow-elevated)',
                       display: 'flex',
@@ -663,7 +663,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
                 </div>
               </div>
 
-          <div style={{ fontSize: 12.5, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
+          <div style={{ fontSize: 12.5, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
             每天看懂 1 张小卡片就够了；漏看一天不会堆成任务债，随时可挑最需要的一篇继续。
           </div>
 
@@ -683,7 +683,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
                   boxShadow: 'var(--shadow-elevated)',
                 }}
               >
-                <div style={{ fontSize: 17, fontWeight: 800, color: k.color }}>{k.value}</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: k.color }}>{k.value}</div>
                 <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 1 }}>{k.label}</div>
               </div>
             ))}
@@ -774,7 +774,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
                 className="card tile-pressable"
                 style={{
                   padding: '15px 16px',
-                  borderRadius: 20,
+                  borderRadius: 24,
                   cursor: 'pointer',
                   display: 'flex',
                   flexDirection: 'column',
@@ -808,7 +808,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
                   </div>
                 </div>
 
-                <div style={{ fontSize: 15.5, fontWeight: 800, lineHeight: 1.4, color: 'var(--text)' }}>
+                <div style={{ fontSize: 16.5, fontWeight: 800, lineHeight: 1.4, color: 'var(--text)' }}>
                   {card.title}
                 </div>
 

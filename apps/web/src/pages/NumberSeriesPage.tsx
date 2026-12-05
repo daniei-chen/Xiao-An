@@ -119,7 +119,7 @@ export const NumberSeriesPage: React.FC<NumberSeriesPageProps> = ({
           onClick={startPractice}
         >
           <span style={{ width: 42 }} />
-          <span style={{ fontSize: 15.5 }}>开始练习</span>
+          <span style={{ fontSize: 16.5 }}>开始练习</span>
           <span
             className="tabular"
             style={{
@@ -134,7 +134,7 @@ export const NumberSeriesPage: React.FC<NumberSeriesPageProps> = ({
         </button>
       </div>
 
-      <div className="card" style={{ padding: '13px 13px 14px', borderRadius: 22 }}>
+      <div className="card" style={{ padding: '13px 13px 14px', borderRadius: 24 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 11 }}>
           <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)' }}>题量</span>
           <div style={{ display: 'flex', gap: 6 }} className="tabular">
@@ -201,7 +201,7 @@ export const NumberSeriesPage: React.FC<NumberSeriesPageProps> = ({
                       fontSize: 10,
                       fontWeight: 700,
                       padding: '2.5px 6px',
-                      borderRadius: 7,
+                      borderRadius: 10,
                       background: checked ? 'var(--accent-soft)' : 'var(--surface)',
                       color: checked ? 'var(--accent)' : 'var(--text-muted)',
                     }}

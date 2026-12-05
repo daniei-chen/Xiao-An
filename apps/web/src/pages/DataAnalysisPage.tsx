@@ -186,7 +186,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
         onClick={onOpenOneTable}
         style={{
           padding: '13px 16px',
-          borderRadius: 20,
+          borderRadius: 24,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -208,7 +208,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
           >
             综合
           </span>
-          <span style={{ fontSize: 15.5, fontWeight: 700 }}>一表通算</span>
+          <span style={{ fontSize: 16.5, fontWeight: 700 }}>一表通算</span>
         </div>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12.5, fontWeight: 600, color: 'var(--accent)' }}>
           13项同屏 <ArrowUpRight size={15} />
@@ -219,7 +219,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
       {/* 增长相关 & 比重平均 (2-col side-by-side on Tablet!) */}
       <div className="tablet-2col" style={{ gap: 12, alignItems: 'stretch' }}>
       {/* 增长相关 — Compact 3x2 One-Screen Grid */}
-      <div className="card" style={{ padding: '12px 12px 13px', borderRadius: 22 }}>
+      <div className="card" style={{ padding: '12px 12px 13px', borderRadius: 24 }}>
         <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 9, paddingLeft: 2 }}>
           增长相关
         </div>
@@ -238,7 +238,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
       </div>
 
       {/* 比重与平均倍数 — Compact 3-Column One-Screen Grid */}
-      <div className="card" style={{ padding: '12px 12px 13px', borderRadius: 22 }}>
+      <div className="card" style={{ padding: '12px 12px 13px', borderRadius: 24 }}>
         <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 9, paddingLeft: 2 }}>
           比重 · 平均 · 混合
         </div>
@@ -272,7 +272,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
             <div className="modal-grabber" />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <div>
-                <div style={{ fontSize: 17.5, fontWeight: 700 }}>
+                <div style={{ fontSize: 16.5, fontWeight: 700 }}>
                   {activeMeta ? activeMeta.label : '随机混合专项'}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
@@ -367,7 +367,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
               <button
                 type="button"
                 className="btn btn-primary btn-pill"
-                style={{ padding: 14, marginTop: 4, fontSize: 15.5 }}
+                style={{ padding: 14, marginTop: 4, fontSize: 16.5 }}
                 onClick={() => launchDrill()}
               >
                 开始答题
