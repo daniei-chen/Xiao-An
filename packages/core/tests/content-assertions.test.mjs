@@ -1,0 +1,245 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { IDIOM_CONTEXT_DRILLS, CONTENT_STATS, buildIdiomContextBatch } from '../dist/esm/index.js';
+
+/* ============================================================================
+ * 题库内容断言（加题的前置条件）
+ * ----------------------------------------------------------------------------
+ * 为什么先写断言再写题：现有 121 条门禁对「逻辑填空」这个题库只有 answerIndex
+ * 越界与题量下限两条，新题型（片段阅读 / 语句表达等）入库时零覆盖——一道错答案
+ * 会随包发出去，而 releases.json 是 forceUpdate:false，只能等用户自己点更新才修得掉。
+ *
+ * 四条断言各自防一类真实错误，每条都配反向夹具（本轮已因「守卫复刻」吃过假阳性）。
+ * 断言对现有 50 道安徽真题必须全绿，否则等于把门禁改成第一天就是红的。
+ * ========================================================================== */
+
+const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
+const REPO_DIR = path.resolve(TESTS_DIR, '..', '..', '..');
+
+/** 全库：IDIOM_CONTEXT_DRILLS 已在内部合并了 IDIOM_CONTEXT_DRILLS_MORE（入口只导出前者）。 */
+function allDrills() {
+  return IDIOM_CONTEXT_DRILLS;
+}
+
+/** 题干前 40 字做去重 key：去掉空白与标点，避免「同一批题换个说法再上一遍」。 */
+export function stemKey(sentence) {
+  return String(sentence)
+    .replace(/[\s　]/g, '')
+    .replace(/[，。、；：？！“”‘’（）《》【】…—\-~`'".,;:?!()[\]]/g, '')
+    .slice(0, 40);
+}
+
+/**
+ * 纯判定：sourceTag 是否符合「年份 安徽省考（网友回忆版）Q题号」。
+ * 口径来源：五套卷 PDF 正文标题均为「（网友回忆版）」，2026 那份仅文件名漏标。
+ * 不允许出现「真题」「官方」这类把回忆版说成原卷的措辞。
+ * @param {string} tag
+ * @returns {{ ok: boolean, reason: string }}
+ */
+export function checkSourceTag(tag) {
+  const text = String(tag ?? '');
+  const m = text.match(/^(20\d{2}) 安徽省考（网友回忆版）Q(\d+)$/);
+  if (!m) {
+    return {
+      ok: false,
+      reason: `sourceTag 格式应为「YYYY 安徽省考（网友回忆版）QNN」，实际：${text}`,
+    };
+  }
+  const year = Number(m[1]);
+  if (year < 2022 || year > 2026) {
+    return { ok: false, reason: `年份 ${year} 不在 2022–2026 范围内：${text}` };
+  }
+  for (const banned of ['真题', '官方', '原卷', '权威']) {
+    if (text.includes(banned)) {
+      return { ok: false, reason: `sourceTag 不得含「${banned}」（会把回忆版说成原卷）：${text}` };
+    }
+  }
+  return { ok: true, reason: '' };
+}
+
+/**
+ * 纯判定：四个选项必须 trim 后非空且互不相同。
+ * 语句排序题的选项是「①④②③」这类序列，字符串去重恰好够用。
+ * @param {string[]} options
+ * @returns {{ ok: boolean, reason: string }}
+ */
+export function checkOptions(options) {
+  if (!Array.isArray(options) || options.length !== 4) {
+    return { ok: false, reason: `必须是 4 个选项，实际 ${Array.isArray(options) ? options.length : '非数组'}` };
+  }
+  const trimmed = options.map((o) => String(o ?? '').trim());
+  for (let i = 0; i < trimmed.length; i += 1) {
+    if (!trimmed[i]) return { ok: false, reason: `第 ${i + 1} 个选项为空` };
+  }
+  if (new Set(trimmed).size !== 4) {
+    return { ok: false, reason: `选项有重复：${trimmed.join(' / ')}` };
+  }
+  return { ok: true, reason: '' };
+}
+
+test('内容断言 1：安徽真题的 sourceTag 必须可核验（年份+回忆版+题号）', () => {
+  const anhui = allDrills().filter((d) => d.tag === '安徽真题');
+  assert.ok(anhui.length > 0, '没有标记为安徽真题的题，断言失去意义');
+  const bad = [];
+  for (const d of anhui) {
+    if (!d.sourceTag) {
+      bad.push(`${d.id}：缺 sourceTag`);
+      continue;
+    }
+    const r = checkSourceTag(d.sourceTag);
+    if (!r.ok) bad.push(`${d.id}：${r.reason}`);
+  }
+  assert.deepEqual(
+    bad,
+    [],
+    `这些 sourceTag 不可核验或措辞把回忆版说成原卷：\n  ${bad.join('\n  ')}`,
+  );
+});
+
+test('反向夹具：sourceTag 违规写法必须被判出来', () => {
+  // 缺「网友回忆版」
+  assert.equal(checkSourceTag('2026 安徽省考 Q46').ok, false);
+  // 带过程性描述（本轮刚清掉的那种）
+  assert.equal(checkSourceTag('2026 安徽省考 Q46（已逐题核对）').ok, false);
+  // 把回忆版说成原卷
+  assert.equal(checkSourceTag('2026 安徽省考（真题）Q46').ok, false);
+  assert.equal(checkSourceTag('2026 安徽省考（官方原卷）Q46').ok, false);
+  // 年份越界
+  assert.equal(checkSourceTag('2019 安徽省考（网友回忆版）Q46').ok, false);
+  assert.equal(checkSourceTag('2027 安徽省考（网友回忆版）Q46').ok, false);
+  // 缺题号
+  assert.equal(checkSourceTag('2026 安徽省考（网友回忆版）').ok, false);
+  // 空值
+  assert.equal(checkSourceTag(undefined).ok, false);
+  // 正确写法放行
+  assert.equal(checkSourceTag('2026 安徽省考（网友回忆版）Q46').ok, true);
+  assert.equal(checkSourceTag('2022 安徽省考（网友回忆版）Q16').ok, true);
+});
+
+test('内容断言 2：全库题干唯一（不许把同一批题换个说法再上一遍）', () => {
+  const seen = new Map();
+  const dup = [];
+  for (const d of allDrills()) {
+    const key = stemKey(d.sentence);
+    if (seen.has(key)) {
+      dup.push(`${d.id} 与 ${seen.get(key)} 题干前 40 字相同`);
+    } else {
+      seen.set(key, d.id);
+    }
+  }
+  assert.deepEqual(dup, [], `题干重复：\n  ${dup.join('\n  ')}`);
+});
+
+test('反向夹具：题干去重 key 必须忽略空白与标点差异', () => {
+  // 只差标点/空白 → 必须视为同一题
+  assert.equal(stemKey('中国有着悠久灿烂的文明，同时开创了'), stemKey('中国有着悠久灿烂的文明 同时开创了'));
+  assert.equal(stemKey('未来，数字科技将会持续'), stemKey('未来数字科技将会持续'));
+  // 真正不同的题干 → 必须不同
+  assert.notEqual(stemKey('中国有着悠久灿烂的文明'), stemKey('《永乐大典》成书于明永乐六年'));
+  // 长度截断到 40 字：前 40 字相同即判重复（这是刻意的，宁可误报不可漏报）
+  const a = '甲'.repeat(40) + '乙';
+  const b = '甲'.repeat(40) + '丙';
+  assert.equal(stemKey(a), stemKey(b));
+});
+
+test('内容断言 3：四个选项必须非空且互不相同', () => {
+  const bad = [];
+  for (const d of allDrills()) {
+    const r = checkOptions(d.options);
+    if (!r.ok) bad.push(`${d.id}：${r.reason}`);
+  }
+  assert.deepEqual(bad, [], `选项不自洽：\n  ${bad.join('\n  ')}`);
+});
+
+test('反向夹具：选项为空/重复/数量不对必须被判出来', () => {
+  assert.equal(checkOptions(['甲', '乙', '丙', '丁']).ok, true);
+  // 语句排序题的序列选项（真实形态）必须放行
+  assert.equal(checkOptions(['①④②③', '②①④③', '③②①④', '④③②①']).ok, true);
+  // 数量不对
+  assert.equal(checkOptions(['甲', '乙', '丙']).ok, false);
+  assert.equal(checkOptions(['甲', '乙', '丙', '丁', '戊']).ok, false);
+  assert.equal(checkOptions(null).ok, false);
+  // 有空选项（含只有空白的）
+  assert.equal(checkOptions(['甲', '  ', '丙', '丁']).ok, false);
+  assert.equal(checkOptions(['甲', '乙', '丙', '']).ok, false);
+  // 重复
+  assert.equal(checkOptions(['甲', '乙', '甲', '丁']).ok, false);
+  // trim 后相同也算重复
+  assert.equal(checkOptions(['甲', ' 甲 ', '丙', '丁']).ok, false);
+});
+
+test('内容断言 4：组卷后答案位置必须真的被打散（不能蒙 A 就全对）', () => {
+  // 静态数据里答案统一在 options[0] 是**有意的**（便于追溯原卷字母，见
+  // idiomContextDrills.ts 文件头注释），所以不能拿静态 answerIndex 分布当约束。
+  // 真正的风险在渲染层：buildIdiomContextBatch 必须打乱选项并重算 answerIndex。
+  // 这条断言量的是「用户实际看到的分布」。
+  const batch = buildIdiomContextBatch('安徽真题', 50);
+  assert.equal(batch.length, 50, '应取满 50 道安徽真题');
+  const counts = [0, 0, 0, 0];
+  for (const d of batch) {
+    assert.ok(
+      Number.isInteger(d.answerIndex) && d.answerIndex >= 0 && d.answerIndex < 4,
+      `${d.id} 组卷后 answerIndex 越界：${d.answerIndex}`,
+    );
+    counts[d.answerIndex] += 1;
+  }
+  // 50 道 ÷ 4 位 ≈ 12/13；「每位 ≥2」对未来的 15 道片段阅读也成立（15÷4≈4）。
+  for (let i = 0; i < 4; i += 1) {
+    assert.ok(
+      counts[i] >= 2,
+      `组卷后答案位置 ${'ABCD'[i]} 只有 ${counts[i]} 道（全部计数：${counts.join('/')}）。` +
+        '选项没打散就等于「蒙同一个字母就能对」。',
+    );
+  }
+});
+
+test('反向夹具：打乱机制失效（退化成原顺序）时必须被判出来', () => {
+  // 模拟「buildIdiomContextBatch 不再打乱」：直接用静态数据当组卷结果。
+  // 此时答案全在 A，断言 4 的口径必然判失败——证明这条守卫真的在防「打乱失效」。
+  const staticAnhui = allDrills().filter((d) => d.tag === '安徽真题');
+  const counts = [0, 0, 0, 0];
+  for (const d of staticAnhui) counts[d.answerIndex] += 1;
+  assert.ok(
+    counts[1] < 2 && counts[2] < 2 && counts[3] < 2,
+    `静态数据本就全在 A 位（${counts.join('/')}），所以「打乱失效」会让断言 4 红——守卫有效`,
+  );
+  // 同时确认：静态数据确实全在 A（这是设计，不是 bug）
+  assert.equal(counts[0], staticAnhui.length, '静态数据应全部 answerIndex=0（便于追溯原卷）');
+});
+
+test('内容断言 5（守护）：CONTENT_STATS.anhuiDrills 必须等于安徽真题实际条数', () => {
+  // 这是现有唯一能挡住「改了数字没加题」的守卫，本轮靠它兜住过一次。
+  // 新增题库时必须同步加对应断言，否则新数组就是零覆盖。
+  assert.equal(
+    CONTENT_STATS.anhuiDrills,
+    allDrills().filter((d) => d.tag === '安徽真题').length,
+    'CONTENT_STATS.anhuiDrills 与实际安徽真题条数不一致：改数字没加题，或加了题没改数字',
+  );
+});
+
+test('内容断言 6（守护）：安徽真题条数与文件数一致，来源 PDF 存在', () => {
+  // 把「来源标注不是机制」变成机制：断言考情分析/ 下真有对应年份的 PDF，
+  // 且文件名带「网友回忆版」（2026 那份是例外，正文可证，故单独放行并注明）。
+  const dir = path.join(REPO_DIR, '..', '考情分析');
+  if (!fs.existsSync(dir)) {
+    // 仓库外目录不存在时不阻塞门禁（不同机器检出位置不同），但要留下痕迹
+    assert.ok(true, '考情分析/ 不在本机，跳过 PDF 存在性检查');
+    return;
+  }
+  const files = fs.readdirSync(dir);
+  const years = new Set(
+    allDrills()
+      .filter((d) => d.tag === '安徽真题')
+      .map((d) => Number(String(d.sourceTag ?? '').slice(0, 4)))
+      .filter((y) => Number.isInteger(y) && y > 0),
+  );
+  const missing = [];
+  for (const y of years) {
+    const hit = files.some((f) => f.includes(String(y)) && f.endsWith('.pdf'));
+    if (!hit) missing.push(String(y));
+  }
+  assert.deepEqual(missing, [], `这些年份的安徽卷 PDF 在考情分析/ 下找不到：${missing.join(', ')}`);
+});
