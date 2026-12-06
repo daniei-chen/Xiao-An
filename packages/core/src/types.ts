@@ -13,7 +13,9 @@ export type ModuleCategory =
   | 'cognitive'
   | 'idioms'
   | 'shenlun'
-  | 'theory';
+  | 'theory'
+  | 'judgment'
+  | 'common_sense';
 
 export type BasicCalcType =
   | 'two_add_sub'
@@ -295,7 +297,18 @@ export interface MockExamEntry {
 }
 
 export interface LastActivityHint {
-  view: 'basic_calc' | 'data_analysis' | 'one_table' | 'idioms' | 'theory' | 'shenlun' | 'number_series';
+  view:
+    | 'basic_calc'
+    | 'data_analysis'
+    | 'one_table'
+    | 'idioms'
+    | 'theory'
+    | 'shenlun'
+    | 'number_series'
+    | 'judgment'
+    | 'common_sense'
+    | 'quant_templates'
+    | 'micro_mock';
   subType?: string;
   label: string;
   timestamp: number;

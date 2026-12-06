@@ -18,7 +18,6 @@ import {
   UserPreferences,
   UserProfile,
   createEmptyPayload,
-  findDuplicateIdiom,
   mergeSyncPayloads,
   normalizeIdiomProgress,
   recordIdiomReview,
@@ -473,9 +472,13 @@ export function useAppStore() {
       exampleSentence?: string;
       tone?: '褒义' | '贬义' | '中性';
     }): IdiomEntry => {
-      const dup = findDuplicateIdiom(input.word, payloadRef.current.customIdioms ?? []);
-      if (dup.exists && dup.entry) {
-        return dup.entry;
+      const norm = (s: string) => s.trim().replace(/\s+/g, '');
+      const targetWord = norm(input.word);
+      const existingCustom = (payloadRef.current.customIdioms ?? []).find(
+        (c) => norm(c.word) === targetWord
+      );
+      if (existingCustom) {
+        return existingCustom;
       }
       const entry: IdiomEntry = {
         id: uid('cid'),
@@ -493,7 +496,7 @@ export function useAppStore() {
         createdAt: Date.now(),
       };
       setPayload((prev) => {
-        if (findDuplicateIdiom(entry.word, prev.customIdioms ?? []).exists) return prev;
+        if ((prev.customIdioms ?? []).some((c) => norm(c.word) === targetWord)) return prev;
         return {
           ...prev,
           updatedAt: Date.now(),

@@ -1,0 +1,555 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  Copy,
+  FileSpreadsheet,
+  PenTool,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
+import {
+  PracticeRecord,
+  SHENLUN_QUESTION_TYPES,
+  SHENLUN_WORKSHOP_ITEMS,
+  ShenlunPracticeItem,
+  ShenlunQuestionType,
+  evaluateShenlunDraft,
+  formatExamGridCells,
+  uid,
+} from '@xingce/core';
+import { useViewport } from '../hooks/useViewport';
+import { triggerHaptic } from '../utils/nativeBridge';
+import { playStageChime } from '../utils/sound';
+
+interface ShenlunGridWorkshopProps {
+  soundEnabled: boolean;
+  onSavePracticeRecord?: (record: PracticeRecord) => void;
+}
+
+const DRAFT_STORAGE_KEY = 'xiaoan_shenlun_drafts_v1';
+
+function loadDraftMap(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
+  soundEnabled,
+  onSavePracticeRecord,
+}) => {
+  const { isTablet } = useViewport();
+  const [typeFilter, setTypeFilter] = useState<ShenlunQuestionType | 'all'>('all');
+  const [drafts, setDrafts] = useState<Record<string, string>>(() => loadDraftMap());
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [paperMode, setPaperMode] = useState<'edit' | 'grid'>('edit');
+  const [showReview, setShowReview] = useState(false);
+  const [manualChecked, setManualChecked] = useState<string[] | undefined>(undefined);
+  const [copiedRef, setCopiedRef] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const startMsRef = useRef<number>(Date.now());
+
+  const activeItem: ShenlunPracticeItem | null = useMemo(
+    () => (activeId ? SHENLUN_WORKSHOP_ITEMS.find((i) => i.id === activeId) ?? null : null),
+    [activeId],
+  );
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(drafts));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [drafts]);
+
+  const filteredItems = useMemo(
+    () =>
+      typeFilter === 'all'
+        ? SHENLUN_WORKSHOP_ITEMS
+        : SHENLUN_WORKSHOP_ITEMS.filter((i) => i.type === typeFilter),
+    [typeFilter],
+  );
+
+  const openItem = (item: ShenlunPracticeItem) => {
+    triggerHaptic('light');
+    setActiveId(item.id);
+    setPaperMode('edit');
+    setShowReview(false);
+    setManualChecked(undefined);
+    setSavedNotice(false);
+    startMsRef.current = Date.now();
+  };
+
+  if (!activeItem) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="card card-blue" style={{ padding: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
+            <FileSpreadsheet size={14} /> 考场真格子纸工坊 · 15 道全题型
+          </div>
+          <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>25×N 实景方格 · 口语体检 · 踩分对照</div>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
+            内置 28 组口语词自动标红与一键替换、100字/行纯正方格预览及逐条踩分自评。
+          </div>
+
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 12 }}>
+            <button
+              type="button"
+              className={`chip ${typeFilter === 'all' ? 'chip--active' : ''}`}
+              style={{ fontSize: 12, padding: '5px 10px' }}
+              onClick={() => setTypeFilter('all')}
+            >
+              全部 15 题
+            </button>
+            {SHENLUN_QUESTION_TYPES.map((tp) => (
+              <button
+                key={tp}
+                type="button"
+                className={`chip ${typeFilter === tp ? 'chip--active' : ''}`}
+                style={{ fontSize: 12, padding: '5px 10px' }}
+                onClick={() => setTypeFilter(tp)}
+              >
+                {tp} 3 题
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="tablet-2col" style={{ gap: 10 }}>
+          {filteredItems.map((item) => {
+            const draftLen = (drafts[item.id] ?? '').trim().length;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className="card card-interactive"
+                style={{
+                  padding: 14,
+                  textAlign: 'left',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+                onClick={() => openItem(item)}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span className="chip chip--active" style={{ fontSize: 11, padding: '4px 10px' }}>
+                    {item.type}
+                  </span>
+                  <span className="tabular" style={{ fontSize: 11, fontWeight: 700, color: draftLen > 0 ? 'var(--good)' : 'var(--text-muted)' }}>
+                    {draftLen > 0 ? `已写 ${draftLen} 字` : `限 ${item.maxChars} 字`}
+                  </span>
+                </div>
+                <strong style={{ fontSize: 16, color: 'var(--text)' }}>{item.title}</strong>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  {item.requirement}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  const currentDraft = drafts[activeItem.id] ?? '';
+  const grid = formatExamGridCells(currentDraft, 25, activeItem.maxChars);
+  const evaluation = evaluateShenlunDraft(activeItem, currentDraft, manualChecked);
+
+  const setDraftText = (next: string) => {
+    setDrafts((prev) => ({ ...prev, [activeItem.id]: next }));
+  };
+
+  const handleReplaceColloquial = (term: string, suggestion: string) => {
+    triggerHaptic('light');
+    const primaryFormal = suggestion.split('/')[0].trim();
+    setDraftText(currentDraft.split(term).join(primaryFormal));
+  };
+
+  const togglePoint = (ptId: string) => {
+    const base = manualChecked ?? evaluation.autoMatchedPointIds;
+    const set = new Set(base);
+    if (set.has(ptId)) set.delete(ptId);
+    else set.add(ptId);
+    setManualChecked(Array.from(set));
+  };
+
+  const handleSaveRecord = () => {
+    triggerHaptic('success');
+    playStageChime(soundEnabled);
+    onSavePracticeRecord?.({
+      id: uid('rec'),
+      timestamp: Date.now(),
+      category: 'shenlun',
+      subType: 'shenlun_workshop',
+      subTypeLabel: `申论工坊·${activeItem.type}`,
+      totalCount: evaluation.maxScore,
+      correctCount: evaluation.score,
+      durationMs: Math.max(5000, Date.now() - startMsRef.current),
+      evaluationKind: 'self_rated',
+    });
+    setSavedNotice(true);
+  };
+
+  const materialPane = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="card" style={{ padding: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+          <span className="chip chip--active" style={{ fontSize: 11, padding: '4px 10px' }}>
+            {activeItem.type}
+          </span>
+          <span className="tabular" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+            建议 {activeItem.targetChars} 字 · 上限 {activeItem.maxChars} 字
+          </span>
+        </div>
+        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{activeItem.title}</div>
+        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)', marginTop: 6, lineHeight: 1.5 }}>
+          【作答要求】{activeItem.requirement}
+        </div>
+        <div
+          style={{
+            marginTop: 10,
+            padding: '10px 12px',
+            borderRadius: 14,
+            background: 'var(--surface-alt)',
+            fontSize: 13,
+            color: 'var(--text-secondary)',
+            lineHeight: 1.7,
+          }}
+        >
+          {activeItem.material}
+        </div>
+        <div
+          style={{
+            marginTop: 10,
+            padding: '8px 12px',
+            borderRadius: 14,
+            background: 'rgba(255, 159, 10, 0.12)',
+            fontSize: 12,
+            color: '#B45309',
+            fontWeight: 600,
+            lineHeight: 1.5,
+          }}
+        >
+          红线提示：{activeItem.redlineTip}
+        </div>
+      </div>
+    </div>
+  );
+
+  const editorPane = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="card" style={{ padding: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button
+              type="button"
+              className={`chip ${paperMode === 'edit' ? 'chip--active' : ''}`}
+              style={{ fontSize: 12, padding: '5px 10px' }}
+              onClick={() => setPaperMode('edit')}
+            >
+              <PenTool size={12} /> 写作与体检
+            </button>
+            <button
+              type="button"
+              className={`chip ${paperMode === 'grid' ? 'chip--active' : ''}`}
+              style={{ fontSize: 12, padding: '5px 10px' }}
+              onClick={() => setPaperMode('grid')}
+            >
+              <FileSpreadsheet size={12} /> 25×N 格子纸预览
+            </button>
+          </div>
+          <span
+            className="tabular"
+            style={{
+              fontSize: 12,
+              fontWeight: 700,
+              color: grid.overLimit ? 'var(--bad)' : 'var(--accent)',
+            }}
+          >
+            占格 {grid.usedChars} / {activeItem.maxChars} 格{grid.overLimit ? '（超字数）' : ''}
+          </span>
+        </div>
+
+        {paperMode === 'edit' ? (
+          <textarea
+            value={currentDraft}
+            onChange={(e) => setDraftText(e.target.value)}
+            placeholder="请在此按考场逻辑分条作答（总括词前置 + 材料要点加工）…"
+            rows={10}
+            style={{
+              width: '100%',
+              border: `1px solid ${grid.overLimit ? 'var(--bad)' : 'var(--border-strong)'}`,
+              borderRadius: 14,
+              padding: 12,
+              background: 'var(--surface)',
+              color: 'var(--text)',
+              fontSize: 14,
+              lineHeight: 1.7,
+              resize: 'vertical',
+              outline: 'none',
+            }}
+          />
+        ) : (
+          <div style={{ overflowX: 'auto', paddingBottom: 4 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%', minWidth: 0 }}>
+              {grid.rows.map((row, ri) => {
+                const startSlot = ri * grid.colsPerRow;
+                const endCharCount = startSlot + grid.colsPerRow;
+                const isMilestone = endCharCount % 100 === 0;
+                return (
+                  <div key={ri} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: `repeat(${grid.colsPerRow}, minmax(0, 1fr))`,
+                        border: '1px solid var(--border-strong)',
+                        background: 'var(--surface)',
+                      }}
+                    >
+                      {row.map((ch, ci) => {
+                        const globalPos = startSlot + ci + 1;
+                        const isOverCell = ch !== '' && globalPos > activeItem.maxChars;
+                        return (
+                          <div
+                            key={ci}
+                            style={{
+                              aspectRatio: '1',
+                              borderRight: ci < grid.colsPerRow - 1 ? '1px solid var(--border)' : 'none',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: 11,
+                              fontWeight: 600,
+                              background: isOverCell ? 'rgba(255, 59, 48, 0.14)' : 'transparent',
+                              color: isOverCell ? 'var(--bad)' : 'var(--text)',
+                            }}
+                          >
+                            {ch}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {isMilestone && (
+                      <div className="tabular" style={{ fontSize: 10, color: 'var(--text-muted)', textAlign: 'right' }}>
+                        {endCharCount} 字行标
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Colloquial detector strip */}
+        {evaluation.colloquialHits.length > 0 ? (
+          <div
+            style={{
+              marginTop: 10,
+              padding: '10px 12px',
+              borderRadius: 14,
+              background: 'rgba(255, 59, 48, 0.08)',
+              border: '1px solid rgba(255, 59, 48, 0.28)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--bad)' }}>
+              <AlertTriangle size={14} /> 检测到 {evaluation.colloquialHits.length} 处偏口语表达（建议替换规范词）
+            </div>
+            {Array.from(new Map(evaluation.colloquialHits.map((h) => [h.term, h])).values()).map((hit) => (
+              <div
+                key={hit.term}
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}
+              >
+                <span style={{ fontSize: 12, color: 'var(--text)' }}>
+                  「<strong style={{ color: 'var(--bad)' }}>{hit.term}</strong>」→{' '}
+                  <strong style={{ color: 'var(--good)' }}>{hit.formalSuggestion}</strong>
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-soft btn-pill"
+                  style={{ fontSize: 11, padding: '3px 10px' }}
+                  onClick={() => handleReplaceColloquial(hit.term, hit.formalSuggestion)}
+                >
+                  <Sparkles size={11} /> 一键规范化
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : currentDraft.trim().length >= 10 ? (
+          <div style={{ marginTop: 8, fontSize: 12, color: 'var(--good)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 5 }}>
+            <CheckCircle2 size={14} /> 规范词体检通过：未检出常见口语化低分表达
+          </div>
+        ) : null}
+
+        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+          <button
+            type="button"
+            className="btn btn-primary btn-pill"
+            style={{ flex: 1, padding: '11px', fontSize: 14 }}
+            onClick={() => {
+              triggerHaptic('light');
+              setShowReview(true);
+            }}
+          >
+            完成作答 · 进入踩分对照
+          </button>
+          <button
+            type="button"
+            className="btn btn-tonal btn-pill"
+            style={{ padding: '11px 14px', fontSize: 13 }}
+            onClick={() => setDraftText('')}
+          >
+            <RotateCcw size={14} />
+          </button>
+        </div>
+      </div>
+
+      {showReview && (
+        <div className="card card-blue" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <strong style={{ fontSize: 16 }}>要点踩分自评</strong>
+            <span className="tabular" style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent)' }}>
+              {evaluation.score} / {evaluation.maxScore} 分（{evaluation.coveragePct}%）
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {activeItem.rubricPoints.map((pt) => {
+              const checked = evaluation.checkedPointIds.includes(pt.id);
+              const autoHit = evaluation.autoMatchedPointIds.includes(pt.id);
+              return (
+                <button
+                  key={pt.id}
+                  type="button"
+                  onClick={() => togglePoint(pt.id)}
+                  style={{
+                    border: checked ? '1.5px solid var(--good)' : '1px solid var(--border-strong)',
+                    background: checked ? 'rgba(52, 199, 89, 0.10)' : 'var(--surface)',
+                    borderRadius: 14,
+                    padding: '10px 12px',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 10,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 20,
+                      height: 20,
+                      borderRadius: 6,
+                      background: checked ? 'var(--good)' : 'var(--surface-alt)',
+                      color: checked ? '#ffffff' : 'var(--text-muted)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      marginTop: 2,
+                    }}
+                  >
+                    {checked ? <Check size={13} /> : null}
+                  </span>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                      <strong style={{ fontSize: 13, color: 'var(--text)' }}>{pt.keyword}</strong>
+                      <span className="tabular" style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>
+                        +{pt.score}分{autoHit ? ' · 关键词命中' : ''}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.5 }}>
+                      {pt.summary}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            style={{
+              padding: '12px',
+              borderRadius: 14,
+              background: 'var(--surface)',
+              border: '1px solid var(--border-strong)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <BookOpen size={13} /> 参考范文（{activeItem.referenceAnswer.length} 字）
+              </span>
+              <button
+                type="button"
+                className="btn btn-soft btn-pill"
+                style={{ fontSize: 11, padding: '4px 10px' }}
+                onClick={() => {
+                  navigator.clipboard?.writeText(activeItem.referenceAnswer);
+                  setCopiedRef(true);
+                  window.setTimeout(() => setCopiedRef(false), 1500);
+                }}
+              >
+                <Copy size={11} /> {copiedRef ? '已复制' : '复制范文'}
+              </button>
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--text)', lineHeight: 1.7, whiteSpace: 'pre-line' }}>
+              {activeItem.referenceAnswer}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-primary btn-pill"
+            style={{ width: '100%', padding: '11px', fontSize: 14 }}
+            onClick={handleSaveRecord}
+            disabled={savedNotice}
+          >
+            {savedNotice ? '已记入申论练习历史与统计' : '保存本次申论练习记录'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <button
+          type="button"
+          className="btn btn-soft btn-pill"
+          style={{ fontSize: 12, padding: '6px 12px' }}
+          onClick={() => setActiveId(null)}
+        >
+          <ChevronLeft size={14} /> 返回 15 题列表
+        </button>
+        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>
+          {activeItem.sourceTag}
+        </span>
+      </div>
+
+      {isTablet ? (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, alignItems: 'start' }}>
+          {materialPane}
+          {editorPane}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {materialPane}
+          {editorPane}
+        </div>
+      )}
+    </div>
+  );
+};

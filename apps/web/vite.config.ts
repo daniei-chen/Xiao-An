@@ -8,29 +8,62 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+          const normId = id.replace(/\\/g, '/');
+          if (normId.includes('node_modules/react') || normId.includes('node_modules/react-dom')) {
             return 'vendor-react';
           }
-          if (id.includes('node_modules/lucide-react')) {
+          if (normId.includes('node_modules/lucide-react')) {
             return 'vendor-icons';
           }
-          if (id.includes('idiomData')) {
+          if (normId.includes('/idiomData.') || (normId.includes('/packages/core/') && normId.includes('/idioms.'))) {
             return 'data-idioms';
           }
-          if (id.includes('markLecture')) {
+          if (normId.includes('/markLecture.')) {
             return 'data-mark-lecture';
           }
-          if (id.includes('shenlun')) {
+          if (normId.includes('/packages/core/') && normId.includes('/shenlun.')) {
             return 'data-shenlun';
           }
-          if (id.includes('theory')) {
+          if (normId.includes('/packages/core/') && normId.includes('/theory.')) {
             return 'data-theory';
           }
-          // math.js / cognitive.js are shared by the entry and the lazy pages. Without an explicit
-          // chunk name Rollup folds them into data-shenlun (shenlun.ts imports shuffleArray), which
-          // drags the whole Shenlun bank into the first screen just to get the speed-drill helpers.
-          const file = id.split(/[\\/]/).pop() ?? '';
-          if ((file === 'math.js' || file === 'cognitive.js') && id.includes('esm')) {
+          if (normId.includes('/packages/core/') && normId.includes('/judgment.')) {
+            return 'data-judgment';
+          }
+          if (normId.includes('/packages/core/') && normId.includes('/commonSense.')) {
+            return 'data-common-sense';
+          }
+          if (normId.includes('/packages/core/') && normId.includes('/dataAnalysisSets.')) {
+            return 'data-da-sets';
+          }
+          if (normId.includes('/packages/core/') && normId.includes('/quantTemplates.')) {
+            return 'data-quant-templates';
+          }
+          if (normId.includes('/packages/core/') && normId.includes('/verbalExtra.')) {
+            return 'data-verbal-extra';
+          }
+          if (normId.includes('/packages/core/') && normId.includes('/shenlunWorkshop.')) {
+            return 'data-shenlun-workshop';
+          }
+          if (normId.includes('/packages/core/') && normId.includes('/microMock.')) {
+            return 'data-micro-mock';
+          }
+          const CORE_BASE_FILES = new Set([
+            'math.js',
+            'cognitive.js',
+            'idiomState.js',
+            'storage.js',
+            'lectureMeta.js',
+            'contentStats.js',
+            'examProfile.js',
+            'cheatsheet.js',
+            'dataAnalysis.js',
+            'numberSeries.js',
+            'warmup.js',
+            'types.js',
+          ]);
+          const file = normId.split('/').pop() ?? '';
+          if (CORE_BASE_FILES.has(file) && normId.includes('/packages/core/')) {
             return 'core-base';
           }
         },

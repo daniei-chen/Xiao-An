@@ -2188,4 +2188,440 @@ test('客户端版本遥测：登录与同步携带 X-App-Version / X-App-Versio
   }
 });
 
+// ===== Batch 6 自动化门禁：熟人自习室 + 全端温柔公告 + 用户详情抽屉 + 审计日志（SQLite + JSON 双引擎） =====
+async function startTestServer(storeEngine, dataDir, extra = {}) {
+  const created = createSyncServer({
+    dataDir,
+    dbPath: path.join(dataDir, 'test.sqlite'),
+    storeEngine,
+    adminToken: extra.adminToken || 'xiaoan_admin_token_batch6_2027',
+    adminUsername: extra.adminUsername || 'admin',
+    adminPassword: extra.adminPassword || 'Batch6Pass!23',
+  });
+  await new Promise((resolve) => created.server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${created.server.address().port}`;
+  const shutdown = async () => {
+    created.server.closeAllConnections?.();
+    await new Promise((resolve) => created.server.close(resolve));
+    created.db.close?.();
+  };
+  return { ...created, baseUrl, shutdown };
+}
+
+async function createUserViaInvite(baseUrl, adminToken, username, nickname, payloadPatch = {}) {
+  const invRes = await fetch(`${baseUrl}/api/admin/invites`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+    body: JSON.stringify({ count: 1, maxUses: 2, note: `test-${username}` }),
+  });
+  const invJson = await invRes.json();
+  const inviteCode = invJson.codes[0].code;
+  const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-App-Version': '0.0.14',
+      'X-App-Version-Code': '24',
+    },
+    body: JSON.stringify({
+      username,
+      password: 'Password123!',
+      nickname,
+      inviteCode,
+      payload: payloadPatch,
+    }),
+  });
+  const regJson = await regRes.json();
+  assert.equal(regRes.status, 200);
+  return { token: regJson.token, user: regJson.user, inviteCode };
+}
+
+for (const engine of ['sqlite', 'json']) {
+  test(`Batch 6 [${engine}] 熟人自习室鉴权与空状态兜底`, async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), `xiaoan-room-auth-${engine}-`));
+    const srv = await startTestServer(engine, dir);
+    try {
+      const unauth = await fetch(`${srv.baseUrl}/api/study-room`);
+      assert.equal(unauth.status, 401);
+      const cheerUnauth = await fetch(`${srv.baseUrl}/api/study-room/cheer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetUserId: 'u_none' }),
+      });
+      assert.equal(cheerUnauth.status, 401);
+
+      const u1 = await createUserViaInvite(srv.baseUrl, 'xiaoan_admin_token_batch6_2027', 'solo_a', '小陈');
+      const roomRes = await fetch(`${srv.baseUrl}/api/study-room`, {
+        headers: { Authorization: `Bearer ${u1.token}` },
+      });
+      const room = await roomRes.json();
+      assert.equal(roomRes.status, 200);
+      assert.equal(room.ok, true);
+      assert.equal(room.members.length, 1);
+      assert.equal(room.members[0].isSelf, true);
+      assert.equal(room.members[0].checkedIn, false);
+    } finally {
+      await srv.shutdown();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test(`Batch 6 [${engine}] 熟人自习室打卡汇总、互赞去重与持久化`, async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), `xiaoan-room-cheer-${engine}-`));
+    const adminToken = 'xiaoan_admin_token_batch6_2027';
+    let srv = await startTestServer(engine, dir, { adminToken });
+    try {
+      const now = Date.now();
+      const u1 = await createUserViaInvite(srv.baseUrl, adminToken, 'mate_a', '阿岸', {
+        focusSessions: [{ id: 'f1', label: '番茄专注', plannedMinutes: 25, actualSeconds: 1500, completed: true, timestamp: now }],
+        records: [{ id: 'r1', category: 'basic_calc', subType: 'two_mul_two', totalCount: 15, correctCount: 14, durationMs: 30000, timestamp: now }],
+      });
+      const u2 = await createUserViaInvite(srv.baseUrl, adminToken, 'mate_b', '桢桢', {
+        records: [{ id: 'r2', category: 'verbal', subType: 'reading_fragments', totalCount: 8, correctCount: 7, durationMs: 40000, timestamp: now }],
+      });
+
+      const roomRes = await fetch(`${srv.baseUrl}/api/study-room`, {
+        headers: { Authorization: `Bearer ${u1.token}` },
+      });
+      const room = await roomRes.json();
+      assert.equal(room.ok, true);
+      assert.equal(room.activeTodayCount, 2);
+      const mateB = room.members.find((m) => m.userId === u2.user.id);
+      assert.ok(mateB);
+      assert.equal(mateB.nickname, '桢桢');
+      assert.equal(mateB.questionsToday, 8);
+      assert.equal(mateB.checkedIn, true);
+      assert.equal('password_hash' in mateB, false, '不得泄露账号敏感字段');
+
+      // 给自己加油返回 400
+      const selfCheer = await fetch(`${srv.baseUrl}/api/study-room/cheer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u1.token}` },
+        body: JSON.stringify({ targetUserId: u1.user.id }),
+      });
+      assert.equal(selfCheer.status, 400);
+
+      // 目标不存在返回 404
+      const missingCheer = await fetch(`${srv.baseUrl}/api/study-room/cheer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u1.token}` },
+        body: JSON.stringify({ targetUserId: 'u_missing_id' }),
+      });
+      assert.equal(missingCheer.status, 404);
+
+      // 首次加油成功 + 重复去重
+      const c1 = await fetch(`${srv.baseUrl}/api/study-room/cheer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u1.token}` },
+        body: JSON.stringify({ targetUserId: u2.user.id }),
+      });
+      const c1Json = await c1.json();
+      assert.equal(c1.status, 200);
+      assert.equal(c1Json.alreadyCheered, false);
+      assert.equal(c1Json.cheersToday, 1);
+
+      const c2 = await fetch(`${srv.baseUrl}/api/study-room/cheer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u1.token}` },
+        body: JSON.stringify({ targetUserId: u2.user.id }),
+      });
+      const c2Json = await c2.json();
+      assert.equal(c2Json.alreadyCheered, true);
+      assert.equal(c2Json.cheersToday, 1);
+
+      // 重启服务验证获赞数和打卡状态持久化
+      await srv.shutdown();
+      srv = await startTestServer(engine, dir, { adminToken });
+      const afterRestart = await (
+        await fetch(`${srv.baseUrl}/api/study-room`, { headers: { Authorization: `Bearer ${u1.token}` } })
+      ).json();
+      const mateBAfter = afterRestart.members.find((m) => m.userId === u2.user.id);
+      assert.equal(mateBAfter.cheersToday, 1);
+      assert.equal(mateBAfter.cheeredByMe, true);
+    } finally {
+      await srv.shutdown();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test(`Batch 6 [${engine}] 全端温柔公告发布、校验、重启持久化与下线`, async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), `xiaoan-notice-${engine}-`));
+    const adminToken = 'xiaoan_admin_token_batch6_2027';
+    let srv = await startTestServer(engine, dir, { adminToken });
+    try {
+      const initPub = await (await fetch(`${srv.baseUrl}/api/announcement`)).json();
+      assert.equal(initPub.ok, true);
+      assert.equal(initPub.announcement.enabled, false);
+
+      // 长度超限拒绝
+      const tooLong = await fetch(`${srv.baseUrl}/api/admin/announcement`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+        body: JSON.stringify({ enabled: true, title: '标'.repeat(65), body: '正文' }),
+      });
+      assert.equal(tooLong.status, 400);
+
+      // 正常发布
+      const pubSave = await fetch(`${srv.baseUrl}/api/admin/announcement`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+        body: JSON.stringify({ enabled: true, title: '考前节奏提醒', body: '今晚刷完 25 题微模考早点休息' }),
+      });
+      assert.equal(pubSave.status, 200);
+
+      // 重启持久化
+      await srv.shutdown();
+      srv = await startTestServer(engine, dir, { adminToken });
+      const livePub = await (await fetch(`${srv.baseUrl}/api/announcement`)).json();
+      assert.equal(livePub.announcement.enabled, true);
+      assert.equal(livePub.announcement.title, '考前节奏提醒');
+      assert.equal(livePub.announcement.body, '今晚刷完 25 题微模考早点休息');
+
+      // 下线清空
+      const offSave = await fetch(`${srv.baseUrl}/api/admin/announcement`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+        body: JSON.stringify({ enabled: false, title: '', body: '' }),
+      });
+      assert.equal(offSave.status, 200);
+      const offPub = await (await fetch(`${srv.baseUrl}/api/announcement`)).json();
+      assert.equal(offPub.announcement.enabled, false);
+    } finally {
+      await srv.shutdown();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test(`Batch 6 [${engine}] 管理员用户详情抽屉统计准确且 404 防护`, async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), `xiaoan-detail-${engine}-`));
+    const adminToken = 'xiaoan_admin_token_batch6_2027';
+    const srv = await startTestServer(engine, dir, { adminToken });
+    try {
+      const missingRes = await fetch(`${srv.baseUrl}/api/admin/users/nonexistent_u/detail`, {
+        headers: { 'X-Admin-Token': adminToken },
+      });
+      assert.equal(missingRes.status, 404);
+
+      const now = Date.now();
+      const u1 = await createUserViaInvite(srv.baseUrl, adminToken, 'detail_u1', '小岸同学', {
+        records: [
+          { id: 'r1', category: 'judgment', subType: 'graphic_svg', totalCount: 10, correctCount: 8, durationMs: 20000, timestamp: now - 1000 },
+          { id: 'r2', category: 'shenlun', subType: 'workshop', totalCount: 1, correctCount: 1, durationMs: 60000, timestamp: now },
+        ],
+        mistakes: [
+          { id: 'm1', questionId: 'q1', category: 'judgment', prompt: 'p', userAnswer: 'A', correctAnswer: 'B', mastered: true, timestamp: now },
+          { id: 'm2', questionId: 'q2', category: 'verbal', prompt: 'p2', userAnswer: 'C', correctAnswer: 'D', mastered: false, timestamp: now },
+        ],
+        focusSessions: [
+          { id: 'f1', label: '番茄学习', plannedMinutes: 25, actualSeconds: 1800, completed: true, timestamp: now },
+        ],
+        planTodos: [
+          { id: 't1', title: '做资料', subject: 'quant', mins: 25, period: 'morning', startTime: '', date: '2026-12-06', done: true, updatedAt: now },
+          { id: 't2', title: '读申论', subject: 'shenlun', mins: 20, period: 'evening', startTime: '', date: '2026-12-06', done: false, updatedAt: now },
+        ],
+        mockExams: [{ id: 'e1', name: '微模考', date: '2026-12-06', totalScore: 80 }],
+      });
+
+      const detailRes = await fetch(`${srv.baseUrl}/api/admin/users/${encodeURIComponent(u1.user.id)}/detail`, {
+        headers: { 'X-Admin-Token': adminToken },
+      });
+      const detailJson = await detailRes.json();
+      assert.equal(detailRes.status, 200);
+      assert.equal(detailJson.ok, true);
+      assert.equal(detailJson.detail.stats.totalQuestions, 11);
+      assert.equal(detailJson.detail.stats.mistakesCount, 2);
+      assert.equal(detailJson.detail.stats.masteredMistakesCount, 1);
+      assert.equal(detailJson.detail.stats.focusMinutesTotal, 30);
+      assert.equal(detailJson.detail.stats.planDoneCount, 1);
+      assert.equal(detailJson.detail.stats.planTodosCount, 2);
+      assert.equal(detailJson.detail.stats.mockExamsCount, 1);
+      assert.equal(detailJson.detail.lastAppVersion, '0.0.14');
+      assert.equal(detailJson.detail.recentActivities.length, 3);
+    } finally {
+      await srv.shutdown();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test(`Batch 6 [${engine}] 管理员操作审计日志完整记录并持久化`, async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), `xiaoan-audit-${engine}-`));
+    const adminToken = 'xiaoan_admin_token_batch6_2027';
+    let srv = await startTestServer(engine, dir, { adminToken });
+    try {
+      const u1 = await createUserViaInvite(srv.baseUrl, adminToken, 'audit_u1', '测试君');
+      await fetch(`${srv.baseUrl}/api/admin/users`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+        body: JSON.stringify({ id: u1.user.id, compliant: false }),
+      });
+      await fetch(`${srv.baseUrl}/api/admin/users/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+        body: JSON.stringify({ id: u1.user.id }),
+      });
+      await fetch(`${srv.baseUrl}/api/admin/announcement`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+        body: JSON.stringify({ enabled: true, title: '审计公告', body: '已生效' }),
+      });
+
+      await srv.shutdown();
+      srv = await startTestServer(engine, dir, { adminToken });
+      const logsRes = await fetch(`${srv.baseUrl}/api/admin/audit-logs?limit=20`, {
+        headers: { 'X-Admin-Token': adminToken },
+      });
+      const logsJson = await logsRes.json();
+      assert.equal(logsRes.status, 200);
+      const actions = logsJson.logs.map((l) => l.action);
+      assert.ok(actions.includes('create_invites'));
+      assert.ok(actions.includes('toggle_user_compliant'));
+      assert.ok(actions.includes('reset_user_password'));
+      assert.ok(actions.includes('update_announcement'));
+    } finally {
+      await srv.shutdown();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
+
+test('Batch 6 admin.js VM 沙箱回归：公告加载/保存、用户详情弹窗与系统审计日志渲染', async () => {
+  const adminJs = fs.readFileSync(path.join(__dirname, 'admin', 'admin.js'), 'utf8');
+  const elements = new Map();
+  const makeEl = (id) => ({
+    id,
+    innerHTML: '',
+    textContent: '',
+    value: '',
+    checked: false,
+    className: '',
+    disabled: false,
+    style: {},
+    handlers: {},
+    classList: {
+      set: new Set(),
+      add(c) { this.set.add(c); },
+      remove(c) { this.set.delete(c); },
+      toggle(c, f) { if (f === undefined ? !this.set.has(c) : f) this.set.add(c); else this.set.delete(c); },
+      contains(c) { return this.set.has(c); },
+    },
+    addEventListener(type, fn) { this.handlers[type] = fn; },
+    getAttribute: () => null,
+    setAttribute() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    closest: () => null,
+    focus() {},
+    remove() {},
+    appendChild() {},
+  });
+  const getEl = (id) => {
+    if (!elements.has(id)) elements.set(id, makeEl(id));
+    return elements.get(id);
+  };
+  let savedAnnouncementBody = null;
+  const sandbox = {
+    encodeURIComponent,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Boolean,
+    JSON,
+    console,
+    setTimeout: () => 0,
+    localStorage: { getItem: () => null, setItem() {} },
+    document: {
+      getElementById: getEl,
+      addEventListener() {},
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      createElement: () => makeEl('created'),
+      documentElement: makeEl('html'),
+      body: makeEl('body'),
+      execCommand: () => true,
+    },
+    fetch: (url, opts) => {
+      const u = String(url);
+      let body = { ok: true, username: 'admin' };
+      if (u.includes('/api/admin/overview')) {
+        body = {
+          ok: true,
+          now: 1796500000000,
+          seriesStart: 1796000000000,
+          users: { total: 1, compliant: 1, nonCompliant: 0 },
+          invites: { total: 1, available: 1, used: 0 },
+          feedback: { total: 0, open: 0 },
+          sync: { profiles: 1, bytes: 2048 },
+          trends: { registrations: [1], feedback: [0], syncs: [1] },
+          clientVersions: [],
+          system: { version: '0.0.14', versionCode: 24, apkReady: true, apkBytes: 1000, releaseMismatch: false, storageEngine: 'sqlite', rateLimitBuckets: 0, adminSessions: 1, wechatConfigured: false },
+        };
+      } else if (u.includes('/api/admin/announcement')) {
+        if (opts && opts.method === 'POST') {
+          savedAnnouncementBody = JSON.parse(opts.body);
+          body = { ok: true, announcement: { ...savedAnnouncementBody, updatedAt: 1796500001000, updatedBy: 'admin' } };
+        } else {
+          body = { ok: true, announcement: { enabled: true, title: '今日公告', body: '加油上岸', updatedAt: 1796500000000, updatedBy: 'admin' } };
+        }
+      } else if (u.includes('/api/admin/users/') && u.includes('/detail')) {
+        body = {
+          ok: true,
+          detail: {
+            id: 'u_demo',
+            username: 'zhenzhen',
+            nickname: '桢桢',
+            compliant: true,
+            lastAppVersion: '0.0.14',
+            lastVersionCode: 24,
+            syncedAt: 1796500000000,
+            syncBytes: 1024,
+            stats: { recordsCount: 5, totalQuestions: 42, mistakesCount: 3, masteredMistakesCount: 2, focusSessionsCount: 4, focusMinutesTotal: 95, planTodosCount: 6, planDoneCount: 4, mockExamsCount: 1 },
+            recentActivities: [{ kind: 'focus', label: '番茄学习', meta: '25 分钟', timestamp: 1796500000000 }],
+          },
+        };
+      } else if (u.includes('/api/admin/audit-logs')) {
+        body = {
+          ok: true,
+          logs: [{ id: 'a1', actor: 'admin', action: 'update_announcement', target: '今日公告', detail: '发布公告', createdAt: 1796500000000 }],
+        };
+      }
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+    },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(adminJs, sandbox);
+
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(getEl('noticeTitle').value, '今日公告');
+  assert.equal(getEl('noticeEnabled').checked, true);
+
+  // 触发保存公告
+  getEl('noticeBody').value = '今晚练一套微模考';
+  getEl('noticeSaveBtn').handlers.click();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(savedAnnouncementBody.body, '今晚练一套微模考');
+
+  // 触发用户详情弹窗
+  getEl('userRows').handlers.click({
+    target: {
+      closest: (sel) => (sel === '[data-user-detail]' ? { getAttribute: () => 'u_demo' } : null),
+    },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match(getEl('modalBox').innerHTML, /桢桢 的学习概况/);
+  assert.match(getEl('modalBox').innerHTML, /42 题/);
+
+  // 切换到系统 tab 验证审计日志渲染
+  getEl('nav').handlers.click({
+    target: { closest: () => ({ getAttribute: () => 'system' }) },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match(getEl('auditRows').innerHTML, /更新公告/);
+});
+
+
 

@@ -6,9 +6,13 @@ import {
   Compass,
   Cpu,
   Download,
+  FileText,
+  Globe2,
   Hash,
   Play,
   Plus,
+  Shapes,
+  Sparkles,
   Table2,
   Trash2,
   TrendingUp,
@@ -24,17 +28,21 @@ import {
   SyncPayload,
   UserPreferences,
   computeDailyTrends,
+  computeDualSubjectTrends,
   computeHeatmap28Days,
   computeReviewSummary,
   computeWeaknessRanking,
   computeWeeklyGrowthSnapshot,
   formatMistakesForExport,
+  readCheckIn,
   uid,
 } from '@xingce/core';
 import { Heatmap28 } from '../components/Heatmap28';
 import { PracticeRunner } from '../components/PracticeRunner';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { StudyPosterModal } from '../components/StudyPosterModal';
 import { TrendChart } from '../components/TrendChart';
+import { computeDaysUntil } from '../utils/examPresets';
 import { registerBackHandler } from '../utils/nativeBridge';
 
 interface ReviewPageProps {
@@ -81,6 +89,9 @@ const CATEGORY_META: {
   { id: 'data_analysis', label: '资料分析', color: '#0066D6' },
   { id: 'one_table', label: '一表通算', color: '#32ADE6' },
   { id: 'idioms', label: '高频成语', color: '#007AFF' },
+  { id: 'judgment', label: '判断推理', color: '#0284C7' },
+  { id: 'common_sense', label: '常识判断', color: '#DB2777' },
+  { id: 'shenlun', label: '申论工坊', color: '#28B446' },
   { id: 'theory', label: '政治理论', color: '#0EA5E9' },
   { id: 'number_series', label: '数字推理', color: '#1D1D1F' },
   { id: 'cognitive', label: '思维训练', color: '#3A3A3C' },
@@ -98,6 +109,9 @@ function renderCategoryIcon(cat: ModuleCategory) {
   if (cat === 'basic_calc') return <Calculator size={15} />;
   if (cat === 'data_analysis' || cat === 'one_table') return <Table2 size={15} />;
   if (cat === 'idioms') return <BookOpen size={15} />;
+  if (cat === 'judgment') return <Shapes size={15} />;
+  if (cat === 'common_sense') return <Globe2 size={15} />;
+  if (cat === 'shenlun') return <FileText size={15} />;
   if (cat === 'theory') return <Compass size={15} />;
   if (cat === 'number_series') return <Hash size={15} />;
   return <Cpu size={15} />;
@@ -175,6 +189,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   const [retryTitle, setRetryTitle] = useState<string>('错题专项重练');
   const retryTargetsRef = useRef<{ mistakeId: string; snapshotId?: string; prompt: string }[]>([]);
   const [exportToast, setExportToast] = useState('');
+  const [posterOpen, setPosterOpen] = useState(false);
 
   useEffect(() => {
     if (!mockSheetOpen) return;
@@ -208,6 +223,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
 
   const summary = useMemo(() => computeReviewSummary(payload), [payload]);
   const trends = useMemo(() => computeDailyTrends(payload.records, 7), [payload.records]);
+  const dualTrends = useMemo(() => computeDualSubjectTrends(payload.records, 14), [payload.records]);
   const weeklyGrowth = useMemo(() => computeWeeklyGrowthSnapshot(payload), [payload]);
   const heatmapCells = useMemo(() => computeHeatmap28Days(payload.records), [payload.records]);
   const weakness = useMemo(() => computeWeaknessRanking(payload.records), [payload.records]);
@@ -420,16 +436,26 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
           <div className="top-bar-eyebrow">ANALYTICS</div>
           <h1 className="top-bar-title">复盘</h1>
         </div>
-        {payload.mistakes.length > 0 ? (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <button
             type="button"
-            className="btn btn-soft btn-pill"
-            style={{ padding: '7px 13px', fontSize: 12.5 }}
-            onClick={handleExportMistakes}
+            className="btn btn-tonal btn-pill"
+            style={{ padding: '7px 12px', fontSize: 12 }}
+            onClick={() => setPosterOpen(true)}
           >
-            <Download size={14} /> 导出错题
+            <Sparkles size={14} /> 战报海报
           </button>
-        ) : null}
+          {payload.mistakes.length > 0 ? (
+            <button
+              type="button"
+              className="btn btn-soft btn-pill"
+              style={{ padding: '7px 12px', fontSize: 12 }}
+              onClick={handleExportMistakes}
+            >
+              <Download size={14} /> 导出错题
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {/* Top 3-Way Section Switch: 数据概览 | 错题本 | 练习历史 */}
@@ -560,7 +586,38 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                 ) : null}
               </div>
             )}
-            {chartTab === 'trend' && <TrendChart points={trends} />}
+            {chartTab === 'trend' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <TrendChart points={trends} />
+                <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
+                      行测 + 申论双科复盘对比（近 14 天）
+                    </span>
+                  </div>
+                  <div className="tabular" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 14 }}>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>行测累计刷题</div>
+                      <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent)', marginTop: 2 }}>
+                        {dualTrends.xingceQuestions} 题
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+                        综合正确率 {dualTrends.xingceAccuracy}%
+                      </div>
+                    </div>
+                    <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 14 }}>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>申论工坊自评</div>
+                      <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--good)', marginTop: 2 }}>
+                        {dualTrends.shenlunSessions} 篇
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+                        要点均覆盖 {dualTrends.shenlunAvgPct}%
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
             {chartTab === 'heatmap' && <Heatmap28 cells={heatmapCells} theme={preferences.theme} />}
             {chartTab === 'weakness' && (
               weakness.length === 0 && dueRetryableMistakes.length === 0 ? (
@@ -994,6 +1051,17 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
           </div>
         </div>
       ) : null}
+      <StudyPosterModal
+        open={posterOpen}
+        nickname={payload.profile?.nickname ?? '上岸伙伴'}
+        targetExamName={preferences.targetExamName}
+        daysLeft={computeDaysUntil(preferences.targetExamDate)}
+        summary={summary}
+        dualTrends={dualTrends}
+        activeDays={weeklyGrowth.activeDays}
+        streakDays={readCheckIn(payload).streakDays}
+        onClose={() => setPosterOpen(false)}
+      />
     </div>
   );
 };

@@ -8,6 +8,8 @@ import {
   Moon,
   PenTool,
   RefreshCw,
+  Search,
+  Sparkles,
   Sun,
   BookOpen,
   X,
@@ -18,6 +20,7 @@ import {
   AnhuiPaperId,
   BasicCalcType,
   CognitiveGameId,
+  CommonSenseTopic,
   CONTENT_STATS,
   DataAnalysisType,
   FocusSession,
@@ -28,6 +31,7 @@ import {
   MARK_LECTURE_META,
   MistakeItem,
   PracticeRecord,
+  QuantTemplateTopic,
   StudyQueueScope,
   ThemeMode,
   TheoryMemoryState,
@@ -40,19 +44,30 @@ import { ShenlunTab } from './ShenlunPage';
 export type PracticeRoute =
   | { view: 'home' }
   | { view: 'basic_calc'; initialType?: BasicCalcType; initialCount?: number; autoStart?: boolean }
-  | { view: 'data_analysis'; initialType?: DataAnalysisType; initialCount?: number; autoStart?: boolean }
+  | { view: 'data_analysis'; initialType?: DataAnalysisType; initialCount?: number; initialMode?: 'hub' | 'full_set'; autoStart?: boolean }
+  | { view: 'quant_templates'; initialTopic?: QuantTemplateTopic | 'all' }
   | { view: 'one_table' }
   | { view: 'cognitive'; initialGameId?: CognitiveGameId }
   | { view: 'number_series' }
   | { view: 'warmup' }
   | { view: 'idioms'; initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable'; initialRoundSize?: number; initialScope?: StudyQueueScope }
   | { view: 'theory'; initialCardId?: string; initialSection?: 'lecture' | 'combo' | 'cards' }
-  | { view: 'shenlun'; initialTab?: ShenlunTab; initialPaper?: AnhuiPaperId };
+  | { view: 'shenlun'; initialTab?: ShenlunTab; initialPaper?: AnhuiPaperId }
+  | { view: 'judgment'; initialMode?: 'hub' | 'graphic' | 'logic' | 'analogy' | 'definition' }
+  | { view: 'common_sense'; initialTopic?: CommonSenseTopic | 'all' }
+  | { view: 'micro_mock' };
 
 /**
  * 板块正式名（与官网 server/portal/index.html 必须一致，脚本 apps/web/scripts/check-section-names.mjs 会校验）。
  */
 export const VERBAL_SECTION_NAME = '言语理解与表达';
+
+export interface SiteAnnouncement {
+  title: string;
+  body: string;
+  enabled: boolean;
+  updatedAt?: number | null;
+}
 
 interface PracticeHomeProps {
   theme: ThemeMode;
@@ -61,6 +76,8 @@ interface PracticeHomeProps {
   dailyMinutesBudget?: 3 | 5 | 10;
   lastActivity?: LastActivityHint;
   liveFocusBadge?: string | null;
+  announcement?: SiteAnnouncement | null;
+  onDismissAnnouncement?: () => void;
   records: PracticeRecord[];
   mistakes: MistakeItem[];
   focusSessions: FocusSession[];
@@ -77,6 +94,8 @@ interface PracticeHomeProps {
   onToggleTheme: () => void;
   onOpenCheatsheet: () => void;
   onOpenScratchpad: () => void;
+  onOpenSearch?: () => void;
+  onOpenFirstAid?: () => void;
   onJumpFocus: () => void;
   onJumpMistakes: () => void;
   onNavigate: (route: PracticeRoute) => void;
@@ -200,12 +219,31 @@ const IconShenlunJewel: React.FC = () => (
   </svg>
 );
 
+const IconJudgmentJewel: React.FC = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+    <rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2" fill="#fff" fillOpacity="0.28" stroke="#fff" strokeWidth="1.8" />
+    <rect x="13" y="3.5" width="7.5" height="7.5" rx="2" stroke="#fff" strokeWidth="1.8" />
+    <polygon points="7.25,13 11,20.5 3.5,20.5" fill="#fff" fillOpacity="0.28" stroke="#fff" strokeWidth="1.8" strokeLinejoin="round" />
+    <circle cx="16.75" cy="16.75" r="3.75" stroke="#fff" strokeWidth="1.8" />
+  </svg>
+);
+
+const IconCommonSenseJewel: React.FC = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+    <circle cx="12" cy="12" r="8.5" fill="#fff" fillOpacity="0.22" stroke="#fff" strokeWidth="1.9" />
+    <ellipse cx="12" cy="12" rx="3.8" ry="8.5" stroke="#fff" strokeWidth="1.7" />
+    <path d="M4.2 9.5h15.6M4.2 14.5h15.6" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" />
+  </svg>
+);
+
 export const PracticeHome: React.FC<PracticeHomeProps> = ({
   theme,
   targetExamName,
   targetExamDate,
   lastActivity,
   liveFocusBadge,
+  announcement,
+  onDismissAnnouncement,
   records,
   mistakes,
   focusSessions,
@@ -213,6 +251,8 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
   onToggleTheme,
   onOpenCheatsheet,
   onOpenScratchpad,
+  onOpenSearch,
+  onOpenFirstAid,
   onJumpFocus,
   onJumpMistakes,
   onNavigate,
@@ -322,7 +362,23 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       onNavigate({ view: 'number_series' });
       return;
     }
-    if (lastActivity.view === 'cognitive') {
+    if (lastActivity.view === 'judgment') {
+      onNavigate({ view: 'judgment' });
+      return;
+    }
+    if (lastActivity.view === 'common_sense') {
+      onNavigate({ view: 'common_sense' });
+      return;
+    }
+    if (lastActivity.view === 'quant_templates') {
+      onNavigate({ view: 'quant_templates' });
+      return;
+    }
+    if (lastActivity.view === 'micro_mock') {
+      onNavigate({ view: 'micro_mock' });
+      return;
+    }
+    if ((lastActivity.view as string) === 'cognitive') {
       onNavigate({ view: 'cognitive' });
       return;
     }
@@ -357,8 +413,8 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     {
       id: 'quant',
       title: '行测速算',
-      description: '资料分析 · 基础计算 · 数推',
-      meta: '一表通算 · 18 项速算',
+      description: '资料分析 · 一表通算 · 基础计算 · 数推',
+      meta: '18 项速算',
       grad: 'linear-gradient(180deg, #329BFF 0%, #007AFF 100%)',
       icon: <IconCalcJewel />,
       action: () => {
@@ -369,8 +425,8 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     {
       id: 'verbal',
       title: VERBAL_SECTION_NAME,
-      description: `逻辑填空 ${CONTENT_STATS.logicFillDrills} 题 · 片段阅读 ${CONTENT_STATS.readingFragments} 题\n高频成语 ${CONTENT_STATS.idioms} 词`,
-      meta: `${CONTENT_STATS.idiomGroups} 组 · 双胞胎易混词`,
+      description: `逻辑填空 ${CONTENT_STATS.logicFillDrills} · 片段阅读 ${CONTENT_STATS.readingFragments} · 易混词`,
+      meta: `${CONTENT_STATS.idioms} 词`,
       grad: 'linear-gradient(180deg, #7472EC 0%, #5856D6 100%)',
       icon: <IconVerbalJewel />,
       action: () => {
@@ -379,10 +435,34 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       },
     },
     {
+      id: 'judgment',
+      title: '判断推理',
+      description: 'SVG 图推 · 逻辑演绎 · 类比 · 定义判断',
+      meta: '6 大图推',
+      grad: 'linear-gradient(180deg, #38BDF8 0%, #0284C7 100%)',
+      icon: <IconJudgmentJewel />,
+      action: () => {
+        triggerHaptic('light');
+        onNavigate({ view: 'judgment', initialMode: 'hub' });
+      },
+    },
+    {
+      id: 'common_sense',
+      title: '常识判断',
+      description: '法律 · 历史人文 · 科技地理高频考点',
+      meta: '60 道高频',
+      grad: 'linear-gradient(180deg, #F472B6 0%, #DB2777 100%)',
+      icon: <IconCommonSenseJewel />,
+      action: () => {
+        triggerHaptic('light');
+        onNavigate({ view: 'common_sense', initialTopic: 'all' });
+      },
+    },
+    {
       id: 'theory',
       title: '政治理论',
-      description: `马克讲义 ${MARK_LECTURE_META.totalBlanks} 处考点\n原文对照卡 ${CONTENT_STATS.theoryCards} 篇`,
-      meta: `${MARK_LECTURE_META.topicCount} 专题 · 随堂小测`,
+      description: `马克讲义 ${MARK_LECTURE_META.totalBlanks} 考点 · 原文对照 ${CONTENT_STATS.theoryCards} 篇`,
+      meta: `${MARK_LECTURE_META.topicCount} 专题`,
       grad: 'linear-gradient(180deg, #FFB340 0%, #FF9500 100%)',
       icon: <IconTheoryJewel />,
       action: () => {
@@ -393,8 +473,8 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     {
       id: 'shenlun',
       title: '申论宝库',
-      description: `16 套公文 · 4 张底牌\n${CONTENT_STATS.formalTermPairs} 组规范词`,
-      meta: '安徽 A/B/C 三套卷',
+      description: `25×N 考场工坊 · ${CONTENT_STATS.formalTermPairs} 组规范词`,
+      meta: '16 类公文',
       grad: 'linear-gradient(180deg, #4CD964 0%, #28B446 100%)',
       icon: <IconShenlunJewel />,
       action: () => {
@@ -438,6 +518,24 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
             </button>
             <button type="button" className="btn btn-tonal btn-pill" style={{ padding: '11px', fontSize: 14 }} onClick={() => onNavigate({ view: 'data_analysis' })}>
               13 专项训练
+            </button>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 10 }}>
+            <button
+              type="button"
+              className="btn btn-soft btn-pill"
+              style={{ padding: '10px', fontSize: 13 }}
+              onClick={() => onNavigate({ view: 'data_analysis', initialMode: 'full_set' })}
+            >
+              资料整篇 5 题套组
+            </button>
+            <button
+              type="button"
+              className="btn btn-soft btn-pill"
+              style={{ padding: '10px', fontSize: 13 }}
+              onClick={() => onNavigate({ view: 'quant_templates', initialTopic: 'all' })}
+            >
+              数量 8 大母题实战
             </button>
           </div>
         </div>
@@ -545,6 +643,33 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
         >
           <span>{dateEyebrow}</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, justifyContent: 'flex-end' }}>
+            {onOpenSearch ? (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  onOpenSearch();
+                }}
+                aria-label="全站跨科搜索"
+                title="全站跨科搜索 (Ctrl+K)"
+                style={{
+                  border: 'none',
+                  background: 'var(--surface)',
+                  color: 'var(--text-secondary)',
+                  fontWeight: 700,
+                  fontSize: 11,
+                  padding: '4px 8px',
+                  borderRadius: 999,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  flexShrink: 0,
+                }}
+              >
+                <Search size={12} /> 搜索
+              </button>
+            ) : null}
             {liveFocusBadge ? (
               <button
                 type="button"
@@ -686,6 +811,65 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
         </div>
       </section>
 
+      {/* Optional Gentle Server Announcement Banner */}
+      {announcement && announcement.enabled && (announcement.title || announcement.body) ? (
+        <div
+          className="card"
+          role="region"
+          aria-label="小岸全端温柔公告"
+          style={{
+            padding: '10px 14px',
+            borderRadius: 14,
+            background: 'var(--accent-soft)',
+            borderColor: 'var(--border)',
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: '2px 7px',
+                  borderRadius: 999,
+                  background: 'var(--accent)',
+                  color: '#fff',
+                  flexShrink: 0,
+                }}
+              >
+                小岸公告
+              </span>
+              {announcement.title ? (
+                <strong style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
+                  {announcement.title}
+                </strong>
+              ) : null}
+            </div>
+            {announcement.body ? (
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
+                {announcement.body}
+              </div>
+            ) : null}
+          </div>
+          {onDismissAnnouncement ? (
+            <button
+              type="button"
+              className="btn btn-icon"
+              style={{ width: 26, height: 26, flexShrink: 0 }}
+              onClick={onDismissAnnouncement}
+              aria-label="收起公告"
+              title="收起公告"
+            >
+              <X size={13} />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Slim Last-Activity Resume Pill (shown only if user practiced before) */}
       {lastActivity ? (
         <button
@@ -711,7 +895,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
         </button>
       ) : null}
 
-      {/* Pure 2x2 Subject Module Bento (Bespoke Jewel Squircle Icons, Zero Top-Right Arrows!) */}
+      {/* Compact Horizontal List / 2x3 Rows for 6 Subject Modules */}
       <div className="home-modules">
         {homeModules.map((module) => (
           <button
@@ -720,34 +904,67 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
             className="home-module card"
             onClick={module.action}
           >
-            <div style={{ marginBottom: 14 }}>
-              <span
-                className="home-module__icon"
-                style={{
-                  background: module.grad,
-                  color: '#ffffff',
-                  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
-                }}
-              >
-                {module.icon}
-              </span>
-            </div>
-            <strong>{module.title}</strong>
-            <span className="home-module__description">{module.description}</span>
-            <span className="home-module__meta">{module.meta}</span>
+            <span
+              className="home-module__icon"
+              style={{
+                background: module.grad,
+                color: '#ffffff',
+                boxShadow: '0 4px 10px rgba(0, 0, 0, 0.08)',
+              }}
+            >
+              {module.icon}
+            </span>
+            <span className="home-module__body">
+              <strong>{module.title}</strong>
+              <span className="home-module__description">{module.description}</span>
+            </span>
+            <span className="home-module__right">
+              <span className="home-module__meta">{module.meta}</span>
+              <ChevronRight size={14} color="var(--text-muted)" />
+            </span>
           </button>
         ))}
       </div>
 
-      {/* Compact 5-Min Comprehensive Warmup */}
-      <button type="button" className="home-warmup card" onClick={() => onNavigate({ view: 'warmup' })}>
-        <span className="home-warmup__icon"><Flame size={20} /></span>
-        <span className="home-warmup__copy">
-          <strong>每日 5 分钟综合热身</strong>
-          <small>速算 · 资料公式 · 数推混合 10 题</small>
-        </span>
-        <span className="home-warmup__action">开刷</span>
-      </button>
+      {/* Unified Compact Horizontal Strips: 5-Min Warmup · 25Q Micro-Mock · Pre-Exam First Aid */}
+      <div className="home-quick-grid">
+        <button type="button" className="home-warmup card" onClick={() => onNavigate({ view: 'warmup' })}>
+          <span className="home-warmup__icon"><Flame size={16} /></span>
+          <span className="home-warmup__copy">
+            <strong>每日 5 分钟热身</strong>
+            <small>速算 · 资料 · 数推 10 题</small>
+          </span>
+          <span className="home-warmup__action">开刷</span>
+        </button>
+
+        <button type="button" className="home-warmup card" onClick={() => onNavigate({ view: 'micro_mock' })}>
+          <span
+            className="home-warmup__icon"
+            style={{ background: 'rgba(14, 165, 233, 0.14)', color: '#0284C7' }}
+          >
+            <Zap size={16} />
+          </span>
+          <span className="home-warmup__copy">
+            <strong>小岸 25 题微模考</strong>
+            <small>25 分钟五科 · 能力雷达</small>
+          </span>
+          <span className="home-warmup__action">开考</span>
+        </button>
+
+        <button type="button" className="home-warmup card" onClick={() => onOpenFirstAid?.()}>
+          <span
+            className="home-warmup__icon"
+            style={{ background: 'rgba(234, 88, 12, 0.14)', color: '#EA580C' }}
+          >
+            <Sparkles size={16} />
+          </span>
+          <span className="home-warmup__copy">
+            <strong>考前 5 分钟急救包</strong>
+            <small>高频底牌 · 红线速览</small>
+          </span>
+          <span className="home-warmup__action" style={{ color: '#EA580C' }}>速查</span>
+        </button>
+      </div>
 
       {/* Apple Bottom Sheet: Quick Exam Countdown Editor */}
       {countdownSheetOpen ? (

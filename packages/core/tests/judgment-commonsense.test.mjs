@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  ANALOGY_DRILLS,
+  ANALOGY_TOPICS,
+  COMMON_SENSE_DRILLS,
+  COMMON_SENSE_TOPICS,
+  DEFINITION_DRILLS,
+  GRAPHIC_RULE_LABELS,
+  LOGIC_SUBTOPICS,
+  buildAnalogyBatch,
+  buildCommonSenseBatch,
+  buildDefinitionBatch,
+  generateGraphicReasoningBatch,
+  generateLogicReasoningBatch,
+  gradeAnswer,
+} from '../dist/esm/index.js';
+
+const FORBIDDEN_OPTION_LETTERS = /(?:[A-D]项|选[A-D]|^[A-D]\.)/m;
+
+test('题库规模与专题完整性：类比 60 题、定义 20 题、常识 60 题', () => {
+  assert.equal(ANALOGY_DRILLS.length, 60, '类比推理题库应为 60 题');
+  for (const topic of ANALOGY_TOPICS) {
+    const count = ANALOGY_DRILLS.filter((d) => d.topic === topic).length;
+    assert.equal(count, 10, `类比专题「${topic}」应有 10 题`);
+  }
+
+  assert.equal(DEFINITION_DRILLS.length, 20, '定义判断题库应为 20 题');
+
+  assert.equal(COMMON_SENSE_DRILLS.length, 60, '常识判断题库应为 60 题');
+  for (const topic of COMMON_SENSE_TOPICS) {
+    const count = COMMON_SENSE_DRILLS.filter((d) => d.topic === topic).length;
+    assert.equal(count, 20, `常识专题「${topic}」应有 20 题`);
+  }
+});
+
+test('越界 count 校验与零值边界（batch-guard 契约）', () => {
+  const builders = [
+    (c) => generateGraphicReasoningBatch(c),
+    (c) => generateLogicReasoningBatch(c),
+    (c) => buildAnalogyBatch(c),
+    (c) => buildDefinitionBatch(c),
+    (c) => buildCommonSenseBatch('all', c),
+  ];
+
+  for (const fn of builders) {
+    assert.deepEqual(fn(0), [], 'count=0 应返回空数组');
+    for (const bad of [-1, -10, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      assert.throws(() => fn(bad), /count 必须是 ≥0 的整数/);
+    }
+  }
+});
+
+test('图形推理：6 大规律全部可生成、选项严格 4 选且互异、解析无选项字母', () => {
+  const rules = Object.keys(GRAPHIC_RULE_LABELS);
+  assert.equal(rules.length, 6);
+
+  const mixed = generateGraphicReasoningBatch(12, 'all');
+  assert.equal(mixed.length, 12);
+  const coveredRules = new Set(mixed.map((q) => q.ruleKind));
+  assert.equal(coveredRules.size, 6, '12 题混合应覆盖全部 6 类图推规律');
+
+  for (const rule of rules) {
+    const batch = generateGraphicReasoningBatch(4, rule);
+    assert.equal(batch.length, 4);
+    for (const q of batch) {
+      assert.equal(q.options.length, 4);
+      assert.ok(q.answerIndex >= 0 && q.answerIndex <= 3);
+      const serialized = q.options.map((o) => JSON.stringify(o));
+      assert.equal(new Set(serialized).size, 4, `图推 ${q.id} (${rule}) 四个选项必须互不相同`);
+      assert.ok(!FORBIDDEN_OPTION_LETTERS.test(q.explanation), `图推 ${q.id} 解析不得含选项字母`);
+    }
+  }
+});
+
+test('逻辑判断、类比推理、定义判断与常识判断：判分全闭环且无原库污染', () => {
+  const logicAll = generateLogicReasoningBatch(12, 'all');
+  assert.equal(logicAll.length, 12);
+  for (const topic of LOGIC_SUBTOPICS) {
+    const subBatch = generateLogicReasoningBatch(3, topic.id);
+    assert.equal(subBatch.length, 3);
+    for (const q of subBatch) {
+      assert.equal(q.category, 'judgment');
+      assert.equal(q.options?.length, 4);
+      assert.equal(gradeAnswer(q, String(q.expectedValue)).correct, true);
+      assert.ok(!FORBIDDEN_OPTION_LETTERS.test(q.explanation), `逻辑 ${q.id} 解析不得含选项字母`);
+    }
+  }
+
+  const analogyBefore = ANALOGY_DRILLS.map((d) => ({ id: d.id, answerIndex: d.answerIndex }));
+  const analogyBatch = buildAnalogyBatch(30, 'all');
+  assert.equal(analogyBatch.length, 30);
+  for (const q of analogyBatch) {
+    assert.equal(q.category, 'judgment');
+    assert.equal(new Set(q.options?.map((o) => o.label)).size, 4);
+    assert.equal(gradeAnswer(q, String(q.expectedValue)).correct, true);
+    assert.ok(!FORBIDDEN_OPTION_LETTERS.test(q.explanation), `类比 ${q.id} 解析不得含选项字母`);
+  }
+  assert.deepEqual(
+    ANALOGY_DRILLS.map((d) => ({ id: d.id, answerIndex: d.answerIndex })),
+    analogyBefore,
+    '类比组卷不得修改原题库',
+  );
+
+  const defBatch = buildDefinitionBatch(20);
+  assert.equal(defBatch.length, 20);
+  for (const q of defBatch) {
+    assert.equal(q.category, 'judgment');
+    assert.equal(q.options?.length, 4);
+    assert.equal(gradeAnswer(q, String(q.expectedValue)).correct, true);
+    assert.ok(!FORBIDDEN_OPTION_LETTERS.test(q.explanation), `定义 ${q.id} 解析不得含选项字母`);
+  }
+
+  const csBefore = COMMON_SENSE_DRILLS.map((d) => ({ id: d.id, answerIndex: d.answerIndex }));
+  const csBatch = buildCommonSenseBatch('法律', 15);
+  assert.equal(csBatch.length, 15);
+  for (const q of csBatch) {
+    assert.equal(q.category, 'common_sense');
+    assert.equal(q.subType, '法律');
+    assert.equal(new Set(q.options?.map((o) => o.label)).size, 4);
+    assert.equal(gradeAnswer(q, String(q.expectedValue)).correct, true);
+    assert.ok(!FORBIDDEN_OPTION_LETTERS.test(q.explanation), `常识 ${q.id} 解析不得含选项字母`);
+  }
+  assert.deepEqual(
+    COMMON_SENSE_DRILLS.map((d) => ({ id: d.id, answerIndex: d.answerIndex })),
+    csBefore,
+    '常识组卷不得修改原题库',
+  );
+});

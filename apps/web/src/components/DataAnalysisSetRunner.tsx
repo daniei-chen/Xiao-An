@@ -1,0 +1,435 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronUp,
+  PenTool,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  XCircle,
+} from 'lucide-react';
+import {
+  DataAnalysisSet,
+  MistakeItem,
+  PracticeRecord,
+  UserPreferences,
+  evaluatePace,
+  generateDataAnalysisSet,
+  gradeAnswer,
+  uid,
+} from '@xingce/core';
+import { useViewport } from '../hooks/useViewport';
+import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
+import { playCorrectSound, playWrongSound } from '../utils/sound';
+
+interface DataAnalysisSetRunnerProps {
+  initialSet?: DataAnalysisSet;
+  preferences: UserPreferences;
+  onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
+  onOpenScratchpad: () => void;
+  onOpenCheatsheet: () => void;
+  onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
+  onMistake?: (mistake: MistakeItem) => void;
+  onBack: () => void;
+}
+
+export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
+  initialSet,
+  preferences,
+  onUpdatePrefs,
+  onOpenScratchpad,
+  onOpenCheatsheet,
+  onCompleteSession,
+  onMistake,
+  onBack,
+}) => {
+  const { isTablet } = useViewport();
+  const [daSet, setDaSet] = useState<DataAnalysisSet>(() => initialSet ?? generateDataAnalysisSet());
+  const [qIdx, setQIdx] = useState(0);
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [materialCollapsed, setMaterialCollapsed] = useState(false);
+  const [finishedRecord, setFinishedRecord] = useState<PracticeRecord | null>(null);
+  const startMsRef = useRef<number>(Date.now());
+  const recordedMistakesRef = useRef<MistakeItem[]>([]);
+
+  useEffect(() => {
+    return registerBackHandler(() => {
+      onBack();
+      return true;
+    });
+  }, [onBack]);
+
+  const restartNewSet = () => {
+    triggerHaptic('light');
+    setDaSet(generateDataAnalysisSet());
+    setQIdx(0);
+    setAnswers({});
+    setFinishedRecord(null);
+    recordedMistakesRef.current = [];
+    startMsRef.current = Date.now();
+  };
+
+  if (finishedRecord) {
+    const acc = Math.round((finishedRecord.correctCount / Math.max(1, finishedRecord.totalCount)) * 100);
+    const sec = Math.round(finishedRecord.durationMs / 1000);
+    return (
+      <div className="app-shell app-shell--no-tab">
+        <div className="ios-nav-bar">
+          <button type="button" className="ios-back-btn" onClick={onBack}>
+            <ChevronLeft size={20} /> 返回专项
+          </button>
+          <span style={{ fontSize: 16, fontWeight: 700 }}>五题套组结算</span>
+          <span style={{ width: 64 }} />
+        </div>
+
+        <div className="card card-blue" style={{ padding: 20, textAlign: 'center' }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>{daSet.title}</div>
+          <div className="tabular" style={{ fontSize: 42, fontWeight: 800, marginTop: 6, color: 'var(--text)' }}>
+            {acc}%
+          </div>
+          <div className="tabular" style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
+            答对 {finishedRecord.correctCount} / {finishedRecord.totalCount} 题 · 总用时 {sec}s
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 18 }}>
+            <button type="button" className="btn btn-primary btn-pill" style={{ padding: '12px', fontSize: 14 }} onClick={restartNewSet}>
+              <RotateCcw size={15} /> 换一篇新材料
+            </button>
+            <button type="button" className="btn btn-tonal btn-pill" style={{ padding: '12px', fontSize: 14 }} onClick={onBack}>
+              返回资料库
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const questions = daSet.questions;
+  const q = questions[qIdx];
+  const chosenId = answers[qIdx];
+  const answeredCurrent = chosenId !== undefined;
+  const isCurrentCorrect = answeredCurrent && gradeAnswer(q, chosenId).correct;
+
+  const handleSelect = (optId: string) => {
+    if (answeredCurrent) return;
+    const nextAnswers = { ...answers, [qIdx]: optId };
+    setAnswers(nextAnswers);
+    const res = gradeAnswer(q, optId);
+    if (res.correct) {
+      triggerHaptic('success');
+      playCorrectSound(preferences.soundEnabled);
+    } else {
+      triggerHaptic('error');
+      playWrongSound(preferences.soundEnabled);
+      const mis: MistakeItem = {
+        id: uid('mis'),
+        timestamp: Date.now(),
+        category: 'data_analysis',
+        subType: q.subType,
+        subTypeLabel: q.subTypeLabel,
+        prompt: q.prompt,
+        materialText: q.materialText,
+        userAnswer: res.userAnswer,
+        expectedAnswer: res.expectedDisplay,
+        formula: q.formula,
+        explanation: q.explanation,
+        mastered: false,
+        questionSnapshot: q,
+      };
+      recordedMistakesRef.current = [...recordedMistakesRef.current, mis];
+      onMistake?.(mis);
+    }
+  };
+
+  const handleNextOrFinish = () => {
+    if (qIdx + 1 < questions.length) {
+      setQIdx(qIdx + 1);
+      return;
+    }
+    const finalCorrect = questions.filter((item, i) => {
+      const a = answers[i];
+      return a ? gradeAnswer(item, a).correct : false;
+    }).length;
+    const durationMs = Math.max(1000, Date.now() - startMsRef.current);
+    const rec: PracticeRecord = {
+      id: uid('rec'),
+      timestamp: Date.now(),
+      category: 'data_analysis',
+      subType: 'full_set_5',
+      subTypeLabel: `整篇套组·${daSet.title}`,
+      totalCount: questions.length,
+      correctCount: finalCorrect,
+      durationMs,
+      paceGrade: evaluatePace(durationMs, questions.length),
+      evaluationKind: 'objective',
+    };
+    setFinishedRecord(rec);
+    onCompleteSession(rec, recordedMistakesRef.current);
+  };
+
+  const materialCard = (
+    <div className="card" style={{ padding: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <div>
+          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>{daSet.sourceStyle}</span>
+          <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', marginTop: 2 }}>{daSet.title}</div>
+        </div>
+        {!isTablet && (
+          <button
+            type="button"
+            className="btn btn-soft btn-pill"
+            style={{ fontSize: 12, padding: '4px 10px' }}
+            onClick={() => setMaterialCollapsed((v) => !v)}
+          >
+            {materialCollapsed ? (
+              <>
+                <ChevronDown size={14} /> 展开材料
+              </>
+            ) : (
+              <>
+                <ChevronUp size={14} /> 收起
+              </>
+            )}
+          </button>
+        )}
+      </div>
+
+      {(!materialCollapsed || isTablet) && (
+        <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
+            {daSet.materialText}
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+            <table
+              className="tabular"
+              style={{
+                width: '100%',
+                borderCollapse: 'collapse',
+                fontSize: 12,
+                border: '1px solid var(--border-strong)',
+              }}
+            >
+              <thead>
+                <tr style={{ background: 'var(--surface-alt)' }}>
+                  {daSet.materialTable.headers.map((h) => (
+                    <th
+                      key={h}
+                      style={{
+                        padding: '7px 8px',
+                        textAlign: 'left',
+                        borderBottom: '1px solid var(--border-strong)',
+                        fontWeight: 700,
+                      }}
+                    >
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {daSet.materialTable.rows.map((row, ri) => (
+                  <tr
+                    key={ri}
+                    style={{
+                      background: ri === 0 ? 'var(--accent-soft)' : 'var(--surface)',
+                      fontWeight: ri === 0 ? 700 : 500,
+                    }}
+                  >
+                    {row.map((cell, ci) => (
+                      <td
+                        key={ci}
+                        style={{
+                          padding: '6px 8px',
+                          borderBottom: '1px solid var(--border)',
+                        }}
+                      >
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const questionCard = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {/* Q1 - Q5 pills */}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {questions.map((_, i) => {
+          const picked = answers[i];
+          const done = picked !== undefined;
+          const ok = done && gradeAnswer(questions[i], picked).correct;
+          return (
+            <button
+              key={i}
+              type="button"
+              className={`chip ${qIdx === i ? 'chip--active' : ''}`}
+              style={{
+                fontSize: 12,
+                padding: '5px 12px',
+                borderColor: done ? (ok ? 'var(--good)' : 'var(--bad)') : undefined,
+              }}
+              onClick={() => setQIdx(i)}
+            >
+              第 {i + 1} 题 {done ? (ok ? '✓' : '×') : ''}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="card" style={{ padding: 16 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', marginBottom: 6 }}>
+          {q.subTypeLabel}
+        </div>
+        <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', lineHeight: 1.5 }}>
+          {q.prompt}
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
+          {(q.options ?? []).map((opt) => {
+            const isPicked = chosenId === opt.id;
+            const isAns = opt.id === String(q.expectedValue);
+            let border = '1px solid var(--border-strong)';
+            let bg = 'var(--surface)';
+            if (answeredCurrent) {
+              if (isAns) {
+                border = '2px solid var(--good)';
+                bg = 'rgba(52, 199, 89, 0.12)';
+              } else if (isPicked) {
+                border = '2px solid var(--bad)';
+                bg = 'rgba(255, 59, 48, 0.10)';
+              }
+            }
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={answeredCurrent}
+                onClick={() => handleSelect(opt.id)}
+                style={{
+                  border,
+                  background: bg,
+                  borderRadius: 14,
+                  padding: '12px 14px',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 10,
+                  textAlign: 'left',
+                  cursor: answeredCurrent ? 'default' : 'pointer',
+                }}
+              >
+                <span
+                  style={{
+                    width: 24,
+                    height: 24,
+                    borderRadius: 999,
+                    background: answeredCurrent && isAns ? 'var(--good)' : 'var(--accent-soft)',
+                    color: answeredCurrent && isAns ? '#ffffff' : 'var(--accent)',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  {opt.id}
+                </span>
+                <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', lineHeight: 1.5 }}>
+                  {opt.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {answeredCurrent && (
+        <div
+          className="card"
+          style={{
+            padding: 14,
+            borderLeft: `4px solid ${isCurrentCorrect ? 'var(--good)' : 'var(--bad)'}`,
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              fontWeight: 700,
+              fontSize: 14,
+              color: isCurrentCorrect ? 'var(--good)' : 'var(--bad)',
+            }}
+          >
+            {isCurrentCorrect ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
+            <span>{isCurrentCorrect ? '解答正确' : `参考选项：${String(q.expectedValue)}`}</span>
+          </div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', marginTop: 6 }}>
+            {q.formula}
+          </div>
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7, marginTop: 4 }}>
+            {q.explanation}
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-pill"
+            style={{ width: '100%', padding: '11px', fontSize: 14, marginTop: 12 }}
+            onClick={handleNextOrFinish}
+          >
+            {qIdx + 1 >= questions.length ? '完成本篇（查看战报）' : '下一小题'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="app-shell app-shell--no-tab">
+      <div className="ios-nav-bar">
+        <button type="button" className="ios-back-btn" onClick={onBack}>
+          <ChevronLeft size={20} /> 返回
+        </button>
+        <span className="tabular" style={{ fontSize: 14, fontWeight: 700 }}>
+          整篇 5 题套组 · {qIdx + 1}/5
+        </span>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button
+            type="button"
+            className="btn btn-icon"
+            style={{ width: 32, height: 32 }}
+            onClick={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
+            aria-label="音效开关"
+          >
+            {preferences.soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+          </button>
+          <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={onOpenCheatsheet} aria-label="速查">
+            <BookOpen size={14} />
+          </button>
+          <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={onOpenScratchpad} aria-label="草稿">
+            <PenTool size={14} />
+          </button>
+        </div>
+      </div>
+
+      {isTablet ? (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, alignItems: 'start' }}>
+          {materialCard}
+          {questionCard}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {materialCard}
+          {questionCard}
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,406 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BookOpen,
+  Calculator,
+  CheckCircle2,
+  ChevronLeft,
+  PenTool,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  XCircle,
+} from 'lucide-react';
+import {
+  MistakeItem,
+  PracticeQuestion,
+  PracticeRecord,
+  QUANT_TEMPLATE_TOPICS,
+  QuantTemplateTopic,
+  UserPreferences,
+  evaluatePace,
+  generateQuantTemplateBatch,
+  gradeAnswer,
+  uid,
+} from '@xingce/core';
+import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
+import { playCorrectSound, playWrongSound } from '../utils/sound';
+
+interface QuantTemplatesPageProps {
+  preferences: UserPreferences;
+  records: PracticeRecord[];
+  initialTopic?: QuantTemplateTopic | 'all';
+  onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
+  onOpenScratchpad: () => void;
+  onOpenCheatsheet: () => void;
+  onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
+  onMistake?: (mistake: MistakeItem) => void;
+  onBack: () => void;
+}
+
+export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
+  preferences,
+  records,
+  initialTopic = 'all',
+  onUpdatePrefs,
+  onOpenScratchpad,
+  onOpenCheatsheet,
+  onCompleteSession,
+  onMistake,
+  onBack,
+}) => {
+  const [topic, setTopic] = useState<QuantTemplateTopic | 'all'>(initialTopic);
+  const [batchSize, setBatchSize] = useState(8);
+  const [questions, setQuestions] = useState<PracticeQuestion[] | null>(null);
+  const [index, setIndex] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [mistakes, setMistakes] = useState<MistakeItem[]>([]);
+  const [finishedRecord, setFinishedRecord] = useState<PracticeRecord | null>(null);
+  const startMsRef = useRef(Date.now());
+
+  const stats = useMemo(() => {
+    const mine = records.filter((r) => r.subType.startsWith('quant_'));
+    const total = mine.reduce((s, r) => s + r.totalCount, 0);
+    const correct = mine.reduce((s, r) => s + r.correctCount, 0);
+    return {
+      rounds: mine.length,
+      total,
+      acc: total > 0 ? Math.round((correct / total) * 100) : null,
+    };
+  }, [records]);
+
+  useEffect(() => {
+    return registerBackHandler(() => {
+      if (finishedRecord || questions) {
+        setQuestions(null);
+        setFinishedRecord(null);
+        return true;
+      }
+      onBack();
+      return true;
+    });
+  }, [finishedRecord, questions, onBack]);
+
+  const startRound = (chosenTopic: QuantTemplateTopic | 'all' = topic, size = batchSize) => {
+    triggerHaptic('light');
+    setTopic(chosenTopic);
+    setIndex(0);
+    setSelectedId(null);
+    setCorrectCount(0);
+    setMistakes([]);
+    setFinishedRecord(null);
+    startMsRef.current = Date.now();
+    setQuestions(generateQuantTemplateBatch(chosenTopic, size));
+  };
+
+  if (finishedRecord) {
+    const acc = Math.round((finishedRecord.correctCount / Math.max(1, finishedRecord.totalCount)) * 100);
+    const sec = Math.round(finishedRecord.durationMs / 1000);
+    return (
+      <div className="app-shell app-shell--no-tab">
+        <div className="ios-nav-bar">
+          <button
+            type="button"
+            className="ios-back-btn"
+            onClick={() => {
+              setQuestions(null);
+              setFinishedRecord(null);
+            }}
+          >
+            <ChevronLeft size={20} /> 返回母题
+          </button>
+          <span style={{ fontSize: 16, fontWeight: 700 }}>数量实战结算</span>
+          <span style={{ width: 64 }} />
+        </div>
+
+        <div className="card card-blue" style={{ padding: 20, textAlign: 'center' }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>{finishedRecord.subTypeLabel}</div>
+          <div className="tabular" style={{ fontSize: 42, fontWeight: 800, marginTop: 6, color: 'var(--text)' }}>
+            {acc}%
+          </div>
+          <div className="tabular" style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
+            答对 {finishedRecord.correctCount} / {finishedRecord.totalCount} 题 · 用时 {sec}s
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 18 }}>
+            <button type="button" className="btn btn-primary btn-pill" style={{ padding: '12px', fontSize: 14 }} onClick={() => startRound()}>
+              <RotateCcw size={15} /> 再刷一组
+            </button>
+            <button
+              type="button"
+              className="btn btn-tonal btn-pill"
+              style={{ padding: '12px', fontSize: 14 }}
+              onClick={() => {
+                setQuestions(null);
+                setFinishedRecord(null);
+              }}
+            >
+              选其他母题
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (questions && questions.length > 0) {
+    const q = questions[index];
+    const answered = selectedId !== null;
+    const isCorrect = answered && gradeAnswer(q, selectedId).correct;
+
+    const handlePick = (optId: string) => {
+      if (answered) return;
+      setSelectedId(optId);
+      const res = gradeAnswer(q, optId);
+      if (res.correct) {
+        triggerHaptic('success');
+        playCorrectSound(preferences.soundEnabled);
+        setCorrectCount((c) => c + 1);
+      } else {
+        triggerHaptic('error');
+        playWrongSound(preferences.soundEnabled);
+        const mis: MistakeItem = {
+          id: uid('mis'),
+          timestamp: Date.now(),
+          category: 'basic_calc',
+          subType: q.subType,
+          subTypeLabel: q.subTypeLabel,
+          prompt: q.prompt,
+          userAnswer: res.userAnswer,
+          expectedAnswer: res.expectedDisplay,
+          formula: q.formula,
+          explanation: q.explanation,
+          mastered: false,
+          questionSnapshot: q,
+        };
+        setMistakes((prev) => [...prev, mis]);
+        onMistake?.(mis);
+      }
+    };
+
+    const handleNext = () => {
+      if (index + 1 < questions.length) {
+        setIndex((i) => i + 1);
+        setSelectedId(null);
+        return;
+      }
+      const durationMs = Math.max(1000, Date.now() - startMsRef.current);
+      const topicMeta = QUANT_TEMPLATE_TOPICS.find((t) => t.id === topic);
+      const rec: PracticeRecord = {
+        id: uid('rec'),
+        timestamp: Date.now(),
+        category: 'basic_calc',
+        subType: `quant_${topic}`,
+        subTypeLabel: topicMeta ? `数量母题·${topicMeta.label}` : '数量 8 大母题混刷',
+        totalCount: questions.length,
+        correctCount,
+        durationMs,
+        paceGrade: evaluatePace(durationMs, questions.length),
+        evaluationKind: 'objective',
+      };
+      setFinishedRecord(rec);
+      onCompleteSession(rec, mistakes);
+    };
+
+    return (
+      <div className="app-shell app-shell--no-tab">
+        <div className="ios-nav-bar">
+          <button type="button" className="ios-back-btn" onClick={() => setQuestions(null)}>
+            <ChevronLeft size={20} /> 退出
+          </button>
+          <span className="tabular" style={{ fontSize: 14, fontWeight: 700 }}>
+            数量母题 · {index + 1}/{questions.length}
+          </span>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button
+              type="button"
+              className="btn btn-icon"
+              style={{ width: 32, height: 32 }}
+              onClick={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
+              aria-label="音效开关"
+            >
+              {preferences.soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+            </button>
+            <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={onOpenCheatsheet} aria-label="速查">
+              <BookOpen size={14} />
+            </button>
+            <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={onOpenScratchpad} aria-label="草稿">
+              <PenTool size={14} />
+            </button>
+          </div>
+        </div>
+
+        <div className="card" style={{ padding: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <span className="chip chip--active" style={{ fontSize: 11, padding: '4px 10px' }}>
+              {q.subTypeLabel}
+            </span>
+            <span className="tabular" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              已对 {correctCount} 题
+            </span>
+          </div>
+
+          <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', lineHeight: 1.5 }}>
+            {q.prompt}
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
+            {(q.options ?? []).map((opt) => {
+              const isPicked = selectedId === opt.id;
+              const isAns = opt.id === String(q.expectedValue);
+              let border = '1px solid var(--border-strong)';
+              let bg = 'var(--surface)';
+              if (answered) {
+                if (isAns) {
+                  border = '2px solid var(--good)';
+                  bg = 'rgba(52, 199, 89, 0.12)';
+                } else if (isPicked) {
+                  border = '2px solid var(--bad)';
+                  bg = 'rgba(255, 59, 48, 0.10)';
+                }
+              }
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={answered}
+                  onClick={() => handlePick(opt.id)}
+                  style={{
+                    border,
+                    background: bg,
+                    borderRadius: 14,
+                    padding: '12px 14px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    textAlign: 'left',
+                    cursor: answered ? 'default' : 'pointer',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 999,
+                      background: answered && isAns ? 'var(--good)' : 'var(--accent-soft)',
+                      color: answered && isAns ? '#ffffff' : 'var(--accent)',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {opt.id}
+                  </span>
+                  <span className="tabular" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
+                    {opt.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {answered && (
+          <div className="card" style={{ padding: 14, borderLeft: `4px solid ${isCorrect ? 'var(--good)' : 'var(--bad)'}` }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 14, color: isCorrect ? 'var(--good)' : 'var(--bad)' }}>
+              {isCorrect ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
+              <span>{isCorrect ? '秒杀成功' : `参考选项：${String(q.expectedValue)}`}</span>
+            </div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', marginTop: 6 }}>
+              母题公式：{q.formula}
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7, marginTop: 4 }}>
+              {q.explanation}
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-pill"
+              style={{ width: '100%', padding: '11px', fontSize: 14, marginTop: 12 }}
+              onClick={handleNext}
+            >
+              {index + 1 >= questions.length ? '查看战报' : '下一题'}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="app-shell">
+      <div className="ios-nav-bar">
+        <button type="button" className="ios-back-btn" onClick={onBack}>
+          <ChevronLeft size={20} /> 返回
+        </button>
+        <span style={{ fontSize: 16, fontWeight: 700 }}>数量 8 大高频母题</span>
+        <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={onOpenCheatsheet} aria-label="速查">
+          <BookOpen size={15} />
+        </button>
+      </div>
+
+      <div className="card card-blue" style={{ padding: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
+          <Calculator size={14} /> 挑对母题拿稳高性价比分数
+        </div>
+        <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>随机参数生成 · 步步拆解公式</div>
+        <div className="tabular" style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
+          {stats.rounds > 0
+            ? `已累计练习 ${stats.total} 题 · 正确率 ${stats.acc}%`
+            : '告别盲目死算：覆盖工程/行程/利润/容斥/排列/几何/最不利/浓度'}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>每组题量</span>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {[5, 8, 12].map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={`chip ${batchSize === n ? 'chip--active' : ''}`}
+                style={{ fontSize: 12, padding: '4px 10px' }}
+                onClick={() => setBatchSize(n)}
+              >
+                {n} 题
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-primary btn-pill"
+          style={{ width: '100%', padding: '12px', fontSize: 14, marginTop: 12 }}
+          onClick={() => startRound('all', batchSize)}
+        >
+          8 大母题混合实战（{batchSize} 题）
+        </button>
+      </div>
+
+      <div className="tablet-2col" style={{ gap: 10 }}>
+        {QUANT_TEMPLATE_TOPICS.map((meta) => (
+          <div key={meta.id} className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <strong style={{ fontSize: 16 }}>{meta.label}</strong>
+              <button
+                type="button"
+                className="btn btn-soft btn-pill"
+                style={{ padding: '5px 12px', fontSize: 12 }}
+                onClick={() => startRound(meta.id, 5)}
+              >
+                练 5 题
+              </button>
+            </div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)', lineHeight: 1.5 }}>
+              {meta.formula}
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              {meta.trick}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};

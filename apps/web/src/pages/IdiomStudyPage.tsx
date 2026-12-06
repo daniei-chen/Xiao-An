@@ -30,16 +30,23 @@ import {
   IdiomQuizQuestion,
   IdiomReviewOutcome,
   MistakeItem,
+  PracticeQuestion,
   PracticeRecord,
   READING_FRAGMENT_DRILLS,
   StudyQueueScope,
+  VERBAL_SENTENCE_DRILLS,
+  VerbalSentenceKind,
+  buildConfusableQuizBatch,
   buildIdiomStudyQueue,
+  buildVerbalSentenceBatch,
   computeIdiomSummary,
+  evaluatePace,
   findDuplicateIdiom,
   generateIdiomQuizQuestion,
   getAllIdioms,
   getIdiomsByGroup,
   getSiblingIdioms,
+  gradeAnswer,
   isIdiomDue,
   isIdiomWeak,
   normalizeIdiomProgress,
@@ -51,6 +58,7 @@ import { XiaoAnMascotFx, pickXiaoAnSettlementLine } from '../components/XiaoAnMa
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import {
+  playCorrectSound,
   playRecordBreakSound,
   playSlashSound,
   playStageChime,
@@ -141,11 +149,21 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   onAddMistakes,
   onBack,
 }) => {
-  const [view, setView] = useState<'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'summary'>(
+  const [view, setView] = useState<'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'sentence' | 'summary'>(
     initialMode === 'context' || initialMode === 'reading' || initialMode === 'confusable' ? initialMode : 'hub'
   );
   const [confusableQuery, setConfusableQuery] = useState('');
   const [revealedConfusable, setRevealedConfusable] = useState<Set<string>>(() => new Set());
+  const [verbalChoiceQs, setVerbalChoiceQs] = useState<PracticeQuestion[] | null>(null);
+  const [verbalChoiceIdx, setVerbalChoiceIdx] = useState(0);
+  const [verbalChoicePicked, setVerbalChoicePicked] = useState<string | null>(null);
+  const [verbalChoiceRight, setVerbalChoiceRight] = useState(0);
+  const [verbalChoiceMistakes, setVerbalChoiceMistakes] = useState<MistakeItem[]>([]);
+  const [verbalChoiceTitle, setVerbalChoiceTitle] = useState('');
+  const [verbalChoiceSubType, setVerbalChoiceSubType] = useState('');
+  const [verbalChoiceDone, setVerbalChoiceDone] = useState<PracticeRecord | null>(null);
+  const [sentenceFilter, setSentenceFilter] = useState<VerbalSentenceKind | 'all'>('all');
+  const verbalChoiceStartRef = useRef<number>(Date.now());
   const [scope, setScope] = useState<StudyQueueScope>(initialScope ?? 'smart');
   const [roundSize, setRoundSize] = useState<number>(initialRoundSize ?? 15);
   const [activeGroupIdx, setActiveGroupIdx] = useState<number | undefined>(undefined);
@@ -698,6 +716,280 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
     </div>
   ) : null;
 
+  if (verbalChoiceQs && verbalChoiceQs.length > 0) {
+    if (verbalChoiceDone) {
+      const acc = Math.round((verbalChoiceDone.correctCount / Math.max(1, verbalChoiceDone.totalCount)) * 100);
+      return (
+        <div className="app-shell app-shell--no-tab">
+          <div className="ios-nav-bar">
+            <button
+              type="button"
+              className="ios-back-btn"
+              onClick={() => {
+                setVerbalChoiceQs(null);
+                setVerbalChoiceDone(null);
+              }}
+            >
+              <ChevronLeft size={21} /> 返回
+            </button>
+            <span style={{ fontWeight: 700, fontSize: 16 }}>专项小结</span>
+            <span style={{ width: 54 }} />
+          </div>
+          <div className="card card-blue" style={{ padding: 20, textAlign: 'center', borderRadius: 18 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>{verbalChoiceTitle}</div>
+            <div className="tabular" style={{ fontSize: 42, fontWeight: 800, marginTop: 6 }}>{acc}%</div>
+            <div className="tabular" style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
+              答对 {verbalChoiceDone.correctCount} / {verbalChoiceDone.totalCount} 题
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-pill"
+              style={{ width: '100%', padding: '12px', fontSize: 14, marginTop: 16 }}
+              onClick={() => {
+                setVerbalChoiceQs(null);
+                setVerbalChoiceDone(null);
+              }}
+            >
+              返回言语专项
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    const q = verbalChoiceQs[verbalChoiceIdx];
+    const answered = verbalChoicePicked !== null;
+    const isCorrect = answered && gradeAnswer(q, verbalChoicePicked).correct;
+    return (
+      <div className="app-shell app-shell--no-tab" style={{ gap: 12 }}>
+        <div className="ios-nav-bar">
+          <button
+            type="button"
+            className="ios-back-btn"
+            onClick={() => {
+              setVerbalChoiceQs(null);
+              setVerbalChoiceDone(null);
+            }}
+          >
+            <ChevronLeft size={21} /> 退出
+          </button>
+          <span className="tabular" style={{ fontWeight: 700, fontSize: 14 }}>
+            {verbalChoiceTitle} · {verbalChoiceIdx + 1}/{verbalChoiceQs.length}
+          </span>
+          <span style={{ width: 48 }} />
+        </div>
+        <div className="card" style={{ padding: 16, borderRadius: 18 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', marginBottom: 6 }}>
+            {q.subTypeLabel}
+          </div>
+          <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.5, whiteSpace: 'pre-line' }}>
+            {q.prompt}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
+            {(q.options ?? []).map((opt) => {
+              const isPicked = verbalChoicePicked === opt.id;
+              const isAns = opt.id === String(q.expectedValue);
+              let border = '1px solid var(--border-strong)';
+              let bg = 'var(--surface)';
+              if (answered) {
+                if (isAns) {
+                  border = '2px solid var(--good)';
+                  bg = 'rgba(52, 199, 89, 0.12)';
+                } else if (isPicked) {
+                  border = '2px solid var(--bad)';
+                  bg = 'rgba(255, 59, 48, 0.10)';
+                }
+              }
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={answered}
+                  onClick={() => {
+                    if (answered) return;
+                    setVerbalChoicePicked(opt.id);
+                    const res = gradeAnswer(q, opt.id);
+                    if (res.correct) {
+                      triggerHaptic('success');
+                      playCorrectSound(soundEnabled);
+                      setVerbalChoiceRight((v) => v + 1);
+                    } else {
+                      triggerHaptic('error');
+                      playWrongSound(soundEnabled);
+                      const mis: MistakeItem = {
+                        id: uid('mis'),
+                        timestamp: Date.now(),
+                        category: 'idioms',
+                        subType: q.subType,
+                        subTypeLabel: q.subTypeLabel,
+                        prompt: q.prompt,
+                        userAnswer: res.userAnswer,
+                        expectedAnswer: res.expectedDisplay,
+                        formula: q.formula,
+                        explanation: q.explanation,
+                        mastered: false,
+                        questionSnapshot: q,
+                      };
+                      setVerbalChoiceMistakes((prev) => [...prev, mis]);
+                    }
+                  }}
+                  style={{
+                    border,
+                    background: bg,
+                    borderRadius: 14,
+                    padding: '12px 14px',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 10,
+                    textAlign: 'left',
+                    cursor: answered ? 'default' : 'pointer',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 999,
+                      background: answered && isAns ? 'var(--good)' : 'var(--accent-soft)',
+                      color: answered && isAns ? '#ffffff' : 'var(--accent)',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {opt.id}
+                  </span>
+                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', lineHeight: 1.5 }}>
+                    {opt.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        {answered && (
+          <div className="card" style={{ padding: 14, borderRadius: 18, borderLeft: `4px solid ${isCorrect ? 'var(--good)' : 'var(--bad)'}` }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 14, color: isCorrect ? 'var(--good)' : 'var(--bad)' }}>
+              {isCorrect ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
+              <span>{isCorrect ? '选择准确' : `参考选项：${String(q.expectedValue)}`}</span>
+            </div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', marginTop: 6 }}>{q.formula}</div>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7, marginTop: 4 }}>{q.explanation}</div>
+            <button
+              type="button"
+              className="btn btn-primary btn-pill"
+              style={{ width: '100%', padding: '11px', fontSize: 14, marginTop: 12 }}
+              onClick={() => {
+                if (verbalChoiceIdx + 1 >= verbalChoiceQs.length) {
+                  const durationMs = Math.max(1000, Date.now() - verbalChoiceStartRef.current);
+                  const rec: PracticeRecord = {
+                    id: uid('rec'),
+                    timestamp: Date.now(),
+                    category: 'idioms',
+                    subType: verbalChoiceSubType,
+                    subTypeLabel: verbalChoiceTitle,
+                    totalCount: verbalChoiceQs.length,
+                    correctCount: verbalChoiceRight,
+                    durationMs,
+                    paceGrade: evaluatePace(durationMs, verbalChoiceQs.length),
+                    evaluationKind: 'objective',
+                  };
+                  setVerbalChoiceDone(rec);
+                  onSavePracticeRecord(rec);
+                  if (verbalChoiceMistakes.length > 0 && onAddMistakes) {
+                    onAddMistakes(verbalChoiceMistakes);
+                  }
+                } else {
+                  setVerbalChoiceIdx((i) => i + 1);
+                  setVerbalChoicePicked(null);
+                }
+              }}
+            >
+              {verbalChoiceIdx + 1 >= verbalChoiceQs.length ? '查看结算' : '下一题'}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (view === 'sentence') {
+    const startSentenceDrill = (kind: VerbalSentenceKind | 'all') => {
+      triggerHaptic('light');
+      const qs = buildVerbalSentenceBatch(kind, 10);
+      setVerbalChoiceTitle(kind === 'all' ? '病句与语句排序综合' : `言语专项·${kind}`);
+      setVerbalChoiceSubType('verbal_sentence');
+      setVerbalChoiceIdx(0);
+      setVerbalChoicePicked(null);
+      setVerbalChoiceRight(0);
+      setVerbalChoiceMistakes([]);
+      setVerbalChoiceDone(null);
+      verbalChoiceStartRef.current = Date.now();
+      setVerbalChoiceQs(qs);
+    };
+    const filteredList =
+      sentenceFilter === 'all'
+        ? VERBAL_SENTENCE_DRILLS
+        : VERBAL_SENTENCE_DRILLS.filter((d) => d.kind === sentenceFilter);
+
+    return (
+      <div className="app-shell app-shell--no-tab" style={{ gap: 12 }}>
+        <div className="ios-nav-bar">
+          <button type="button" className="ios-back-btn" onClick={() => setView('hub')}>
+            <ChevronLeft size={21} /> 返回言语
+          </button>
+          <span style={{ fontWeight: 700, fontSize: 16 }}>病句辨析与语句排序</span>
+          <span className="tabular" style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
+            {VERBAL_SENTENCE_DRILLS.length} 题
+          </span>
+        </div>
+        <div className="card card-blue" style={{ padding: 14, borderRadius: 18 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>语病识别与行文逻辑专项突破</div>
+          <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+            {(['all', '病句辨析', '语句排序'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                className={`chip ${sentenceFilter === k ? 'chip--active' : ''}`}
+                style={{ fontSize: 12, padding: '5px 10px' }}
+                onClick={() => setSentenceFilter(k)}
+              >
+                {k === 'all' ? '全部 20 题' : `${k} 10 题`}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-pill"
+            style={{ width: '100%', padding: '11px', fontSize: 14, marginTop: 12 }}
+            onClick={() => startSentenceDrill(sentenceFilter)}
+          >
+            立即开刷 10 题（选项随机打乱）
+          </button>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {filteredList.map((d) => (
+            <div key={d.id} className="card" style={{ padding: 14, borderRadius: 18 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>{d.kind} · {d.rule}</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', marginTop: 4, lineHeight: 1.5, whiteSpace: 'pre-line' }}>
+                {d.prompt}
+              </div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--good)', marginTop: 6 }}>
+                正解：{d.options[d.answerIndex]}
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
+                {d.analysis}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   if (view === 'reading') {
     return (
       <ReadingFragmentRunner
@@ -737,9 +1029,32 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
         </div>
 
         <div className="card card-blue" style={{ padding: 14, borderRadius: 18 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>专治考场“二选一总踩坑”</div>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
-            先口头区分左右两词侧重，再点卡片查看区别口诀与例句。
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>专治考场“二选一总踩坑”</div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
+                先口头区分左右两词侧重，再点卡片查看区别口诀，或直接来一轮二选一快刷。
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-pill"
+              style={{ padding: '7px 12px', fontSize: 12, flexShrink: 0 }}
+              onClick={() => {
+                triggerHaptic('light');
+                setVerbalChoiceTitle('易混词二选一快刷');
+                setVerbalChoiceSubType('confusable_quiz');
+                setVerbalChoiceIdx(0);
+                setVerbalChoicePicked(null);
+                setVerbalChoiceRight(0);
+                setVerbalChoiceMistakes([]);
+                setVerbalChoiceDone(null);
+                verbalChoiceStartRef.current = Date.now();
+                setVerbalChoiceQs(buildConfusableQuizBatch(10));
+              }}
+            >
+              二选一快刷
+            </button>
           </div>
           <div style={{ position: 'relative', marginTop: 10 }}>
             <Search
@@ -1952,6 +2267,18 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                 <Lightbulb size={15} /> 易混词辨析 ({CONFUSABLE_WORD_PAIRS.length} 组)
               </button>
             </div>
+            <button
+              type="button"
+              className="btn btn-tonal btn-pill tile-pressable"
+              style={{ padding: '11px 12px', fontSize: 13, width: '100%' }}
+              onClick={() => {
+                triggerHaptic('light');
+                setView('sentence');
+                scrollPageToTop(false);
+              }}
+            >
+              <BookOpen size={15} /> 病句辨析 &amp; 语句排序专项 ({VERBAL_SENTENCE_DRILLS.length} 题)
+            </button>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
               <button
                 type="button"

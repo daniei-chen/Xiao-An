@@ -160,6 +160,30 @@
           </div>
           <div id="clientVersionBox"><div class="loading">加载中…</div></div>
         </div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">全端温柔公告 / 每日问候</h2>
+              <span class="card-sub">展示在 App 与网页版「学习」首页蓝色卡片下方，支持用户手动收起</span>
+            </div>
+            <div class="spacer"></div>
+            <label class="notice-switch"><input type="checkbox" id="noticeEnabled" /> <span>开启展示</span></label>
+          </div>
+          <div class="notice-form">
+            <label class="field">公告标题（选填，最多 60 字）
+              <input id="noticeTitle" type="text" maxlength="60" placeholder="如：v0.0.14 考前冲刺微模考已上线" />
+            </label>
+            <label class="field">公告正文（最多 240 字）
+              <textarea id="noticeBody" rows="3" maxlength="240" placeholder="写一句温和的备考提醒或更新提示，例如：今晚做一组 25 题微模考，保持考场手感就好"></textarea>
+            </label>
+            <div class="toolbar" style="margin-bottom:0">
+              <button class="btn btn-primary btn-sm" id="noticeSaveBtn" type="button">保存并发布</button>
+              <button class="btn btn-secondary btn-sm" id="noticeClearBtn" type="button">清空下线</button>
+              <div class="spacer"></div>
+              <span class="card-sub" id="noticeMeta">尚未发布公告</span>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- 用户 -->
@@ -287,6 +311,20 @@
         </div>
         <div class="card" style="padding:0;overflow:hidden">
           <dl class="kv" id="sysKv"><div class="loading">加载中…</div></dl>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">管理员操作审计日志</h2>
+              <span class="card-sub">最近 50 条关键管理动作（登录、邀请码、公告、重置密码、删号等）</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>对象</th><th>说明</th></tr></thead>
+              <tbody id="auditRows"><tr><td colspan="5" class="loading">加载中…</td></tr></tbody>
+            </table>
+          </div>
         </div>
         <div class="card">
           <div class="card-head"><h2 class="card-title">管理说明</h2></div>

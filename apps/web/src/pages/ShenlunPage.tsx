@@ -31,6 +31,7 @@ import {
   FORMAL_TERM_PAIRS,
   OFFICIAL_DOC_FORMATS,
   OfficialDocFormat,
+  PracticeRecord,
   SHENLUN_COUNTERMEASURES,
   SHENLUN_EXAM_REDLINES,
   SHENLUN_FORMAT_QUICK_RULES,
@@ -38,12 +39,13 @@ import {
   buildDocFormatQuizBatch,
 } from '@xingce/core';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { ShenlunGridWorkshop } from '../components/ShenlunGridWorkshop';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import { playRecordBreakSound, playStageChime, playTilePopSound, playWrongSound } from '../utils/sound';
 import { stableOptionOrder } from '../utils/optionOrder';
 
-export type ShenlunTab = 'countermeasures' | 'formats' | 'redlines' | 'anhui' | 'saved';
+export type ShenlunTab = 'workshop' | 'countermeasures' | 'formats' | 'redlines' | 'anhui' | 'saved';
 
 interface ShenlunPageProps {
   initialTab?: ShenlunTab;
@@ -54,6 +56,7 @@ interface ShenlunPageProps {
   onToggleSaved: (id: string) => void;
   onToggleMastered: (id: string) => void;
   onToggleSound: () => void;
+  onSavePracticeRecord?: (record: PracticeRecord) => void;
   onBack: () => void;
 }
 
@@ -143,6 +146,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
   onToggleSaved,
   onToggleMastered,
   onToggleSound,
+  onSavePracticeRecord,
   onBack,
 }) => {
   const [tab, setTab] = useState<ShenlunTab>(initialTab);
@@ -441,18 +445,26 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
         </span>
       </div>
 
-      {/* 5-Tab Segmented Switcher */}
+      {/* 6-Tab Segmented Switcher */}
       <SegmentedControl
         value={tab}
         onChange={(v) => setTab(v as ShenlunTab)}
         options={[
           { id: 'countermeasures', label: '对策' },
+          { id: 'workshop', label: '工坊' },
           { id: 'formats', label: '格式' },
           { id: 'redlines', label: '红线' },
           { id: 'anhui', label: '安徽' },
           { id: 'saved', label: `收藏(${savedIds.length})` },
         ]}
       />
+
+      {tab === 'workshop' && (
+        <ShenlunGridWorkshop
+          soundEnabled={soundEnabled}
+          onSavePracticeRecord={onSavePracticeRecord}
+        />
+      )}
 
       {/* =====================================================================
           TAB 1: 提出对策题万能对策积累

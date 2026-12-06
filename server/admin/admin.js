@@ -347,6 +347,65 @@
     }).catch(function (err) {
       $('statGrid').innerHTML = '<div class="empty">读取失败：' + esc(err.message) + '</div>';
     });
+    loadAnnouncement();
+  }
+
+  function loadAnnouncement() {
+    if (!$('noticeEnabled')) return;
+    api('/api/admin/announcement').then(function (d) {
+      var ann = d && d.announcement;
+      if (!ann) return;
+      $('noticeEnabled').checked = Boolean(ann.enabled);
+      $('noticeTitle').value = ann.title || '';
+      $('noticeBody').value = ann.body || '';
+      if ($('noticeMeta')) {
+        $('noticeMeta').textContent = ann.updatedAt
+          ? (ann.enabled ? '展示中' : '已暂停') + ' · 更新于 ' + fmtTime(ann.updatedAt) + (ann.updatedBy ? ' (' + ann.updatedBy + ')' : '')
+          : '尚未发布公告';
+      }
+    }).catch(function () {});
+  }
+
+  function saveAnnouncement(enabled, title, body) {
+    if (!$('noticeSaveBtn')) return;
+    $('noticeSaveBtn').disabled = true;
+    api('/api/admin/announcement', {
+      method: 'POST',
+      body: { enabled: enabled, title: title, body: body },
+    }).then(function (d) {
+      var ann = (d && d.announcement) || {};
+      if ($('noticeEnabled')) $('noticeEnabled').checked = Boolean(ann.enabled);
+      if ($('noticeTitle')) $('noticeTitle').value = ann.title || '';
+      if ($('noticeBody')) $('noticeBody').value = ann.body || '';
+      if ($('noticeMeta')) {
+        $('noticeMeta').textContent = ann.enabled
+          ? '展示中 · 更新于 ' + fmtTime(ann.updatedAt || Date.now())
+          : '已下线清空 · ' + fmtTime(ann.updatedAt || Date.now());
+      }
+      toast(ann.enabled ? '全端公告已发布' : '公告已保存为关闭状态');
+    }).catch(function (err) {
+      toast(err.message, false);
+    }).finally(function () {
+      if ($('noticeSaveBtn')) $('noticeSaveBtn').disabled = false;
+    });
+  }
+
+  if ($('noticeSaveBtn')) {
+    $('noticeSaveBtn').addEventListener('click', function () {
+      var title = $('noticeTitle') ? $('noticeTitle').value.trim() : '';
+      var body = $('noticeBody') ? $('noticeBody').value.trim() : '';
+      var enabled = $('noticeEnabled') ? Boolean($('noticeEnabled').checked) : false;
+      if (enabled && !title && !body) {
+        toast('开启展示前请至少填写标题或正文', false);
+        return;
+      }
+      saveAnnouncement(enabled, title, body);
+    });
+  }
+  if ($('noticeClearBtn')) {
+    $('noticeClearBtn').addEventListener('click', function () {
+      saveAnnouncement(false, '', '');
+    });
   }
 
   // ---------- 用户 ----------
@@ -374,7 +433,8 @@
           '<td class="num">' + fmtTime(u.syncedAt) + '</td>' +
           '<td class="num">' + fmtBytes(u.syncBytes) + '</td>' +
           '<td class="actions">' +
-            '<button class="btn-link" data-user-toggle="' + esc(u.id) + '" data-compliant="' + (u.compliant ? '0' : '1') + '">' + (u.compliant ? '取消合规' : '恢复合规') + '</button>' +
+            '<button class="btn-link" data-user-detail="' + esc(u.id) + '">详情</button>' +
+            ' · <button class="btn-link" data-user-toggle="' + esc(u.id) + '" data-compliant="' + (u.compliant ? '0' : '1') + '">' + (u.compliant ? '取消合规' : '恢复合规') + '</button>' +
             ' · <button class="btn-link" data-user-reset="' + esc(u.id) + '" data-username="' + esc(u.username || '') + '" data-nickname="' + esc(u.nickname || '') + '">重置密码</button>' +
             ' · <button class="btn-link" style="color:var(--bad)" data-user-del="' + esc(u.id) + '" data-username="' + esc(u.username || '') + '">删除</button>' +
           '</td></tr>';
@@ -388,6 +448,11 @@
   $('userCompliant').addEventListener('change', loadUsers);
 
   $('userRows').addEventListener('click', function (ev) {
+    var detailBtn = ev.target.closest('[data-user-detail]');
+    if (detailBtn) {
+      openUserDetailModal(detailBtn.getAttribute('data-user-detail'));
+      return;
+    }
     var toggle = ev.target.closest('[data-user-toggle]');
     if (toggle) {
       var id = toggle.getAttribute('data-user-toggle');
@@ -414,6 +479,40 @@
       confirmDeleteUser(delId, username);
     }
   });
+
+  function openUserDetailModal(id) {
+    if (!id) return;
+    openModal('<h3>读取用户详情…</h3><div class="loading">加载中…</div>');
+    api('/api/admin/users/' + encodeURIComponent(id) + '/detail').then(function (d) {
+      var u = (d && d.detail) || {};
+      var st = u.stats || {};
+      var recent = Array.isArray(u.recentActivities) ? u.recentActivities : [];
+      var ver = u.lastAppVersion ? (esc(u.lastAppVersion) + (u.lastVersionCode ? ' (build ' + esc(u.lastVersionCode) + ')' : '')) : '未上报';
+      var recentHtml = recent.length
+        ? '<div class="detail-list">' + recent.map(function (item) {
+            return '<div class="detail-row"><span><b>' + esc(item.label) + '</b> · ' + esc(item.meta) + '</span><span class="num">' + fmtTime(item.timestamp) + '</span></div>';
+          }).join('') + '</div>'
+        : '<div class="empty" style="padding:14px">暂无最近练习或专注记录</div>';
+      openModal(
+        '<h3>' + esc(u.nickname || u.username || u.id) + ' 的学习概况</h3>' +
+        '<p class="num">账号：<b>' + esc(u.username || '微信/无账号名') + '</b> · 客户端：' + ver + '<br />最近同步：' + fmtTime(u.syncedAt) + '（' + fmtBytes(u.syncBytes) + '）</p>' +
+        '<div class="detail-grid">' +
+          '<div class="detail-stat"><strong>' + Number(st.totalQuestions || 0) + ' 题</strong><span>累计练习（' + Number(st.recordsCount || 0) + ' 组）</span></div>' +
+          '<div class="detail-stat"><strong>' + Number(st.focusMinutesTotal || 0) + ' 分</strong><span>累计专注（' + Number(st.focusSessionsCount || 0) + ' 次）</span></div>' +
+          '<div class="detail-stat"><strong>' + Number(st.mistakesCount || 0) + ' 题</strong><span>错题本（已斩 ' + Number(st.masteredMistakesCount || 0) + '）</span></div>' +
+          '<div class="detail-stat"><strong>' + Number(st.planDoneCount || 0) + '/' + Number(st.planTodosCount || 0) + '</strong><span>计划完成</span></div>' +
+          '<div class="detail-stat"><strong>' + Number(st.mockExamsCount || 0) + ' 场</strong><span>模考/微模考</span></div>' +
+          '<div class="detail-stat"><strong>' + (u.compliant ? '合规' : '待核') + '</strong><span>邀请码 ' + esc(u.inviteCode || '老账号') + '</span></div>' +
+        '</div>' +
+        '<div style="font-size:12px;font-weight:700;color:var(--text-secondary)">最近 5 条学习动态</div>' +
+        recentHtml +
+        '<div class="modal-actions"><button class="btn btn-secondary btn-sm" data-modal-close type="button">关闭</button></div>',
+        true
+      );
+    }).catch(function (err) {
+      openModal('<h3>读取失败</h3><p>' + esc(err.message) + '</p><div class="modal-actions"><button class="btn btn-secondary btn-sm" data-modal-close type="button">关闭</button></div>');
+    });
+  }
 
   function confirmResetUserPassword(id, username, nickname) {
     var label = username ? username + (nickname ? '（' + nickname + '）' : '') : (nickname || id);
@@ -737,7 +836,17 @@
     }).catch(function () {});
   }
 
-  // ---------- 系统 ----------
+  // ---------- 系统与操作审计日志 ----------
+  var AUDIT_ACTION_LABELS = {
+    admin_login: '登录后台',
+    create_invites: '生成邀请码',
+    toggle_invite: '启停邀请码',
+    toggle_user_compliant: '变更合规态',
+    reset_user_password: '重置密码',
+    delete_user: '删除用户',
+    update_feedback: '处理反馈',
+    update_announcement: '更新公告',
+  };
   function loadSystem() {
     $('sysKv').innerHTML = '<div class="loading">加载中…</div>';
     api('/api/admin/overview').then(function (d) {
@@ -761,11 +870,35 @@
     }).catch(function (err) {
       $('sysKv').innerHTML = '<div class="empty">读取失败：' + esc(err.message) + '</div>';
     });
+    if ($('auditRows')) {
+      $('auditRows').innerHTML = '<tr><td colspan="5" class="loading">加载中…</td></tr>';
+      api('/api/admin/audit-logs?limit=50').then(function (d) {
+        var logs = Array.isArray(d && d.logs) ? d.logs : [];
+        if (!logs.length) {
+          $('auditRows').innerHTML = '<tr><td colspan="5" class="empty">暂无管理员操作记录</td></tr>';
+          return;
+        }
+        $('auditRows').innerHTML = logs.map(function (log) {
+          return '<tr>' +
+            '<td class="num">' + fmtTime(log.createdAt) + '</td>' +
+            '<td class="code">' + esc(log.actor || 'admin') + '</td>' +
+            '<td><span class="pill info">' + esc(AUDIT_ACTION_LABELS[log.action] || log.action) + '</span></td>' +
+            '<td class="code">' + esc(log.target || '—') + '</td>' +
+            '<td>' + esc(log.detail || '—') + '</td>' +
+          '</tr>';
+        }).join('');
+      }).catch(function (err) {
+        $('auditRows').innerHTML = '<tr><td colspan="5" class="empty">读取失败：' + esc(err.message) + '</td></tr>';
+      });
+    }
   }
   $('sysRefreshBtn').addEventListener('click', loadSystem);
 
   // ---------- 弹窗 ----------
-  function openModal(html) {
+  function openModal(html, wide) {
+    if ($('modalBox').classList) {
+      $('modalBox').classList.toggle('modal-wide', Boolean(wide));
+    }
     $('modalBox').innerHTML = html;
     $('modalHost').classList.remove('hidden');
     var input = $('modalBox').querySelector('input');

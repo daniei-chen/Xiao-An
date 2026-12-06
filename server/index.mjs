@@ -214,6 +214,120 @@ function publicUserView(row) {
   };
 }
 
+function getLocalDayKey(nowMs = Date.now()) {
+  const d = new Date(nowMs);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const start = new Date(y, d.getMonth(), d.getDate()).getTime();
+  return { dayKey: `${y}-${m}-${day}`, startOfToday: start };
+}
+
+function normalizeAnnouncement(raw) {
+  const title = String(raw?.title || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60);
+  const body = String(raw?.body || '').replace(/[\r]+/g, '').trim().slice(0, 240);
+  const enabled = Boolean(raw?.enabled) && Boolean(title || body);
+  return {
+    title: enabled ? title : String(raw?.title || '').trim().slice(0, 60),
+    body: enabled ? body : String(raw?.body || '').trim().slice(0, 240),
+    enabled,
+    updatedAt: raw?.updatedAt ? Number(raw.updatedAt) : null,
+    updatedBy: raw?.updatedBy ? String(raw.updatedBy).slice(0, 40) : null,
+  };
+}
+
+function summarizeUserStudyToday(payload, startOfToday) {
+  const sessions = Array.isArray(payload?.focusSessions) ? payload.focusSessions : [];
+  const records = Array.isArray(payload?.records) ? payload.records : [];
+  let focusSeconds = 0;
+  let lastActiveAt = Number(payload?.updatedAt || 0) || 0;
+  for (const s of sessions) {
+    if (!s || typeof s !== 'object') continue;
+    const ts = Number(s.timestamp || 0);
+    if (ts > lastActiveAt) lastActiveAt = ts;
+    if (ts >= startOfToday && Number.isFinite(Number(s.actualSeconds)) && Number(s.actualSeconds) > 0) {
+      focusSeconds += Number(s.actualSeconds);
+    }
+  }
+  let questionsToday = 0;
+  for (const r of records) {
+    if (!r || typeof r !== 'object') continue;
+    const ts = Number(r.timestamp || 0);
+    if (ts > lastActiveAt) lastActiveAt = ts;
+    if (ts >= startOfToday && Number.isFinite(Number(r.totalCount)) && Number(r.totalCount) > 0) {
+      questionsToday += Math.trunc(Number(r.totalCount));
+    }
+  }
+  const focusMinutes = focusSeconds > 0 ? Math.max(1, Math.round(focusSeconds / 60)) : 0;
+  return {
+    focusMinutes,
+    questionsToday,
+    checkedIn: focusMinutes > 0 || questionsToday > 0,
+    lastActiveAt,
+  };
+}
+
+function buildUserDetailSummary(userRow, payload, syncAt, syncBytes) {
+  const records = Array.isArray(payload?.records) ? payload.records : [];
+  const mistakes = Array.isArray(payload?.mistakes) ? payload.mistakes : [];
+  const focusSessions = Array.isArray(payload?.focusSessions) ? payload.focusSessions : [];
+  const planTodos = Array.isArray(payload?.planTodos) ? payload.planTodos.filter((t) => !t?.deleted) : [];
+  const mockExams = Array.isArray(payload?.mockExams) ? payload.mockExams : [];
+  const totalQuestions = records.reduce((sum, r) => sum + Math.max(0, Number(r?.totalCount || 0)), 0);
+  const focusSecondsTotal = focusSessions.reduce((sum, s) => sum + Math.max(0, Number(s?.actualSeconds || 0)), 0);
+  const masteredMistakesCount = mistakes.filter((m) => Boolean(m?.mastered)).length;
+  const planDoneCount = planTodos.filter((t) => Boolean(t?.done)).length;
+
+  const recentPool = [];
+  for (const r of records) {
+    if (!r) continue;
+    recentPool.push({
+      kind: 'practice',
+      label: String(r.subType || r.category || '专项练习'),
+      meta: `${Math.max(0, Number(r.correctCount || 0))}/${Math.max(0, Number(r.totalCount || 0))} 题`,
+      timestamp: Number(r.timestamp || 0),
+    });
+  }
+  for (const s of focusSessions) {
+    if (!s) continue;
+    recentPool.push({
+      kind: 'focus',
+      label: String(s.label || '专注计时'),
+      meta: `${Math.max(1, Math.round(Number(s.actualSeconds || 0) / 60))} 分钟`,
+      timestamp: Number(s.timestamp || 0),
+    });
+  }
+  recentPool.sort((a, b) => b.timestamp - a.timestamp);
+
+  return {
+    id: userRow.id,
+    username: userRow.username ?? undefined,
+    nickname: userRow.nickname || DEFAULT_PROFILE.nickname,
+    authProvider: userRow.auth_provider || 'account',
+    inviteCode: userRow.invite_code ?? undefined,
+    compliant: Boolean(userRow.compliant),
+    createdAt: userRow.created_at,
+    updatedAt: userRow.updated_at,
+    syncedAt: syncAt ?? null,
+    syncBytes: Number(syncBytes || 0),
+    lastAppVersion: userRow.last_app_version ?? null,
+    lastVersionCode: userRow.last_version_code ?? null,
+    lastSeenAt: userRow.last_seen_at ?? null,
+    stats: {
+      recordsCount: records.length,
+      totalQuestions,
+      mistakesCount: mistakes.length,
+      masteredMistakesCount,
+      focusSessionsCount: focusSessions.length,
+      focusMinutesTotal: Math.round(focusSecondsTotal / 60),
+      planTodosCount: planTodos.length,
+      planDoneCount,
+      mockExamsCount: mockExams.length,
+    },
+    recentActivities: recentPool.slice(0, 5),
+  };
+}
+
 function createProfileStore(dataDir, dbPath, storeEngine) {
   fs.mkdirSync(dataDir, { recursive: true });
   const SESSION_TTL_MS = 30 * 24 * 3600_000;
@@ -373,6 +487,22 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
         disabled INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS study_cheers (
+        id TEXT PRIMARY KEY,
+        day_key TEXT NOT NULL,
+        from_user_id TEXT NOT NULL,
+        to_user_id TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        UNIQUE(day_key, from_user_id, to_user_id)
+      );
+      CREATE TABLE IF NOT EXISTS admin_audit_logs (
+        id TEXT PRIMARY KEY,
+        actor TEXT NOT NULL,
+        action TEXT NOT NULL,
+        target TEXT,
+        detail TEXT,
+        created_at INTEGER NOT NULL
+      );
     `);
     // 旧库升级：补列（已存在则忽略）
     for (const ddl of [
@@ -490,6 +620,37 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
     const updateFeedbackStmt = db.prepare(
       'UPDATE feedback_entries SET status = ?, admin_note = ?, handled_at = ? WHERE id = ?'
     );
+    const selectMetaStmt = db.prepare('SELECT value FROM meta WHERE key = ?');
+    const upsertMetaStmt = db.prepare(`
+      INSERT INTO meta (key, value) VALUES (?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value
+    `);
+    const insertCheerStmt = db.prepare(`
+      INSERT OR IGNORE INTO study_cheers (id, day_key, from_user_id, to_user_id, created_at)
+      VALUES (?, ?, ?, ?, ?)
+    `);
+    const listCheersByDayStmt = db.prepare(
+      'SELECT from_user_id, to_user_id FROM study_cheers WHERE day_key = ?'
+    );
+    const countCheersForTargetStmt = db.prepare(
+      'SELECT COUNT(*) AS total FROM study_cheers WHERE day_key = ? AND to_user_id = ?'
+    );
+    const insertAuditLogStmt = db.prepare(`
+      INSERT INTO admin_audit_logs (id, actor, action, target, detail, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `);
+    const listAuditLogsStmt = db.prepare(
+      'SELECT * FROM admin_audit_logs ORDER BY created_at DESC, rowid DESC LIMIT ?'
+    );
+    const listStudyUsersStmt = db.prepare(`
+      SELECT u.id, u.nickname, u.avatar_url, u.avatar_preset, u.updated_at, u.last_seen_at,
+             p.payload_json
+      FROM users u
+      LEFT JOIN sync_profiles p ON p.sync_key = ('user:' || u.id)
+      WHERE u.compliant = 1 OR u.id = ?
+      ORDER BY COALESCE(u.last_seen_at, u.updated_at) DESC
+      LIMIT 40
+    `);
 
     return {
       engine: 'sqlite',
@@ -737,6 +898,111 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
           now,
         };
       },
+      getAnnouncement() {
+        const row = selectMetaStmt.get('site:announcement');
+        if (!row) return normalizeAnnouncement({ enabled: false, title: '', body: '' });
+        try {
+          return normalizeAnnouncement(JSON.parse(row.value));
+        } catch {
+          return normalizeAnnouncement({ enabled: false, title: '', body: '' });
+        }
+      },
+      setAnnouncement(data) {
+        const next = normalizeAnnouncement(data);
+        upsertMetaStmt.run('site:announcement', JSON.stringify(next));
+        return next;
+      },
+      listStudyRoomMembers(viewerUserId, dayKey, startOfToday) {
+        const rows = listStudyUsersStmt.all(viewerUserId);
+        const dayCheers = listCheersByDayStmt.all(dayKey);
+        const cheerCountByTarget = new Map();
+        const cheeredByViewer = new Set();
+        for (const ch of dayCheers) {
+          cheerCountByTarget.set(ch.to_user_id, (cheerCountByTarget.get(ch.to_user_id) || 0) + 1);
+          if (ch.from_user_id === viewerUserId) cheeredByViewer.add(ch.to_user_id);
+        }
+        return rows
+          .map((row) => {
+            let parsed = null;
+            if (row.payload_json) {
+              try {
+                parsed = JSON.parse(row.payload_json);
+              } catch {
+                parsed = null;
+              }
+            }
+            const summary = summarizeUserStudyToday(parsed, startOfToday);
+            return {
+              userId: row.id,
+              nickname: row.nickname || DEFAULT_PROFILE.nickname,
+              avatarUrl: row.avatar_url || undefined,
+              avatarPreset: row.avatar_preset || 'bear-default',
+              isSelf: row.id === viewerUserId,
+              checkedIn: summary.checkedIn,
+              focusMinutes: summary.focusMinutes,
+              questionsToday: summary.questionsToday,
+              cheersToday: cheerCountByTarget.get(row.id) || 0,
+              cheeredByMe: cheeredByViewer.has(row.id),
+              lastActiveAt: Math.max(summary.lastActiveAt, Number(row.last_seen_at || row.updated_at || 0)),
+            };
+          })
+          .sort((a, b) => {
+            if (a.checkedIn !== b.checkedIn) return a.checkedIn ? -1 : 1;
+            const scoreA = a.focusMinutes * 2 + a.questionsToday;
+            const scoreB = b.focusMinutes * 2 + b.questionsToday;
+            if (scoreB !== scoreA) return scoreB - scoreA;
+            return b.lastActiveAt - a.lastActiveAt;
+          })
+          .slice(0, 30);
+      },
+      cheerStudyMate(fromUserId, toUserId, dayKey) {
+        const id = `ch_${crypto.randomBytes(6).toString('hex')}`;
+        const info = insertCheerStmt.run(id, dayKey, fromUserId, toUserId, Date.now());
+        const cnt = countCheersForTargetStmt.get(dayKey, toUserId);
+        return {
+          alreadyCheered: Number(info.changes) === 0,
+          cheersToday: Number(cnt?.total || 0),
+        };
+      },
+      getUserDetailAdmin(userId) {
+        const userRow = selectUserByIdStmt.get(userId);
+        if (!userRow) return null;
+        const syncRow = selectStmt.get(`user:${userId}`);
+        let payload = null;
+        let syncBytes = 0;
+        let syncAt = null;
+        if (syncRow) {
+          syncAt = syncRow.updated_at ?? null;
+          syncBytes = Buffer.byteLength(String(syncRow.payload_json || ''), 'utf8');
+          try {
+            payload = JSON.parse(syncRow.payload_json);
+          } catch {
+            payload = null;
+          }
+        }
+        return buildUserDetailSummary(userRow, payload, syncAt, syncBytes);
+      },
+      addAuditLog(entry) {
+        const id = `aud_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
+        insertAuditLogStmt.run(
+          id,
+          String(entry.actor || 'admin').slice(0, 40),
+          String(entry.action || 'unknown').slice(0, 48),
+          entry.target ? String(entry.target).slice(0, 120) : null,
+          entry.detail ? String(entry.detail).slice(0, 240) : null,
+          Date.now()
+        );
+      },
+      listAuditLogs(limit = 80) {
+        return listAuditLogsStmt.all(limit).map((row) => ({
+          id: row.id,
+          actor: row.actor,
+          action: row.action,
+          target: row.target ?? '',
+          detail: row.detail ?? '',
+          createdAt: row.created_at,
+        }));
+      },
       close() {
         db.close();
       },
@@ -749,11 +1015,15 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
   const usersJsonPath = path.join(dataDir, 'users.json');
   const sessionsJsonPath = path.join(dataDir, 'user_sessions.json');
   const invitesJsonPath = path.join(dataDir, 'invite_codes.json');
+  const studyCheersJsonPath = path.join(dataDir, 'study_cheers.json');
+  const auditLogsJsonPath = path.join(dataDir, 'admin_audit_logs.json');
   const map = new Map();
   const usersMap = new Map();
   const sessionsMap = new Map();
   const invitesMap = new Map();
   let feedbackList = [];
+  let studyCheersList = [];
+  let auditLogsList = [];
   if (fs.existsSync(jsonPath)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
@@ -838,6 +1108,22 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
       // start fresh
     }
   }
+  if (fs.existsSync(studyCheersJsonPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(studyCheersJsonPath, 'utf8'));
+      if (Array.isArray(parsed)) studyCheersList = parsed;
+    } catch {
+      studyCheersList = [];
+    }
+  }
+  if (fs.existsSync(auditLogsJsonPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(auditLogsJsonPath, 'utf8'));
+      if (Array.isArray(parsed)) auditLogsList = parsed;
+    } catch {
+      auditLogsList = [];
+    }
+  }
   const flushFile = (targetPath, obj) => {
     const tmp = `${targetPath}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(obj), 'utf8');
@@ -848,6 +1134,9 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
   const flushUsers = () => flushFile(usersJsonPath, Object.fromEntries(usersMap.entries()));
   const flushSessions = () => flushFile(sessionsJsonPath, Object.fromEntries(sessionsMap.entries()));
   const flushInvites = () => flushFile(invitesJsonPath, Object.fromEntries(invitesMap.entries()));
+  const flushMeta = () => flushFile(metaJsonPath, storeMeta);
+  const flushCheers = () => flushFile(studyCheersJsonPath, studyCheersList);
+  const flushAuditLogs = () => flushFile(auditLogsJsonPath, auditLogsList);
 
   return {
     engine: 'json',
@@ -1132,6 +1421,102 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
         clientVersions: aggregateClientVersions(users),
         now: Date.now(),
       };
+    },
+    getAnnouncement() {
+      const raw = storeMeta['site:announcement'];
+      if (!raw) return normalizeAnnouncement({ enabled: false, title: '', body: '' });
+      try {
+        return normalizeAnnouncement(typeof raw === 'string' ? JSON.parse(raw) : raw);
+      } catch {
+        return normalizeAnnouncement({ enabled: false, title: '', body: '' });
+      }
+    },
+    setAnnouncement(data) {
+      const next = normalizeAnnouncement(data);
+      storeMeta['site:announcement'] = next;
+      flushMeta();
+      return next;
+    },
+    listStudyRoomMembers(viewerUserId, dayKey, startOfToday) {
+      const cheerCountByTarget = new Map();
+      const cheeredByViewer = new Set();
+      for (const ch of studyCheersList) {
+        if (ch.day_key !== dayKey) continue;
+        cheerCountByTarget.set(ch.to_user_id, (cheerCountByTarget.get(ch.to_user_id) || 0) + 1);
+        if (ch.from_user_id === viewerUserId) cheeredByViewer.add(ch.to_user_id);
+      }
+      return [...usersMap.values()]
+        .filter((u) => Boolean(u.compliant) || u.id === viewerUserId)
+        .sort((a, b) => Number(b.last_seen_at || b.updated_at || 0) - Number(a.last_seen_at || a.updated_at || 0))
+        .slice(0, 40)
+        .map((u) => {
+          const p = map.get(`user:${u.id}`) ?? null;
+          const summary = summarizeUserStudyToday(p, startOfToday);
+          return {
+            userId: u.id,
+            nickname: u.nickname || DEFAULT_PROFILE.nickname,
+            avatarUrl: u.avatar_url || undefined,
+            avatarPreset: u.avatar_preset || 'bear-default',
+            isSelf: u.id === viewerUserId,
+            checkedIn: summary.checkedIn,
+            focusMinutes: summary.focusMinutes,
+            questionsToday: summary.questionsToday,
+            cheersToday: cheerCountByTarget.get(u.id) || 0,
+            cheeredByMe: cheeredByViewer.has(u.id),
+            lastActiveAt: Math.max(summary.lastActiveAt, Number(u.last_seen_at || u.updated_at || 0)),
+          };
+        })
+        .sort((a, b) => {
+          if (a.checkedIn !== b.checkedIn) return a.checkedIn ? -1 : 1;
+          const scoreA = a.focusMinutes * 2 + a.questionsToday;
+          const scoreB = b.focusMinutes * 2 + b.questionsToday;
+          if (scoreB !== scoreA) return scoreB - scoreA;
+          return b.lastActiveAt - a.lastActiveAt;
+        })
+        .slice(0, 30);
+    },
+    cheerStudyMate(fromUserId, toUserId, dayKey) {
+      const exists = studyCheersList.some(
+        (ch) => ch.day_key === dayKey && ch.from_user_id === fromUserId && ch.to_user_id === toUserId
+      );
+      if (!exists) {
+        studyCheersList.unshift({
+          id: `ch_${crypto.randomBytes(6).toString('hex')}`,
+          day_key: dayKey,
+          from_user_id: fromUserId,
+          to_user_id: toUserId,
+          created_at: Date.now(),
+        });
+        if (studyCheersList.length > 2000) studyCheersList.length = 2000;
+        flushCheers();
+      }
+      const cheersToday = studyCheersList.filter(
+        (ch) => ch.day_key === dayKey && ch.to_user_id === toUserId
+      ).length;
+      return { alreadyCheered: exists, cheersToday };
+    },
+    getUserDetailAdmin(userId) {
+      const u = usersMap.get(userId);
+      if (!u) return null;
+      const p = map.get(`user:${userId}`) ?? null;
+      const syncAt = p ? p.updatedAt ?? null : null;
+      const syncBytes = p ? Buffer.byteLength(JSON.stringify(p), 'utf8') : 0;
+      return buildUserDetailSummary(u, p, syncAt, syncBytes);
+    },
+    addAuditLog(entry) {
+      auditLogsList.unshift({
+        id: `aud_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
+        actor: String(entry.actor || 'admin').slice(0, 40),
+        action: String(entry.action || 'unknown').slice(0, 48),
+        target: entry.target ? String(entry.target).slice(0, 120) : '',
+        detail: entry.detail ? String(entry.detail).slice(0, 240) : '',
+        createdAt: Date.now(),
+      });
+      if (auditLogsList.length > 500) auditLogsList.length = 500;
+      flushAuditLogs();
+    },
+    listAuditLogs(limit = 80) {
+      return auditLogsList.slice(0, limit);
     },
     close() {
       // no-op
@@ -2204,6 +2589,79 @@ export function createSyncServer(options = {}) {
         return;
       }
 
+      // ===== 公开全端温柔公告 & 熟人自习室（伴学加油） =====
+      if (pathname === '/api/announcement' && (req.method === 'GET' || req.method === 'HEAD')) {
+        const ann = store.getAnnouncement();
+        sendJson(res, 200, {
+          ok: true,
+          announcement: ann.enabled
+            ? ann
+            : { enabled: false, title: '', body: '', updatedAt: ann.updatedAt ?? null },
+        });
+        return;
+      }
+
+      if (pathname === '/api/study-room' && req.method === 'GET') {
+        const token = extractBearerToken(req);
+        const user = store.resolveSession(token);
+        if (!user) {
+          sendJson(res, 401, { ok: false, error: '请先登录后进入熟人自习室' });
+          return;
+        }
+        const { dayKey, startOfToday } = getLocalDayKey();
+        const members = store.listStudyRoomMembers(user.id, dayKey, startOfToday);
+        const activeTodayCount = members.filter((m) => m.checkedIn).length;
+        const ann = store.getAnnouncement();
+        sendJson(res, 200, {
+          ok: true,
+          dayKey,
+          activeTodayCount,
+          members,
+          announcement: ann.enabled
+            ? ann
+            : { enabled: false, title: '', body: '', updatedAt: ann.updatedAt ?? null },
+        });
+        return;
+      }
+
+      if (pathname === '/api/study-room/cheer' && req.method === 'POST') {
+        const token = extractBearerToken(req);
+        const user = store.resolveSession(token);
+        if (!user) {
+          sendJson(res, 401, { ok: false, error: '请先登录后再给伙伴加油' });
+          return;
+        }
+        try {
+          const body = await readJsonBody(req, 8 * 1024);
+          const targetUserId = String(body.targetUserId || '').trim();
+          if (!targetUserId) {
+            sendJson(res, 400, { ok: false, error: '缺少目标用户 id' });
+            return;
+          }
+          if (targetUserId === user.id) {
+            sendJson(res, 400, { ok: false, error: '自己不用给自己点加油啦，去点点伙伴吧' });
+            return;
+          }
+          const target = store.findUserById(targetUserId);
+          if (!target) {
+            sendJson(res, 404, { ok: false, error: '未找到该自习伙伴' });
+            return;
+          }
+          const { dayKey } = getLocalDayKey();
+          const result = store.cheerStudyMate(user.id, targetUserId, dayKey);
+          sendJson(res, 200, {
+            ok: true,
+            dayKey,
+            targetUserId,
+            alreadyCheered: result.alreadyCheered,
+            cheersToday: result.cheersToday,
+          });
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '加油失败' });
+        }
+        return;
+      }
+
       // Curated Political Theory Pack API (read-only, offline-fallback friendly)
       if (pathname === '/api/content/theory' && (req.method === 'GET' || req.method === 'HEAD')) {
         sendJson(res, 200, {
@@ -2255,6 +2713,12 @@ export function createSyncServer(options = {}) {
           }
           limiter.reset(`adminlogin:ip:${getClientIp(req)}`);
           const session = adminSessions.create(adminUsername);
+          store.addAuditLog({
+            actor: adminUsername,
+            action: 'admin_login',
+            target: adminUsername,
+            detail: '管理员登录后台',
+          });
           const secure = isHttpsRequest(req) ? '; Secure' : '';
           sendJson(
             res,
@@ -2427,6 +2891,12 @@ export function createSyncServer(options = {}) {
               sendJson(res, 500, { ok: false, error: '生成邀请码失败，请重试' });
               return;
             }
+            store.addAuditLog({
+              actor: auth.username,
+              action: 'create_invites',
+              target: created.map((c) => c.code).join(','),
+              detail: `生成 ${created.length} 个邀请码（每码 ${maxUses} 次${note ? ' · ' + note : ''}）`,
+            });
             sendJson(res, 200, { ok: true, codes: created });
           } catch (err) {
             sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '创建邀请码失败' });
@@ -2447,6 +2917,12 @@ export function createSyncServer(options = {}) {
               sendJson(res, 404, { ok: false, error: '邀请码不存在' });
               return;
             }
+            store.addAuditLog({
+              actor: auth.username,
+              action: 'toggle_invite',
+              target: code,
+              detail: disabled ? '停用邀请码' : '启用邀请码',
+            });
             sendJson(res, 200, { ok: true, code, disabled });
           } catch (err) {
             sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '更新邀请码失败' });
@@ -2495,6 +2971,12 @@ export function createSyncServer(options = {}) {
               sendJson(res, 404, { ok: false, error: '用户不存在' });
               return;
             }
+            store.addAuditLog({
+              actor: auth.username,
+              action: 'toggle_user_compliant',
+              target: id,
+              detail: compliant ? '恢复合规' : '取消合规',
+            });
             sendJson(res, 200, { ok: true, id, compliant });
           } catch (err) {
             sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '更新失败' });
@@ -2518,6 +3000,12 @@ export function createSyncServer(options = {}) {
               return;
             }
             store.deleteUser(id);
+            store.addAuditLog({
+              actor: auth.username,
+              action: 'delete_user',
+              target: target.username || id,
+              detail: '删除用户及云端数据',
+            });
             sendJson(res, 200, { ok: true, deleted: true, id });
           } catch (err) {
             sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '删除失败' });
@@ -2547,6 +3035,12 @@ export function createSyncServer(options = {}) {
             const { salt, hash } = hashPassword(temporaryPassword);
             store.updateUserPassword(target.id, hash, salt);
             store.revokeUserSessions(target.id);
+            store.addAuditLog({
+              actor: auth.username,
+              action: 'reset_user_password',
+              target: target.username || target.id,
+              detail: customRaw ? '指定新密码重置并吊销旧会话' : '生成随机临时密码并吊销旧会话',
+            });
             sendJson(res, 200, {
               ok: true,
               id: target.id,
@@ -2603,10 +3097,83 @@ export function createSyncServer(options = {}) {
               sendJson(res, 404, { ok: false, error: '反馈不存在' });
               return;
             }
+            store.addAuditLog({
+              actor: auth.username,
+              action: 'update_feedback',
+              target: id,
+              detail: `状态=${updated.status}${updated.adminNote ? ' · ' + updated.adminNote : ''}`,
+            });
             sendJson(res, 200, { ok: true, entry: updated });
           } catch (err) {
             sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '更新失败' });
           }
+          return;
+        }
+
+        if (pathname === '/api/admin/announcement' && req.method === 'GET') {
+          sendJson(res, 200, { ok: true, announcement: store.getAnnouncement() });
+          return;
+        }
+
+        if (pathname === '/api/admin/announcement' && req.method === 'POST') {
+          try {
+            const body = await readJsonBody(req, 16 * 1024);
+            const title = String(body.title || '').replace(/[\r\n\t]+/g, ' ').trim();
+            const content = String(body.body || '').trim();
+            if (title.length > 60) {
+              sendJson(res, 400, { ok: false, error: '公告标题最多 60 字' });
+              return;
+            }
+            if (content.length > 240) {
+              sendJson(res, 400, { ok: false, error: '公告正文最多 240 字' });
+              return;
+            }
+            const next = store.setAnnouncement({
+              title,
+              body: content,
+              enabled: Boolean(body.enabled) && Boolean(title || content),
+              updatedAt: Date.now(),
+              updatedBy: auth.username,
+            });
+            store.addAuditLog({
+              actor: auth.username,
+              action: 'update_announcement',
+              target: next.enabled ? next.title || '公告' : '下线公告',
+              detail: next.enabled ? `发布公告：${(next.title || next.body).slice(0, 60)}` : '已下线/清空全端公告',
+            });
+            sendJson(res, 200, { ok: true, announcement: next });
+          } catch (err) {
+            sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '保存公告失败' });
+          }
+          return;
+        }
+
+        if (
+          pathname.startsWith('/api/admin/users/') &&
+          pathname.endsWith('/detail') &&
+          req.method === 'GET'
+        ) {
+          const encodedId = pathname.slice('/api/admin/users/'.length, -'/detail'.length);
+          const userId = safeDecodeURIComponent(encodedId);
+          if (!userId || userId.includes('/')) {
+            sendJson(res, 400, { ok: false, error: '用户 id 格式不正确' });
+            return;
+          }
+          const detail = store.getUserDetailAdmin(userId);
+          if (!detail) {
+            sendJson(res, 404, { ok: false, error: '用户不存在' });
+            return;
+          }
+          sendJson(res, 200, { ok: true, detail });
+          return;
+        }
+
+        if (pathname === '/api/admin/audit-logs' && req.method === 'GET') {
+          const limitRaw = Number(url.searchParams.get('limit') || 80);
+          const limit = Number.isFinite(limitRaw)
+            ? Math.min(200, Math.max(1, Math.trunc(limitRaw)))
+            : 80;
+          sendJson(res, 200, { ok: true, logs: store.listAuditLogs(limit) });
           return;
         }
 

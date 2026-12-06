@@ -2,7 +2,6 @@ import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 
 import { LastActivityHint, PlanTodoItem, PracticeQuestion, generateDailyWarmupBatch } from '@xingce/core';
 import { SlidingPillTabBar } from './components/SlidingPillTabBar';
 import { TabletSidebar } from './components/TabletSidebar';
-import { UpdateModal } from './components/UpdateModal';
 import {
   IconFocus,
   IconPlan,
@@ -11,12 +10,14 @@ import {
   IconReview,
 } from './components/TabIcons';
 import { useFocusTimer } from './hooks/useFocusTimer';
-import { PracticeHome, PracticeRoute } from './pages/PracticeHome';
+import { PracticeHome, PracticeRoute, SiteAnnouncement } from './pages/PracticeHome';
 import { useAppStore } from './store/useAppStore';
 import {
   UpdateCheckResult,
   checkRemoteRelease,
   getIgnoredUpdateVersion,
+  getOfficialPortalOrigin,
+  isRunningInCapacitor,
   registerBackHandler,
   setIgnoredUpdateVersion,
   triggerHaptic,
@@ -35,6 +36,15 @@ const CheatsheetModal = lazy(() =>
 );
 const ScratchpadOverlay = lazy(() =>
   import('./components/ScratchpadOverlay').then((m) => ({ default: m.ScratchpadOverlay }))
+);
+const GlobalSearchModal = lazy(() =>
+  import('./components/GlobalSearchModal').then((m) => ({ default: m.GlobalSearchModal }))
+);
+const FirstAidModal = lazy(() =>
+  import('./components/FirstAidModal').then((m) => ({ default: m.FirstAidModal }))
+);
+const UpdateModal = lazy(() =>
+  import('./components/UpdateModal').then((m) => ({ default: m.UpdateModal }))
 );
 const BasicCalcPage = lazy(() =>
   import('./pages/BasicCalcPage').then((m) => ({ default: m.BasicCalcPage }))
@@ -62,6 +72,18 @@ const ShenlunPage = lazy(() =>
 );
 const CognitivePage = lazy(() =>
   import('./pages/CognitivePage').then((m) => ({ default: m.CognitivePage }))
+);
+const JudgmentPage = lazy(() =>
+  import('./pages/JudgmentPage').then((m) => ({ default: m.JudgmentPage }))
+);
+const CommonSensePage = lazy(() =>
+  import('./pages/CommonSensePage').then((m) => ({ default: m.CommonSensePage }))
+);
+const QuantTemplatesPage = lazy(() =>
+  import('./pages/QuantTemplatesPage').then((m) => ({ default: m.QuantTemplatesPage }))
+);
+const MicroMockPage = lazy(() =>
+  import('./pages/MicroMockPage').then((m) => ({ default: m.MicroMockPage }))
 );
 const ReviewPage = lazy(() =>
   import('./pages/ReviewPage').then((m) => ({ default: m.ReviewPage }))
@@ -111,6 +133,14 @@ function describeRouteActivity(route: PracticeRoute): Omit<LastActivityHint, 'ti
       return { view: 'shenlun', label: '申论提分宝库' };
     case 'number_series':
       return { view: 'number_series', label: '数字推理' };
+    case 'judgment':
+      return { view: 'judgment', label: '判断推理' };
+    case 'common_sense':
+      return { view: 'common_sense', label: '常识判断' };
+    case 'quant_templates':
+      return { view: 'quant_templates', label: '数量 8 大母题' };
+    case 'micro_mock':
+      return { view: 'micro_mock', label: '25 题微模考' };
     default:
       return null;
   }
@@ -135,12 +165,82 @@ export const App: React.FC = () => {
   const [warmupQuestions, setWarmupQuestions] = useState<PracticeQuestion[]>([]);
   const [scratchpadOpen, setScratchpadOpen] = useState(false);
   const [cheatsheetOpen, setCheatsheetOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [firstAidOpen, setFirstAidOpen] = useState(false);
+  const [scratchSplitActive, setScratchSplitActive] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(loadInitialSidebarCollapsed);
   const [exitToast, setExitToast] = useState(false);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [siteAnnouncement, setSiteAnnouncement] = useState<SiteAnnouncement | null>(null);
   const lastBackAtRef = useRef<number>(0);
+
+  const resolvedServerBaseUrl =
+    store.payload.preferences.serverUrl.trim().replace(/\/+$/, '') ||
+    (isRunningInCapacitor()
+      ? getOfficialPortalOrigin()
+      : typeof window !== 'undefined'
+        ? window.location.origin
+        : '');
+
+  const todayStartMs = new Date(
+    new Date().getFullYear(),
+    new Date().getMonth(),
+    new Date().getDate()
+  ).getTime();
+  const localTodayFocusMinutes = Math.round(
+    store.payload.focusSessions
+      .filter((s) => s.timestamp >= todayStartMs && s.actualSeconds > 0)
+      .reduce((acc, s) => acc + s.actualSeconds, 0) / 60
+  );
+  const localTodayQuestions = store.payload.records
+    .filter((r) => r.timestamp >= todayStartMs && r.totalCount > 0)
+    .reduce((acc, r) => acc + r.totalCount, 0);
+
+  useEffect(() => {
+    if (!resolvedServerBaseUrl) return;
+    let cancelled = false;
+    fetch(`${resolvedServerBaseUrl}/api/announcement`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { ok?: boolean; announcement?: SiteAnnouncement } | null) => {
+        if (cancelled || !data?.ok || !data.announcement?.enabled) {
+          if (!cancelled) setSiteAnnouncement(null);
+          return;
+        }
+        const dismissedAt = (() => {
+          try {
+            return localStorage.getItem('xiaoan_dismissed_notice_at');
+          } catch {
+            return null;
+          }
+        })();
+        if (dismissedAt && dismissedAt === String(data.announcement.updatedAt || '')) {
+          setSiteAnnouncement(null);
+          return;
+        }
+        setSiteAnnouncement(data.announcement);
+      })
+      .catch(() => {
+        // Offline graceful fallback
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [resolvedServerBaseUrl]);
+
+  const dismissSiteAnnouncement = useCallback(() => {
+    setSiteAnnouncement((cur) => {
+      if (cur?.updatedAt) {
+        try {
+          localStorage.setItem('xiaoan_dismissed_notice_at', String(cur.updatedAt));
+        } catch {
+          // ignore
+        }
+      }
+      return null;
+    });
+  }, []);
 
   const runUpdateCheck = async (manual = false) => {
     setCheckingUpdate(true);
@@ -157,6 +257,27 @@ export const App: React.FC = () => {
       setCheckingUpdate(false);
     }
   };
+
+  // Keyboard shortcut Ctrl+K / Cmd+K opens cross-subject spotlight search
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Squeeze-split layout body class when tablet split scratchpad is active
+  useEffect(() => {
+    const active = scratchpadOpen && scratchSplitActive;
+    document.body.classList.toggle('scratch-split-active', active);
+    return () => {
+      document.body.classList.remove('scratch-split-active');
+    };
+  }, [scratchpadOpen, scratchSplitActive]);
 
   // Automatically check server release API on every app launch (non-blocking)
   useEffect(() => {
@@ -321,6 +442,8 @@ export const App: React.FC = () => {
               dailyMinutesBudget={store.payload.preferences.dailyMinutesBudget}
               lastActivity={store.payload.preferences.lastActivity}
               liveFocusBadge={focusTimer.liveBadgeText}
+              announcement={siteAnnouncement}
+              onDismissAnnouncement={dismissSiteAnnouncement}
               records={store.payload.records}
               mistakes={store.payload.mistakes}
               focusSessions={store.payload.focusSessions}
@@ -346,6 +469,8 @@ export const App: React.FC = () => {
               }}
               onOpenCheatsheet={() => setCheatsheetOpen(true)}
               onOpenScratchpad={() => setScratchpadOpen(true)}
+              onOpenSearch={() => setSearchOpen(true)}
+              onOpenFirstAid={() => setFirstAidOpen(true)}
               onJumpFocus={jumpToFocusTab}
               onJumpMistakes={() => {
                 triggerHaptic('light');
@@ -405,6 +530,7 @@ export const App: React.FC = () => {
               onToggleSound={() =>
                 store.updatePreferences({ soundEnabled: !store.payload.preferences.soundEnabled })
               }
+              onSavePracticeRecord={store.addPracticeRecord}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -445,6 +571,7 @@ export const App: React.FC = () => {
               records={store.payload.records}
               initialType={practiceRoute.initialType}
               initialCount={practiceRoute.initialCount}
+              initialMode={practiceRoute.initialMode}
               autoStart={practiceRoute.autoStart}
               onUpdatePrefs={store.updatePreferences}
               onOpenScratchpad={() => setScratchpadOpen(true)}
@@ -488,6 +615,56 @@ export const App: React.FC = () => {
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
+          {practiceRoute.view === 'judgment' && (
+            <JudgmentPage
+              preferences={store.payload.preferences}
+              records={store.payload.records}
+              initialMode={practiceRoute.initialMode}
+              onUpdatePrefs={store.updatePreferences}
+              onOpenScratchpad={() => setScratchpadOpen(true)}
+              onOpenCheatsheet={() => setCheatsheetOpen(true)}
+              onCompleteSession={handleCompleteSession}
+              onMistake={handleMistake}
+              onBack={() => setPracticeRoute({ view: 'home' })}
+            />
+          )}
+          {practiceRoute.view === 'common_sense' && (
+            <CommonSensePage
+              preferences={store.payload.preferences}
+              records={store.payload.records}
+              initialTopic={practiceRoute.initialTopic}
+              onUpdatePrefs={store.updatePreferences}
+              onOpenScratchpad={() => setScratchpadOpen(true)}
+              onOpenCheatsheet={() => setCheatsheetOpen(true)}
+              onCompleteSession={handleCompleteSession}
+              onMistake={handleMistake}
+              onBack={() => setPracticeRoute({ view: 'home' })}
+            />
+          )}
+          {practiceRoute.view === 'quant_templates' && (
+            <QuantTemplatesPage
+              preferences={store.payload.preferences}
+              records={store.payload.records}
+              initialTopic={practiceRoute.initialTopic}
+              onUpdatePrefs={store.updatePreferences}
+              onOpenScratchpad={() => setScratchpadOpen(true)}
+              onOpenCheatsheet={() => setCheatsheetOpen(true)}
+              onCompleteSession={handleCompleteSession}
+              onMistake={handleMistake}
+              onBack={() => setPracticeRoute({ view: 'home' })}
+            />
+          )}
+          {practiceRoute.view === 'micro_mock' && (
+            <MicroMockPage
+              preferences={store.payload.preferences}
+              onUpdatePrefs={store.updatePreferences}
+              onOpenScratchpad={() => setScratchpadOpen(true)}
+              onOpenCheatsheet={() => setCheatsheetOpen(true)}
+              onCompleteSession={handleCompleteSession}
+              onAddMockExam={store.addMockExam}
+              onBack={() => setPracticeRoute({ view: 'home' })}
+            />
+          )}
         </Suspense>
       )}
 
@@ -500,6 +677,12 @@ export const App: React.FC = () => {
               store.updatePreferences({ soundEnabled: !store.payload.preferences.soundEnabled })
             }
             timer={focusTimer}
+            authToken={store.authToken}
+            currentUserId={store.authUser?.id}
+            serverBaseUrl={resolvedServerBaseUrl}
+            localTodayFocusMinutes={localTodayFocusMinutes}
+            localTodayQuestions={localTodayQuestions}
+            onJumpProfile={() => handleSelectTab('profile')}
           />
         </Suspense>
       )}
@@ -584,6 +767,7 @@ export const App: React.FC = () => {
             onToggleStylus={() =>
               store.updatePreferences({ stylusMode: !store.payload.preferences.stylusMode })
             }
+            onSplitChange={setScratchSplitActive}
             onClose={() => setScratchpadOpen(false)}
             theme={store.payload.preferences.theme}
           />
@@ -596,16 +780,44 @@ export const App: React.FC = () => {
         </Suspense>
       ) : null}
 
+      {firstAidOpen ? (
+        <Suspense fallback={null}>
+          <FirstAidModal open={firstAidOpen} onClose={() => setFirstAidOpen(false)} />
+        </Suspense>
+      ) : null}
+
+      {searchOpen ? (
+        <Suspense fallback={null}>
+          <GlobalSearchModal
+            open={searchOpen}
+            mistakes={store.payload.mistakes}
+            customIdioms={store.payload.customIdioms ?? []}
+            onClose={() => setSearchOpen(false)}
+            onNavigatePractice={(route) => {
+              setActiveTab('practice');
+              handleNavigate(route);
+            }}
+            onOpenCheatsheet={() => setCheatsheetOpen(true)}
+            onJumpMistakes={() => {
+              setReviewInitialSection('mistakes');
+              setActiveTab('review');
+            }}
+          />
+        </Suspense>
+      ) : null}
+
       {updateModalOpen && updateResult?.release && updateResult.portalOrigin ? (
-        <UpdateModal
-          release={updateResult.release}
-          portalOrigin={updateResult.portalOrigin}
-          onDismiss={() => setUpdateModalOpen(false)}
-          onIgnoreVersion={(ver) => {
-            setIgnoredUpdateVersion(ver);
-            setUpdateModalOpen(false);
-          }}
-        />
+        <Suspense fallback={null}>
+          <UpdateModal
+            release={updateResult.release}
+            portalOrigin={updateResult.portalOrigin}
+            onDismiss={() => setUpdateModalOpen(false)}
+            onIgnoreVersion={(ver) => {
+              setIgnoredUpdateVersion(ver);
+              setUpdateModalOpen(false);
+            }}
+          />
+        </Suspense>
       ) : null}
 
       {exitToast ? (

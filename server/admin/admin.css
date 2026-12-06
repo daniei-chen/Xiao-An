@@ -637,3 +637,29 @@ td.actions { white-space: nowrap; }
 .ver-meta { display: flex; align-items: center; gap: 8px; font-size: 13px; flex-wrap: wrap; }
 .ver-meta .spacer { flex: 1; }
 .ver-meta .num { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--text-muted); font-weight: 600; }
+
+/* 全端温柔公告与用户详情抽屉 */
+.notice-switch { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text-secondary); cursor: pointer; }
+.notice-switch input { width: auto; height: auto; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.notice-form { display: grid; gap: 10px; }
+.notice-form textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 9px 11px;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--text);
+  background: var(--bg);
+  resize: vertical;
+}
+.notice-form textarea:focus { outline: 2px solid var(--accent-soft-strong); border-color: var(--accent); }
+
+.modal-wide { max-width: 520px; }
+.detail-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.detail-stat { padding: 10px 11px; border-radius: 12px; background: var(--fill); }
+.detail-stat strong { display: block; font-size: 16px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.detail-stat span { display: block; font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.detail-list { display: grid; gap: 6px; margin-top: 8px; max-height: 180px; overflow-y: auto; }
+.detail-row { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 10px; background: var(--bg-soft); font-size: 12px; }
+@media (max-width: 640px) { .detail-grid { grid-template-columns: repeat(2, 1fr); } }

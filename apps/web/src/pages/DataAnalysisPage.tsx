@@ -13,6 +13,7 @@ import {
   generateDataAnalysisBatch,
 } from '@xingce/core';
 import { PracticeRunner } from '../components/PracticeRunner';
+import { DataAnalysisSetRunner } from '../components/DataAnalysisSetRunner';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { registerBackHandler } from '../utils/nativeBridge';
 
@@ -21,6 +22,7 @@ interface DataAnalysisPageProps {
   records?: PracticeRecord[];
   initialType?: DataAnalysisType;
   initialCount?: number;
+  initialMode?: 'hub' | 'full_set';
   autoStart?: boolean;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onOpenScratchpad: () => void;
@@ -42,6 +44,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   records = [],
   initialType,
   initialCount,
+  initialMode = 'hub',
   autoStart = false,
   onUpdatePrefs,
   onOpenScratchpad,
@@ -51,6 +54,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   onMistake,
   onBack,
 }) => {
+  const [fullSetMode, setFullSetMode] = useState(initialMode === 'full_set');
   const [configuringType, setConfiguringType] = useState<DataAnalysisType | null>(null);
   const [activeType, setActiveType] = useState<DataAnalysisType>(initialType ?? 'random');
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
@@ -81,6 +85,26 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
       generateDataAnalysisBatch(targetType, difficulty, finalCount, presentation, answerMode)
     );
   };
+
+  if (fullSetMode) {
+    return (
+      <DataAnalysisSetRunner
+        preferences={preferences}
+        onUpdatePrefs={onUpdatePrefs}
+        onOpenScratchpad={onOpenScratchpad}
+        onOpenCheatsheet={onOpenCheatsheet}
+        onCompleteSession={onCompleteSession}
+        onMistake={onMistake}
+        onBack={() => {
+          if (initialMode === 'full_set') {
+            onBack();
+          } else {
+            setFullSetMode(false);
+          }
+        }}
+      />
+    );
+  }
 
   if (questions) {
     const itemMeta = DATA_ANALYSIS_ITEMS.find((i) => i.id === activeType);
@@ -181,6 +205,34 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
           </div>
         </div>
       </div>
+
+      {/* 整篇 5 题真卷套组 */}
+      <button
+        type="button"
+        className="card card-interactive"
+        onClick={() => setFullSetMode(true)}
+        style={{
+          padding: '13px 15px',
+          borderRadius: 18,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          textAlign: 'left',
+          border: '1px solid var(--accent)',
+          background: 'var(--accent-soft)',
+        }}
+      >
+        <div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent)' }}>
+            整篇 5 题真卷套组（左材料右做题）
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+            复合表格材料连出 5 题（含第 5 题综合判断）· 还原考场连刷节奏
+          </div>
+        </div>
+        <ArrowUpRight size={18} color="var(--accent)" />
+      </button>
 
       {/* 综合 · 一表通算 (Compact Accent Card) */}
       <button
