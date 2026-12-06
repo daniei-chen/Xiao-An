@@ -1,7 +1,18 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var state = { view: 'overview', overview: null, users: [], invites: [], feedback: [] };
+  var VIEWS = ['overview', 'users', 'invites', 'feedback', 'system'];
+  var state = {
+    view: 'overview',
+    overview: null,
+    trendMetric: 'registrations',
+    users: [],
+    invites: [],
+    invFilter: 'all',
+    feedback: [],
+    collapsed: false
+  };
+  var lastSliderPos = 0;
 
   // ---------- 工具 ----------
   function esc(s) {
@@ -9,8 +20,6 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  // 清单缺失（releases.json 不存在 / 版本字段为空）时统一显示「未配置」，
-  // 旧实现直接拼 sys.version / sys.versionCode，后台会显示 "null（versionCode null）"。
   function textOrMissing(v, missing) {
     if (v == null || v === '') return missing || '未配置';
     return String(v);
@@ -34,11 +43,17 @@
   }
   function toast(text, ok) {
     var host = $('toastHost');
+    if (!host) return;
     var el = document.createElement('div');
     el.className = 'toast ' + (ok === false ? 'bad' : 'ok');
     el.textContent = text;
     host.appendChild(el);
-    window.setTimeout(function () { el.remove(); }, 2600);
+    if (typeof setTimeout === 'function') {
+      setTimeout(function () { if (el.remove) el.remove(); }, 2600);
+    }
+  }
+  function isMobileViewport() {
+    return typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 860;
   }
 
   // 统一请求：同源 Cookie 会话；写操作带 X-Admin-Request 跨站保护头
@@ -66,6 +81,76 @@
     });
   }
 
+  // ---------- 滑块联动 ----------
+  function syncNavSlider(immediate) {
+    var slider = $('navSlider');
+    if (!slider || !slider.style) return;
+    var idx = Math.max(0, VIEWS.indexOf(state.view));
+    var mobile = isMobileViewport();
+    var apply = function () {
+      slider.style.transform = mobile ? ('translateX(' + (idx * 100) + '%)') : ('translateY(' + (idx * 46) + 'px)');
+      lastSliderPos = idx;
+    };
+    if (immediate || typeof requestAnimationFrame !== 'function') {
+      apply();
+    } else {
+      requestAnimationFrame(apply);
+    }
+  }
+
+  function bindNavDrag() {
+    var nav = $('nav');
+    var slider = $('navSlider');
+    if (!nav || !slider || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    var startCoord = 0;
+    var dragging = false;
+    var idxFloat = 0;
+
+    nav.addEventListener('pointerdown', function (ev) {
+      if (ev.button && ev.button !== 0) return;
+      if (typeof nav.getBoundingClientRect !== 'function') return;
+      var mobile = isMobileViewport();
+      startCoord = mobile ? ev.clientX : ev.clientY;
+      dragging = false;
+      idxFloat = Math.max(0, VIEWS.indexOf(state.view));
+      var rect = nav.getBoundingClientRect();
+      var slotW = (rect.width - 10) / VIEWS.length;
+
+      var onMove = function (m) {
+        var cur = mobile ? m.clientX : m.clientY;
+        if (Math.abs(cur - startCoord) > 5) dragging = true;
+        if (!dragging) return;
+        slider.classList.add('is-dragging');
+        if (mobile) {
+          idxFloat = Math.max(0, Math.min(VIEWS.length - 1, (cur - rect.left - 5) / Math.max(1, slotW) - 0.5));
+          slider.style.transform = 'translateX(' + (idxFloat * 100) + '%)';
+        } else {
+          idxFloat = Math.max(0, Math.min(VIEWS.length - 1, (cur - rect.top - 26) / 46));
+          slider.style.transform = 'translateY(' + (idxFloat * 46) + 'px)';
+        }
+      };
+
+      var onEnd = function () {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onEnd);
+        window.removeEventListener('pointercancel', onEnd);
+        slider.classList.remove('is-dragging');
+        if (!dragging) return;
+        window.__xaNavDragSkip = true;
+        if (typeof setTimeout === 'function') setTimeout(function () { window.__xaNavDragSkip = false; }, 60);
+        lastSliderPos = idxFloat;
+        var target = VIEWS[Math.max(0, Math.min(VIEWS.length - 1, Math.round(idxFloat)))];
+        if (target && target !== state.view) switchView(target);
+        else syncNavSlider(true);
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onEnd);
+      window.addEventListener('pointercancel', onEnd);
+    });
+    window.addEventListener('resize', function () { syncNavSlider(true); });
+  }
+
   // ---------- 登录 / 登出 ----------
   function showLogin() {
     $('appView').classList.add('hidden');
@@ -76,7 +161,7 @@
   function showApp(username) {
     $('loginView').classList.add('hidden');
     $('appView').classList.remove('hidden');
-    $('whoami').textContent = username ? '管理员 · ' + username : '';
+    $('whoami').textContent = username ? username : '管理员';
     switchView(state.view);
   }
   $('loginForm').addEventListener('submit', function (ev) {
@@ -106,15 +191,17 @@
     });
   });
 
-  $('logoutBtn').addEventListener('click', function () {
+  function doLogout() {
     api('/api/admin/logout', { method: 'POST' }).catch(function () {}).finally(function () {
       state.view = 'overview';
       showLogin();
       toast('已退出登录');
     });
-  });
+  }
+  $('logoutBtn').addEventListener('click', doLogout);
+  if ($('logoutBtnMobile')) $('logoutBtnMobile').addEventListener('click', doLogout);
 
-  // ---------- 视图切换 ----------
+  // ---------- 视图切换与折叠 ----------
   function switchView(view) {
     state.view = view;
     var navButtons = document.querySelectorAll('#nav button');
@@ -125,6 +212,7 @@
     for (var j = 0; j < panels.length; j += 1) {
       panels[j].classList.toggle('hidden', panels[j].getAttribute('data-panel') !== view);
     }
+    syncNavSlider(false);
     if (view === 'overview') loadOverview();
     if (view === 'users') loadUsers();
     if (view === 'invites') loadInvites();
@@ -132,6 +220,7 @@
     if (view === 'system') loadSystem();
   }
   $('nav').addEventListener('click', function (ev) {
+    if (typeof window !== 'undefined' && window.__xaNavDragSkip) return;
     var btn = ev.target.closest('button[data-view]');
     if (btn) switchView(btn.getAttribute('data-view'));
   });
@@ -139,57 +228,93 @@
     var goto = ev.target.closest('[data-goto]');
     if (goto) switchView(goto.getAttribute('data-goto'));
   });
-  $('refreshBtn').addEventListener('click', function () { switchView(state.view); toast('已刷新'); });
+  function doRefresh() { switchView(state.view); toast('已刷新'); }
+  $('refreshBtn').addEventListener('click', doRefresh);
+  if ($('refreshBtnMobile')) $('refreshBtnMobile').addEventListener('click', doRefresh);
+
+  if ($('collapseBtn')) {
+    $('collapseBtn').addEventListener('click', function () {
+      state.collapsed = !state.collapsed;
+      $('appView').classList.toggle('is-collapsed', state.collapsed);
+      try { localStorage.setItem('xiaoan_admin_collapsed', state.collapsed ? '1' : '0'); } catch (e) {}
+      syncNavSlider(true);
+    });
+  }
 
   // ---------- 主题 ----------
   function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
-    $('themeBtn').textContent = theme === 'dark' ? '浅色' : '深色';
+    if ($('themeBtnLabel')) $('themeBtnLabel').textContent = theme === 'dark' ? '纯白模式' : '纯黑模式';
+    if ($('themeBtnMobile')) $('themeBtnMobile').textContent = theme === 'dark' ? '纯白' : '深色';
     try { localStorage.setItem('xiaoan_admin_theme', theme); } catch (e) {}
   }
-  $('themeBtn').addEventListener('click', function () {
-    applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
-  });
+  function toggleTheme() {
+    var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    applyTheme(cur === 'dark' ? 'light' : 'dark');
+  }
+  $('themeBtn').addEventListener('click', toggleTheme);
+  if ($('themeBtnMobile')) $('themeBtnMobile').addEventListener('click', toggleTheme);
 
   // ---------- 概览 ----------
-  function trendRow(name, buckets) {
-    var max = Math.max.apply(null, buckets.concat([1]));
-    var bars = buckets.map(function (v) {
-      var h = Math.max(3, Math.round((v / max) * 54));
-      return '<div class="trend-bar" style="height:' + h + 'px"><span>' + v + '</span></div>';
+  function renderTrend() {
+    var d = state.overview;
+    if (!d || !$('trendBox')) return;
+    var map = {
+      registrations: { color: 'var(--accent)', vals: d.trends.registrations || [] },
+      feedback: { color: 'var(--star)', vals: d.trends.feedback || [] },
+      syncs: { color: 'var(--indigo)', vals: d.trends.syncs || [] }
+    };
+    var cur = map[state.trendMetric] || map.registrations;
+    var vals = cur.vals;
+    var max = Math.max.apply(null, vals.concat([1]));
+    var start = d.seriesStart;
+    var cols = vals.map(function (v, idx) {
+      var h = Math.max(8, Math.round((v / max) * 82));
+      var day = fmtDay(start + idx * 24 * 3600000);
+      return '<div class="trend-col">' +
+        '<div class="trend-bar" style="height:' + h + 'px;background:' + cur.color + ';opacity:' + (idx === vals.length - 1 ? '1' : '0.82') + '"><span>' + v + '</span></div>' +
+        '<span class="trend-day tabular' + (idx === vals.length - 1 ? ' is-today' : '') + '">' + esc(day) + '</span>' +
+      '</div>';
     }).join('');
-    return '<div class="trend-row"><div class="trend-name">' + esc(name) + '</div><div class="trend-bars">' + bars + '</div></div>';
+    $('trendBox').innerHTML = '<div class="trend-bars">' + cols + '</div>';
   }
+  if ($('trendSeg')) {
+    $('trendSeg').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('button[data-trend]');
+      if (!btn) return;
+      state.trendMetric = btn.getAttribute('data-trend');
+      var btns = $('trendSeg').querySelectorAll('button');
+      for (var i = 0; i < btns.length; i += 1) btns[i].classList.toggle('is-active', btns[i] === btn);
+      renderTrend();
+    });
+  }
+
+  function statCard(goto, sqCls, badgeHtml, value, label, foot) {
+    return '<button class="stat" type="button" data-goto="' + esc(goto) + '">' +
+      '<div class="stat-top"><span class="sq ' + sqCls + '"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 2.5"/></svg></span>' + badgeHtml + '</div>' +
+      '<div><div class="stat-value tabular">' + esc(value) + '</div><div class="stat-label">' + esc(label) + '</div><div class="stat-foot">' + foot + '</div></div>' +
+    '</button>';
+  }
+
   function loadOverview() {
     $('statGrid').innerHTML = '<div class="loading">加载中…</div>';
     api('/api/admin/overview').then(function (d) {
       state.overview = d;
       var sys = d.system;
+      var openFb = d.feedback.open || 0;
       $('statGrid').innerHTML =
-        statCard('注册用户', d.users.total, '合规 <b>' + d.users.compliant + '</b> · 不合规 <b>' + d.users.nonCompliant + '</b>') +
-        statCard('可用邀请码', d.invites.available, '共 <b>' + d.invites.total + '</b> 个 · 已用 <b>' + d.invites.used + '</b> 次') +
-        statCard('待处理反馈', d.feedback.open, '共 <b>' + d.feedback.total + '</b> 条') +
-        statCard('云端数据', fmtBytes(d.sync.bytes), '<b>' + d.sync.profiles + '</b> 份同步档案') +
-        statCard('线上版本', textOrMissing(sys.version), 'versionCode <b>' + textOrMissing(sys.versionCode) + '</b>' + (sys.releaseMismatch ? ' · <span style="color:var(--bad)">清单不一致</span>' : '')) +
-        statCard('安装包', sys.apkReady ? fmtBytes(sys.apkBytes) : '缺失', sys.apkReady ? 'APK ' + esc(sys.apkVersion || '') : 'releases/ 目录没有 APK');
-      var start = d.seriesStart;
-      var axis = '';
-      for (var i = 0; i < d.days; i += 1) axis += '<span>' + fmtDay(start + i * 24 * 3600_000) + '</span>';
-      $('trendBox').innerHTML =
-        trendRow('新注册', d.trends.registrations) +
-        trendRow('反馈', d.trends.feedback) +
-        trendRow('同步', d.trends.syncs) +
-        '<div class="trend-axis"><div></div><div>' + axis + '</div></div>';
-      $('fbBadge').textContent = d.feedback.open;
-      $('fbBadge').classList.toggle('hidden', d.feedback.open === 0);
+        statCard('users', 'blue', '<span class="pill good">合规 ' + d.users.compliant + '</span>', d.users.total, '注册用户', '不合规 <b>' + d.users.nonCompliant + '</b>') +
+        statCard('invites', 'green', '<span class="pill info">共 ' + d.invites.total + ' 个</span>', d.invites.available, '可用邀请码', '已用 <b>' + d.invites.used + '</b> 次') +
+        statCard('feedback', openFb ? 'red' : 'teal', '<span class="pill ' + (openFb ? 'bad' : 'good') + '">' + (openFb ? '需关注' : '已清零') + '</span>', openFb, '待处理反馈', '总计 <b>' + d.feedback.total + '</b> 条') +
+        statCard('system', 'indigo', '<span class="pill info">' + d.sync.profiles + ' 份</span>', fmtBytes(d.sync.bytes), '云端数据', '档案同步存储') +
+        statCard('system', 'teal', '<span class="pill ' + (sys.releaseMismatch ? 'bad' : 'good') + '">' + (sys.releaseMismatch ? '清单异常' : '清单一致') + '</span>', textOrMissing(sys.version), '线上版本', 'versionCode <b>' + textOrMissing(sys.versionCode) + '</b>') +
+        statCard('system', 'orange', '<span class="pill ' + (sys.apkReady ? 'good' : 'bad') + '">' + (sys.apkReady ? 'APK 就绪' : '缺失') + '</span>', sys.apkReady ? fmtBytes(sys.apkBytes) : '缺失', '安装包', sys.apkReady ? 'APK ' + esc(sys.apkVersion || '') : 'releases/ 目录没有 APK');
+      renderTrend();
+      $('fbBadge').textContent = openFb;
+      $('fbBadge').classList.toggle('hidden', openFb === 0);
     }).catch(function (err) {
       $('statGrid').innerHTML = '<div class="empty">读取失败：' + esc(err.message) + '</div>';
     });
-  }
-  function statCard(label, value, foot) {
-    return '<div class="stat"><div class="stat-label">' + esc(label) + '</div>' +
-      '<div class="stat-value tabular">' + esc(value) + '</div>' +
-      '<div class="stat-foot">' + foot + '</div></div>';
   }
 
   // ---------- 用户 ----------
@@ -211,7 +336,7 @@
         return '<tr>' +
           '<td class="code">' + (esc(u.username) || '<span class="pill muted">无账号名</span>') + '</td>' +
           '<td>' + esc(u.nickname) + '</td>' +
-          '<td class="code">' + (esc(u.inviteCode) || '<span class="pill muted">老账号</span>') + '</td>' +
+          '<td class="code">' + (u.inviteCode ? '<span class="pill info">' + esc(u.inviteCode) + '</span>' : '<span class="pill muted">老账号</span>') + '</td>' +
           '<td>' + (u.compliant ? '<span class="pill good">合规</span>' : '<span class="pill bad">不合规</span>') + '</td>' +
           '<td class="num">' + fmtTime(u.createdAt) + '</td>' +
           '<td class="num">' + fmtTime(u.syncedAt) + '</td>' +
@@ -285,32 +410,65 @@
     if (left <= 0) return { cls: 'warn', text: '已用完', usable: false };
     return { cls: 'good', text: '可用', usable: true };
   }
+  function renderInvitesTable() {
+    var list = state.invites.filter(function (c) {
+      var st = inviteState(c);
+      if (state.invFilter === 'usable') return st.usable;
+      if (state.invFilter === 'exhausted') return !c.disabled && !st.usable;
+      if (state.invFilter === 'disabled') return c.disabled;
+      return true;
+    });
+    if (!list.length) {
+      $('invRows').innerHTML = '<tr><td colspan="7" class="empty">当前筛选下没有邀请码</td></tr>';
+      return;
+    }
+    $('invRows').innerHTML = list.map(function (c) {
+      var st = inviteState(c);
+      var pct = Math.min(100, Math.round((c.usedCount / Math.max(1, c.maxUses)) * 100));
+      return '<tr>' +
+        '<td class="code">' + esc(c.code) + '</td>' +
+        '<td class="num"><div class="progress-cell"><div class="progress-track"><div class="progress-fill" style="width:' + pct + '%;background:' + (st.usable ? 'var(--accent)' : 'var(--text-muted)') + '"></div></div><span>' + c.usedCount + '/' + c.maxUses + '</span></div></td>' +
+        '<td><span class="pill ' + st.cls + '">' + st.text + '</span></td>' +
+        '<td class="num">' + (c.expiresAt ? fmtTime(c.expiresAt) : '永久') + '</td>' +
+        '<td>' + (esc(c.note) || '<span class="pill muted">无</span>') + '</td>' +
+        '<td class="num">' + fmtTime(c.createdAt) + '</td>' +
+        '<td class="actions">' +
+          '<button class="btn-link" data-inv-copy="' + esc(c.code) + '">复制</button>' +
+          ' · <button class="btn-link" data-inv-toggle="' + esc(c.code) + '" data-disabled="' + (c.disabled ? '0' : '1') + '">' + (c.disabled ? '启用' : '停用') + '</button>' +
+        '</td></tr>';
+    }).join('');
+  }
   function loadInvites() {
     $('invRows').innerHTML = '<tr><td colspan="7" class="loading">加载中…</td></tr>';
     api('/api/admin/invites?limit=500').then(function (d) {
       state.invites = d.codes;
       var usable = d.codes.filter(function (c) { return inviteState(c).usable; }).length;
       $('invSummary').textContent = '共 ' + d.codes.length + ' 个 · 可用 ' + usable + ' 个';
-      if (!d.codes.length) {
-        $('invRows').innerHTML = '<tr><td colspan="7" class="empty">还没有邀请码，先在上面生成几个</td></tr>';
-        return;
-      }
-      $('invRows').innerHTML = d.codes.map(function (c) {
-        var st = inviteState(c);
-        return '<tr>' +
-          '<td class="code">' + esc(c.code) + '</td>' +
-          '<td class="num">' + c.usedCount + ' / ' + c.maxUses + '</td>' +
-          '<td><span class="pill ' + st.cls + '">' + st.text + '</span></td>' +
-          '<td class="num">' + (c.expiresAt ? fmtTime(c.expiresAt) : '永久') + '</td>' +
-          '<td>' + (esc(c.note) || '<span class="pill muted">无</span>') + '</td>' +
-          '<td class="num">' + fmtTime(c.createdAt) + '</td>' +
-          '<td class="actions">' +
-            '<button class="btn-link" data-inv-copy="' + esc(c.code) + '">复制</button>' +
-            ' · <button class="btn-link" data-inv-toggle="' + esc(c.code) + '" data-disabled="' + (c.disabled ? '0' : '1') + '">' + (c.disabled ? '启用' : '停用') + '</button>' +
-          '</td></tr>';
-      }).join('');
+      renderInvitesTable();
     }).catch(function (err) {
       $('invRows').innerHTML = '<tr><td colspan="7" class="empty">读取失败：' + esc(err.message) + '</td></tr>';
+    });
+  }
+  if ($('invPresets')) {
+    $('invPresets').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('button[data-preset]');
+      if (!btn) return;
+      var parts = btn.getAttribute('data-preset').split(',');
+      $('invCount').value = parts[0] || '1';
+      $('invMaxUses').value = parts[1] || '1';
+      $('invDays').value = parts[2] || '0';
+      $('invNote').value = parts[3] || '';
+      toast('已填入预设，点击「生成邀请码」即可创建');
+    });
+  }
+  if ($('invFilterSeg')) {
+    $('invFilterSeg').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('button[data-inv-filter]');
+      if (!btn) return;
+      state.invFilter = btn.getAttribute('data-inv-filter');
+      var btns = $('invFilterSeg').querySelectorAll('button');
+      for (var i = 0; i < btns.length; i += 1) btns[i].classList.toggle('is-active', btns[i] === btn);
+      renderInvitesTable();
     });
   }
   $('invCreateBtn').addEventListener('click', function () {
@@ -324,13 +482,17 @@
     api('/api/admin/invites', { method: 'POST', body: body }).then(function (d) {
       var codes = d.codes || [];
       $('invCreated').innerHTML = codes.map(function (c) {
-        return '<span class="pill info code" style="font-size:13px;padding:5px 11px">' + esc(c.code) + '</span>';
+        return '<button type="button" class="pill info code" style="border:0;font-size:13px;padding:5px 11px;cursor:pointer" data-inv-copy="' + esc(c.code) + '">' + esc(c.code) + '</button>';
       }).join('');
       toast('已生成 ' + codes.length + ' 个邀请码');
       loadInvites();
     }).catch(function (err) { toast(err.message, false); }).finally(function () {
       $('invCreateBtn').disabled = false;
     });
+  });
+  $('invCreated').addEventListener('click', function (ev) {
+    var copy = ev.target.closest('[data-inv-copy]');
+    if (copy) copyText(copy.getAttribute('data-inv-copy'), '已复制 ' + copy.getAttribute('data-inv-copy'));
   });
   $('invCopyBtn').addEventListener('click', function () {
     var usable = state.invites.filter(function (c) { return inviteState(c).usable; });
@@ -351,7 +513,7 @@
     }
   });
   function copyText(text, okMsg) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () { toast(okMsg); }).catch(function () { fallbackCopy(text, okMsg); });
     } else {
       fallbackCopy(text, okMsg);
@@ -371,8 +533,6 @@
   // ---------- 反馈消息 ----------
   var KIND_MAP = { errata: '勘误', suggestion: '建议', bug: '缺陷', invite: '邀请码申请' };
   var KIND_CLS = { errata: 'warn', suggestion: 'info', bug: 'bad', invite: 'good' };
-  // 官网邀请码申请表复用 /api/feedback，message 形如「[邀请码申请][小红书] wx_abc ｜ 称呼：小明」。
-  // 解析失败时整条原样显示，不丢信息。
   var INVITE_RE = /^\[邀请码申请\]\[([^\]]*)\]\s*([\s\S]*?)(?:\s*｜\s*称呼[：:]\s*([\s\S]*))?$/;
   function parseInviteApply(message) {
     var m = INVITE_RE.exec(String(message || ''));
@@ -420,7 +580,10 @@
           '<div class="fb-note">' +
             '<div class="fb-note-row">' +
               '<input type="text" data-fb-note="' + esc(e.id) + '" value="' + esc(e.adminNote || '') + '" placeholder="处理备注（如：已核对，下版修正）" maxlength="500" />' +
-              '<button class="btn btn-soft btn-sm" data-fb-save="' + esc(e.id) + '" type="button">存备注</button>' +
+              '<button class="btn btn-secondary btn-sm" data-fb-save="' + esc(e.id) + '" type="button">存备注</button>' +
+              (e.kind === 'invite' && !handled
+                ? '<button class="btn btn-soft btn-sm" data-fb-issue="' + esc(e.id) + '" data-fb-label="' + esc(inv ? ((inv.channel || '官网') + '·' + (inv.nickname || inv.contact || '申请')) : '邀请码申请') + '" type="button">生成并复制邀请码</button>'
+                : '') +
               '<button class="btn ' + (handled ? 'btn-secondary' : 'btn-primary') + ' btn-sm" data-fb-toggle="' + esc(e.id) + '" data-status="' + (handled ? 'open' : 'handled') + '" type="button">' + (handled ? '退回待处理' : '标记已处理') + '</button>' +
             '</div>' +
           '</div>' +
@@ -441,6 +604,28 @@
       api('/api/admin/feedback', { method: 'PATCH', body: { id: saveId, adminNote: noteEl ? noteEl.value : '' } }).then(function () {
         toast('备注已保存');
       }).catch(function (err) { toast(err.message, false); });
+      return;
+    }
+    var issue = ev.target.closest('[data-fb-issue]');
+    if (issue) {
+      var issueId = issue.getAttribute('data-fb-issue');
+      var label = issue.getAttribute('data-fb-label') || '邀请码申请';
+      issue.disabled = true;
+      api('/api/admin/invites', { method: 'POST', body: { count: 1, maxUses: 1, expiresInDays: 0, note: label } }).then(function (invRes) {
+        var code = (invRes.codes && invRes.codes[0] && invRes.codes[0].code) || '';
+        if (!code) throw new Error('未能生成邀请码');
+        copyText(code, '已生成并复制邀请码 ' + code);
+        return api('/api/admin/feedback', {
+          method: 'PATCH',
+          body: { id: issueId, status: 'handled', adminNote: '已发邀请码 ' + code }
+        });
+      }).then(function () {
+        loadFeedback();
+        refreshBadge();
+      }).catch(function (err) {
+        issue.disabled = false;
+        toast(err.message, false);
+      });
       return;
     }
     var toggle = ev.target.closest('[data-fb-toggle]');
@@ -467,18 +652,20 @@
     api('/api/admin/overview').then(function (d) {
       var s = d.system;
       var rows = [
-        ['线上版本', textOrMissing(s.version) + '（versionCode ' + textOrMissing(s.versionCode) + '）'],
-        ['安装包', s.apkReady ? fmtBytes(s.apkBytes) + ' · ' + (s.apkVersion || '') : '缺失'],
-        ['发版一致性', s.releaseMismatch ? '清单与实际 APK 不一致' : '一致'],
-        ['存储引擎', s.storageEngine],
-        ['限流桶', String(s.rateLimitBuckets)],
-        ['管理员会话', String(s.adminSessions)],
-        ['微信登录', s.wechatConfigured ? '已配置' : '未配置（接口保留，返回 501）'],
-        ['云端数据', fmtBytes(d.sync.bytes) + ' / ' + d.sync.profiles + ' 份'],
-        ['统计时间', fmtTime(d.now)]
+        ['blue', '线上版本', textOrMissing(s.version) + '（versionCode ' + textOrMissing(s.versionCode) + '）'],
+        ['green', '安装包', s.apkReady ? fmtBytes(s.apkBytes) + ' · ' + (s.apkVersion || '') : '缺失'],
+        ['teal', '发版一致性', s.releaseMismatch ? '清单与实际 APK 不一致' : '一致'],
+        ['indigo', '存储引擎', s.storageEngine],
+        ['orange', '限流与会话', '限流桶 ' + s.rateLimitBuckets + ' · 管理员会话 ' + s.adminSessions],
+        ['blue', '微信登录', s.wechatConfigured ? '已配置' : '未配置（接口保留，返回 501）'],
+        ['green', '云端数据', fmtBytes(d.sync.bytes) + ' / ' + d.sync.profiles + ' 份'],
+        ['teal', '统计时间', fmtTime(d.now)]
       ];
       $('sysKv').innerHTML = rows.map(function (r) {
-        return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>';
+        return '<div class="kv-row">' +
+          '<span class="sq ' + r[0] + '"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></span>' +
+          '<div class="kv-body"><dt>' + esc(r[1]) + '</dt><dd>' + esc(r[2]) + '</dd></div>' +
+        '</div>';
       }).join('');
     }).catch(function (err) {
       $('sysKv').innerHTML = '<div class="empty">读取失败：' + esc(err.message) + '</div>';
@@ -506,6 +693,13 @@
 
   // ---------- 启动 ----------
   try { applyTheme(localStorage.getItem('xiaoan_admin_theme') === 'dark' ? 'dark' : 'light'); } catch (e) { applyTheme('light'); }
+  try {
+    if (localStorage.getItem('xiaoan_admin_collapsed') === '1') {
+      state.collapsed = true;
+      $('appView').classList.add('is-collapsed');
+    }
+  } catch (e) {}
+  bindNavDrag();
   api('/api/admin/session').then(function (d) {
     showApp(d.username);
   }).catch(function () {

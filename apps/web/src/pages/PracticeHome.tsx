@@ -307,38 +307,6 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     onNavigate({ view: 'warmup' });
   };
 
-  const todayStats = useMemo(() => {
-    const now = new Date();
-    const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    let totalQ = 0;
-    let correctQ = 0;
-    for (const r of records) {
-      if (r.timestamp >= dayStart) {
-        totalQ += r.totalCount;
-        correctQ += r.correctCount;
-      }
-    }
-    let focusSec = 0;
-    for (const f of focusSessions) {
-      if (f.timestamp >= dayStart) focusSec += f.actualSeconds;
-    }
-    const pendingMistakes = mistakes.filter((m) => !m.mastered).length;
-    return {
-      totalQ,
-      acc: totalQ > 0 ? Math.round((correctQ / totalQ) * 100) : null,
-      focusMins: Math.round(focusSec / 60),
-      pendingMistakes,
-    };
-  }, [records, mistakes, focusSessions]);
-
-  useEffect(() => {
-    if (!countdownSheetOpen) return;
-    return registerBackHandler(() => {
-      setCountdownSheetOpen(false);
-      return true;
-    });
-  }, [countdownSheetOpen]);
-
   const openCountdownSheet = () => {
     triggerHaptic('light');
     setDraftName(targetExamName ?? '');
@@ -367,6 +335,41 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     CONTENT_STATS.shenlunCountermeasures +
     CONTENT_STATS.officialDocFormats +
     CONTENT_STATS.anhuiCaseMaterials;
+
+  const homeModules = [
+    {
+      id: 'quant',
+      title: '行测速算',
+      description: '资料分析 · 速算 · 数字推理',
+      meta: '一表通算 · 18项速算',
+      icon: <Target size={20} />,
+      action: () => setHomeCat('quant'),
+    },
+    {
+      id: 'verbal',
+      title: VERBAL_SECTION_NAME,
+      description: `逻辑填空 ${CONTENT_STATS.logicFillDrills} 题\n成语 ${CONTENT_STATS.idioms} 词`,
+      meta: `${CONTENT_STATS.idiomGroups} 组 · 真题语境`,
+      icon: <BookOpen size={20} />,
+      action: () => onNavigate({ view: 'idioms', initialMode: 'hub' }),
+    },
+    {
+      id: 'theory',
+      title: '政治理论',
+      description: `马克讲义 ${MARK_LECTURE_META.totalBlanks} 处考点 · ${CONTENT_STATS.theoryCards} 篇对照卡`,
+      meta: `蓝字填空 · ${MARK_LECTURE_META.topicCount} 专题`,
+      icon: <Layers size={20} />,
+      action: () => onNavigate({ view: 'theory', initialSection: 'lecture' }),
+    },
+    {
+      id: 'shenlun',
+      title: '申论宝库',
+      description: `16 套公文 · 4 张底牌\n${CONTENT_STATS.formalTermPairs} 组规范词`,
+      meta: '安徽 A/B/C 卷',
+      icon: <FileText size={20} />,
+      action: () => onNavigate({ view: 'shenlun', initialTab: 'countermeasures' }),
+    },
+  ];
 
   return (
     <div className="app-shell">
@@ -480,212 +483,105 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
           TAB 1: 推荐 — 1-Screen Calm Dashboard (Time Budget + 4-Module Quick Hub)
          =================================================================== */}
       {homeCat === 'recommended' && (
-        <>
-          <div className="card" style={{ padding: '13px 15px', borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 14, fontWeight: 700, letterSpacing: '-0.02em' }}>今天有几分钟？</span>
-                <div className="tabular" style={{ display: 'inline-flex', gap: 5 }}>
-                  {([3, 5, 10] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      className={`chip ${dailyMinutesBudget === m ? 'active' : ''}`}
-                      style={{ padding: '3px 9.5px', fontSize: 11.5 }}
-                      onClick={() => {
-                        triggerHaptic('light');
-                        onChangeMinutesBudget(m);
-                      }}
-                    >
-                      {m}分钟
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {lastActivity ? (
-                <button
-                  type="button"
-                  className="chip"
-                  style={{
-                    padding: '4px 10px',
-                    fontSize: 11.5,
-                    color: 'var(--accent)',
-                    background: 'var(--accent-soft)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                  onClick={resumeLastActivity}
-                >
-                  <History size={12} /> 接着练：{lastActivity.label}
-                </button>
-              ) : null}
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(148px, 1fr))', gap: 8 }}>
-              {budgetTasks.map((task) => (
-                <button
-                  key={task.title}
-                  type="button"
-                  className="tile-btn"
-                  onClick={task.action}
-                  style={{
-                    flexDirection: 'column',
-                    alignItems: 'flex-start',
-                    justifyContent: 'space-between',
-                    padding: '10px 12px',
-                    minHeight: 60,
-                    gap: 4,
-                    textAlign: 'left',
-                  }}
-                >
-                  <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text)' }}>{task.title}</span>
-                    <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--accent)', flexShrink: 0 }}>{task.badge}</span>
-                  </div>
-                  <span style={{ fontSize: 11.5, color: 'var(--text-muted)', lineHeight: 1.4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%' }}>
-                    {task.reason}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* 4-Subject Compact Bento Grid (All 4 Core Subjects Visible Above the Fold!) */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 11 }}>
-            <div
-              className="card card-blue card-interactive"
-              style={{ padding: 15, borderRadius: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 132 }}
-              onClick={() => setHomeCat('quant')}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'var(--surface-elevated)', padding: '2.5px 8px', borderRadius: 999 }}>
-                  一表通算 · 18项速算
-                </span>
-                <ChevronRight size={16} color="var(--accent)" />
-              </div>
+        <div className="home-dashboard">
+          <section className="home-plan" aria-labelledby="today-plan-title">
+            <div className="home-plan__head">
               <div>
-                <div style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--text)' }}>行测速算</div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>
-                  资料分析 · 速算 · 数字推理
-                </div>
+                <h2 id="today-plan-title">今日计划</h2>
+                <span className="home-plan__eyebrow">按顺序完成，随时可以继续</span>
+              </div>
+              <span className="home-plan__duration tabular">{dailyMinutesBudget}<small>分钟 · {budgetTasks.length} 项</small></span>
+            </div>
+
+            <div className="home-plan__budget" aria-label="选择今日学习时长">
+              <span>今天有几分钟？</span>
+              <div className="tabular">
+                {([3, 5, 10] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={dailyMinutesBudget === m ? 'active' : ''}
+                    aria-pressed={dailyMinutesBudget === m}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      onChangeMinutesBudget(m);
+                    }}
+                  >
+                    {m}分钟
+                  </button>
+                ))}
               </div>
             </div>
 
-            <div
-              className="card card-interactive"
-              style={{ padding: 15, borderRadius: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 132 }}
-              onClick={() => onNavigate({ view: 'idioms', initialMode: 'hub' })}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '2.5px 8px', borderRadius: 999 }}>
-                  {CONTENT_STATS.idiomGroups} 组 · 真题语境
+            <div className="home-plan__tasks">
+              <button type="button" className="home-plan__lead" onClick={budgetTasks[0].action}>
+                <span className="home-plan__step tabular">01</span>
+                <span className="home-plan__lead-copy">
+                  <span className="home-plan__lead-label">建议先练 · {budgetTasks[0].badge}</span>
+                  <strong>{budgetTasks[0].title}</strong>
+                  <span className="home-plan__lead-reason">{budgetTasks[0].reason}</span>
                 </span>
-                <ChevronRight size={16} color="var(--text-muted)" />
-              </div>
-              <div>
-                <div style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--text)' }}>{VERBAL_SECTION_NAME}</div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>
-                  逻辑填空 {CONTENT_STATS.logicFillDrills} 题 · 成语 {CONTENT_STATS.idioms} 词
-                </div>
-              </div>
-            </div>
-
-            <div
-              className="card card-interactive"
-              style={{ padding: 15, borderRadius: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 132 }}
-              onClick={() => onNavigate({ view: 'theory', initialSection: 'lecture' })}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#0055EE', background: 'rgba(0, 102, 255, 0.12)', padding: '2.5px 8px', borderRadius: 999 }}>
-                  蓝字填空 · {MARK_LECTURE_META.topicCount} 专题
-                </span>
-                <ChevronRight size={16} color="var(--text-muted)" />
-              </div>
-              <div>
-                <div style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--text)' }}>政治理论</div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>
-                  马克讲义 {MARK_LECTURE_META.totalBlanks} 处考点 · {CONTENT_STATS.theoryCards} 篇原文对照卡
-                </div>
-              </div>
-            </div>
-
-            <div
-              className="card card-interactive"
-              style={{ padding: 15, borderRadius: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 132 }}
-              onClick={() => onNavigate({ view: 'shenlun', initialTab: 'countermeasures' })}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '2.5px 8px', borderRadius: 999 }}>
-                  安徽 A/B/C 卷
-                </span>
-                <ChevronRight size={16} color="var(--text-muted)" />
-              </div>
-              <div>
-                <div style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--text)' }}>申论宝库</div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>
-                  16套公文 · 4底牌 · {CONTENT_STATS.formalTermPairs}组规范词
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Warmup + Today Pulse Strip */}
-          <div className="tablet-2col" style={{ gap: 11 }}>
-            <div
-              className="card card-interactive"
-              onClick={() => onNavigate({ view: 'warmup' })}
-              style={{ padding: '13px 16px', borderRadius: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-                <div style={{ width: 38, height: 38, borderRadius: 14, background: 'var(--accent-soft)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <Flame size={19} strokeWidth={2.2} />
-                </div>
-                <div>
-                  <div style={{ fontSize: 14.5, fontWeight: 700 }}>每日 5 分钟综合热身</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 1 }}>速算 · 资料公式 · 数推混合 10 题</div>
-                </div>
-              </div>
-              <span style={{ background: 'var(--accent)', color: '#fff', fontSize: 12.5, fontWeight: 600, padding: '6px 14px', borderRadius: 999, flexShrink: 0 }}>
-                开刷
-              </span>
-            </div>
-
-            <div className="card tabular" style={{ padding: '12px 15px', borderRadius: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <div>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{todayStats.totalQ}</div>
-                  <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>今日刷题</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: todayStats.acc !== null && todayStats.acc >= 80 ? 'var(--good)' : 'var(--accent)' }}>
-                    {todayStats.acc !== null ? `${todayStats.acc}%` : '--'}
-                  </div>
-                  <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>正确率</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{todayStats.focusMins}m</div>
-                  <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>专注</div>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="chip"
-                style={{ padding: '5px 10px', fontSize: 11.5, color: todayStats.pendingMistakes > 0 ? 'var(--bad)' : 'var(--good)' }}
-                onClick={onJumpMistakes}
-              >
-                待攻错题 {todayStats.pendingMistakes} →
+                <span className="home-plan__lead-action">开始 <ArrowUpRight size={14} /></span>
               </button>
+
+              <div className="home-plan__queue">
+                {budgetTasks.slice(1).map((task, index) => (
+                  <button key={task.title} type="button" onClick={task.action}>
+                    <span className="home-plan__step tabular">0{index + 2}</span>
+                    <span className="home-plan__queue-title">{task.title}</span>
+                    <small>{task.badge}</small>
+                    <ChevronRight size={14} />
+                  </button>
+                ))}
+              </div>
             </div>
+
+            {lastActivity ? (
+              <button type="button" className="home-plan__resume" onClick={resumeLastActivity}>
+                <History size={12} /> 接着上次：{lastActivity.label}
+              </button>
+            ) : null}
+          </section>
+
+          <div className="home-section-heading">
+            <h2>学习模块</h2>
+            <span>四项积累，自由安排</span>
           </div>
-        </>
+          <div className="home-modules">
+            {homeModules.map((module) => (
+              <button
+                key={module.id}
+                type="button"
+                className={`home-module home-module--${module.id} card`}
+                onClick={module.action}
+              >
+                <span className="home-module__top">
+                  <span className="home-module__icon">{module.icon}</span>
+                  <ArrowUpRight size={16} />
+                </span>
+                <strong>{module.title}</strong>
+                <span className="home-module__description">{module.description}</span>
+                <span className="home-module__meta">{module.meta}</span>
+              </button>
+            ))}
+          </div>
+
+          <button type="button" className="home-warmup card" onClick={() => onNavigate({ view: 'warmup' })}>
+            <span className="home-warmup__icon"><Flame size={20} /></span>
+            <span className="home-warmup__copy">
+              <strong>每日 5 分钟综合热身</strong>
+              <small>速算 · 资料公式 · 数推混合 10 题</small>
+            </span>
+            <span className="home-warmup__action">开刷 <ArrowUpRight size={14} /></span>
+          </button>
+        </div>
       )}
 
       {/* ===================================================================
           TAB 2: 行测速算 — Data Analysis, Basic Calc, Number Series, Quick Drills
          =================================================================== */}
       {homeCat === 'quant' && (
-        <div className="tablet-home-grid">
+        <div className="tablet-home-grid home-category-panel">
           <div className="tablet-home-col">
             <div className="card card-blue" style={{ padding: 18, position: 'relative', overflow: 'hidden' }}>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 600, color: 'var(--accent)', background: 'var(--surface-elevated)', padding: '3.5px 10px', borderRadius: 999 }}>
@@ -787,7 +683,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
           TAB 3: 言语理解 — 146 Real Context Drills + 70 Groups 730 Idioms + Custom Dedup
          =================================================================== */}
       {homeCat === 'verbal' && (
-        <div className="tablet-2col" style={{ gap: 12 }}>
+        <div className="tablet-2col home-category-panel" style={{ gap: 12 }}>
           <div className="card card-blue" style={{ padding: 18, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -845,7 +741,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
           TAB 4: 政治理论 — Mark Lecture Blue-Word Cloze (55 Topics) + Curated Articles
          =================================================================== */}
       {homeCat === 'theory' && (
-        <div className="tablet-2col" style={{ gap: 12 }}>
+        <div className="tablet-2col home-category-panel" style={{ gap: 12 }}>
           <div className="card card-blue" style={{ padding: 18, borderRadius: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
             <div>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700, color: '#0055EE', background: 'var(--surface-elevated)', padding: '3px 10px', borderRadius: 999 }}>
@@ -907,7 +803,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
           TAB 5: 申论思维 — Shenlun Vault (Countermeasures/Formats/Anhui A-B-C) + Cognitive Games
          =================================================================== */}
       {homeCat === 'shenlun' && (
-        <div className="tablet-2col" style={{ gap: 12 }}>
+        <div className="tablet-2col home-category-panel" style={{ gap: 12 }}>
           <div className="card card-blue" style={{ padding: 18, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>

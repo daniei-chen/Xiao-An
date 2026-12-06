@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { LastActivityHint, PracticeQuestion, generateDailyWarmupBatch } from '@xingce/core';
 import { CheatsheetModal } from './components/CheatsheetModal';
 import { PracticeRunner } from './components/PracticeRunner';
@@ -8,6 +8,7 @@ import { TabletSidebar } from './components/TabletSidebar';
 import { UpdateModal } from './components/UpdateModal';
 import {
   IconFocus,
+  IconPlan,
   IconPractice,
   IconProfile,
   IconReview,
@@ -31,7 +32,10 @@ import {
 } from './utils/nativeBridge';
 import { scrollPageToTop } from './utils/scroll';
 
-// Lazy-load heavier content & analytics pages for faster cold startup & cleaner chunks
+// Lazy-load the launch experience, heavy content & analytics pages for faster startup & cleaner chunks
+const LaunchScreen = lazy(() =>
+  import('./components/LaunchScreen').then((m) => ({ default: m.LaunchScreen }))
+);
 const IdiomStudyPage = lazy(() =>
   import('./pages/IdiomStudyPage').then((m) => ({ default: m.IdiomStudyPage }))
 );
@@ -47,6 +51,9 @@ const CognitivePage = lazy(() =>
 const ReviewPage = lazy(() =>
   import('./pages/ReviewPage').then((m) => ({ default: m.ReviewPage }))
 );
+const PlanPage = lazy(() =>
+  import('./pages/PlanPage').then((m) => ({ default: m.PlanPage }))
+);
 
 const PageFallback: React.FC = () => (
   <div className="app-shell app-shell--no-tab" style={{ justifyContent: 'center', alignItems: 'center', minHeight: '45vh' }}>
@@ -54,7 +61,7 @@ const PageFallback: React.FC = () => (
   </div>
 );
 
-type MainTab = 'practice' | 'focus' | 'review' | 'profile';
+type MainTab = 'practice' | 'focus' | 'plan' | 'review' | 'profile';
 
 const SIDEBAR_STORAGE_KEY = 'xiaoan_tablet_sidebar_collapsed_v2';
 
@@ -93,6 +100,8 @@ function describeRouteActivity(route: PracticeRoute): Omit<LastActivityHint, 'ti
 
 export const App: React.FC = () => {
   const store = useAppStore();
+  const [launching, setLaunching] = useState(true);
+  const finishLaunch = useCallback(() => setLaunching(false), []);
   // Root persistent focus timer: survives tab switches, refreshes & note/sound edits
   const focusTimer = useFocusTimer(store.payload.preferences.soundEnabled, store.addFocusSession);
 
@@ -215,6 +224,7 @@ export const App: React.FC = () => {
   const navTabs = [
     { id: 'practice' as const, label: '学习', renderIcon: (a: boolean) => <IconPractice active={a} size={23} /> },
     { id: 'focus' as const, label: '专注', renderIcon: (a: boolean) => <IconFocus active={a} size={23} /> },
+    { id: 'plan' as const, label: '计划', renderIcon: (a: boolean) => <IconPlan active={a} size={23} /> },
     { id: 'review' as const, label: '复盘', renderIcon: (a: boolean) => <IconReview active={a} size={23} /> },
     { id: 'profile' as const, label: '我的', renderIcon: (a: boolean) => <IconProfile active={a} size={23} /> },
   ];
@@ -239,6 +249,11 @@ export const App: React.FC = () => {
 
   return (
     <>
+      {launching ? (
+        <Suspense fallback={<div className="launch-screen" />}>
+          <LaunchScreen onFinish={finishLaunch} />
+        </Suspense>
+      ) : null}
       {!inPracticeSubpage && (
         <TabletSidebar<MainTab>
           tabs={navTabs}
@@ -453,6 +468,15 @@ export const App: React.FC = () => {
           }
           timer={focusTimer}
         />
+      )}
+
+      {activeTab === 'plan' && (
+        <Suspense fallback={<PageFallback />}>
+          <PlanPage
+            soundEnabled={store.payload.preferences.soundEnabled}
+            onJumpFocus={jumpToFocusTab}
+          />
+        </Suspense>
       )}
 
       {activeTab === 'review' && (

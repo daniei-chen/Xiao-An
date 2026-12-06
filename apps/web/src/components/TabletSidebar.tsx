@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { BookOpen, Clock3, Moon, PanelLeftClose, PanelLeftOpen, PenTool, Sun } from 'lucide-react';
 import { ThemeMode, UserProfile } from '@xingce/core';
 import { AvatarBadge } from './AvatarBadge';
@@ -21,9 +21,11 @@ interface TabletSidebarProps<T extends string> {
   onToggleTheme: () => void;
 }
 
+const SLOT_STEP = 48; // 44px button height + 4px vertical gap
+
 /**
  * Apple iPadOS Liquid Glass Sidebar:
- * Defaults to OPEN (expanded with brand + labels), and supports 1-tap collapse to pure icon rail.
+ * Shares the same sliding-pill physics & pointer drag-to-scrub feel as SlidingPillTabBar.
  */
 export function TabletSidebar<T extends string>({
   tabs,
@@ -41,6 +43,65 @@ export function TabletSidebar<T extends string>({
   onOpenCheatsheet,
   onToggleTheme,
 }: TabletSidebarProps<T>) {
+  const navRef = useRef<HTMLElement>(null);
+  const activeIndex = Math.max(0, tabs.findIndex((t) => t.id === activeTab));
+  const draggingRef = useRef(false);
+  const suppressClickRef = useRef(false);
+  const [dragging, setDragging] = useState(false);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const startRef = useRef<{ y: number; moved: boolean; pointerId: number }>({
+    y: 0,
+    moved: false,
+    pointerId: -1,
+  });
+
+  const computeRatio = (clientY: number): number => {
+    const el = navRef.current;
+    if (!el) return activeIndex;
+    const rect = el.getBoundingClientRect();
+    const relY = clientY - rect.top - 5 - 22;
+    return Math.max(0, Math.min(tabs.length - 1, relY / SLOT_STEP));
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    draggingRef.current = true;
+    suppressClickRef.current = false;
+    startRef.current = { y: e.clientY, moved: false, pointerId: e.pointerId };
+    setDragging(true);
+    setDragIndex(activeIndex);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!draggingRef.current) return;
+    if (!startRef.current.moved && Math.abs(e.clientY - startRef.current.y) > 5) {
+      startRef.current.moved = true;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore synthetic events
+      }
+    }
+    if (startRef.current.moved) {
+      setDragIndex(computeRatio(e.clientY));
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLElement>) => {
+    if (!draggingRef.current) return;
+    const moved = startRef.current.moved;
+    draggingRef.current = false;
+    setDragging(false);
+    setDragIndex(null);
+    if (moved) {
+      suppressClickRef.current = true;
+      const target = tabs[Math.round(computeRatio(e.clientY))];
+      if (target) onChange(target.id);
+    }
+  };
+
+  const currentPos = dragIndex !== null ? dragIndex : activeIndex;
+  const isSliding = dragging && startRef.current.moved;
+
   return (
     <aside
       className={`tablet-sidebar ${collapsed ? 'tablet-sidebar--collapsed' : ''}`}
@@ -55,7 +116,7 @@ export function TabletSidebar<T extends string>({
             className="tablet-sidebar-logo"
           />
           <div className="tablet-sidebar-brand-text">
-            <div style={{ fontSize: 16.5, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text)' }}>
+            <div style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text)' }}>
               小岸
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
@@ -75,20 +136,48 @@ export function TabletSidebar<T extends string>({
         </button>
       </div>
 
-      {/* Main Nav Tabs */}
-      <nav className="tablet-sidebar-nav" role="tablist">
-        {tabs.map((tab) => {
-          const active = tab.id === activeTab;
+      {/* Main Nav Tabs with Vertical Liquid-Glass Sliding Pill */}
+      <nav
+        ref={navRef}
+        className="tablet-sidebar-nav"
+        role="tablist"
+        aria-label="平板主导航"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={() => {
+          draggingRef.current = false;
+          setDragging(false);
+          setDragIndex(null);
+        }}
+      >
+        <div
+          className={`tablet-nav-pill ${isSliding ? 'tablet-nav-pill--dragging' : ''}`}
+          style={{
+            transform: `translateY(${currentPos * SLOT_STEP}px)`,
+            transition: isSliding
+              ? 'transform 0.04s linear'
+              : 'transform 0.34s cubic-bezier(0.22, 1.16, 0.36, 1)',
+          }}
+        />
+        {tabs.map((tab, idx) => {
+          const active = dragIndex !== null ? Math.round(dragIndex) === idx : tab.id === activeTab;
           return (
             <button
               key={tab.id}
               type="button"
               role="tab"
-              aria-selected={active}
+              aria-selected={tab.id === activeTab}
               aria-label={tab.label}
               title={tab.label}
               className={`tablet-nav-item ${active ? 'active' : ''}`}
-              onClick={() => onChange(tab.id)}
+              onClick={() => {
+                if (suppressClickRef.current) {
+                  suppressClickRef.current = false;
+                  return;
+                }
+                onChange(tab.id);
+              }}
             >
               <span className="tablet-nav-icon">{tab.renderIcon(active)}</span>
               <span className="tablet-nav-label">{tab.label}</span>
@@ -117,7 +206,6 @@ export function TabletSidebar<T extends string>({
               size={26}
               ring={isSignedIn}
             />
-            {/* 收起态也要显示全名（昵称），只隐藏副标题；展开态两行都显示 */}
             <span className="tablet-account-text">
               <span className="tablet-account-name">{profile.nickname}</span>
               <span

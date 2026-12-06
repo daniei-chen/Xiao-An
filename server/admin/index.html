@@ -2,13 +2,13 @@
 <html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="robots" content="noindex, nofollow" />
 <title>小岸 · 管理后台</title>
+<link rel="icon" type="image/png" href="/portal/assets/favicon.png" />
 <link rel="stylesheet" href="/admin/admin.css" />
 </head>
 <body>
-<div class="page-backdrop"></div>
 
 <!-- ============ 登录 ============ -->
 <section class="login-wrap" id="loginView">
@@ -31,147 +31,267 @@
 
 <!-- ============ 后台主体 ============ -->
 <div class="app hidden" id="appView">
-  <header class="topbar">
+  <!-- 移动端顶部栏 -->
+  <header class="mobile-topbar">
     <div class="brand">
       <img src="/portal/assets/xiaoan-mascot.webp" alt="小岸" />
       <span class="brand-name">小岸</span>
       <span class="brand-tag">管理后台</span>
     </div>
-    <div class="topbar-spacer"></div>
-    <span class="who" id="whoami"></span>
-    <button class="btn btn-secondary btn-sm" id="themeBtn" type="button">深色</button>
-    <button class="btn btn-secondary btn-sm" id="refreshBtn" type="button">刷新</button>
-    <button class="btn btn-soft btn-sm" id="logoutBtn" type="button">退出</button>
+    <div class="topbar-actions">
+      <button class="btn btn-secondary btn-sm" id="themeBtnMobile" type="button">深色</button>
+      <button class="btn btn-secondary btn-sm" id="refreshBtnMobile" type="button">刷新</button>
+      <button class="btn btn-danger btn-sm" id="logoutBtnMobile" type="button">退出</button>
+    </div>
   </header>
 
-  <nav class="nav" id="nav">
-    <button type="button" data-view="overview" class="is-active">概览</button>
-    <button type="button" data-view="users">用户</button>
-    <button type="button" data-view="invites">邀请码</button>
-    <button type="button" data-view="feedback">反馈消息<span class="nav-count hidden" id="fbBadge">0</span></button>
-    <button type="button" data-view="system">系统</button>
-  </nav>
+  <!-- 桌面侧边栏 / 手机底栏一体导航容器（单 #nav，兼容全链路事件代理） -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+      <div class="sidebar-brand">
+        <div class="brand">
+          <img src="/portal/assets/xiaoan-mascot.webp" alt="小岸" />
+          <div class="brand-text">
+            <span class="brand-name">小岸</span>
+            <span class="brand-tag">管理后台</span>
+          </div>
+        </div>
+        <button class="collapse-btn" id="collapseBtn" type="button" title="收起/展开侧栏" aria-label="收起或展开侧边栏">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+        </button>
+      </div>
 
-  <!-- 概览 -->
-  <section data-panel="overview">
-    <div class="stat-grid" id="statGrid"><div class="loading">加载中…</div></div>
-    <div class="card">
-      <div class="card-head"><h2 class="card-title">近 7 天趋势</h2><span class="card-sub">按服务端自然日统计</span></div>
-      <div id="trendBox"><div class="loading">加载中…</div></div>
+      <nav class="nav" id="nav" aria-label="后台导航">
+        <span class="nav-slider" id="navSlider" aria-hidden="true"></span>
+        <button type="button" data-view="overview" class="is-active" title="概览">
+          <span class="nav-icon-wrap">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+          </span>
+          <span class="nav-label">概览</span>
+        </button>
+        <button type="button" data-view="users" title="用户">
+          <span class="nav-icon-wrap">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </span>
+          <span class="nav-label">用户</span>
+        </button>
+        <button type="button" data-view="invites" title="邀请码">
+          <span class="nav-icon-wrap">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+          </span>
+          <span class="nav-label">邀请码</span>
+        </button>
+        <button type="button" data-view="feedback" title="反馈消息">
+          <span class="nav-icon-wrap">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span class="nav-count hidden" id="fbBadge">0</span>
+          </span>
+          <span class="nav-label">反馈消息</span>
+        </button>
+        <button type="button" data-view="system" title="系统">
+          <span class="nav-icon-wrap">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
+          </span>
+          <span class="nav-label">系统</span>
+        </button>
+      </nav>
     </div>
-    <div class="card">
-      <div class="card-head"><h2 class="card-title">快捷操作</h2></div>
-      <div class="toolbar">
-        <button class="btn btn-primary btn-sm" type="button" data-goto="invites">生成邀请码</button>
-        <button class="btn btn-soft btn-sm" type="button" data-goto="feedback">处理待办反馈</button>
-        <button class="btn btn-soft btn-sm" type="button" data-goto="users">查看用户</button>
-      </div>
-    </div>
-  </section>
 
-  <!-- 用户 -->
-  <section data-panel="users" class="hidden">
-    <div class="card">
-      <div class="card-head">
-        <h2 class="card-title">注册用户</h2>
-        <span class="card-sub" id="usersTotal"></span>
-        <div class="spacer"></div>
+    <div class="sidebar-bottom">
+      <div class="who-card" title="当前管理员">
+        <span class="who-avatar">A</span>
+        <div class="who-meta">
+          <div class="who" id="whoami">管理员</div>
+          <div class="who-sub">会话有效</div>
+        </div>
       </div>
-      <div class="toolbar">
-        <input type="search" id="userSearch" placeholder="搜索账号 / 昵称 / 邀请码" />
-        <select id="userCompliant">
-          <option value="">全部合规状态</option>
-          <option value="1">仅合规</option>
-          <option value="0">仅不合规</option>
-        </select>
-        <button class="btn btn-secondary btn-sm" id="userSearchBtn" type="button">查询</button>
-        <div class="spacer"></div>
-        <span class="card-sub">合规 = 凭有效邀请码注册，或邀请码制度上线前的老账号</span>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>账号</th><th>昵称</th><th>邀请码</th><th>合规</th><th>注册时间</th><th>最近同步</th><th>云端数据</th><th>操作</th></tr></thead>
-          <tbody id="userRows"><tr><td colspan="8" class="loading">加载中…</td></tr></tbody>
-        </table>
-      </div>
+      <button class="side-tool-btn" id="refreshBtn" type="button" title="刷新当前数据">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <span class="side-tool-label">刷新数据</span>
+      </button>
+      <button class="side-tool-btn" id="themeBtn" type="button" title="切换深浅色">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <span class="side-tool-label" id="themeBtnLabel">纯黑模式</span>
+      </button>
+      <button class="side-tool-btn side-tool-danger" id="logoutBtn" type="button" title="退出登录">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        <span class="side-tool-label">退出登录</span>
+      </button>
     </div>
-  </section>
+  </aside>
 
-  <!-- 邀请码 -->
-  <section data-panel="invites" class="hidden">
-    <div class="card">
-      <div class="card-head"><h2 class="card-title">生成邀请码</h2><span class="card-sub">8 位，去掉易混字符 0/O/1/I/L</span></div>
-      <div class="form-grid">
-        <label class="field">数量（1~50）<input id="invCount" type="number" min="1" max="50" value="5" /></label>
-        <label class="field">每码可用次数（1~500）<input id="invMaxUses" type="number" min="1" max="500" value="1" /></label>
-        <label class="field">有效期（天，0=永久）<input id="invDays" type="number" min="0" max="3650" value="0" /></label>
-        <label class="field">备注（发给谁）<input id="invNote" type="text" maxlength="120" placeholder="如：老同学小李" /></label>
-      </div>
-      <div class="toolbar">
-        <button class="btn btn-primary btn-sm" id="invCreateBtn" type="button">生成</button>
-        <button class="btn btn-secondary btn-sm" id="invCopyBtn" type="button">复制全部可用码</button>
-        <div class="spacer"></div>
-        <span class="card-sub" id="invSummary"></span>
-      </div>
-      <div id="invCreated" class="toolbar"></div>
-    </div>
-    <div class="card">
-      <div class="card-head"><h2 class="card-title">邀请码列表</h2></div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>邀请码</th><th>用量</th><th>状态</th><th>有效期</th><th>备注</th><th>创建时间</th><th>操作</th></tr></thead>
-          <tbody id="invRows"><tr><td colspan="7" class="loading">加载中…</td></tr></tbody>
-        </table>
-      </div>
-    </div>
-  </section>
+  <main class="main-canvas">
+    <div class="main-inner">
+      <!-- 概览 -->
+      <section data-panel="overview">
+        <div class="page-head">
+          <div>
+            <div class="page-eyebrow">实时运行面板</div>
+            <h1 class="page-title">概览</h1>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-primary btn-sm" type="button" data-goto="invites">+ 生成邀请码</button>
+            <button class="btn btn-soft btn-sm" type="button" data-goto="feedback">处理待办反馈</button>
+            <button class="btn btn-secondary btn-sm" type="button" data-goto="users">查看用户</button>
+          </div>
+        </div>
+        <div class="stat-grid" id="statGrid"><div class="loading">加载中…</div></div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">近 7 天趋势</h2>
+              <span class="card-sub">按服务端自然日统计</span>
+            </div>
+            <div class="spacer"></div>
+            <div class="seg" id="trendSeg" role="tablist" aria-label="趋势指标">
+              <button type="button" class="is-active" data-trend="registrations">新注册</button>
+              <button type="button" data-trend="feedback">反馈</button>
+              <button type="button" data-trend="syncs">同步</button>
+            </div>
+          </div>
+          <div id="trendBox"><div class="loading">加载中…</div></div>
+        </div>
+      </section>
 
-  <!-- 反馈消息 -->
-  <section data-panel="feedback" class="hidden">
-    <div class="card">
-      <div class="card-head">
-        <h2 class="card-title">反馈消息</h2>
-        <span class="card-sub" id="fbSummary"></span>
-        <div class="spacer"></div>
-      </div>
-      <div class="toolbar">
-        <select id="fbKind">
-          <option value="">全部类型</option>
-          <option value="errata">勘误</option>
-          <option value="suggestion">建议</option>
-          <option value="bug">缺陷</option>
-          <option value="invite">邀请码申请</option>
-        </select>
-        <select id="fbStatus">
-          <option value="">全部状态</option>
-          <option value="open">待处理</option>
-          <option value="handled">已处理</option>
-        </select>
-        <button class="btn btn-secondary btn-sm" id="fbFilterBtn" type="button">筛选</button>
-        <div class="spacer"></div>
-        <span class="card-sub">来自 App、网页版反馈与官网邀请码申请</span>
-      </div>
-      <div id="fbList"><div class="loading">加载中…</div></div>
-    </div>
-  </section>
+      <!-- 用户 -->
+      <section data-panel="users" class="hidden">
+        <div class="page-head">
+          <div>
+            <div class="page-eyebrow" id="usersTotal">加载中…</div>
+            <h1 class="page-title">用户</h1>
+          </div>
+        </div>
+        <div class="card">
+          <div class="toolbar">
+            <div class="search-wrap">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="search" id="userSearch" placeholder="搜索账号 / 昵称 / 邀请码" />
+            </div>
+            <select id="userCompliant">
+              <option value="">全部合规状态</option>
+              <option value="1">仅合规</option>
+              <option value="0">仅不合规</option>
+            </select>
+            <button class="btn btn-secondary btn-sm" id="userSearchBtn" type="button">查询</button>
+          </div>
+          <div class="card-sub" style="margin-bottom:12px">合规 = 凭有效邀请码注册，或邀请码制度上线前的老账号（含 2421873411）</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>账号</th><th>昵称</th><th>邀请码</th><th>合规</th><th>注册时间</th><th>最近同步</th><th>云端数据</th><th>操作</th></tr></thead>
+              <tbody id="userRows"><tr><td colspan="8" class="loading">加载中…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
 
-  <!-- 系统 -->
-  <section data-panel="system" class="hidden">
-    <div class="card">
-      <div class="card-head"><h2 class="card-title">运行状态</h2><div class="spacer"></div><button class="btn btn-secondary btn-sm" id="sysRefreshBtn" type="button">刷新</button></div>
-      <dl class="kv" id="sysKv"><div class="loading">加载中…</div></dl>
+      <!-- 邀请码 -->
+      <section data-panel="invites" class="hidden">
+        <div class="page-head">
+          <div>
+            <div class="page-eyebrow" id="invSummary">加载中…</div>
+            <h1 class="page-title">邀请码</h1>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="invCopyBtn" type="button">复制全部可用码</button>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">生成邀请码</h2>
+              <span class="card-sub">8 位无混淆字符（去掉 0/O/1/I/L）</span>
+            </div>
+            <div class="spacer"></div>
+            <div class="preset-row" id="invPresets">
+              <button class="btn btn-secondary btn-sm" type="button" data-preset="1,1,0,1对1私发">1 个·单次</button>
+              <button class="btn btn-secondary btn-sm" type="button" data-preset="5,1,0,内测分批发放">5 个·单次</button>
+              <button class="btn btn-secondary btn-sm" type="button" data-preset="1,10,7,7天群限额码">1 个·10次·7天</button>
+            </div>
+          </div>
+          <div class="form-grid">
+            <label class="field">数量（1~50）<input id="invCount" type="number" min="1" max="50" value="5" /></label>
+            <label class="field">每码可用次数（1~500）<input id="invMaxUses" type="number" min="1" max="500" value="1" /></label>
+            <label class="field">有效期（天，0=永久）<input id="invDays" type="number" min="0" max="3650" value="0" /></label>
+            <label class="field">备注（发给谁）<input id="invNote" type="text" maxlength="120" placeholder="如：老同学小李" /></label>
+          </div>
+          <div class="toolbar">
+            <button class="btn btn-primary btn-sm" id="invCreateBtn" type="button">生成邀请码</button>
+          </div>
+          <div id="invCreated" class="toolbar" style="margin-bottom:0"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">邀请码列表</h2>
+            <div class="spacer"></div>
+            <div class="seg" id="invFilterSeg">
+              <button type="button" class="is-active" data-inv-filter="all">全部</button>
+              <button type="button" data-inv-filter="usable">可用</button>
+              <button type="button" data-inv-filter="exhausted">用完/过期</button>
+              <button type="button" data-inv-filter="disabled">已停用</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>邀请码</th><th>用量</th><th>状态</th><th>有效期</th><th>备注</th><th>创建时间</th><th>操作</th></tr></thead>
+              <tbody id="invRows"><tr><td colspan="7" class="loading">加载中…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 反馈消息 -->
+      <section data-panel="feedback" class="hidden">
+        <div class="page-head">
+          <div>
+            <div class="page-eyebrow" id="fbSummary">加载中…</div>
+            <h1 class="page-title">反馈消息</h1>
+          </div>
+        </div>
+        <div class="card">
+          <div class="toolbar">
+            <select id="fbKind">
+              <option value="">全部类型</option>
+              <option value="errata">勘误</option>
+              <option value="suggestion">建议</option>
+              <option value="bug">缺陷</option>
+              <option value="invite">邀请码申请</option>
+            </select>
+            <select id="fbStatus">
+              <option value="">全部状态</option>
+              <option value="open">待处理</option>
+              <option value="handled">已处理</option>
+            </select>
+            <button class="btn btn-secondary btn-sm" id="fbFilterBtn" type="button">筛选</button>
+            <div class="spacer"></div>
+            <span class="card-sub">来自 App、网页版反馈与官网邀请码申请</span>
+          </div>
+          <div id="fbList"><div class="loading">加载中…</div></div>
+        </div>
+      </section>
+
+      <!-- 系统 -->
+      <section data-panel="system" class="hidden">
+        <div class="page-head">
+          <div>
+            <div class="page-eyebrow">运行状态与约束</div>
+            <h1 class="page-title">系统</h1>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="sysRefreshBtn" type="button">刷新状态</button>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <dl class="kv" id="sysKv"><div class="loading">加载中…</div></dl>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">管理说明</h2></div>
+          <ul class="rule-list">
+            <li><b>邀请码</b>只卡「新注册」，已注册账号的登录与云同步不受影响。</li>
+            <li><b>合规</b>：凭有效邀请码注册的账号，以及邀请码制度上线前的老账号（含你自己的 2421873411）自动视为合规；可手动取消或恢复。</li>
+            <li><b>删除用户</b>不可恢复，需回填账号名确认；会同时删除其云端同步数据。</li>
+            <li><b>反馈消息</b>可标记已处理并写处理备注；邀请码申请支持一键生成 8 位码并复制。</li>
+            <li>管理员会话有效期 8 小时，退出或过期后需重新登录。</li>
+          </ul>
+        </div>
+      </section>
     </div>
-    <div class="card">
-      <div class="card-head"><h2 class="card-title">管理说明</h2></div>
-      <ul style="margin:0;padding-left:18px;font-size:13px;color:var(--text-secondary);line-height:1.8">
-        <li><b>邀请码</b>只卡「新注册」，已注册账号的登录与云同步不受影响。</li>
-        <li><b>合规</b>：凭有效邀请码注册的账号，以及邀请码制度上线前的老账号（含你自己的 2421873411）自动视为合规；可手动取消或恢复。</li>
-        <li><b>删除用户</b>不可恢复，需回填账号名确认；会同时删除其云端同步数据。</li>
-        <li><b>反馈消息</b>可标记已处理并写处理备注，便于追踪。</li>
-        <li>管理员会话有效期 8 小时，退出或过期后需重新登录。</li>
-      </ul>
-    </div>
-  </section>
+  </main>
 </div>
 
 <div class="toast-host" id="toastHost"></div>
