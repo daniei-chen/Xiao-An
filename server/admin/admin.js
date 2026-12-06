@@ -278,6 +278,37 @@
     }).join('');
     $('trendBox').innerHTML = '<div class="trend-bars">' + cols + '</div>';
   }
+  function renderClientVersions() {
+    var d = state.overview;
+    var box = $('clientVersionBox');
+    if (!d || !box) return;
+    var list = d.clientVersions || [];
+    if (!list.length) {
+      box.innerHTML = '<div class="empty">暂无注册账号版本数据</div>';
+      return;
+    }
+    var latest = (d.system && d.system.version) ? String(d.system.version).replace(/^v/i, '') : '';
+    var total = list.reduce(function (s, item) { return s + Number(item.count || 0); }, 0) || 1;
+    box.innerHTML = '<div class="ver-list">' + list.map(function (item) {
+      var ver = String(item.version || '未上报 / 旧版');
+      var normVer = ver.replace(/^v/i, '');
+      var isUnreported = ver.indexOf('未上报') !== -1;
+      var isLatest = latest && !isUnreported && normVer === latest;
+      var pct = Math.round((Number(item.count || 0) / total) * 100);
+      var pill = isUnreported
+        ? '<span class="pill muted">未上报</span>'
+        : (isLatest ? '<span class="pill good">最新</span>' : '<span class="pill warn">旧版</span>');
+      var codeText = item.versionCode != null ? ' (build ' + esc(item.versionCode) + ')' : '';
+      return '<div class="ver-row">' +
+        '<div class="ver-meta">' +
+          '<strong>' + esc(ver) + codeText + '</strong> ' + pill +
+          '<span class="spacer"></span>' +
+          '<span class="num">' + esc(item.count) + ' 人 · ' + pct + '%</span>' +
+        '</div>' +
+        '<div class="progress-track"><div class="progress-fill" style="width:' + Math.max(4, pct) + '%"></div></div>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
   if ($('trendSeg')) {
     $('trendSeg').addEventListener('click', function (ev) {
       var btn = ev.target.closest('button[data-trend]');
@@ -310,6 +341,7 @@
         statCard('system', 'teal', '<span class="pill ' + (sys.releaseMismatch ? 'bad' : 'good') + '">' + (sys.releaseMismatch ? '清单异常' : '清单一致') + '</span>', textOrMissing(sys.version), '线上版本', 'versionCode <b>' + textOrMissing(sys.versionCode) + '</b>') +
         statCard('system', 'orange', '<span class="pill ' + (sys.apkReady ? 'good' : 'bad') + '">' + (sys.apkReady ? 'APK 就绪' : '缺失') + '</span>', sys.apkReady ? fmtBytes(sys.apkBytes) : '缺失', '安装包', sys.apkReady ? 'APK ' + esc(sys.apkVersion || '') : 'releases/ 目录没有 APK');
       renderTrend();
+      renderClientVersions();
       $('fbBadge').textContent = openFb;
       $('fbBadge').classList.toggle('hidden', openFb === 0);
     }).catch(function (err) {
@@ -343,6 +375,7 @@
           '<td class="num">' + fmtBytes(u.syncBytes) + '</td>' +
           '<td class="actions">' +
             '<button class="btn-link" data-user-toggle="' + esc(u.id) + '" data-compliant="' + (u.compliant ? '0' : '1') + '">' + (u.compliant ? '取消合规' : '恢复合规') + '</button>' +
+            ' · <button class="btn-link" data-user-reset="' + esc(u.id) + '" data-username="' + esc(u.username || '') + '" data-nickname="' + esc(u.nickname || '') + '">重置密码</button>' +
             ' · <button class="btn-link" style="color:var(--bad)" data-user-del="' + esc(u.id) + '" data-username="' + esc(u.username || '') + '">删除</button>' +
           '</td></tr>';
       }).join('');
@@ -365,6 +398,15 @@
       }).catch(function (err) { toast(err.message, false); });
       return;
     }
+    var resetBtn = ev.target.closest('[data-user-reset]');
+    if (resetBtn) {
+      confirmResetUserPassword(
+        resetBtn.getAttribute('data-user-reset'),
+        resetBtn.getAttribute('data-username') || '',
+        resetBtn.getAttribute('data-nickname') || ''
+      );
+      return;
+    }
     var del = ev.target.closest('[data-user-del]');
     if (del) {
       var delId = del.getAttribute('data-user-del');
@@ -372,6 +414,55 @@
       confirmDeleteUser(delId, username);
     }
   });
+
+  function confirmResetUserPassword(id, username, nickname) {
+    var label = username ? username + (nickname ? '（' + nickname + '）' : '') : (nickname || id);
+    openModal(
+      '<h3>重置用户密码</h3>' +
+      '<p>为用户 <b>' + esc(label) + '</b> 生成新的登录密码（原密码不可查看，新密码生效后该用户旧登录态会立即失效）。</p>' +
+      '<label class="field">指定新密码（可选）' +
+        '<input id="resetPwdInput" type="text" autocomplete="off" placeholder="留空则自动生成 8 位随机临时密码；也可输入 ≥6 位新密码" />' +
+      '</label>' +
+      '<div class="modal-actions">' +
+        '<button class="btn btn-secondary btn-sm" data-modal-close type="button">取消</button>' +
+        '<button class="btn btn-primary btn-sm" id="confirmResetPwdBtn" type="button">确认重置</button>' +
+      '</div>'
+    );
+    $('confirmResetPwdBtn').addEventListener('click', function () {
+      var val = $('resetPwdInput').value.trim();
+      if (val && (val.length < 6 || val.length > 128)) {
+        toast('新密码长度需在 6 到 128 位之间', false);
+        return;
+      }
+      $('confirmResetPwdBtn').disabled = true;
+      api('/api/admin/users/reset-password', {
+        method: 'POST',
+        body: val ? { id: id, newPassword: val } : { id: id },
+      }).then(function (res) {
+        var pwd = res.temporaryPassword || '';
+        openModal(
+          '<h3>密码重置成功</h3>' +
+          '<p>账号 <b>' + esc(res.username || label) + '</b> 的临时密码如下（仅本次展示，数据库不保存明文）：</p>' +
+          '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:var(--fill);margin:10px 0">' +
+            '<code id="resetPwdOut" style="font-size:16px;font-weight:800;letter-spacing:0.06em">' + esc(pwd) + '</code>' +
+            '<span class="spacer"></span>' +
+            '<button class="btn btn-primary btn-sm" id="copyResetPwdBtn" type="button">复制密码</button>' +
+          '</div>' +
+          '<div class="modal-actions">' +
+            '<button class="btn btn-secondary btn-sm" data-modal-close type="button">完成关闭</button>' +
+          '</div>'
+        );
+        $('copyResetPwdBtn').addEventListener('click', function () {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(pwd).then(function () { toast('已复制临时密码'); }).catch(function () {});
+          }
+        });
+      }).catch(function (err) {
+        $('confirmResetPwdBtn').disabled = false;
+        toast(err.message, false);
+      });
+    });
+  }
 
   function confirmDeleteUser(id, username) {
     if (!username) { toast('该用户没有账号名，无法在后台删除', false); return; }

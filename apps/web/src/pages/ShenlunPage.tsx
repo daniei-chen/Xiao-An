@@ -32,7 +32,9 @@ import {
   OFFICIAL_DOC_FORMATS,
   OfficialDocFormat,
   SHENLUN_COUNTERMEASURES,
+  SHENLUN_EXAM_REDLINES,
   SHENLUN_FORMAT_QUICK_RULES,
+  ShenlunExamRedline,
   buildDocFormatQuizBatch,
 } from '@xingce/core';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -41,7 +43,7 @@ import { scrollPageToTop } from '../utils/scroll';
 import { playRecordBreakSound, playStageChime, playTilePopSound, playWrongSound } from '../utils/sound';
 import { stableOptionOrder } from '../utils/optionOrder';
 
-export type ShenlunTab = 'countermeasures' | 'formats' | 'anhui' | 'saved';
+export type ShenlunTab = 'countermeasures' | 'formats' | 'redlines' | 'anhui' | 'saved';
 
 interface ShenlunPageProps {
   initialTab?: ShenlunTab;
@@ -166,6 +168,10 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
 
   // Copy toast
   const [copyToast, setCopyToast] = useState<string | null>(null);
+
+  // Redlines self-check state
+  const [redlineGroup, setRedlineGroup] = useState<'全部' | ShenlunExamRedline['group']>('全部');
+  const [checkedRedlines, setCheckedRedlines] = useState<Set<string>>(() => new Set());
 
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
   const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
@@ -435,14 +441,15 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
         </span>
       </div>
 
-      {/* 4-Tab Segmented Switcher */}
+      {/* 5-Tab Segmented Switcher */}
       <SegmentedControl
         value={tab}
         onChange={(v) => setTab(v as ShenlunTab)}
         options={[
-          { id: 'countermeasures', label: '对策积累' },
-          { id: 'formats', label: '公文格式' },
-          { id: 'anhui', label: '安徽A/B/C' },
+          { id: 'countermeasures', label: '对策' },
+          { id: 'formats', label: '格式' },
+          { id: 'redlines', label: '红线' },
+          { id: 'anhui', label: '安徽' },
           { id: 'saved', label: `收藏(${savedIds.length})` },
         ]}
       />
@@ -1071,7 +1078,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
           </div>
 
           {/* Interactive Casual -> Formal Term Converter */}
-          <div className="section-label">大白话 → 申论规范词速记（点击右侧蓝框自测）</div>
+          <div className="section-label">大白话 → 申论规范词速记（共 {FORMAL_TERM_PAIRS.length} 组 · 本卷显示 {activeTerms.length} 组）</div>
           <div className="tablet-2col" style={{ gap: 9 }}>
             {activeTerms.map((pair) => {
               const revealed = revealedTerms.has(pair.id);
@@ -1109,6 +1116,146 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                     }}
                   >
                     {revealed ? `✓ ${pair.formal}` : '先在脑中提炼申论规范表达，再点此核对'}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {/* =====================================================================
+          TAB: 考场 10 条死规矩与改写对照
+         ===================================================================== */}
+      {tab === 'redlines' && (
+        <>
+          <div className="card card-blue" style={{ padding: 16, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>
+                  考场 10 条死规矩 · 改写对照
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                  源自 16 套真卷 80 题共性掉分复盘 · 点卡片标记自查完成
+                </div>
+              </div>
+              {checkedRedlines.size > 0 ? (
+                <button
+                  type="button"
+                  className="chip"
+                  style={{ padding: '4px 10px', fontSize: 11 }}
+                  onClick={() => setCheckedRedlines(new Set())}
+                >
+                  重置
+                </button>
+              ) : null}
+            </div>
+            <div className="tabular" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ flex: 1, height: 6, borderRadius: 99, background: 'rgba(0, 122, 255, 0.14)', overflow: 'hidden' }}>
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${Math.round((checkedRedlines.size / SHENLUN_EXAM_REDLINES.length) * 100)}%`,
+                    background: 'var(--good)',
+                    borderRadius: 99,
+                    transition: 'width 0.25s ease',
+                  }}
+                />
+              </div>
+              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
+                已自查 {checkedRedlines.size} / {SHENLUN_EXAM_REDLINES.length}
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {(['全部', '小题六条', '大作文四条'] as const).map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  className={`chip ${redlineGroup === g ? 'active' : ''}`}
+                  style={{ padding: '5px 12px', fontSize: 12 }}
+                  onClick={() => setRedlineGroup(g)}
+                >
+                  {g}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="tablet-2col" style={{ gap: 10 }}>
+            {SHENLUN_EXAM_REDLINES.filter((r) => redlineGroup === '全部' || r.group === redlineGroup).map((item) => {
+              const checked = checkedRedlines.has(item.id);
+              return (
+                <div
+                  key={item.id}
+                  className="card"
+                  style={{
+                    padding: 16,
+                    borderRadius: 24,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                    borderColor: checked ? 'rgba(52, 199, 89, 0.45)' : undefined,
+                  }}
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setCheckedRedlines((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(item.id)) next.delete(item.id);
+                      else next.add(item.id);
+                      return next;
+                    });
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 700,
+                          color: '#ffffff',
+                          background: item.group === '小题六条' ? '#007AFF' : '#5856D6',
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          flexShrink: 0,
+                        }}
+                      >
+                        {item.code}
+                      </span>
+                      <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{item.title}</span>
+                    </div>
+                    <span
+                      style={{
+                        width: 22,
+                        height: 22,
+                        borderRadius: 999,
+                        border: checked ? 'none' : '1.5px solid var(--border-strong)',
+                        background: checked ? 'var(--good)' : 'transparent',
+                        color: '#ffffff',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {checked ? <Check size={13} /> : null}
+                    </span>
+                  </div>
+
+                  <div style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
+                    {item.rule}
+                  </div>
+
+                  <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--bad)', background: 'rgba(255, 59, 48, 0.08)', padding: '8px 10px', borderRadius: 14 }}>
+                    <strong>失分写法：</strong>{item.badSample}
+                  </div>
+
+                  <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--good)', background: 'rgba(52, 199, 89, 0.1)', padding: '8px 10px', borderRadius: 14 }}>
+                    <strong>改写示范：</strong>{item.goodSample}
+                  </div>
+
+                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent)' }}>
+                    {item.checkpoint}
                   </div>
                 </div>
               );

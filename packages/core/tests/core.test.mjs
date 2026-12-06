@@ -589,7 +589,7 @@ test('shenlun library: countermeasures, 16 official formats, Anhui A/B/C materia
   const quiz = buildDocFormatQuizBatch(16);
   assert.equal(quiz.length, 16);
   assert.ok(DOC_FORMAT_QUIZ.length >= 16);
-  assert.equal(FORMAL_TERM_PAIRS.length, 46);
+  assert.equal(FORMAL_TERM_PAIRS.length, 70);
   assert.equal(SHENLUN_FORMAT_QUICK_RULES.length, 4);
   for (const q of quiz) {
     assert.ok(q.answerIndex >= 0 && q.answerIndex < q.options.length);
@@ -1273,6 +1273,52 @@ test('data_analysis: base_share 基期比重恒 ≤95% 且可独立重算；正�
   }
   assert.equal(textChecked, allTypes.length * 3 * 2 * 40, '全题型文案检查覆盖面不足');
   assert.ok(negativeNarrative + negativeAcrossTypes > 0, '负增长路径必须被样本覆盖（应出现“同比下降”）');
+});
+
+test('Batch 3：数量母题公式库与错题 SRS 合并语义', () => {
+  const quantFormulas = CORE_FORMULAS.filter((f) => f.group === '数量母题');
+  assert.ok(quantFormulas.length >= 8, '数量母题速查卡片不得少于 8 条');
+  assert.ok(EXAM_TRAPS.length >= 9, '高频避坑卡应含平均数/年均对比');
+
+  const p1 = createEmptyPayload();
+  p1.mistakes.push({
+    id: 'm_srs',
+    timestamp: 1000,
+    category: 'data_analysis',
+    subType: 'base_share',
+    subTypeLabel: '基期比重',
+    prompt: 'A/B',
+    userAnswer: '10%',
+    expectedAnswer: '20%',
+    formula: 'P',
+    explanation: 'exp',
+    mastered: false,
+    causeTag: '公式记混',
+    reviewCount: 1,
+    nextReviewAt: 5000,
+  });
+  const p2 = createEmptyPayload();
+  p2.mistakes.push({
+    id: 'm_srs',
+    timestamp: 1000,
+    category: 'data_analysis',
+    subType: 'base_share',
+    subTypeLabel: '基期比重',
+    prompt: 'A/B',
+    userAnswer: '10%',
+    expectedAnswer: '20%',
+    formula: 'P',
+    explanation: 'exp',
+    mastered: true,
+    reviewCount: 2,
+    nextReviewAt: 9000,
+  });
+  const merged = mergeSyncPayloads(p1, p2);
+  assert.equal(merged.mistakes.length, 1);
+  assert.equal(merged.mistakes[0].mastered, true);
+  assert.equal(merged.mistakes[0].reviewCount, 2);
+  assert.equal(merged.mistakes[0].nextReviewAt, 9000);
+  assert.equal(merged.mistakes[0].causeTag, '公式记混');
 });
 
 

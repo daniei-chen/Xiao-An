@@ -7,8 +7,12 @@ import {
   IdiomEntry,
   IdiomReviewOutcome,
   LastActivityHint,
+  MistakeCauseTag,
   MistakeItem,
   MockExamEntry,
+  PlanSubjectKey,
+  PlanTimePeriod,
+  PlanTodoItem,
   PracticeRecord,
   SyncPayload,
   UserPreferences,
@@ -22,8 +26,17 @@ import {
   uid,
 } from '@xingce/core';
 import { getOfficialPortalOrigin, isRunningInCapacitor, syncNativeTheme } from '../utils/nativeBridge';
+import { APP_VERSION, APP_VERSION_CODE } from '../utils/version.generated';
+
+const CLIENT_VERSION_HEADERS = {
+  'X-App-Version': APP_VERSION,
+  'X-App-Version-Code': String(APP_VERSION_CODE),
+};
 
 const STORAGE_KEY = 'xingce_minimal_payload_v2';
+const LEGACY_PLAN_KEY_V2 = 'xiaoan_plan_todos_v2';
+const LEGACY_PLAN_KEY_V1 = 'xiaoan_plan_todos_v1';
+const PLAN_MIGRATED_FLAG = 'xiaoan_plan_todos_migrated_v3';
 const AUTH_TOKEN_KEY = 'xiaoan_auth_token_v1';
 const AUTH_USER_KEY = 'xiaoan_auth_user_v1';
 
@@ -96,14 +109,85 @@ function hydratePayload(parsed: Partial<SyncPayload>): SyncPayload {
     shenlunMasteredIds: parsed.shenlunMasteredIds ?? [],
     theoryProgress: parsed.theoryProgress ?? {},
     lectureProgress: parsed.lectureProgress ?? {},
+    planTodos: Array.isArray(parsed.planTodos) ? parsed.planTodos : [],
   };
+}
+
+function normalizeLegacyPlanPeriod(rawPeriod?: unknown, startTime?: unknown): PlanTimePeriod {
+  if (rawPeriod === 'dawn' || rawPeriod === 'morning' || rawPeriod === 'afternoon' || rawPeriod === 'evening' || rawPeriod === 'none') {
+    return rawPeriod;
+  }
+  if (rawPeriod === '上午' || rawPeriod === '早上') return 'morning';
+  if (rawPeriod === '下午') return 'afternoon';
+  if (rawPeriod === '晚上') return 'evening';
+  if (rawPeriod === '凌晨') return 'dawn';
+  if (typeof startTime === 'string' && /^\d{2}:\d{2}$/.test(startTime)) {
+    const [h, m] = startTime.split(':').map(Number);
+    const total = h * 60 + m;
+    if (total < 5 * 60) return 'dawn';
+    if (total < 12 * 60) return 'morning';
+    if (total < 17 * 60 + 30) return 'afternoon';
+    return 'evening';
+  }
+  return 'none';
+}
+
+function normalizeLegacyPlanSubject(raw: unknown): PlanSubjectKey {
+  if (raw === 'quant' || raw === 'verbal' || raw === 'theory' || raw === 'shenlun' || raw === 'review' || raw === 'custom') {
+    return raw;
+  }
+  return 'custom';
+}
+
+function loadLegacyLocalPlanTodos(): PlanTodoItem[] {
+  try {
+    const rawV2 = localStorage.getItem(LEGACY_PLAN_KEY_V2);
+    const rawList = rawV2
+      ? (JSON.parse(rawV2) as unknown[])
+      : (() => {
+          const rawV1 = localStorage.getItem(LEGACY_PLAN_KEY_V1);
+          if (!rawV1) return [];
+          const arr = JSON.parse(rawV1) as unknown[];
+          return Array.isArray(arr)
+            ? arr.filter((t) => Boolean(t && typeof t === 'object' && typeof (t as { id?: unknown }).id === 'string' && (t as { id: string }).id.startsWith('p_')))
+            : [];
+        })();
+    if (!Array.isArray(rawList)) return [];
+    const now = Date.now();
+    return rawList
+      .filter((t): t is Record<string, unknown> => Boolean(t && typeof t === 'object' && typeof (t as { id?: unknown }).id === 'string' && typeof (t as { title?: unknown }).title === 'string' && typeof (t as { date?: unknown }).date === 'string'))
+      .map((t) => ({
+        id: String(t.id),
+        title: String(t.title),
+        subject: normalizeLegacyPlanSubject(t.subject),
+        mins: typeof t.mins === 'number' && Number.isFinite(t.mins) && t.mins > 0 ? Math.round(t.mins) : 25,
+        period: normalizeLegacyPlanPeriod(t.period ?? t.slot, t.startTime),
+        startTime: typeof t.startTime === 'string' ? t.startTime : '',
+        date: String(t.date),
+        done: Boolean(t.done),
+        updatedAt: typeof t.updatedAt === 'number' && Number.isFinite(t.updatedAt) ? t.updatedAt : now,
+      }));
+  } catch {
+    return [];
+  }
 }
 
 function loadInitialPayload(): SyncPayload {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createEmptyPayload();
-    return hydratePayload(JSON.parse(raw) as Partial<SyncPayload>);
+    const base = raw ? hydratePayload(JSON.parse(raw) as Partial<SyncPayload>) : createEmptyPayload();
+    if (!localStorage.getItem(PLAN_MIGRATED_FLAG)) {
+      const legacyTodos = loadLegacyLocalPlanTodos();
+      localStorage.setItem(PLAN_MIGRATED_FLAG, '1');
+      if (legacyTodos.length > 0 && (base.planTodos ?? []).length === 0) {
+        return {
+          ...base,
+          planTodos: legacyTodos,
+          updatedAt: Math.max(base.updatedAt, Date.now()),
+        };
+      }
+    }
+    return base;
   } catch {
     return createEmptyPayload();
   }
@@ -263,6 +347,33 @@ export function useAppStore() {
       ...prev,
       updatedAt: Date.now(),
       mistakes: prev.mistakes.map((m) => (m.id === id ? { ...m, mastered: !m.mastered } : m)),
+    }));
+  }, []);
+
+  const setMistakeCauseTag = useCallback((id: string, causeTag?: MistakeCauseTag) => {
+    setPayload((prev) => ({
+      ...prev,
+      updatedAt: Date.now(),
+      mistakes: prev.mistakes.map((m) => (m.id === id ? { ...m, causeTag } : m)),
+    }));
+  }, []);
+
+  const recordMistakeRetryOutcome = useCallback((id: string, correct: boolean) => {
+    const now = Date.now();
+    setPayload((prev) => ({
+      ...prev,
+      updatedAt: now,
+      mistakes: prev.mistakes.map((m) => {
+        if (m.id !== id) return m;
+        if (correct) {
+          const nextCount = (m.reviewCount ?? 0) + 1;
+          if (nextCount >= 2) {
+            return { ...m, reviewCount: nextCount, mastered: true, nextReviewAt: undefined };
+          }
+          return { ...m, reviewCount: nextCount, nextReviewAt: now + 3 * 86400_000 };
+        }
+        return { ...m, reviewCount: 0, mastered: false, nextReviewAt: now + 86400_000 };
+      }),
     }));
   }, []);
 
@@ -567,6 +678,7 @@ export function useAppStore() {
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${authToken}`,
+            ...CLIENT_VERSION_HEADERS,
           },
           body: JSON.stringify({
             nickname: patch.nickname,
@@ -639,7 +751,7 @@ export function useAppStore() {
         const curProfile = payloadRef.current.profile ?? DEFAULT_PROFILE;
         const res = await fetch(`${base}/api/auth/register`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...CLIENT_VERSION_HEADERS },
           body: JSON.stringify({
             username: input.username.trim(),
             password: input.password,
@@ -685,7 +797,7 @@ export function useAppStore() {
       try {
         const res = await fetch(`${base}/api/auth/login`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...CLIENT_VERSION_HEADERS },
           body: JSON.stringify({
             username: input.username.trim(),
             password: input.password,
@@ -735,6 +847,7 @@ export function useAppStore() {
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${authToken}`,
+            ...CLIENT_VERSION_HEADERS,
           },
           body: JSON.stringify({ payload: payloadRef.current }),
         });
@@ -859,6 +972,61 @@ export function useAppStore() {
     [authToken, persistAuth]
   );
 
+  const changeAccountPassword = useCallback(
+    async (input: { currentPassword: string; newPassword: string }): Promise<{ ok: boolean; message: string }> => {
+      const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
+      if (!base || !authToken) return { ok: false, message: '尚未登录账号' };
+      try {
+        const res = await fetch(`${base}/api/auth/change-password`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+            ...CLIENT_VERSION_HEADERS,
+          },
+          body: JSON.stringify(input),
+        });
+        const data = (await res.json()) as { ok: boolean; token?: string; message?: string; error?: string };
+        if (!res.ok || !data.ok) {
+          return { ok: false, message: data.error || `修改密码失败 (${res.status})` };
+        }
+        if (data.token && authUser) {
+          persistAuth(data.token, authUser);
+        }
+        return { ok: true, message: data.message || '密码修改成功' };
+      } catch {
+        return { ok: false, message: '连接服务器失败，请检查网络' };
+      }
+    },
+    [authToken, authUser, persistAuth]
+  );
+
+  const resetAccountPassword = useCallback(
+    async (input: { username: string; inviteCode: string; newPassword: string }): Promise<{ ok: boolean; message: string }> => {
+      const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
+      if (!base) return { ok: false, message: '未配置服务器地址' };
+      try {
+        const res = await fetch(`${base}/api/auth/reset-password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...CLIENT_VERSION_HEADERS },
+          body: JSON.stringify({
+            username: input.username.trim(),
+            inviteCode: input.inviteCode.trim(),
+            newPassword: input.newPassword,
+          }),
+        });
+        const data = (await res.json()) as { ok: boolean; message?: string; error?: string };
+        if (!res.ok || !data.ok) {
+          return { ok: false, message: data.error || `重置密码失败 (${res.status})` };
+        }
+        return { ok: true, message: data.message || '密码已重置，请使用新密码登录' };
+      } catch {
+        return { ok: false, message: '连接服务器失败，请检查网络' };
+      }
+    },
+    []
+  );
+
   // Quietly auto-sync 4.5s after local changes whenever signed in
   useEffect(() => {
     if (!authToken) return;
@@ -892,6 +1060,7 @@ export function useAppStore() {
       profile: prev.profile,
       customIdioms: prev.customIdioms ?? [],
       shenlunSavedIds: prev.shenlunSavedIds ?? [],
+      planTodos: prev.planTodos ?? [],
       // 这三项没有时间戳，水位过滤管不到；若一起清成 0／空数组，
       // 下一次云合并会从云端把旧值取回来（取最大／并集），等于「清空后经验值复活」。
       // 语义定案（陈陈 2026-12-04）：清空学习记录不清经验值与已掌握内容，按钮文案已写明。
@@ -899,6 +1068,66 @@ export function useAppStore() {
       idiomXp: prev.idiomXp ?? 0,
       idiomBestStreak: prev.idiomBestStreak ?? 0,
       updatedAt: Date.now(),
+    }));
+  }, []);
+
+  const upsertPlanTodo = useCallback(
+    (todo: Omit<PlanTodoItem, 'updatedAt'> & { updatedAt?: number }) => {
+      const now = Date.now();
+      const normalized: PlanTodoItem = {
+        ...todo,
+        updatedAt: todo.updatedAt ?? now,
+        deleted: false,
+      };
+      setPayload((prev) => {
+        const list = prev.planTodos ?? [];
+        const exists = list.some((item) => item.id === normalized.id);
+        return {
+          ...prev,
+          updatedAt: now,
+          planTodos: exists
+            ? list.map((item) => (item.id === normalized.id ? normalized : item))
+            : [normalized, ...list],
+        };
+      });
+    },
+    []
+  );
+
+  const togglePlanTodo = useCallback((id: string) => {
+    const now = Date.now();
+    setPayload((prev) => ({
+      ...prev,
+      updatedAt: now,
+      planTodos: (prev.planTodos ?? []).map((item) =>
+        item.id === id ? { ...item, done: !item.done, updatedAt: now } : item
+      ),
+    }));
+  }, []);
+
+  const completePlanTodoById = useCallback((id: string): boolean => {
+    const existing = (payloadRef.current.planTodos ?? []).find((t) => t.id === id && !t.deleted);
+    if (!existing || existing.done) return false;
+    const now = Date.now();
+    setPayload((prev) => ({
+      ...prev,
+      updatedAt: now,
+      planTodos: (prev.planTodos ?? []).map((item) =>
+        item.id === id ? { ...item, done: true, updatedAt: now } : item
+      ),
+    }));
+    setPracticeSyncTick((n) => n + 1);
+    return true;
+  }, []);
+
+  const deletePlanTodo = useCallback((id: string) => {
+    const now = Date.now();
+    setPayload((prev) => ({
+      ...prev,
+      updatedAt: now,
+      planTodos: (prev.planTodos ?? []).map((item) =>
+        item.id === id ? { ...item, deleted: true, updatedAt: now } : item
+      ),
     }));
   }, []);
 
@@ -961,11 +1190,15 @@ export function useAppStore() {
     loginAccount,
     logoutAccount,
     deleteAccount,
+    changeAccountPassword,
+    resetAccountPassword,
     syncAccountNow,
     recordLastActivity,
     addPracticeRecord,
     addMistakes,
     toggleMistakeMastered,
+    setMistakeCauseTag,
+    recordMistakeRetryOutcome,
     deleteMistake,
     clearMasteredMistakes,
     addFocusSession,
@@ -983,5 +1216,9 @@ export function useAppStore() {
     importPayloadJson,
     clearLocalRecords,
     syncWithServer,
+    upsertPlanTodo,
+    togglePlanTodo,
+    completePlanTodoById,
+    deletePlanTodo,
   };
 }

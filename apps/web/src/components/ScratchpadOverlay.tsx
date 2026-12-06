@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Eraser, Grid, PenTool, RotateCcw, X } from 'lucide-react';
+import { Columns2, Eraser, Grid, PenTool, RotateCcw, X } from 'lucide-react';
 import { registerBackHandler } from '../utils/nativeBridge';
 
 interface Stroke {
@@ -29,6 +29,8 @@ export const ScratchpadOverlay: React.FC<ScratchpadOverlayProps> = ({
   const [lineWidth, setLineWidth] = useState<number>(2.5);
   const [inkChoice, setInkChoice] = useState<'auto' | 'blue' | 'red'>('auto');
   const [paperMode, setPaperMode] = useState<'glass' | 'dot'>('glass');
+  const [layoutMode, setLayoutMode] = useState<'full' | 'split'>('full');
+  const isWideViewport = typeof window !== 'undefined' && window.innerWidth >= 768;
 
   const resolveInkColor = (choice: 'auto' | 'blue' | 'red'): string => {
     if (choice === 'blue') return theme === 'dark' ? '#38BDF8' : '#007AFF';
@@ -71,14 +73,15 @@ export const ScratchpadOverlay: React.FC<ScratchpadOverlayProps> = ({
       const canvas = canvasRef.current;
       if (!canvas) return;
       const dpr = window.devicePixelRatio || 1;
-      canvas.width = Math.floor(window.innerWidth * dpr);
-      canvas.height = Math.floor(window.innerHeight * dpr);
+      const rect = canvas.parentElement?.getBoundingClientRect();
+      canvas.width = Math.floor((rect?.width || window.innerWidth) * dpr);
+      canvas.height = Math.floor((rect?.height || window.innerHeight) * dpr);
       redraw();
     };
     resize();
     window.addEventListener('resize', resize);
     return () => window.removeEventListener('resize', resize);
-  }, [open, theme]);
+  }, [open, theme, layoutMode]);
 
   useEffect(() => {
     if (!open) return;
@@ -126,8 +129,13 @@ export const ScratchpadOverlay: React.FC<ScratchpadOverlayProps> = ({
       className={paperMode === 'dot' ? 'scratch-dot-grid' : undefined}
       style={{
         position: 'fixed',
-        inset: 0,
+        top: 0,
+        bottom: 0,
+        right: 0,
+        left: layoutMode === 'split' && isWideViewport ? '54%' : 0,
         zIndex: 55,
+        borderLeft: layoutMode === 'split' && isWideViewport ? '1px solid var(--border-strong)' : undefined,
+        boxShadow: layoutMode === 'split' && isWideViewport ? 'var(--shadow-float)' : undefined,
         backgroundColor:
           paperMode === 'dot'
             ? theme === 'dark'
@@ -151,7 +159,7 @@ export const ScratchpadOverlay: React.FC<ScratchpadOverlayProps> = ({
       {/* Apple Pencil Floating Glass Tool Palette */}
       <div
         style={{
-          position: 'fixed',
+          position: layoutMode === 'split' && isWideViewport ? 'absolute' : 'fixed',
           top: 'calc(14px + var(--safe-top))',
           left: '50%',
           transform: 'translateX(-50%)',
@@ -230,6 +238,19 @@ export const ScratchpadOverlay: React.FC<ScratchpadOverlayProps> = ({
         >
           {lineWidth === 2.5 ? '细' : '粗'}
         </button>
+
+        {isWideViewport ? (
+          <button
+            type="button"
+            className={`chip ${layoutMode === 'split' ? 'active' : ''}`}
+            style={{ padding: '5px 9px', fontSize: 12 }}
+            onClick={() => setLayoutMode((m) => (m === 'full' ? 'split' : 'full'))}
+            title="平板右侧分屏草稿"
+          >
+            <Columns2 size={12} style={{ verticalAlign: '-1px', marginRight: 3 }} />
+            {layoutMode === 'split' ? '全屏' : '右侧分屏'}
+          </button>
+        ) : null}
 
         <button
           type="button"

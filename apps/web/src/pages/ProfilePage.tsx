@@ -74,6 +74,8 @@ interface ProfilePageProps {
   onLoginAccount: (input: { username: string; password: string }) => Promise<{ ok: boolean; message: string }>;
   onLogoutAccount: () => Promise<void>;
   onDeleteAccount: (password: string) => Promise<{ ok: boolean; message: string }>;
+  onChangeAccountPassword: (input: { currentPassword: string; newPassword: string }) => Promise<{ ok: boolean; message: string }>;
+  onResetAccountPassword: (input: { username: string; inviteCode: string; newPassword: string }) => Promise<{ ok: boolean; message: string }>;
   onSyncAccountNow: () => Promise<{ ok: boolean; message: string }>;
   onOpenCheatsheet: () => void;
   onImportJson: (text: string) => { ok: boolean; summary?: string };
@@ -134,6 +136,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   onLoginAccount,
   onLogoutAccount,
   onDeleteAccount,
+  onChangeAccountPassword,
+  onResetAccountPassword,
   onSyncAccountNow,
   onOpenCheatsheet,
   onImportJson,
@@ -157,14 +161,22 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const [draftPreset, setDraftPreset] = useState<string>(profile.avatarPreset || 'bear-default');
   const [profileSaveMsg, setProfileSaveMsg] = useState('');
 
-  // Account login / register state
-  const [authSheetMode, setAuthSheetMode] = useState<'closed' | 'login' | 'register'>('closed');
+  // Account login / register / reset state
+  const [authSheetMode, setAuthSheetMode] = useState<'closed' | 'login' | 'register' | 'reset'>('closed');
   const [authUsername, setAuthUsername] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authNickname, setAuthNickname] = useState('');
   const [authInviteCode, setAuthInviteCode] = useState('');
-  const [authBusy, setAuthBusy] = useState(false);
   const [authNotice, setAuthNotice] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+
+  // Change password (when logged in)
+  const [changePwdOpen, setChangePwdOpen] = useState(false);
+  const [curPassword, setCurPassword] = useState('');
+  const [nextPassword, setNextPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changePwdNotice, setChangePwdNotice] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [changePwdBusy, setChangePwdBusy] = useState(false);
   const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -237,8 +249,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const handleSubmitAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!authUsername.trim() || !authPassword) return;
-    if (authSheetMode === 'register' && !authInviteCode.trim()) {
-      setAuthNotice('内测期注册需要邀请码，请向小岸管理员索取');
+    if ((authSheetMode === 'register' || authSheetMode === 'reset') && !authInviteCode.trim()) {
+      setAuthNotice(authSheetMode === 'reset' ? '请输入注册时使用的 8 位邀请码' : '内测期注册需要邀请码，请向小岸管理员索取');
       return;
     }
     setAuthBusy(true);
@@ -252,15 +264,49 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               nickname: authNickname.trim() || profile.nickname,
               inviteCode: authInviteCode.trim(),
             })
-          : await onLoginAccount({ username: authUsername.trim(), password: authPassword });
+          : authSheetMode === 'reset'
+            ? await onResetAccountPassword({
+                username: authUsername.trim(),
+                inviteCode: authInviteCode.trim(),
+                newPassword: authPassword,
+              })
+            : await onLoginAccount({ username: authUsername.trim(), password: authPassword });
       setAuthNotice(res.message);
       if (res.ok) {
         setAuthPassword('');
         setAuthInviteCode('');
-        setAuthSheetMode('closed');
+        setAuthSheetMode(authSheetMode === 'reset' ? 'login' : 'closed');
       }
     } finally {
       setAuthBusy(false);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (nextPassword.length < 6) {
+      setChangePwdNotice({ ok: false, msg: '新密码至少 6 位' });
+      return;
+    }
+    if (nextPassword !== confirmPassword) {
+      setChangePwdNotice({ ok: false, msg: '两次输入的新密码不一致' });
+      return;
+    }
+    setChangePwdBusy(true);
+    setChangePwdNotice(null);
+    try {
+      const res = await onChangeAccountPassword({
+        currentPassword: curPassword,
+        newPassword: nextPassword,
+      });
+      setChangePwdNotice({ ok: res.ok, msg: res.message });
+      if (res.ok) {
+        setCurPassword('');
+        setNextPassword('');
+        setConfirmPassword('');
+      }
+    } finally {
+      setChangePwdBusy(false);
     }
   };
 
@@ -660,32 +706,107 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                           ? `已自动同步 · ${new Date(lastSyncedAt).toLocaleTimeString()}`
                           : '已开启自动同步（每次练习结束自动上传）'}
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
                     <button
                       type="button"
                       className="btn btn-tonal btn-pill"
-                      style={{ padding: '10px 14px', fontSize: 13, color: 'var(--text-secondary)' }}
-                      onClick={() => void onLogoutAccount()}
+                      style={{ padding: '10px 8px', fontSize: 12 }}
+                      onClick={() => {
+                        setChangePwdNotice(null);
+                        setChangePwdOpen((v) => !v);
+                      }}
                     >
-                      <LogOut size={14} /> 退出账号
+                      修改密码
                     </button>
                     <button
                       type="button"
                       className="btn btn-tonal btn-pill"
-                      style={{ padding: '10px 10px', fontSize: 12.5, color: 'var(--bad)' }}
+                      style={{ padding: '10px 8px', fontSize: 12, color: 'var(--text-secondary)' }}
+                      onClick={() => void onLogoutAccount()}
+                    >
+                      <LogOut size={14} /> 退出
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-tonal btn-pill"
+                      style={{ padding: '10px 8px', fontSize: 12, color: 'var(--bad)' }}
                       onClick={() => {
                         setDeleteNotice('');
                         setDeletePassword('');
                         setDeleteSheetOpen((v) => !v);
                       }}
                     >
-                      <Trash2 size={14} /> 注销账号
+                      <Trash2 size={14} /> 注销
                     </button>
                   </div>
                   {syncMessage ? (
                     <div style={{ fontSize: 12, color: syncStatus === 'error' ? 'var(--bad)' : 'var(--good)', fontWeight: 600 }}>
                       {syncMessage}
                     </div>
+                  ) : null}
+                  {changePwdOpen ? (
+                    <form
+                      onSubmit={handleChangePassword}
+                      style={{
+                        background: 'var(--surface-elevated)',
+                        padding: '13px 14px',
+                        borderRadius: 18,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 9,
+                        boxShadow: 'var(--shadow-elevated)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: 13, fontWeight: 800 }}>修改登录密码</span>
+                        <button type="button" className="btn btn-icon" style={{ width: 26, height: 26 }} onClick={() => setChangePwdOpen(false)}>
+                          <X size={13} />
+                        </button>
+                      </div>
+                      <input
+                        type="password"
+                        className="input-field"
+                        style={{ fontSize: 13, padding: '9px 11px' }}
+                        placeholder="当前密码"
+                        value={curPassword}
+                        onChange={(e) => setCurPassword(e.target.value)}
+                        autoComplete="current-password"
+                        required
+                      />
+                      <input
+                        type="password"
+                        className="input-field"
+                        style={{ fontSize: 13, padding: '9px 11px' }}
+                        placeholder="新密码（至少 6 位）"
+                        value={nextPassword}
+                        onChange={(e) => setNextPassword(e.target.value)}
+                        autoComplete="new-password"
+                        required
+                      />
+                      <input
+                        type="password"
+                        className="input-field"
+                        style={{ fontSize: 13, padding: '9px 11px' }}
+                        placeholder="确认新密码"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        autoComplete="new-password"
+                        required
+                      />
+                      {changePwdNotice ? (
+                        <div style={{ fontSize: 12, color: changePwdNotice.ok ? 'var(--good)' : 'var(--bad)', fontWeight: 600 }}>
+                          {changePwdNotice.msg}
+                        </div>
+                      ) : null}
+                      <button
+                        type="submit"
+                        className="btn btn-primary btn-pill"
+                        style={{ padding: '10px', fontSize: 13 }}
+                        disabled={changePwdBusy || !curPassword || nextPassword.length < 6}
+                      >
+                        {changePwdBusy ? '保存中…' : '确认修改密码'}
+                      </button>
+                    </form>
                   ) : null}
                   {deleteSheetOpen ? (
                     <form
@@ -780,8 +901,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                       }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: 13.5, fontWeight: 800 }}>
-                          {authSheetMode === 'register' ? '注册小岸云账号（自动同步本机数据）' : '登录小岸账号（自动合并云端记录）'}
+                        <span style={{ fontSize: 13, fontWeight: 800 }}>
+                          {authSheetMode === 'register'
+                            ? '注册小岸云账号（自动同步本机数据）'
+                            : authSheetMode === 'reset'
+                              ? '凭注册邀请码重置密码'
+                              : '登录小岸账号（自动合并云端记录）'}
                         </span>
                         <button type="button" className="btn btn-icon" style={{ width: 26, height: 26 }} onClick={() => setAuthSheetMode('closed')}>
                           <X size={13} />
@@ -811,17 +936,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                         type="password"
                         className="input-field"
                         style={{ fontSize: 13, padding: '9px 11px' }}
-                        placeholder="密码（至少 6 位）"
+                        placeholder={authSheetMode === 'reset' ? '设置新密码（至少 6 位）' : '密码（至少 6 位）'}
                         value={authPassword}
                         onChange={(e) => setAuthPassword(e.target.value)}
-                        autoComplete={authSheetMode === 'register' ? 'new-password' : 'current-password'}
+                        autoComplete={authSheetMode === 'login' ? 'current-password' : 'new-password'}
                         required
                       />
-                      {authSheetMode === 'register' ? (
+                      {authSheetMode === 'register' || authSheetMode === 'reset' ? (
                         <input
                           className="input-field"
                           style={{ fontSize: 13, padding: '9px 11px', letterSpacing: '0.06em', textTransform: 'uppercase' }}
-                          placeholder="邀请码（8 位，形如 ABCD-EFGH）"
+                          placeholder={authSheetMode === 'reset' ? '注册时使用的 8 位邀请码' : '邀请码（8 位，形如 ABCD-EFGH）'}
                           value={authInviteCode}
                           onChange={(e) => setAuthInviteCode(e.target.value)}
                           autoComplete="off"
@@ -829,20 +954,46 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                         />
                       ) : null}
                       {authNotice ? (
-                        <div style={{ fontSize: 12, color: 'var(--bad)', fontWeight: 600 }}>{authNotice}</div>
+                        <div style={{ fontSize: 12, color: authNotice.includes('已重置') ? 'var(--good)' : 'var(--bad)', fontWeight: 600 }}>{authNotice}</div>
                       ) : null}
                       <button
                         type="submit"
                         className="btn btn-primary btn-pill"
-                        style={{ width: '100%', padding: '10px', fontSize: 13.5 }}
+                        style={{ width: '100%', padding: '10px', fontSize: 13 }}
                         disabled={
                           authBusy ||
                           !authUsername.trim() ||
                           authPassword.length < 6 ||
-                          (authSheetMode === 'register' && !authInviteCode.trim())
+                          ((authSheetMode === 'register' || authSheetMode === 'reset') && !authInviteCode.trim())
                         }
                       >
-                        <Cloud size={14.5} /> {authBusy ? '处理中…' : authSheetMode === 'register' ? '完成注册并开启云同步' : '登录并合并云端数据'}
+                        <Cloud size={14} />{' '}
+                        {authBusy
+                          ? '处理中…'
+                          : authSheetMode === 'register'
+                            ? '完成注册并开启云同步'
+                            : authSheetMode === 'reset'
+                              ? '验证邀请码并重置密码'
+                              : '登录并合并云端数据'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthNotice('');
+                          setAuthSheetMode(authSheetMode === 'reset' ? 'login' : 'reset');
+                        }}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          padding: '2px 4px',
+                          fontSize: 12,
+                          fontWeight: 600,
+                          color: 'var(--accent)',
+                          cursor: 'pointer',
+                          alignSelf: 'center',
+                        }}
+                      >
+                        {authSheetMode === 'reset' ? '想起密码了？返回登录' : '忘记密码？凭邀请码自助重置'}
                       </button>
                     </form>
                   ) : null}

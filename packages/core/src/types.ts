@@ -165,6 +165,8 @@ export interface PracticeRecord {
   evaluationKind?: 'objective' | 'self_rated';
 }
 
+export type MistakeCauseTag = '看错时间/单位' | '公式记混' | '估算偏差' | '语境误判' | '粗心笔误';
+
 export interface MistakeItem {
   id: string;
   timestamp: number;
@@ -179,6 +181,9 @@ export interface MistakeItem {
   explanation: string;
   mastered: boolean;
   questionSnapshot?: PracticeQuestion;
+  causeTag?: MistakeCauseTag;
+  reviewCount?: number;
+  nextReviewAt?: number;
 }
 
 export interface FocusSession {
@@ -332,6 +337,22 @@ export interface LectureTopicProgress {
   mastered?: boolean;
 }
 
+export type PlanTimePeriod = 'none' | 'dawn' | 'morning' | 'afternoon' | 'evening';
+export type PlanSubjectKey = 'quant' | 'verbal' | 'theory' | 'shenlun' | 'review' | 'custom';
+
+export interface PlanTodoItem {
+  id: string;
+  title: string;
+  subject: PlanSubjectKey;
+  mins: number;
+  period: PlanTimePeriod;
+  startTime: string;
+  date: string;
+  done: boolean;
+  updatedAt: number;
+  deleted?: boolean;
+}
+
 export interface SyncPayload {
   version: number;
   updatedAt: number;
@@ -356,6 +377,7 @@ export interface SyncPayload {
   shenlunMasteredIds?: string[];
   theoryProgress?: Record<string, TheoryMemoryState>;
   lectureProgress?: Record<string, LectureTopicProgress>;
+  planTodos?: PlanTodoItem[];
   /**
    * 今日任务打卡状态（v0.0.8）。
    *

@@ -1,4 +1,5 @@
 import { shuffleArray } from './cognitive.js';
+import { PracticeQuestion } from './types.js';
 import { IdiomContextDrill } from './idiomContextDrills.js';
 
 /**
@@ -291,3 +292,196 @@ export function buildReadingFragmentBatch(count = 10): ReadingFragmentDrill[] {
     };
   });
 }
+
+export function readingFragmentToPracticeQuestion(drill: ReadingFragmentDrill): PracticeQuestion {
+  return {
+    id: drill.id,
+    category: 'idioms',
+    subType: 'reading_fragment',
+    subTypeLabel: '片段阅读',
+    prompt: drill.questionType,
+    materialText: drill.passage,
+    answerType: 'choice',
+    options: drill.options.map((text, idx) => ({
+      id: `${drill.id}_${idx}`,
+      label: text,
+    })),
+    expectedValue: drill.options[drill.answerIndex] ?? drill.options[0],
+    formula: drill.sourceTag,
+    explanation: drill.analysis,
+  };
+}
+
+export interface ConfusableWordPair {
+  id: string;
+  left: string;
+  right: string;
+  focus: string;
+  leftNote: string;
+  rightNote: string;
+  quickTip: string;
+  miniExample: string;
+}
+
+export const CONFUSABLE_WORD_PAIRS: ConfusableWordPair[] = [
+  {
+    id: 'cf_01',
+    left: '不以为然',
+    right: '不以为意',
+    focus: '看词素最后字：「然」= 对，「意」= 放在心上',
+    leftNote: '不认为是对的，表示不同意或否定（程度较重）。',
+    rightNote: '不放在心上，表示不在意、不重视（轻视态度）。',
+    quickTip: '题干是否定他人观点用「不以为然」；是疏忽警告或不在乎风险用「不以为意」。',
+    miniExample: '大家提醒他安全隐患，他却（不以为意），仍未整改。',
+  },
+  {
+    id: 'cf_02',
+    left: '休戚与共',
+    right: '息息相关',
+    focus: '看语义维度：祸福共担 vs 呼吸关联',
+    leftNote: '彼此共同承受幸福与灾祸，含深厚利害共同体、主动共情。',
+    rightNote: '形容双方关系非常密切，互相影响，客观陈述关联度。',
+    quickTip: '「休戚与共」多搭配人、团队或命运共同体；「息息相关」可用于抽象事物与生活。',
+    miniExample: '气候变化与粮食安全（息息相关）；沿线各国（休戚与共）。',
+  },
+  {
+    id: 'cf_03',
+    left: '一蹴而就',
+    right: '一挥而就',
+    focus: '看适用对象：长期事业 vs 诗文书画',
+    leftNote: '踏一步就成功，形容事情轻而易举，常用于否定句「难以一蹴而就」。',
+    rightNote: '一动笔就写完或画成，专指写文章、作画、题字敏捷熟练。',
+    quickTip: '改革治理用「不可能一蹴而就」；写稿题词才能用「一挥而就」。',
+    miniExample: '制度建设需要久久为功，绝非（一蹴而就）之事。',
+  },
+  {
+    id: 'cf_04',
+    left: '耳熟能详',
+    right: '脍炙人口',
+    focus: '看感情倾向：熟悉听惯 vs 广泛赞美传颂',
+    leftNote: '听得多了能够说得很清楚，中性词，仅强调熟知度高。',
+    rightNote: '比喻好的诗文或作品人人赞美并传颂，强褒义且多搭文艺作品。',
+    quickTip: '老少皆知但未必是好作品用「耳熟能详」；经典作品好评如潮用「脍炙人口」。',
+    miniExample: '这些政策举措基层群众（耳熟能详）；李白诗作（脍炙人口）。',
+  },
+  {
+    id: 'cf_05',
+    left: '首当其冲',
+    right: '一马当先',
+    focus: '看考场高危坑：最先受冲击 vs 主动带头冲锋',
+    leftNote: '比喻最先受到攻击或遭遇灾难（含被动承受冲击、压力意味）。',
+    rightNote: '形容领先在前、带头勇往直前（积极主动领跑）。',
+    quickTip: '省考高危坑！不能把「首当其冲」当成「争第一、带头干」。',
+    miniExample: '台风过境，沿海低洼地区（首当其冲）面临考验。',
+  },
+  {
+    id: 'cf_06',
+    left: '无可厚非',
+    right: '无可非议',
+    focus: '看批评余地：情有可原 vs 完全正当无缺点',
+    leftNote: '虽有不足，但可以谅解，不应过分责备。',
+    rightNote: '没有什么可以指责挑剔的，强调完全正确合乎道理。',
+    quickTip: '前者默认「有一点小毛病」，后者是「全对无槽点」。',
+    miniExample: '新手偶尔节奏慢也（无可厚非）；程序公开透明（无可非议）。',
+  },
+  {
+    id: 'cf_07',
+    left: '相得益彰',
+    right: '相辅相成',
+    focus: '看搭配重点：各自发光更好 vs 互相依存缺一不可',
+    leftNote: '两人或两事互相配合，各自优势更加明显（重在效果增色）。',
+    rightNote: '两件事物互相补充、互相促成，缺一不可（重在依存关系）。',
+    quickTip: '「传统文化与现代设计（相得益彰）」；「效率与公平（相辅相成）」。',
+    miniExample: '古村风貌与数字文旅（相得益彰），让游客流连忘返。',
+  },
+  {
+    id: 'cf_08',
+    left: '如履薄冰',
+    right: '战战兢兢',
+    focus: '看强调侧重：做事高度谨慎 vs 心理极度恐惧/谨慎',
+    leftNote: '形容行事极为小心谨慎，生怕出差错（常赞敬畏职责）。',
+    rightNote: '形容因害怕而发抖，或极其小心害怕受罚（情绪偏畏惧）。',
+    quickTip: '领导干部守底线用「如履薄冰」更显主动敬畏。',
+    miniExample: '关键岗位更须保持（如履薄冰）的谨慎，守牢安全红线。',
+  },
+  {
+    id: 'cf_09',
+    left: '循序渐进',
+    right: '按部就班',
+    focus: '看语境褒贬：按规律稳步提升 vs 按老规矩缺乏创新',
+    leftNote: '依照次序逐步深入提高（偏褒义、强调科学节奏）。',
+    rightNote: '按既有步骤老实办事；现代化改革语境下常偏贬义「缺少突破」。',
+    quickTip: '学习推进、试点推广用「循序渐进」；批评墨守成规用「按部就班」。',
+    miniExample: '改革要讲究方法，（循序渐进）而非急于求成。',
+  },
+  {
+    id: 'cf_10',
+    left: '蔚然成风',
+    right: '屡见不鲜',
+    focus: '看色彩倾向：良好风气蔓延 vs 常见到不稀奇（偏负面居多）',
+    leftNote: '形容一种美好风气盛行形成气候（明确褒义）。',
+    rightNote: '经常看见不觉新奇，多用于批评不良现象反复出现。',
+    quickTip: '阅读风尚、节约习惯用「蔚然成风」；造假、形式主义用「屡见不鲜」。',
+    miniExample: '绿色低碳出行已在社区（蔚然成风）。',
+  },
+  {
+    id: 'cf_11',
+    left: '因地制宜',
+    right: '因势利导',
+    focus: '看凭据抓手：看当地条件 vs 顺应发展趋势',
+    leftNote: '根据不同地区的具体条件，制定切合实际的做法（强调空间差异）。',
+    rightNote: '顺着事情发展的趋势，加以正面引导（强调动态趋势）。',
+    quickTip: '各地资源不同不搞一刀切选「因地制宜」；借风口引导选「因势利导」。',
+    miniExample: '发展新质生产力必须立足资源禀赋，（因地制宜）精准施策。',
+  },
+  {
+    id: 'cf_12',
+    left: '统筹兼顾',
+    right: '面面俱到',
+    focus: '看主次取舍：抓总又照顾各方 vs 处处照顾但常缺重点',
+    leftNote: '通盘筹划、全面照应，褒义政务高频词。',
+    rightNote: '各方面都照顾周全；作贬义或否定用时指平均用力、没有重点。',
+    quickTip: '强调系统思维选「统筹兼顾」；批评「不能平均使劲」常否定「面面俱到」。',
+    miniExample: '推进重点工作既要（统筹兼顾），又要突出关键环节。',
+  },
+  {
+    id: 'cf_13',
+    left: '釜底抽薪',
+    right: '扬汤止沸',
+    focus: '看治理效果：从根本解决 vs 只治表面不治根',
+    leftNote: '比喻从根本上消除矛盾或问题根源。',
+    rightNote: '比喻办法不彻底，只能在表面上临时缓解（治标不治本）。',
+    quickTip: '一对经典反义！考「根本之道」用前者，批「治标不治本」用后者。',
+    miniExample: '治理交通拥堵不能靠临时限行（扬汤止沸），而需完善轨交网（釜底抽薪）。',
+  },
+  {
+    id: 'cf_14',
+    left: '南辕北辙',
+    right: '背道而驰',
+    focus: '看对比主语：自身行动与目的相反 vs 双方方向/准则截然相反',
+    leftNote: '强调自己想做的目标与采取的手段刚好相反。',
+    rightNote: '形容立场、方向与某条正确准则/他人目标完全对立。',
+    quickTip: '「与……背道而驰」是固定高频搭配；单说自身手段目标打架用「南辕北辙」。',
+    miniExample: '盲目贪大求全，与高质量发展的初衷（背道而驰）。',
+  },
+  {
+    id: 'cf_15',
+    left: '推陈出新',
+    right: '标新立异',
+    focus: '看价值取向：继承中创新 vs 刻意追求奇特显不同',
+    leftNote: '去掉旧事物糟粕，保留精华使之焕发新生（正能量创新）。',
+    rightNote: '提出新主张显示与众不同；常含「刻意猎奇、哗众取宠」贬义。',
+    quickTip: '非遗传承创新用「推陈出新」；批评盲目另类用「标新立异」。',
+    miniExample: '老字号在工艺传承中（推陈出新），重新赢得年轻消费者青睐。',
+  },
+  {
+    id: 'cf_16',
+    left: '实事求是',
+    right: '脚踏实地',
+    focus: '看哲学侧重：从实际出发找规律 vs 踏实肯干不浮躁',
+    leftNote: '重在依据客观实际、不唯上不夸大，按客观规律办事。',
+    rightNote: '重在工作态度务实认真、不急功近利、一步一个脚印。',
+    quickTip: '评估现状与统计数据用「实事求是」；描述工作作风肯干用「脚踏实地」。',
+    miniExample: '城市绿化必须（实事求是），（脚踏实地）一步步落实养护责任。',
+  },
+];

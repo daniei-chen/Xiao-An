@@ -1,4 +1,4 @@
-import { PoliticalTheoryCard, TheoryMemoryState } from './types.js';
+import { PoliticalTheoryCard, PracticeQuestion, TheoryMemoryState } from './types.js';
 
 export const THEORY_PACK_VERSION = '2026.12.w5';
 
@@ -979,4 +979,559 @@ export function pickTodayTheoryCard(
     (a, b) => (map[a.id]?.lastReadAt ?? 0) - (map[b.id]?.lastReadAt ?? 0)
   );
   return { card: oldest[0], mode: 'refresh' };
+}
+
+export interface PoliticalComboStatement {
+  num: '①' | '②' | '③' | '④';
+  text: string;
+  isCorrect: boolean;
+  reason: string;
+  cardId: string;
+}
+
+export interface PoliticalComboQuestion {
+  id: string;
+  title: string;
+  topicTag: string;
+  stem: string;
+  mode: 'correct' | 'incorrect';
+  statements: [
+    PoliticalComboStatement,
+    PoliticalComboStatement,
+    PoliticalComboStatement,
+    PoliticalComboStatement
+  ];
+  options: [string, string, string, string];
+  answerIndex: 0 | 1 | 2 | 3;
+  analysis: string;
+  sourceCardIds: string[];
+}
+
+export const POLITICAL_COMBO_DRILLS: PoliticalComboQuestion[] = [
+  {
+    id: 'pc_01',
+    title: '新质生产力内涵与核心标志',
+    topicTag: '经济政策 · 2024 集体学习',
+    stem: '关于加快发展新质生产力，下列表述正确的有：',
+    mode: 'correct',
+    statements: [
+      {
+        num: '①',
+        text: '新质生产力是创新起主导作用，具有高科技、高效能、高质量特征的先进生产力质态',
+        isCorrect: true,
+        reason: '与政治局第十一次集体学习原文定义完全一致。',
+        cardId: 'th_01_new_quality_productivity',
+      },
+      {
+        num: '②',
+        text: '是否形成新质生产力的核心标志是传统资源和要素投入规模持续高速扩张',
+        isCorrect: false,
+        reason: '错在偷换标志：核心标志是“全要素生产率大幅提升”，且要摆脱传统要素驱动方式。',
+        cardId: 'th_01_new_quality_productivity',
+      },
+      {
+        num: '③',
+        text: '以劳动者、劳动资料、劳动对象及其优化组合的跃升为基本内涵',
+        isCorrect: true,
+        reason: '准确对应“基本内涵”（注意区分基本内涵与核心标志）。',
+        cardId: 'th_01_new_quality_productivity',
+      },
+      {
+        num: '④',
+        text: '发展新质生产力应当统一模式推进，全面清退传统制造业、只保留未来产业',
+        isCorrect: false,
+        reason: '错在绝对化：须因地制宜防止一哄而上，用新技术改造提升传统产业同样是重要阵地。',
+        cardId: 'th_01_new_quality_productivity',
+      },
+    ],
+    options: ['①②', '①③', '②④', '③④'],
+    answerIndex: 1,
+    analysis: '①③正确；②混淆了“基本内涵”和“核心标志（全要素生产率大幅提升）”；④违背“因地制宜”与改造传统产业要求。',
+    sourceCardIds: ['th_01_new_quality_productivity'],
+  },
+  {
+    id: 'pc_02',
+    title: '中国式现代化与全过程人民民主',
+    topicTag: '基本理论 · 二十大报告',
+    stem: '根据党的二十大报告原文表述，下列说法正确的有：',
+    mode: 'correct',
+    statements: [
+      {
+        num: '①',
+        text: '中国式现代化既有各国现代化的共同特征，更有基于自己国情的五个中国特色',
+        isCorrect: true,
+        reason: '符合原文“共同特征 + 基于自己国情的中国特色”两句话定位。',
+        cardId: 'th_02_chinese_modernization',
+      },
+      {
+        num: '②',
+        text: '全面建设社会主义现代化国家的首要任务是实现经济总量高速度单一扩张',
+        isCorrect: false,
+        reason: '首要任务是“高质量发展”，并非单纯速度扩张。',
+        cardId: 'th_02_chinese_modernization',
+      },
+      {
+        num: '③',
+        text: '中国式现代化核心只需推动物质财富极大丰富，精神文明可延后补充',
+        isCorrect: false,
+        reason: '五大中国特色明确包含“物质文明和精神文明相协调”。',
+        cardId: 'th_02_chinese_modernization',
+      },
+      {
+        num: '④',
+        text: '全过程人民民主是社会主义民主政治的本质属性，是最广泛、最真实、最管用的民主',
+        isCorrect: true,
+        reason: '定性与三大特征与原文完全吻合。',
+        cardId: 'th_08_whole_process_democracy',
+      },
+    ],
+    options: ['①②', '①③', '①④', '②③'],
+    answerIndex: 2,
+    analysis: '①④准确还原二十大报告原文；②错在“首要任务是高质量发展”；③违背两个文明相协调。',
+    sourceCardIds: ['th_02_chinese_modernization', 'th_08_whole_process_democracy'],
+  },
+  {
+    id: 'pc_03',
+    title: '市场机制、“两个毫不动摇”与垄断行业改革',
+    topicTag: '经济体制 · 二十届三中全会',
+    stem: '关于构建高水平社会主义市场经济体制，下列表述正确的有：',
+    mode: 'correct',
+    statements: [
+      {
+        num: '①',
+        text: '毫不动摇鼓励和支持公有制经济，毫不动摇巩固和发展非公有制经济发展',
+        isCorrect: false,
+        reason: '动词搭配张冠李戴：公有制经济是“巩固和发展”，非公有制经济是“鼓励、支持、引导”。',
+        cardId: 'th_04_two_unwavering',
+      },
+      {
+        num: '②',
+        text: '更好发挥市场机制作用，既“放得活”又“管得住”，更好维护市场秩序、弥补市场失灵',
+        isCorrect: true,
+        reason: '符合《决定》对有效市场与有为政府关系的准确界定。',
+        cardId: 'th_03_reform_market_gov',
+      },
+      {
+        num: '③',
+        text: '完善完全由市场供求决定要素价格的机制，国家重大技术攻关任务仅限国有企业牵头',
+        isCorrect: false,
+        reason: '原文限定为“主要由市场供求关系决定”，且明确支持有能力的民营企业牵头承担重大技术攻关任务。',
+        cardId: 'th_18_factor_price_and_investment',
+      },
+      {
+        num: '④',
+        text: '推进能源、铁路、电信、水利、公用事业等行业自然垄断环节独立运营和竞争性环节市场化改革',
+        isCorrect: true,
+        reason: '行业改革分工表述与《决定》一致。',
+        cardId: 'th_18_factor_price_and_investment',
+      },
+    ],
+    options: ['①②', '①③', '②③', '②④'],
+    answerIndex: 3,
+    analysis: '②④正确；①颠倒“两个毫不动摇”动词；③漏掉“主要”且否定民企牵头攻关资格。',
+    sourceCardIds: ['th_03_reform_market_gov', 'th_04_two_unwavering', 'th_18_factor_price_and_investment'],
+  },
+  {
+    id: 'pc_04',
+    title: '构建全国统一大市场与公平竞争审查',
+    topicTag: '市场秩序 · 二十届三中全会',
+    stem: '关于构建全国统一大市场，下列理解【错误】的有：',
+    mode: 'incorrect',
+    statements: [
+      {
+        num: '①',
+        text: '推动市场基础制度规则统一、市场监管公平统一、市场设施高标准联通',
+        isCorrect: true,
+        reason: '表述正确，出自《决定》原文。',
+        cardId: 'th_10_unified_national_market',
+      },
+      {
+        num: '②',
+        text: '建设全国统一大市场意味着缩小对外开放规模，实行区域内封闭自我小循环',
+        isCorrect: false,
+        reason: '错误：全国统一大市场畅通国内大循环的同时面向全球高水平开放。',
+        cardId: 'th_10_unified_national_market',
+      },
+      {
+        num: '③',
+        text: '为稳定本地税源，各地可通过税收返还等方式自行给予差异化违规招商政策优惠',
+        isCorrect: false,
+        reason: '错误：《决定》明确要求规范地方招商引资法规制度，严禁违法违规给予政策优惠行为。',
+        cardId: 'th_10_unified_national_market',
+      },
+      {
+        num: '④',
+        text: '加强公平竞争审查刚性约束，清理和废除妨碍全国统一市场和公平竞争的规定和做法',
+        isCorrect: true,
+        reason: '表述正确，属于建设全国统一大市场重点举措。',
+        cardId: 'th_10_unified_national_market',
+      },
+    ],
+    options: ['①③', '①④', '②③', '②④'],
+    answerIndex: 2,
+    analysis: '本题选【错误】项：①④符合原文正确；②③将统一大市场曲解为封闭循环与地方违规招商补贴。',
+    sourceCardIds: ['th_10_unified_national_market'],
+  },
+  {
+    id: 'pc_05',
+    title: '基层减负、全过程民主与全面依法治国',
+    topicTag: '治理法治 · 近期文件',
+    stem: '关于基层治理减负与法治建设，下列说法正确的有：',
+    mode: 'correct',
+    statements: [
+      {
+        num: '①',
+        text: '制定实施乡镇（街道）履行职责事项清单，明晰权责边界、破解“小马拉大车”问题',
+        isCorrect: true,
+        reason: '符合《整治形式主义为基层减负若干规定》制度抓手。',
+        cardId: 'th_05_grassroots_governance',
+      },
+      {
+        num: '②',
+        text: '法治政府建设是全面依法治国的重点任务和主体工程，公正司法是社会公平正义最后一道防线',
+        isCorrect: true,
+        reason: '四大法治定位与党的二十大报告完全一致。',
+        cardId: 'th_09_rule_of_law_government',
+      },
+      {
+        num: '③',
+        text: '为基层减负意味着减少基层干部担当责任、降低公共服务质量底线',
+        isCorrect: false,
+        reason: '减负是减掉繁文缛节与无意义留痕，目的是让基层腾出精力抓落实、服务群众。',
+        cardId: 'th_05_grassroots_governance',
+      },
+      {
+        num: '④',
+        text: '全过程人民民主的三个鲜明特征可概括为“最直接、最真实、最有效”',
+        isCorrect: false,
+        reason: '原文固定表述为“最广泛、最真实、最管用”，不能拼改成“最有效”。',
+        cardId: 'th_08_whole_process_democracy',
+      },
+    ],
+    options: ['①②', '①③', '②④', '③④'],
+    answerIndex: 0,
+    analysis: '①②正确；③曲解“减负”目的；④篡改“最广泛、最真实、最管用”关键词。',
+    sourceCardIds: ['th_05_grassroots_governance', 'th_09_rule_of_law_government', 'th_08_whole_process_democracy'],
+  },
+  {
+    id: 'pc_06',
+    title: '安徽“三地一区”与营商、乡村工程',
+    topicTag: '安徽省情 · 本土政策',
+    stem: '关于安徽发展的战略定位与本土部署，下列说法正确的有：',
+    mode: 'correct',
+    statements: [
+      {
+        num: '①',
+        text: '安徽“三地一区”包括科技创新策源地、新兴产业聚集地、改革开放新高地、经济社会发展全面绿色转型区',
+        isCorrect: true,
+        reason: '完整准确表述安徽“三地一区”战略定位。',
+        cardId: 'th_07_anhui_three_lands_one_area',
+      },
+      {
+        num: '②',
+        text: '安徽推进和美乡村建设实施的本土标志性工程名为“千村示范、万村整治”工程',
+        isCorrect: false,
+        reason: '错把浙江原名安到安徽：安徽本土工程名称是“千村引领、万村升级”工程。',
+        cardId: 'th_14_anhui_qianwan_and_enforcement',
+      },
+      {
+        num: '③',
+        text: '在打造一流营商环境方面，安徽推行涉企“综合查一次”与惠企政策“免申即享”',
+        isCorrect: true,
+        reason: '与安徽省政府工作部署完全一致。',
+        cardId: 'th_14_anhui_qianwan_and_enforcement',
+      },
+      {
+        num: '④',
+        text: '安徽深度融入长三角一体化发展，推动科技创新和产业创新深度融合',
+        isCorrect: true,
+        reason: '准确对应区域协同与科创融合定位。',
+        cardId: 'th_07_anhui_three_lands_one_area',
+      },
+    ],
+    options: ['①②③', '①②④', '①③④', '②③④'],
+    answerIndex: 2,
+    analysis: '①③④均准确；②混淆了浙江“千万工程”原名与安徽“千村引领、万村升级”。',
+    sourceCardIds: ['th_07_anhui_three_lands_one_area', 'th_14_anhui_qianwan_and_enforcement'],
+  },
+  {
+    id: 'pc_07',
+    title: '乡村振兴底线任务与农村改革红线',
+    topicTag: '三农政策 · 中央一号文件',
+    stem: '依据 2024—2025 年中央一号文件精神，下列说法正确的有：',
+    mode: 'correct',
+    statements: [
+      {
+        num: '①',
+        text: '为尽快推进农村现代化，应当要求所有行政村实现村庄规划编制全覆盖',
+        isCorrect: false,
+        reason: '2025 年中央一号文件明确禁止“不得要求村庄规划编制全覆盖”。',
+        cardId: 'th_19_rural_reform_redlines',
+      },
+      {
+        num: '②',
+        text: '以学习运用“千万工程”经验为引领，确保国家粮食安全、确保不发生规模性返贫为两条底线',
+        isCorrect: true,
+        reason: '精准对应中央一号文件“两确保”底线要求。',
+        cardId: 'th_11_rural_revitalization_qianwan',
+      },
+      {
+        num: '③',
+        text: '放开城镇居民下乡购买农房、宅基地，允许通过下指标方式加快推进农村土地流转',
+        isCorrect: false,
+        reason: '触碰两条红线：既不允许城镇居民买农房宅基地，也不得下指标定任务推动土地流转。',
+        cardId: 'th_19_rural_reform_redlines',
+      },
+      {
+        num: '④',
+        text: '允许农户合法拥有的住房通过出租、入股、合作等方式盘活利用',
+        isCorrect: true,
+        reason: '符合 2025 年中央一号文件合法住房盘活边界。',
+        cardId: 'th_19_rural_reform_redlines',
+      },
+    ],
+    options: ['①②', '②④', '①③', '③④'],
+    answerIndex: 1,
+    analysis: '②④正确；①③均触碰 2025 年中央一号文件“一条不要求全覆盖、两条不允许/不得”的红线。',
+    sourceCardIds: ['th_11_rural_revitalization_qianwan', 'th_19_rural_reform_redlines'],
+  },
+  {
+    id: 'pc_08',
+    title: '总体国家安全观与公共安全治理',
+    topicTag: '国家安全 · 二十大与十五五',
+    stem: '关于维护国家安全与公共安全，下列表述【错误】的有：',
+    mode: 'incorrect',
+    statements: [
+      {
+        num: '①',
+        text: '贯彻总体国家安全观，要坚持以经济安全为宗旨、以人民安全为根本、以政治安全为基础',
+        isCorrect: false,
+        reason: '错位：人民安全是宗旨，政治安全是根本，经济安全是基础。',
+        cardId: 'th_12_national_security',
+      },
+      {
+        num: '②',
+        text: '加强重点领域国家安全能力建设，要把捍卫政治安全摆在首位',
+        isCorrect: true,
+        reason: '符合《“十五五”规划建议》第（50）项原文。',
+        cardId: 'th_17_national_and_public_security',
+      },
+      {
+        num: '③',
+        text: '遵循“十五五”原则，应当坚持统筹发展和安全，以新发展格局保障新安全格局',
+        isCorrect: false,
+        reason: '因果箭头反向：原文是“以新安全格局保障新发展格局”。',
+        cardId: 'th_15_fifteenth_five_year_principles',
+      },
+      {
+        num: '④',
+        text: '完善公共安全体系，推动公共安全治理模式向事前预防转型',
+        isCorrect: true,
+        reason: '符合第（51）项公共安全治理方向原文。',
+        cardId: 'th_17_national_and_public_security',
+      },
+    ],
+    options: ['①③', '①④', '②③', '②④'],
+    answerIndex: 0,
+    analysis: '本题选【错误】项：①把“宗旨、根本、基础”全部错配；③颠倒了“以新安全格局保障新发展格局”的逻辑箭头。',
+    sourceCardIds: ['th_12_national_security', 'th_17_national_and_public_security', 'th_15_fifteenth_five_year_principles'],
+  },
+  {
+    id: 'pc_09',
+    title: '银发经济与免费学前教育民生新政',
+    topicTag: '民生政策 · 国办发文件',
+    stem: '关于发展银发经济与逐步推行免费学前教育，下列说法正确的有：',
+    mode: 'correct',
+    statements: [
+      {
+        num: '①',
+        text: '银发经济涵盖向老年人提供产品或服务，以及为老龄阶段做准备等一系列经济活动',
+        isCorrect: true,
+        reason: '准确包含“老年阶段”与“备老阶段”。',
+        cardId: 'th_13_silver_economy',
+      },
+      {
+        num: '②',
+        text: '从 2025 年秋季学期起免除公办园学前一年保育教育费，合规民办园参照当地同类型公办园相应减免',
+        isCorrect: true,
+        reason: '时间、学段、费目与民办园参照原则全部符合国办发〔2025〕27号。',
+        cardId: 'th_20_free_preschool_education',
+      },
+      {
+        num: '③',
+        text: '学前教育免除费用含保育教育费与伙食住宿费，收费标准一律按市级以上人民政府批准标准执行',
+        isCorrect: false,
+        reason: '两处错误：仅免保育教育费（不含伙食住宿），且审批标准层级为“县级以上”。',
+        cardId: 'th_20_free_preschool_education',
+      },
+      {
+        num: '④',
+        text: '银发经济属于纯市场化消费产业，政府不再承担基本养老兜底服务',
+        isCorrect: false,
+        reason: '文件强调坚持养老事业（保基本兜底）与养老产业协同发展。',
+        cardId: 'th_13_silver_economy',
+      },
+    ],
+    options: ['①②', '①④', '②③', '③④'],
+    answerIndex: 0,
+    analysis: '①②正确；③把“县级以上”错写为“市级以上”并扩大免除费目；④忽视“事业与产业协同”。',
+    sourceCardIds: ['th_13_silver_economy', 'th_20_free_preschool_education'],
+  },
+  {
+    id: 'pc_10',
+    title: '区域协调战略与新型城镇化载体',
+    topicTag: '区域布局 · 十五五规划建议',
+    stem: '关于优化区域经济布局和推进新型城镇化，下列说法正确的有：',
+    mode: 'correct',
+    statements: [
+      {
+        num: '①',
+        text: '巩固提升京津冀、长三角、粤港澳大湾区高质量发展动力源作用',
+        isCorrect: true,
+        reason: '三大“高质量发展动力源”名单与原文一致。',
+        cardId: 'th_16_regional_urbanization',
+      },
+      {
+        num: '②',
+        text: '全面推进以建制乡镇为最重要载体的新型城镇化建设，不再区分县域条件',
+        isCorrect: false,
+        reason: '原文是“分类推进以县城为重要载体的城镇化建设”，并非“乡镇”，亦非“一刀切”。',
+        cardId: 'th_16_regional_urbanization',
+      },
+      {
+        num: '③',
+        text: '推行由常住地登记户口提供基本公共服务制度，提升成渝地区双城经济圈发展能级',
+        isCorrect: true,
+        reason: '常住地公共服务与成渝“提升发展能级”表述均准确。',
+        cardId: 'th_16_regional_urbanization',
+      },
+      {
+        num: '④',
+        text: '着力形成政府主导而非市场主导的有效投资内生增长机制',
+        isCorrect: false,
+        reason: '原文明确是“市场主导的有效投资内生增长机制”。',
+        cardId: 'th_18_factor_price_and_investment',
+      },
+    ],
+    options: ['①②', '①③', '②④', '③④'],
+    answerIndex: 1,
+    analysis: '①③正确；②混淆“县城”与“乡镇”；④混淆“市场主导”与“政府主导”。',
+    sourceCardIds: ['th_16_regional_urbanization', 'th_18_factor_price_and_investment'],
+  },
+  {
+    id: 'pc_11',
+    title: '2026 年宏观政策与政府工作报告数字',
+    topicTag: '时政 2026 · 经济工作会议与两会',
+    stem: '关于 2026 年宏观政策取向及《政府工作报告》主要目标，下列表述正确的有：',
+    mode: 'correct',
+    statements: [
+      {
+        num: '①',
+        text: '继续实施更加积极的财政政策和适度宽松的货币政策，坚持投资于物和投资于人紧密结合',
+        isCorrect: true,
+        reason: '与中央经济工作会议定调及 2026 政策取向完全一致。',
+        cardId: 'th_21_cewc_five_musts',
+      },
+      {
+        num: '②',
+        text: '今年发展主要预期目标包括经济增长 4.5%-5%、城镇新增就业 1200 万人以上、粮食产量 1.4 万亿斤左右',
+        isCorrect: true,
+        reason: '各项预期指标数值与 2026 年政府工作报告完全一致。',
+        cardId: 'th_23_2026_gov_targets',
+      },
+      {
+        num: '③',
+        text: '拟发行 1.3 万亿元超长期特别国债专门用于支持国有大型商业银行补充资本',
+        isCorrect: false,
+        reason: '混淆用途与金额：1.3 万亿元超长期特别国债用于支持“两重”“两新”，支持大行补充资本的是特别国债 3000 亿元。',
+        cardId: 'th_24_2026_fiscal_package',
+      },
+      {
+        num: '④',
+        text: '2026 年赤字率拟按 4% 左右安排，拟安排地方政府专项债券 4.4 万亿元',
+        isCorrect: true,
+        reason: '赤字率 4% 与专项债 4.4 万亿元口径与报告原文一致。',
+        cardId: 'th_24_2026_fiscal_package',
+      },
+    ],
+    options: ['①②③', '①③④', '①②④', '②③④'],
+    answerIndex: 2,
+    analysis: '①②④正确；③张冠李戴了两笔特别国债的额度与用途。',
+    sourceCardIds: ['th_21_cewc_five_musts', 'th_23_2026_gov_targets', 'th_24_2026_fiscal_package'],
+  },
+  {
+    id: 'pc_12',
+    title: '“十五五”规划纲要与马克思主义政经原理',
+    topicTag: '综合理论 · 纲要与政经',
+    stem: '关于“十五五”规划纲要与马克思主义政治经济学原理，下列说法正确的有：',
+    mode: 'correct',
+    statements: [
+      {
+        num: '①',
+        text: '“十五五”规划纲要取代党的《建议》作为编制依据，并写死五年各年度 GDP 均须增长 5.5%',
+        isCorrect: false,
+        reason: '两处错误：纲要根据党的《建议》编制而非取代，且对 GDP 表述为“保持在合理区间、各年度视情提出”。',
+        cardId: 'th_25_fifteenth_five_year_outline',
+      },
+      {
+        num: '②',
+        text: '劳动二重性学说是理解整个政治经济学的枢纽，用于购买劳动力的可变资本是剩余价值的唯一源泉',
+        isCorrect: true,
+        reason: '与马克思主义政治经济学基本原理完全一致。',
+        cardId: 'th_22_political_economy_commodity',
+      },
+      {
+        num: '③',
+        text: '社会劳动生产率提高会使单位商品的价值量同步提高，个别企业率先提效获得绝对剩余价值',
+        isCorrect: false,
+        reason: '单位商品价值量与社会劳动生产率成反比；个别企业率先提效获得的是超额剩余价值。',
+        cardId: 'th_22_political_economy_commodity',
+      },
+      {
+        num: '④',
+        text: '纲要提出全社会研发经费投入年均增长 7% 以上，为 2035 年人均国内生产总值比 2020 年翻一番打好基础',
+        isCorrect: true,
+        reason: '与《“十五五”规划纲要》第三章主要目标原文一致。',
+        cardId: 'th_25_fifteenth_five_year_outline',
+      },
+    ],
+    options: ['①②', '①③', '②③', '②④'],
+    answerIndex: 3,
+    analysis: '②④正确；①混淆纲要与《建议》关系及增长区间口径；③颠倒价值量与生产率关系且混淆超额剩余价值。',
+    sourceCardIds: ['th_25_fifteenth_five_year_outline', 'th_22_political_economy_commodity'],
+  },
+];
+
+export function buildPoliticalComboBatch(
+  count: number = POLITICAL_COMBO_DRILLS.length
+): PoliticalComboQuestion[] {
+  if (!Number.isInteger(count) || count <= 0) {
+    throw new Error(`无效题量 count=${count}：必须是正整数`);
+  }
+  const safeCount = Math.min(count, POLITICAL_COMBO_DRILLS.length);
+  return POLITICAL_COMBO_DRILLS.slice(0, safeCount).map((item) => ({
+    ...item,
+    statements: [...item.statements] as PoliticalComboQuestion['statements'],
+    options: [...item.options] as PoliticalComboQuestion['options'],
+    sourceCardIds: [...item.sourceCardIds],
+  }));
+}
+
+export function politicalComboToPracticeQuestion(item: PoliticalComboQuestion): PracticeQuestion {
+  return {
+    id: item.id,
+    category: 'theory',
+    subType: 'theory_combo',
+    subTypeLabel: '政治理论 · 组合判断',
+    prompt: `${item.title}｜${item.stem}`,
+    materialText: item.statements.map((s) => `${s.num} ${s.text}`).join('\n'),
+    answerType: 'choice',
+    options: item.options.map((text, idx) => ({
+      id: `${item.id}_${idx}`,
+      label: text,
+    })),
+    expectedValue: item.options[item.answerIndex] ?? item.options[0],
+    formula: item.topicTag,
+    explanation: `${item.analysis}\n\n【逐项辨析】\n${item.statements.map((s) => `${s.num} ${s.isCorrect ? '✓' : '✗'} ${s.reason}`).join('\n')}`,
+  };
 }

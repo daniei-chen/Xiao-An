@@ -1,30 +1,18 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Plus, Sparkles, X } from 'lucide-react';
+import { PlanSubjectKey, PlanTimePeriod, PlanTodoItem } from '@xingce/core';
 import { playCorrectSound } from '../utils/sound';
 
-type TimePeriod = 'none' | 'dawn' | 'morning' | 'afternoon' | 'evening';
-type SubjectKey = 'quant' | 'verbal' | 'theory' | 'shenlun' | 'review' | 'custom';
-
-interface PlanTodo {
-  id: string;
-  title: string;
-  subject: SubjectKey;
-  mins: number;
-  period: TimePeriod;
-  startTime: string;
-  date: string;
-  done: boolean;
-}
-
 interface PlanPageProps {
+  todos: PlanTodoItem[];
   soundEnabled: boolean;
-  onJumpFocus?: () => void;
+  onUpsertTodo: (todo: Omit<PlanTodoItem, 'updatedAt'>) => void;
+  onToggleTodo: (id: string) => void;
+  onDeleteTodo: (id: string) => void;
+  onStartFocusForPlan: (todo: PlanTodoItem) => void;
 }
 
-const STORAGE_KEY = 'xiaoan_plan_todos_v2';
-const LEGACY_STORAGE_KEY = 'xiaoan_plan_todos_v1';
-
-const SUBJECTS: { key: SubjectKey; label: string; color: string }[] = [
+const SUBJECTS: { key: PlanSubjectKey; label: string; color: string }[] = [
   { key: 'quant', label: '行测速算', color: '#0070e0' },
   { key: 'verbal', label: '言语成语', color: '#7050c8' },
   { key: 'theory', label: '政治理论', color: '#ff9500' },
@@ -33,7 +21,7 @@ const SUBJECTS: { key: SubjectKey; label: string; color: string }[] = [
   { key: 'custom', label: '日常', color: '#30b0c7' },
 ];
 
-const PERIOD_LIST: { key: TimePeriod; label: string }[] = [
+const PERIOD_LIST: { key: PlanTimePeriod; label: string }[] = [
   { key: 'none', label: '不指定时段' },
   { key: 'morning', label: '早上' },
   { key: 'afternoon', label: '下午' },
@@ -44,7 +32,7 @@ const PERIOD_LIST: { key: TimePeriod; label: string }[] = [
 const WEEK_SHORT = ['日', '一', '二', '三', '四', '五', '六'];
 
 /** 早上 05:00–12:00 | 下午 12:00–17:30 | 晚上 17:30–24:00 | 凌晨 00:00–05:00 */
-function classifyTime(hhmm: string): TimePeriod {
+function classifyTime(hhmm: string): PlanTimePeriod {
   if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return 'none';
   const [h, m] = hhmm.split(':').map(Number);
   const mins = h * 60 + m;
@@ -52,18 +40,6 @@ function classifyTime(hhmm: string): TimePeriod {
   if (mins < 12 * 60) return 'morning';
   if (mins < 17 * 60 + 30) return 'afternoon';
   return 'evening';
-}
-
-function normalizePeriod(rawPeriod?: string, startTime?: string): TimePeriod {
-  if (rawPeriod === 'dawn' || rawPeriod === 'morning' || rawPeriod === 'afternoon' || rawPeriod === 'evening' || rawPeriod === 'none') {
-    return rawPeriod;
-  }
-  if (rawPeriod === '上午' || rawPeriod === '早上') return 'morning';
-  if (rawPeriod === '下午') return 'afternoon';
-  if (rawPeriod === '晚上') return 'evening';
-  if (rawPeriod === '凌晨') return 'dawn';
-  if (startTime) return classifyTime(startTime);
-  return 'none';
 }
 
 function toIso(d: Date): string {
@@ -87,55 +63,24 @@ function dateLabel(iso: string, todayIso: string): string {
   return `${m}月${d}日 · 周${WEEK_SHORT[dt.getDay()]}`;
 }
 
-function loadTodos(): PlanTodo[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return parsed.map((t) => ({
-          ...t,
-          period: normalizePeriod(t.period ?? t.slot, t.startTime),
-        }));
-      }
-    }
-    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (legacy) {
-      const parsedLegacy = JSON.parse(legacy);
-      if (Array.isArray(parsedLegacy)) {
-        return parsedLegacy
-          .filter((t) => typeof t?.id === 'string' && t.id.startsWith('p_'))
-          .map((t) => ({
-            ...t,
-            period: normalizePeriod(t.period ?? t.slot, t.startTime),
-          }));
-      }
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return [];
-}
-
-export const PlanPage: React.FC<PlanPageProps> = ({ soundEnabled, onJumpFocus }) => {
+export const PlanPage: React.FC<PlanPageProps> = ({
+  todos: rawTodos,
+  soundEnabled,
+  onUpsertTodo,
+  onToggleTodo,
+  onDeleteTodo,
+  onStartFocusForPlan,
+}) => {
   const todayIso = useMemo(() => toIso(new Date()), []);
   const tomorrowIso = useMemo(() => addDays(todayIso, 1), [todayIso]);
-  const [todos, setTodos] = useState<PlanTodo[]>(() => loadTodos());
+  const todos = useMemo(() => rawTodos.filter((t) => !t.deleted), [rawTodos]);
   const [selectedDate, setSelectedDate] = useState<string>(todayIso);
   const [weekOffset, setWeekOffset] = useState(0);
   const [showDone, setShowDone] = useState(false);
   const [quickTitle, setQuickTitle] = useState('');
   const [cheerMsg, setCheerMsg] = useState<string | null>(null);
-  const [editing, setEditing] = useState<PlanTodo | null>(null);
+  const [editing, setEditing] = useState<Omit<PlanTodoItem, 'updatedAt'> | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
-    } catch {
-      // ignore storage errors
-    }
-  }, [todos]);
 
   const fireConfetti = (big: boolean) => {
     const cvs = canvasRef.current;
@@ -198,7 +143,7 @@ export const PlanPage: React.FC<PlanPageProps> = ({ soundEnabled, onJumpFocus })
 
   /* On-demand sections: unbucketed first (no heading!), then only periods that have items */
   const unbucketed = openTodos.filter((t) => t.period === 'none');
-  const activePeriodSections = (['dawn', 'morning', 'afternoon', 'evening'] as TimePeriod[])
+  const activePeriodSections = (['dawn', 'morning', 'afternoon', 'evening'] as PlanTimePeriod[])
     .map((key) => ({
       key,
       label: PERIOD_LIST.find((p) => p.key === key)?.label ?? '',
@@ -209,44 +154,47 @@ export const PlanPage: React.FC<PlanPageProps> = ({ soundEnabled, onJumpFocus })
     .filter((sec) => sec.items.length > 0);
 
   const toggleTodo = (id: string) => {
-    setTodos((prev) => {
-      const next = prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t));
-      const toggled = next.find((t) => t.id === id);
-      if (toggled?.done) {
-        const remaining = next.filter((t) => t.date === selectedDate && !t.done).length;
-        const allDone = remaining === 0;
-        playCorrectSound(soundEnabled, allDone ? 3 : 1);
-        fireConfetti(allDone);
-        setCheerMsg(allDone ? '今日计划全部完成！小岸为你鼓掌' : '又完成一项，稳步上岸中');
-        window.setTimeout(() => setCheerMsg(null), 2400);
-      }
-      return next;
-    });
+    const target = todos.find((t) => t.id === id);
+    onToggleTodo(id);
+    if (target && !target.done) {
+      const remaining = openTodos.filter((t) => t.id !== id).length;
+      const allDone = remaining === 0;
+      playCorrectSound(soundEnabled, allDone ? 3 : 1);
+      fireConfetti(allDone);
+      setCheerMsg(allDone ? '今日计划全部完成！小岸为你鼓掌' : '又完成一项，稳步上岸中');
+      window.setTimeout(() => setCheerMsg(null), 2400);
+    }
   };
 
   const addQuickTodo = () => {
     const title = quickTitle.trim();
     if (!title) return;
-    setTodos((prev) => [
-      ...prev,
-      {
-        id: 'p_' + Date.now(),
-        title,
-        subject: 'custom',
-        mins: 30,
-        period: 'none',
-        startTime: '',
-        date: selectedDate,
-        done: false,
-      },
-    ]);
+    onUpsertTodo({
+      id: 'p_' + Date.now(),
+      title,
+      subject: 'custom',
+      mins: 30,
+      period: 'none',
+      startTime: '',
+      date: selectedDate,
+      done: false,
+    });
     setQuickTitle('');
   };
 
-  const openEditor = (existing?: PlanTodo) => {
+  const openEditor = (existing?: PlanTodoItem) => {
     setEditing(
       existing
-        ? { ...existing }
+        ? {
+            id: existing.id,
+            title: existing.title,
+            subject: existing.subject,
+            mins: existing.mins,
+            period: existing.period,
+            startTime: existing.startTime,
+            date: existing.date,
+            done: existing.done,
+          }
         : {
             id: '',
             title: '',
@@ -262,21 +210,18 @@ export const PlanPage: React.FC<PlanPageProps> = ({ soundEnabled, onJumpFocus })
 
   const saveEditor = () => {
     if (!editing || !editing.title.trim()) return;
-    const normalized: PlanTodo = {
+    const normalized: Omit<PlanTodoItem, 'updatedAt'> = {
       ...editing,
+      id: editing.id || 'p_' + Date.now(),
       title: editing.title.trim(),
       period: editing.startTime ? classifyTime(editing.startTime) : editing.period,
     };
-    if (normalized.id) {
-      setTodos((prev) => prev.map((t) => (t.id === normalized.id ? normalized : t)));
-    } else {
-      setTodos((prev) => [...prev, { ...normalized, id: 'p_' + Date.now() }]);
-    }
+    onUpsertTodo(normalized);
     setSelectedDate(normalized.date);
     setEditing(null);
   };
 
-  const renderTodoItem = (t: PlanTodo) => {
+  const renderTodoItem = (t: PlanTodoItem) => {
     const sub = SUBJECTS.find((s) => s.key === t.subject) ?? SUBJECTS[5];
     return (
       <div
@@ -315,11 +260,16 @@ export const PlanPage: React.FC<PlanPageProps> = ({ soundEnabled, onJumpFocus })
             <span className="tabular">{t.mins} 分钟</span>
           </div>
         </div>
-        {onJumpFocus ? (
-          <button type="button" className="btn btn-icon" style={{ width: 30, height: 30 }} onClick={onJumpFocus} title="去专注计时">
-            <Clock3 size={14} />
-          </button>
-        ) : null}
+        <button
+          type="button"
+          className="btn btn-icon"
+          style={{ width: 30, height: 30 }}
+          onClick={() => onStartFocusForPlan(t)}
+          title="载入到专注计时"
+          aria-label={`专注 ${t.title}`}
+        >
+          <Clock3 size={14} />
+        </button>
       </div>
     );
   };
@@ -617,7 +567,10 @@ export const PlanPage: React.FC<PlanPageProps> = ({ soundEnabled, onJumpFocus })
                     className="btn btn-tonal btn-pill"
                     style={{ flex: 1, fontSize: 12 }}
                     onClick={() => {
-                      setTodos((prev) => prev.map((t) => (t.id === editing.id ? { ...t, date: tomorrowIso, done: false } : t)));
+                      const target = todos.find((t) => t.id === editing.id);
+                      if (target) {
+                        onUpsertTodo({ ...target, date: tomorrowIso, done: false });
+                      }
                       setEditing(null);
                     }}
                   >
@@ -628,7 +581,7 @@ export const PlanPage: React.FC<PlanPageProps> = ({ soundEnabled, onJumpFocus })
                     className="btn btn-pill"
                     style={{ flex: 1, fontSize: 12, background: 'rgba(255,59,48,0.12)', color: 'var(--bad)' }}
                     onClick={() => {
-                      setTodos((prev) => prev.filter((t) => t.id !== editing.id));
+                      onDeleteTodo(editing.id);
                       setEditing(null);
                     }}
                   >

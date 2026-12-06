@@ -2051,4 +2051,141 @@ test('EXT19 严格模式：sidecar 真实版本与清单声明不符时必须判
   assert.equal('version' in none.rel, false, '缺 sidecar 时不得下发 version');
 });
 
+test('客户端版本遥测：登录与同步携带 X-App-Version / X-App-Version-Code 必须在 /api/admin/overview 统计出 clientVersions', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-clientver-'));
+  const adminToken = 'xiaoan_admin_token_clientver_test_123';
+  const created = createSyncServer({
+    dataDir: dir,
+    dbPath: path.join(dir, 'test.sqlite'),
+    adminToken,
+  });
+  await new Promise((resolve) => created.server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${created.server.address().port}`;
+  try {
+    const invRes = await fetch(`${baseUrl}/api/admin/invites`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+      body: JSON.stringify({ count: 1, maxUses: 5, note: 'clientver-test' }),
+    });
+    const invJson = await invRes.json();
+    assert.equal(invRes.status, 200);
+    const inviteCode = invJson.codes[0].code;
+
+    const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-App-Version': '0.0.12',
+        'X-App-Version-Code': '22',
+      },
+      body: JSON.stringify({
+        username: 'cv_user_1',
+        password: 'Password123!',
+        inviteCode,
+      }),
+    });
+    const regJson = await regRes.json();
+    assert.equal(regRes.status, 200);
+    assert.equal(regJson.ok, true);
+
+    const syncRes = await fetch(`${baseUrl}/api/account/sync`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${regJson.token}`,
+        'X-App-Version': '0.0.13',
+        'X-App-Version-Code': '23',
+      },
+      body: JSON.stringify({ payload: { records: [], mistakes: [] } }),
+    });
+    assert.equal(syncRes.status, 200);
+
+    const adminRes = await fetch(`${baseUrl}/api/admin/overview`, {
+      headers: { 'X-Admin-Token': adminToken },
+    });
+    const overview = await adminRes.json();
+    assert.equal(adminRes.status, 200);
+    assert.ok(Array.isArray(overview.clientVersions), 'overview 必须包含 clientVersions 数组');
+    const found = overview.clientVersions.find((v) => v.version === '0.0.13' && v.versionCode === 23);
+    assert.ok(found && found.count >= 1, '同步携带新版本后必须更新并统计到 0.0.13 (build 23)');
+
+    // 1. 管理员重置密码：返回一次性临时密码、吊销旧会话、旧密码失效、临时密码可登录
+    const resetRes = await fetch(`${baseUrl}/api/admin/users/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+      body: JSON.stringify({ id: regJson.user.id }),
+    });
+    const resetJson = await resetRes.json();
+    assert.equal(resetRes.status, 200);
+    assert.equal(resetJson.ok, true);
+    assert.ok(resetJson.temporaryPassword && resetJson.temporaryPassword.length >= 6);
+
+    const revokedSync = await fetch(`${baseUrl}/api/account/sync`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${regJson.token}` },
+    });
+    assert.equal(revokedSync.status, 401, '管理员重置密码后旧登录态必须立即失效');
+
+    const oldPassLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'cv_user_1', password: 'Password123!' }),
+    });
+    assert.equal(oldPassLogin.status, 401);
+
+    const tempLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'cv_user_1', password: resetJson.temporaryPassword }),
+    });
+    const tempLoginJson = await tempLogin.json();
+    assert.equal(tempLogin.status, 200);
+    assert.ok(tempLoginJson.token);
+
+    // 2. 用户已登录修改密码：错旧密码拒收、正确旧密码返回新 token
+    const badChange = await fetch(`${baseUrl}/api/auth/change-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tempLoginJson.token}` },
+      body: JSON.stringify({ currentPassword: 'WrongPassword!', newPassword: 'NewPass456!' }),
+    });
+    assert.equal(badChange.status, 401);
+
+    const okChange = await fetch(`${baseUrl}/api/auth/change-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tempLoginJson.token}` },
+      body: JSON.stringify({ currentPassword: resetJson.temporaryPassword, newPassword: 'NewPass456!' }),
+    });
+    const okChangeJson = await okChange.json();
+    assert.equal(okChange.status, 200);
+    assert.ok(okChangeJson.token && okChangeJson.token !== tempLoginJson.token);
+
+    // 3. 用户自助凭注册邀请码重置密码：错邀请码拒收，正确邀请码可重置并登录
+    const badSelfReset = await fetch(`${baseUrl}/api/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'cv_user_1', inviteCode: 'XXXX-YYYY', newPassword: 'SelfReset789!' }),
+    });
+    assert.equal(badSelfReset.status, 401);
+
+    const okSelfReset = await fetch(`${baseUrl}/api/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'cv_user_1', inviteCode, newPassword: 'SelfReset789!' }),
+    });
+    assert.equal(okSelfReset.status, 200);
+
+    const finalLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'cv_user_1', password: 'SelfReset789!' }),
+    });
+    assert.equal(finalLogin.status, 200);
+  } finally {
+    created.server.closeAllConnections?.();
+    await new Promise((resolve) => created.server.close(resolve));
+    created.db.close?.();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 

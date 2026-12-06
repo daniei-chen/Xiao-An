@@ -1,8 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { LastActivityHint, PracticeQuestion, generateDailyWarmupBatch } from '@xingce/core';
-import { CheatsheetModal } from './components/CheatsheetModal';
-import { PracticeRunner } from './components/PracticeRunner';
-import { ScratchpadOverlay } from './components/ScratchpadOverlay';
+import { LastActivityHint, PlanTodoItem, PracticeQuestion, generateDailyWarmupBatch } from '@xingce/core';
 import { SlidingPillTabBar } from './components/SlidingPillTabBar';
 import { TabletSidebar } from './components/TabletSidebar';
 import { UpdateModal } from './components/UpdateModal';
@@ -14,13 +11,7 @@ import {
   IconReview,
 } from './components/TabIcons';
 import { useFocusTimer } from './hooks/useFocusTimer';
-import { BasicCalcPage } from './pages/BasicCalcPage';
-import { DataAnalysisPage } from './pages/DataAnalysisPage';
-import { FocusPage } from './pages/FocusPage';
-import { NumberSeriesPage } from './pages/NumberSeriesPage';
-import { OneTableCalcPage } from './pages/OneTableCalcPage';
 import { PracticeHome, PracticeRoute } from './pages/PracticeHome';
-import { ProfilePage } from './pages/ProfilePage';
 import { useAppStore } from './store/useAppStore';
 import {
   UpdateCheckResult,
@@ -32,9 +23,33 @@ import {
 } from './utils/nativeBridge';
 import { scrollPageToTop } from './utils/scroll';
 
-// Lazy-load the launch experience, heavy content & analytics pages for faster startup & cleaner chunks
+// Lazy-load the launch experience, subpages & secondary tabs so first-screen JS stays ultra-light
 const LaunchScreen = lazy(() =>
   import('./components/LaunchScreen').then((m) => ({ default: m.LaunchScreen }))
+);
+const PracticeRunner = lazy(() =>
+  import('./components/PracticeRunner').then((m) => ({ default: m.PracticeRunner }))
+);
+const CheatsheetModal = lazy(() =>
+  import('./components/CheatsheetModal').then((m) => ({ default: m.CheatsheetModal }))
+);
+const ScratchpadOverlay = lazy(() =>
+  import('./components/ScratchpadOverlay').then((m) => ({ default: m.ScratchpadOverlay }))
+);
+const BasicCalcPage = lazy(() =>
+  import('./pages/BasicCalcPage').then((m) => ({ default: m.BasicCalcPage }))
+);
+const DataAnalysisPage = lazy(() =>
+  import('./pages/DataAnalysisPage').then((m) => ({ default: m.DataAnalysisPage }))
+);
+const OneTableCalcPage = lazy(() =>
+  import('./pages/OneTableCalcPage').then((m) => ({ default: m.OneTableCalcPage }))
+);
+const NumberSeriesPage = lazy(() =>
+  import('./pages/NumberSeriesPage').then((m) => ({ default: m.NumberSeriesPage }))
+);
+const FocusPage = lazy(() =>
+  import('./pages/FocusPage').then((m) => ({ default: m.FocusPage }))
 );
 const IdiomStudyPage = lazy(() =>
   import('./pages/IdiomStudyPage').then((m) => ({ default: m.IdiomStudyPage }))
@@ -53,6 +68,9 @@ const ReviewPage = lazy(() =>
 );
 const PlanPage = lazy(() =>
   import('./pages/PlanPage').then((m) => ({ default: m.PlanPage }))
+);
+const ProfilePage = lazy(() =>
+  import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage }))
 );
 
 const PageFallback: React.FC = () => (
@@ -103,7 +121,13 @@ export const App: React.FC = () => {
   const [launching, setLaunching] = useState(true);
   const finishLaunch = useCallback(() => setLaunching(false), []);
   // Root persistent focus timer: survives tab switches, refreshes & note/sound edits
-  const focusTimer = useFocusTimer(store.payload.preferences.soundEnabled, store.addFocusSession);
+  const focusTimer = useFocusTimer(
+    store.payload.preferences.soundEnabled,
+    store.addFocusSession,
+    (planId) => {
+      store.completePlanTodoById(planId);
+    }
+  );
 
   const [activeTab, setActiveTab] = useState<MainTab>('practice');
   const [reviewInitialSection, setReviewInitialSection] = useState<'overview' | 'mistakes' | 'history'>('overview');
@@ -247,6 +271,13 @@ export const App: React.FC = () => {
     scrollPageToTop(false);
   };
 
+  const handleStartPlanFocus = (todo: PlanTodoItem) => {
+    triggerHaptic('light');
+    focusTimer.startFocusForPlan({ id: todo.id, title: todo.title, mins: todo.mins });
+    setActiveTab('focus');
+    scrollPageToTop(false);
+  };
+
   return (
     <>
       {launching ? (
@@ -358,6 +389,7 @@ export const App: React.FC = () => {
               onToggleSaved={store.toggleTheorySaved}
               onUpdateLectureProgress={store.updateLectureProgress}
               onSavePracticeRecord={store.addPracticeRecord}
+              onMistake={handleMistake}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -460,21 +492,27 @@ export const App: React.FC = () => {
       )}
 
       {activeTab === 'focus' && (
-        <FocusPage
-          sessions={store.payload.focusSessions}
-          soundEnabled={store.payload.preferences.soundEnabled}
-          onToggleSound={() =>
-            store.updatePreferences({ soundEnabled: !store.payload.preferences.soundEnabled })
-          }
-          timer={focusTimer}
-        />
+        <Suspense fallback={<PageFallback />}>
+          <FocusPage
+            sessions={store.payload.focusSessions}
+            soundEnabled={store.payload.preferences.soundEnabled}
+            onToggleSound={() =>
+              store.updatePreferences({ soundEnabled: !store.payload.preferences.soundEnabled })
+            }
+            timer={focusTimer}
+          />
+        </Suspense>
       )}
 
       {activeTab === 'plan' && (
         <Suspense fallback={<PageFallback />}>
           <PlanPage
+            todos={store.payload.planTodos ?? []}
             soundEnabled={store.payload.preferences.soundEnabled}
-            onJumpFocus={jumpToFocusTab}
+            onUpsertTodo={store.upsertPlanTodo}
+            onToggleTodo={store.togglePlanTodo}
+            onDeleteTodo={store.deletePlanTodo}
+            onStartFocusForPlan={handleStartPlanFocus}
           />
         </Suspense>
       )}
@@ -487,6 +525,8 @@ export const App: React.FC = () => {
             initialSection={reviewInitialSection}
             onUpdatePrefs={store.updatePreferences}
             onToggleMastered={store.toggleMistakeMastered}
+            onSetMistakeCauseTag={store.setMistakeCauseTag}
+            onRecordMistakeRetryOutcome={store.recordMistakeRetryOutcome}
             onDeleteMistake={store.deleteMistake}
             onClearMastered={store.clearMasteredMistakes}
             onAddMockExam={store.addMockExam}
@@ -500,28 +540,32 @@ export const App: React.FC = () => {
       )}
 
       {activeTab === 'profile' && (
-        <ProfilePage
-          payload={store.payload}
-          authUser={store.authUser}
-          lastSyncedAt={store.lastSyncedAt}
-          syncStatus={store.syncStatus}
-          syncMessage={store.syncMessage}
-          storageWarning={store.storageWarning}
-          onUpdatePrefs={store.updatePreferences}
-          onUpdateProfile={store.updateProfile}
-          onRegisterAccount={store.registerAccount}
-          onLoginAccount={store.loginAccount}
-          onLogoutAccount={store.logoutAccount}
-          onDeleteAccount={store.deleteAccount}
-          onSyncAccountNow={() => store.syncAccountNow(false)}
-          onOpenCheatsheet={() => setCheatsheetOpen(true)}
-          onImportJson={store.importPayloadJson}
-          onClearRecords={store.clearLocalRecords}
-          updateResult={updateResult}
-          checkingUpdate={checkingUpdate}
-          onCheckUpdate={() => void runUpdateCheck(true)}
-          onOpenUpdateModal={() => setUpdateModalOpen(true)}
-        />
+        <Suspense fallback={<PageFallback />}>
+          <ProfilePage
+            payload={store.payload}
+            authUser={store.authUser}
+            lastSyncedAt={store.lastSyncedAt}
+            syncStatus={store.syncStatus}
+            syncMessage={store.syncMessage}
+            storageWarning={store.storageWarning}
+            onUpdatePrefs={store.updatePreferences}
+            onUpdateProfile={store.updateProfile}
+            onRegisterAccount={store.registerAccount}
+            onLoginAccount={store.loginAccount}
+            onLogoutAccount={store.logoutAccount}
+            onDeleteAccount={store.deleteAccount}
+            onChangeAccountPassword={store.changeAccountPassword}
+            onResetAccountPassword={store.resetAccountPassword}
+            onSyncAccountNow={() => store.syncAccountNow(false)}
+            onOpenCheatsheet={() => setCheatsheetOpen(true)}
+            onImportJson={store.importPayloadJson}
+            onClearRecords={store.clearLocalRecords}
+            updateResult={updateResult}
+            checkingUpdate={checkingUpdate}
+            onCheckUpdate={() => void runUpdateCheck(true)}
+            onOpenUpdateModal={() => setUpdateModalOpen(true)}
+          />
+        </Suspense>
       )}
 
       {!inPracticeSubpage && (
@@ -532,17 +576,25 @@ export const App: React.FC = () => {
         />
       )}
 
-      <ScratchpadOverlay
-        open={scratchpadOpen}
-        stylusMode={store.payload.preferences.stylusMode}
-        onToggleStylus={() =>
-          store.updatePreferences({ stylusMode: !store.payload.preferences.stylusMode })
-        }
-        onClose={() => setScratchpadOpen(false)}
-        theme={store.payload.preferences.theme}
-      />
+      {scratchpadOpen ? (
+        <Suspense fallback={null}>
+          <ScratchpadOverlay
+            open={scratchpadOpen}
+            stylusMode={store.payload.preferences.stylusMode}
+            onToggleStylus={() =>
+              store.updatePreferences({ stylusMode: !store.payload.preferences.stylusMode })
+            }
+            onClose={() => setScratchpadOpen(false)}
+            theme={store.payload.preferences.theme}
+          />
+        </Suspense>
+      ) : null}
 
-      <CheatsheetModal open={cheatsheetOpen} onClose={() => setCheatsheetOpen(false)} />
+      {cheatsheetOpen ? (
+        <Suspense fallback={null}>
+          <CheatsheetModal open={cheatsheetOpen} onClose={() => setCheatsheetOpen(false)} />
+        </Suspense>
+      ) : null}
 
       {updateModalOpen && updateResult?.release && updateResult.portalOrigin ? (
         <UpdateModal

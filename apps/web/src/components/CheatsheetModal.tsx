@@ -1,8 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, RotateCcw, X } from 'lucide-react';
+import { Check, RotateCcw, Search, Star, X } from 'lucide-react';
 import { CORE_FORMULAS, EXAM_TRAPS, PERCENT_FRACTIONS, POWER_TABLE, shuffleArray } from '@xingce/core';
 import { registerBackHandler } from '../utils/nativeBridge';
 import { SegmentedControl } from './SegmentedControl';
+
+const PINS_KEY = 'xiaoan_cheatsheet_pins_v1';
+
+function loadPinnedFormulaIds(): string[] {
+  try {
+    const raw = localStorage.getItem(PINS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 interface CheatsheetModalProps {
   open: boolean;
@@ -75,6 +87,21 @@ export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose 
   const [deck, setDeck] = useState<FlashCardItem[]>(() => buildFlashDeck('pct'));
   const [flipped, setFlipped] = useState(false);
   const [masteredCount, setMasteredCount] = useState(0);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [formulaGroup, setFormulaGroup] = useState<'全部' | '已置顶' | '基期与现期' | '增长量与增长率' | '比重与平均数' | '和差与综合' | '数量母题'>('全部');
+  const [pinnedIds, setPinnedIds] = useState<string[]>(loadPinnedFormulaIds);
+
+  const togglePin = (id: string) => {
+    setPinnedIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [id, ...prev];
+      try {
+        localStorage.setItem(PINS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore quota
+      }
+      return next;
+    });
+  };
 
   const totalInitial = useMemo(() => {
     if (deckKind === 'pct') return PERCENT_FRACTIONS.length;
@@ -121,7 +148,7 @@ export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <div>
             <div style={{ fontSize: 16, fontWeight: 700, letterSpacing: '-0.02em' }}>高频速查与闪卡</div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 1 }}>3D 抽背 · 百化分 · 平方立方 · 核心公式</div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 1 }}>3D 抽背 · 百化分 · 数量母题 · 全局秒搜</div>
           </div>
           <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={onClose}>
             <X size={15} />
@@ -131,7 +158,7 @@ export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose 
         <SegmentedControl
           value={tab}
           onChange={setTab}
-          style={{ marginBottom: 16 }}
+          style={{ marginBottom: tab === 'flash' ? 16 : 10 }}
           options={[
             { id: 'flash', label: '闪卡' },
             { id: 'pct', label: '百化分' },
@@ -140,6 +167,23 @@ export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose 
             { id: 'traps', label: '避坑' },
           ]}
         />
+
+        {tab !== 'flash' ? (
+          <div style={{ position: 'relative', marginBottom: 12 }}>
+            <Search
+              size={14}
+              color="var(--text-muted)"
+              style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+            />
+            <input
+              className="input-field"
+              style={{ paddingLeft: 34, fontSize: 13 }}
+              placeholder="秒搜公式 / 数量母题 / 百化分 / 避坑关键词"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+        ) : null}
 
         {tab === 'flash' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
@@ -261,7 +305,10 @@ export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose 
 
         {tab === 'pct' && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }} className="tabular">
-            {PERCENT_FRACTIONS.map((item) => (
+            {PERCENT_FRACTIONS.filter((item) => {
+              const q = searchQuery.trim();
+              return !q || item.fraction.includes(q) || item.percent.includes(q) || (item.note ?? '').includes(q);
+            }).map((item) => (
               <div
                 key={item.fraction}
                 style={{
@@ -271,7 +318,7 @@ export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose 
                   border: '0.5px solid var(--border)',
                 }}
               >
-                <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--accent)' }}>{item.fraction}</div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent)' }}>{item.fraction}</div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>{item.percent}</div>
               </div>
             ))}
@@ -280,7 +327,10 @@ export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose 
 
         {tab === 'pow' && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }} className="tabular">
-            {POWER_TABLE.filter((p) => p.base >= 11 || p.cube !== null).map((item) => (
+            {POWER_TABLE.filter((p) => p.base >= 11 || p.cube !== null).filter((item) => {
+              const q = searchQuery.trim();
+              return !q || String(item.base).includes(q) || String(item.square).includes(q) || (item.cube !== null && String(item.cube).includes(q));
+            }).map((item) => (
               <div
                 key={item.base}
                 style={{
@@ -290,11 +340,11 @@ export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose 
                   border: '0.5px solid var(--border)',
                 }}
               >
-                <div style={{ fontSize: 13.5, fontWeight: 700 }}>
+                <div style={{ fontSize: 13, fontWeight: 700 }}>
                   {item.base}² = {item.square}
                 </div>
                 {item.cube !== null ? (
-                  <div style={{ fontSize: 11.5, color: 'var(--accent)', marginTop: 2 }}>
+                  <div style={{ fontSize: 11, color: 'var(--accent)', marginTop: 2 }}>
                     {item.base}³ = {item.cube}
                   </div>
                 ) : null}
@@ -305,30 +355,70 @@ export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose 
 
         {tab === 'formula' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {CORE_FORMULAS.map((f) => (
-              <div
-                key={f.id}
-                style={{
-                  background: 'var(--surface)',
-                  borderRadius: 18,
-                  padding: 14,
-                  border: '0.5px solid var(--border)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <span style={{ fontWeight: 700, fontSize: 14.5 }}>{f.name}</span>
-                  <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 600 }}>{f.group}</span>
-                </div>
-                <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 5 }}>{f.formula}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{f.trick}</div>
-              </div>
-            ))}
+            <div className="pill-scroll">
+              {(['全部', '已置顶', '数量母题', '基期与现期', '增长量与增长率', '比重与平均数', '和差与综合'] as const).map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  className={`chip ${formulaGroup === g ? 'active' : ''}`}
+                  style={{ padding: '5px 10px', fontSize: 11 }}
+                  onClick={() => setFormulaGroup(g)}
+                >
+                  {g === '已置顶' ? `已置顶(${pinnedIds.length})` : g}
+                </button>
+              ))}
+            </div>
+            {CORE_FORMULAS.filter((f) => {
+              const q = searchQuery.trim();
+              const matchQ = !q || f.name.includes(q) || f.formula.includes(q) || f.trick.includes(q) || f.group.includes(q);
+              const matchG =
+                formulaGroup === '全部' ||
+                (formulaGroup === '已置顶' ? pinnedIds.includes(f.id) : f.group === formulaGroup);
+              return matchQ && matchG;
+            })
+              .slice()
+              .sort((a, b) => Number(pinnedIds.includes(b.id)) - Number(pinnedIds.includes(a.id)))
+              .map((f) => {
+                const pinned = pinnedIds.includes(f.id);
+                return (
+                  <div
+                    key={f.id}
+                    style={{
+                      background: 'var(--surface)',
+                      borderRadius: 18,
+                      padding: 14,
+                      border: pinned ? '1px solid rgba(0, 122, 255, 0.35)' : '0.5px solid var(--border)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 8 }}>
+                      <span style={{ fontWeight: 700, fontSize: 14 }}>{f.name}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                        <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 600 }}>{f.group}</span>
+                        <button
+                          type="button"
+                          className="btn btn-icon"
+                          style={{ width: 26, height: 26, color: pinned ? '#F59E0B' : 'var(--text-muted)' }}
+                          onClick={() => togglePin(f.id)}
+                          title={pinned ? '取消置顶' : '置顶该公式'}
+                        >
+                          <Star size={13} fill={pinned ? '#F59E0B' : 'none'} />
+                        </button>
+                      </div>
+                    </div>
+                    <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 5 }}>{f.formula}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{f.trick}</div>
+                  </div>
+                );
+              })}
           </div>
         )}
 
         {tab === 'traps' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-            {EXAM_TRAPS.map((t) => (
+            {EXAM_TRAPS.filter((t) => {
+              const q = searchQuery.trim();
+              return !q || t.title.includes(q) || t.detail.includes(q) || t.tag.includes(q);
+            }).map((t) => (
               <div
                 key={t.id}
                 style={{

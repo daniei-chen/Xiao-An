@@ -23,7 +23,7 @@ const TIMER_STORAGE_KEY = 'xiaoan_focus_timer_state_v1';
  * 「这一段不能做」只能由 `available: false` 表达，`minutes` 永远是 number。
  */
 export interface ExamStagePlanItem extends ExamStageItem {
-  /** false = 当前没有可计时的题（政治理论只有知识点卡 + 四选一小测，真卷是组合判断题） */
+  /** false = 当前没有可计时的题；政治理论已接入组合判断训练，默认为 true */
   available?: boolean;
 }
 
@@ -48,13 +48,13 @@ const PAPER_SUBJECT_STAGE_IDS: string[] = [
   'data',
 ];
 
-/** 政治理论段：真卷第一板块，但站内暂无组合判断题库 → 固定不可计时。 */
+/** 政治理论段：真卷第一板块，站内已上线 12 道组合判断训练，支持完整计时。 */
 const POLITICS_STAGE: ExamStagePlanItem = {
   id: 'politics',
   label: '政治理论',
   minutes: 10,
-  tip: '暂无组合判断题库：先看知识点卡或小测，本段不计入合计',
-  available: false,
+  tip: '12 道组合判断题，抓原文限定词、排除绝对化干扰',
+  available: true,
 };
 
 /**
@@ -104,11 +104,11 @@ export function buildExamTimeline(
   const ordered: ExamStagePlanItem[] = [
     {
       ...POLITICS_STAGE,
-      // 保留旧存档里用户调过的政治理论分钟数，但永远不可计时
+      // 保留旧存档里用户调过的政治理论分钟数，并随政治理论组合判断题库上线解锁计时
       minutes: savedPolitics
         ? Math.max(1, Math.min(60, savedPolitics.minutes))
         : POLITICS_STAGE.minutes,
-      available: false,
+      available: true,
     },
   ];
   for (const id of REAL_PAPER_STAGE_ORDER) {
@@ -181,6 +181,8 @@ interface PersistedFocusState {
   singleEndAt: number | null;
   singleRunId: string | null;
   note: string;
+  linkedPlanId: string | null;
+  linkedPlanTitle: string | null;
   stages: ExamStagePlanItem[];
   stageIdx: number;
   stageRemainSec: number;
@@ -206,6 +208,8 @@ function defaultState(): PersistedFocusState {
     singleEndAt: null,
     singleRunId: null,
     note: '',
+    linkedPlanId: null,
+    linkedPlanTitle: null,
     stages,
     stageIdx,
     stageRemainSec: stages[stageIdx].minutes * 60,
@@ -294,11 +298,19 @@ export interface FocusTimerController {
   timelineElapsed: number;
   ambient: AmbientProfile;
   setAmbient: (profile: AmbientProfile) => void;
+  ambientSecondary: AmbientProfile;
+  setAmbientSecondary: (profile: AmbientProfile) => void;
+  ambientVolume: number;
+  setAmbientVolume: (volume: number) => void;
   hud: string | null;
   isAnyRunning: boolean;
   liveBadgeText: string | null;
+  linkedPlanId: string | null;
+  linkedPlanTitle: string | null;
   selectPreset: (id: string, minutes: number) => void;
   applyCustomMinutes: (val: string) => void;
+  startFocusForPlan: (plan: { id: string; title: string; mins: number }) => void;
+  clearLinkedPlan: () => void;
   toggleSingleRun: () => void;
   resetSingle: () => void;
   stopAndSaveEarly: () => void;
@@ -321,10 +333,22 @@ export interface FocusTimerController {
  */
 export function useFocusTimer(
   soundEnabled: boolean,
-  onSaveSession: (session: FocusSession) => void
+  onSaveSession: (session: FocusSession) => void,
+  onCompleteLinkedPlan?: (planId: string) => void
 ): FocusTimerController {
   const [state, setState] = useState<PersistedFocusState>(loadPersistedState);
   const [ambient, setAmbient] = useState<AmbientProfile>('off');
+  const [ambientSecondary, setAmbientSecondary] = useState<AmbientProfile>('off');
+  const [ambientVolume, setAmbientVolume] = useState<number>(() => {
+    try {
+      const raw = localStorage.getItem('xiaoan_ambient_volume_v1');
+      if (!raw) return 0.7;
+      const n = Number(raw);
+      return Number.isFinite(n) && n >= 0 && n <= 1 ? n : 0.7;
+    } catch {
+      return 0.7;
+    }
+  });
   const [hud, setHud] = useState<string | null>(null);
   const [timelineElapsed, setTimelineElapsed] = useState<number>(() => {
     const init = loadPersistedState();
@@ -343,8 +367,12 @@ export function useFocusTimer(
   soundRef.current = soundEnabled;
   const onSaveRef = useRef(onSaveSession);
   onSaveRef.current = onSaveSession;
+  const onCompletePlanRef = useRef(onCompleteLinkedPlan);
+  onCompletePlanRef.current = onCompleteLinkedPlan;
   const stateRef = useRef(state);
   stateRef.current = state;
+  const ambientVolumeRef = useRef(ambientVolume);
+  ambientVolumeRef.current = ambientVolume;
 
   const flashHud = useCallback((text: string) => {
     if (hudTimerRef.current !== null) window.clearTimeout(hudTimerRef.current);
@@ -372,11 +400,20 @@ export function useFocusTimer(
   // Ambient soundscape controller stays alive across tab switches
   useEffect(() => {
     if (!ambientCtrlRef.current) ambientCtrlRef.current = new AmbientController();
-    ambientCtrlRef.current.start(ambient);
+    ambientCtrlRef.current.start(ambient, ambientSecondary, ambientVolumeRef.current);
     return () => {
       ambientCtrlRef.current?.stop();
     };
-  }, [ambient]);
+  }, [ambient, ambientSecondary]);
+
+  useEffect(() => {
+    ambientCtrlRef.current?.setVolume(ambientVolume);
+    try {
+      localStorage.setItem('xiaoan_ambient_volume_v1', String(ambientVolume));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [ambientVolume]);
 
   useEffect(() => {
     return () => {
@@ -498,7 +535,13 @@ export function useFocusTimer(
         if (saved) {
           playStageChime(soundRef.current);
           triggerHaptic('success');
-          flashHud(`专注完成！已记录 ${Math.max(1, Math.round(cur.totalSec / 60))} 分钟`);
+          if (cur.linkedPlanId) {
+            onCompletePlanRef.current?.(cur.linkedPlanId);
+            setState((prev) => ({ ...prev, linkedPlanId: null, linkedPlanTitle: null }));
+            flashHud(`专注完成！已自动勾选「${cur.linkedPlanTitle || '关联计划'}」`);
+          } else {
+            flashHud(`专注完成！已记录 ${Math.max(1, Math.round(cur.totalSec / 60))} 分钟`);
+          }
         }
       }
     };
@@ -617,6 +660,8 @@ export function useFocusTimer(
       presetId: id,
       totalSec: minutes * 60,
       remainSec: minutes * 60,
+      linkedPlanId: null,
+      linkedPlanTitle: null,
     }));
   }, []);
 
@@ -631,6 +676,36 @@ export function useFocusTimer(
       presetId: 'custom',
       totalSec: num * 60,
       remainSec: num * 60,
+    }));
+  }, []);
+
+  const startFocusForPlan = useCallback(
+    (plan: { id: string; title: string; mins: number }) => {
+      const mins = Math.max(1, Math.min(240, Math.round(plan.mins || 25)));
+      setState((prev) => ({
+        ...prev,
+        focusMode: 'single',
+        presetId: 'custom',
+        customMinutes: String(mins),
+        totalSec: mins * 60,
+        remainSec: mins * 60,
+        running: false,
+        singleEndAt: null,
+        singleRunId: null,
+        note: plan.title,
+        linkedPlanId: plan.id,
+        linkedPlanTitle: plan.title,
+      }));
+      flashHud(`已载入计划「${plan.title}」· ${mins} 分钟`);
+    },
+    [flashHud]
+  );
+
+  const clearLinkedPlan = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      linkedPlanId: null,
+      linkedPlanTitle: null,
     }));
   }, []);
 
@@ -913,11 +988,19 @@ export function useFocusTimer(
     timelineElapsed,
     ambient,
     setAmbient,
+    ambientSecondary,
+    setAmbientSecondary,
+    ambientVolume,
+    setAmbientVolume,
     hud,
     isAnyRunning,
     liveBadgeText,
+    linkedPlanId: state.linkedPlanId,
+    linkedPlanTitle: state.linkedPlanTitle,
     selectPreset,
     applyCustomMinutes,
+    startFocusForPlan,
+    clearLinkedPlan,
     toggleSingleRun,
     resetSingle,
     stopAndSaveEarly,

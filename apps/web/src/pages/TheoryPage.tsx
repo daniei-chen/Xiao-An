@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import {
   LectureTopicProgress,
+  MistakeItem,
+  POLITICAL_COMBO_DRILLS,
   POLITICAL_THEORY_CARDS,
   PoliticalTheoryCard,
   PracticeRecord,
@@ -40,13 +42,16 @@ import { stableOptionOrder } from '../utils/optionOrder';
 const MarkLectureReader = lazy(() =>
   import('../components/MarkLectureReader').then((m) => ({ default: m.MarkLectureReader }))
 );
+const PoliticalComboRunner = lazy(() =>
+  import('../components/PoliticalComboRunner').then((m) => ({ default: m.PoliticalComboRunner }))
+);
 
 interface TheoryPageProps {
   progress: Record<string, TheoryMemoryState>;
   lectureProgress?: Record<string, LectureTopicProgress>;
   soundEnabled: boolean;
   initialCardId?: string;
-  initialSection?: 'lecture' | 'cards';
+  initialSection?: 'lecture' | 'combo' | 'cards';
   onMarkRead: (cardId: string, quizPassed?: boolean) => void;
   onToggleSaved: (cardId: string) => void;
   onUpdateLectureProgress?: (
@@ -56,6 +61,7 @@ interface TheoryPageProps {
     mastered?: boolean
   ) => void;
   onSavePracticeRecord: (record: PracticeRecord) => void;
+  onMistake?: (item: MistakeItem) => void;
   onBack: () => void;
 }
 
@@ -71,9 +77,10 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
   onToggleSaved,
   onUpdateLectureProgress,
   onSavePracticeRecord,
+  onMistake,
   onBack,
 }) => {
-  const [section, setSection] = useState<'lecture' | 'cards'>(
+  const [section, setSection] = useState<'lecture' | 'combo' | 'cards'>(
     initialCardId ? 'cards' : initialSection ?? 'lecture'
   );
   const [cards, setCards] = useState<PoliticalTheoryCard[]>(POLITICAL_THEORY_CARDS);
@@ -605,13 +612,14 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
         </button>
       </div>
 
-      {/* Top Segmented Switch: Mark Lecture Blue Cloze vs Curated Articles */}
+      {/* Top Segmented Switch: Mark Lecture Blue Cloze / Combo Judgment / Curated Articles */}
       <SegmentedControl
         value={section}
-        onChange={(v) => setSection(v as 'lecture' | 'cards')}
+        onChange={(v) => setSection(v as 'lecture' | 'combo' | 'cards')}
         options={[
-          { id: 'lecture', label: '马克讲义 · 蓝字填空' },
-          { id: 'cards', label: `原文对照卡 (${cards.length}篇)` },
+          { id: 'lecture', label: '马克讲义' },
+          { id: 'combo', label: `组合判断 (${POLITICAL_COMBO_DRILLS.length}题)` },
+          { id: 'cards', label: `原文卡 (${cards.length}篇)` },
         ]}
       />
 
@@ -630,6 +638,21 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
               onUpdateLectureProgress?.(topicId, revealedCount, totalBlanks, mastered)
             }
             onSavePracticeRecord={onSavePracticeRecord}
+          />
+        </Suspense>
+      ) : section === 'combo' ? (
+        <Suspense
+          fallback={
+            <div className="card" style={{ textAlign: 'center', padding: '32px 16px', fontSize: 13, color: 'var(--text-muted)' }}>
+              正在载入政治理论组合判断真题训练…
+            </div>
+          }
+        >
+          <PoliticalComboRunner
+            soundEnabled={soundEnabled}
+            onOpenCard={openCard}
+            onSavePracticeRecord={onSavePracticeRecord}
+            onMistake={onMistake}
           />
         </Suspense>
       ) : (

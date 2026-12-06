@@ -1,0 +1,21 @@
+{
+  "name": "小岸 · 公考日常备考助手",
+  "short_name": "小岸",
+  "description": "公考这一路，小岸陪着你 · 行测速算、高频成语、政治理论、申论宝库与专注计时",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#007aff",
+  "icons": [
+    {
+      "src": "./favicon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./apple-touch-icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

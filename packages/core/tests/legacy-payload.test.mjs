@@ -1144,3 +1144,88 @@ test('EXT38：已知键永远以合并逻辑为准，未知键不得覆盖已知
   // idiomXp 是已知键，合并取 max（不是被未知键逻辑干扰）
   assert.equal(merged.idiomXp, 9, '已知键 idiomXp 必须按合并逻辑取 max');
 });
+
+test('planTodos 多端合并：新增保留、更新时间新者胜出、软删除墓碑不复活', () => {
+  const local = createEmptyPayload();
+  local.planTodos = [
+    {
+      id: 'p_keep',
+      title: '做资料分析',
+      subject: 'quant',
+      mins: 30,
+      period: 'morning',
+      startTime: '09:00',
+      date: '2026-12-06',
+      done: false,
+      updatedAt: 1000,
+    },
+    {
+      id: 'p_edit',
+      title: '旧标题',
+      subject: 'verbal',
+      mins: 20,
+      period: 'none',
+      startTime: '',
+      date: '2026-12-06',
+      done: false,
+      updatedAt: 1000,
+    },
+    {
+      id: 'p_del',
+      title: '待删任务',
+      subject: 'custom',
+      mins: 15,
+      period: 'none',
+      startTime: '',
+      date: '2026-12-06',
+      done: false,
+      updatedAt: 1000,
+    },
+  ];
+  const remote = createEmptyPayload();
+  remote.planTodos = [
+    {
+      id: 'p_edit',
+      title: '新标题（已完成）',
+      subject: 'verbal',
+      mins: 25,
+      period: 'afternoon',
+      startTime: '14:30',
+      date: '2026-12-06',
+      done: true,
+      updatedAt: 2000,
+    },
+    {
+      id: 'p_del',
+      title: '待删任务',
+      subject: 'custom',
+      mins: 15,
+      period: 'none',
+      startTime: '',
+      date: '2026-12-06',
+      done: false,
+      updatedAt: 2500,
+      deleted: true,
+    },
+    {
+      id: 'p_remote_new',
+      title: '平板新增申论',
+      subject: 'shenlun',
+      mins: 45,
+      period: 'evening',
+      startTime: '20:00',
+      date: '2026-12-07',
+      done: false,
+      updatedAt: 3000,
+    },
+  ];
+  const merged = mergeSyncPayloads(local, remote);
+  const byId = new Map((merged.planTodos ?? []).map((t) => [t.id, t]));
+  assert.equal(byId.size, 4);
+  assert.equal(byId.get('p_keep')?.done, false);
+  assert.equal(byId.get('p_edit')?.title, '新标题（已完成）');
+  assert.equal(byId.get('p_edit')?.done, true);
+  assert.equal(byId.get('p_del')?.deleted, true, '远端新墓碑必须盖住本地未删项');
+  assert.equal(byId.get('p_remote_new')?.title, '平板新增申论');
+  assert.deepEqual(migratePayload({ ...createEmptyPayload(), planTodos: undefined }).planTodos, []);
+});

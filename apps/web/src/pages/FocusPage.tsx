@@ -67,7 +67,13 @@ export const FocusPage: React.FC<FocusPageProps> = ({
     timelineElapsed,
     ambient,
     setAmbient,
+    ambientSecondary,
+    setAmbientSecondary,
+    ambientVolume,
+    setAmbientVolume,
     hud,
+    linkedPlanTitle,
+    clearLinkedPlan,
     selectPreset,
     applyCustomMinutes,
     toggleSingleRun,
@@ -84,6 +90,7 @@ export const FocusPage: React.FC<FocusPageProps> = ({
 
   const [presetSheetOpen, setPresetSheetOpen] = useState(false);
   const [ambientSheetOpen, setAmbientSheetOpen] = useState(false);
+  const [ambientLayerTab, setAmbientLayerTab] = useState<'primary' | 'secondary'>('primary');
 
   useEffect(() => {
     if (!presetSheetOpen && !ambientSheetOpen) return;
@@ -110,6 +117,14 @@ export const FocusPage: React.FC<FocusPageProps> = ({
   const ss = String(dialRemain % 60).padStart(2, '0');
   const dialTicks = useMemo(() => Array.from({ length: 60 }, (_, i) => i), []);
   const currentAmbient = AMBIENT_OPTIONS.find((o) => o.id === ambient) ?? AMBIENT_OPTIONS[0];
+  const currentSecondaryAmbient =
+    AMBIENT_OPTIONS.find((o) => o.id === ambientSecondary) ?? AMBIENT_OPTIONS[0];
+  const ambientSummaryLabel =
+    ambient !== 'off' && ambientSecondary !== 'off' && ambientSecondary !== ambient
+      ? `${currentAmbient.label} + ${currentSecondaryAmbient.label}`
+      : ambient !== 'off'
+      ? currentAmbient.label
+      : currentSecondaryAmbient.label;
   const totalFocusMins = Math.max(1, Math.round(totalSec / 60));
 
   return (
@@ -183,7 +198,7 @@ export const FocusPage: React.FC<FocusPageProps> = ({
               padding: '6px 13px',
               borderRadius: 999,
               boxShadow: 'var(--shadow-elevated)',
-              marginBottom: 14,
+              marginBottom: linkedPlanTitle ? 8 : 14,
               cursor: 'pointer',
             }}
           >
@@ -194,6 +209,45 @@ export const FocusPage: React.FC<FocusPageProps> = ({
             <ChevronDown size={14} />
           </button>
         )}
+
+        {!isTimeline && linkedPlanTitle ? (
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              fontSize: 11,
+              fontWeight: 600,
+              color: 'var(--accent)',
+              background: 'var(--accent-soft)',
+              padding: '4px 10px',
+              borderRadius: 999,
+              marginBottom: 12,
+              maxWidth: '100%',
+            }}
+          >
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              关联计划：{linkedPlanTitle}（达标自动完成）
+            </span>
+            <button
+              type="button"
+              onClick={clearLinkedPlan}
+              aria-label="取消关联计划"
+              style={{
+                border: 0,
+                background: 'transparent',
+                color: 'var(--accent)',
+                padding: 0,
+                display: 'inline-flex',
+                alignItems: 'center',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              <X size={12} />
+            </button>
+          </div>
+        ) : null}
 
         {/* Circular Dial */}
         <div style={{ position: 'relative', width: 214, height: 214 }}>
@@ -331,7 +385,7 @@ export const FocusPage: React.FC<FocusPageProps> = ({
           }}
         >
           <Headphones size={13} color="var(--accent)" />
-          <span>音色：{currentAmbient.label}</span>
+          <span>音色：{ambientSummaryLabel}</span>
           <ChevronDown size={13} />
         </button>
 
@@ -350,7 +404,7 @@ export const FocusPage: React.FC<FocusPageProps> = ({
           <button
             type="button"
             className="btn btn-primary btn-pill"
-            style={{ minWidth: 146, height: 46, fontSize: 16 }}
+            style={{ minWidth: 146, height: 46, fontSize: 16, whiteSpace: 'nowrap', padding: '0 18px' }}
             onClick={() => (isTimeline ? toggleTimelineRun() : toggleSingleRun())}
           >
             {dialRunning ? (
@@ -608,23 +662,80 @@ export const FocusPage: React.FC<FocusPageProps> = ({
             <div className="modal-grabber" />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <div>
-                <strong style={{ fontSize: 16 }}>专注白噪音与音色</strong>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>全离线本地声场合成 · 即点即听</div>
+                <strong style={{ fontSize: 16 }}>专注白噪音与双音色混音</strong>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>全离线本地声场合成 · 支持主音色叠加第二个环境音</div>
               </div>
               <button type="button" className="btn btn-icon" style={{ width: 30, height: 30 }} onClick={() => setAmbientSheetOpen(false)}>
                 <X size={15} />
               </button>
             </div>
+
+            {/* Volume slider */}
+            <div
+              style={{
+                background: 'var(--surface)',
+                border: '1px solid var(--border)',
+                borderRadius: 14,
+                padding: '10px 12px',
+                marginBottom: 10,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+              }}
+            >
+              <Volume2 size={15} color="var(--accent)" />
+              <span style={{ fontSize: 12, fontWeight: 600 }}>音量</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(ambientVolume * 100)}
+                onChange={(e) => setAmbientVolume(Number(e.target.value) / 100)}
+                aria-label="白噪音音量"
+                style={{ flex: 1, accentColor: 'var(--accent)', cursor: 'pointer' }}
+              />
+              <span className="tabular" style={{ fontSize: 12, color: 'var(--text-secondary)', minWidth: 36, textAlign: 'right' }}>
+                {Math.round(ambientVolume * 100)}%
+              </span>
+            </div>
+
+            {/* Primary vs Secondary Layer Tabs */}
+            <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+              <button
+                type="button"
+                className={`chip ${ambientLayerTab === 'primary' ? 'chip--active' : ''}`}
+                onClick={() => setAmbientLayerTab('primary')}
+                style={{ flex: 1, justifyContent: 'center', padding: '7px 10px', fontSize: 12 }}
+              >
+                主音色：{currentAmbient.label}
+              </button>
+              <button
+                type="button"
+                className={`chip ${ambientLayerTab === 'secondary' ? 'chip--active' : ''}`}
+                onClick={() => setAmbientLayerTab('secondary')}
+                style={{ flex: 1, justifyContent: 'center', padding: '7px 10px', fontSize: 12 }}
+              >
+                叠音混音：{currentSecondaryAmbient.label}
+              </button>
+            </div>
+
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               {AMBIENT_OPTIONS.map((opt) => {
-                const active = ambient === opt.id;
+                const selectedId = ambientLayerTab === 'primary' ? ambient : ambientSecondary;
+                const active = selectedId === opt.id;
+                const usedInOtherLayer =
+                  opt.id !== 'off' &&
+                  (ambientLayerTab === 'primary' ? ambientSecondary === opt.id : ambient === opt.id);
                 return (
                   <button
                     key={opt.id}
                     type="button"
                     onClick={() => {
-                      setAmbient(opt.id);
-                      setAmbientSheetOpen(false);
+                      if (ambientLayerTab === 'primary') {
+                        setAmbient(opt.id);
+                      } else {
+                        setAmbientSecondary(opt.id);
+                      }
                     }}
                     style={{
                       border: '1px solid',
@@ -641,7 +752,7 @@ export const FocusPage: React.FC<FocusPageProps> = ({
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13, fontWeight: 700, color: active ? 'var(--accent)' : 'var(--text)' }}>
-                      <span>{opt.label}</span>
+                      <span>{opt.label}{usedInOtherLayer ? ' · 已选另一层' : ''}</span>
                       {active ? <Check size={14} /> : null}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{opt.desc}</div>
@@ -649,6 +760,15 @@ export const FocusPage: React.FC<FocusPageProps> = ({
                 );
               })}
             </div>
+
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ width: '100%', marginTop: 12 }}
+              onClick={() => setAmbientSheetOpen(false)}
+            >
+              完成声场设置
+            </button>
           </div>
         </div>
       ) : null}

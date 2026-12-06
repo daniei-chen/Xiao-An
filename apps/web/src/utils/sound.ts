@@ -267,127 +267,188 @@ export type AmbientProfile =
 
 export class AmbientController {
   private ctx: AudioContext | null = null;
-  private src: AudioBufferSourceNode | null = null;
-  private lfo: OscillatorNode | null = null;
+  private masterGain: GainNode | null = null;
+  private srcs: AudioBufferSourceNode[] = [];
+  private lfos: OscillatorNode[] = [];
   private tickTimer: number | null = null;
+  private volume = 0.7;
+  private visibilityHandler: (() => void) | null = null;
 
   stop() {
+    if (this.visibilityHandler && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.visibilityHandler);
+      this.visibilityHandler = null;
+    }
     if (this.tickTimer !== null) {
       window.clearInterval(this.tickTimer);
       this.tickTimer = null;
     }
-    if (this.lfo) {
+    for (const lfo of this.lfos) {
       try {
-        this.lfo.stop();
+        lfo.stop();
       } catch {
         // ignore
       }
-      this.lfo = null;
     }
-    if (this.src) {
+    this.lfos = [];
+    for (const src of this.srcs) {
       try {
-        this.src.stop();
+        src.stop();
       } catch {
         // ignore
       }
-      this.src = null;
     }
+    this.srcs = [];
+    this.masterGain = null;
     if (this.ctx) {
       this.ctx.close().catch(() => {});
       this.ctx = null;
     }
   }
 
-  start(profile: AmbientProfile) {
+  setVolume(vol: number) {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(vol) ? vol : 0.7));
+    this.volume = clamped;
+    if (this.ctx && this.masterGain) {
+      try {
+        this.masterGain.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.04);
+      } catch {
+        this.masterGain.gain.value = clamped;
+      }
+    }
+  }
+
+  private createNoiseLayer(
+    ctx: AudioContext,
+    masterGain: GainNode,
+    profile: Exclude<AmbientProfile, 'off' | 'tick'>,
+    layerScale: number
+  ) {
+    const bufferSize = ctx.sampleRate * 4;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const output = buffer.getChannelData(0);
+    if (profile === 'rain' || profile === 'forest' || profile === 'stream') {
+      let b0 = 0, b1 = 0, b2 = 0;
+      const amp = profile === 'stream' ? 0.068 : profile === 'forest' ? 0.048 : 0.055;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99765 * b0 + white * 0.099046;
+        b1 = 0.963 * b1 + white * 0.2965164;
+        b2 = 0.57 * b2 + white * 1.0526913;
+        output[i] = (b0 + b1 + b2 + white * 0.1848) * amp;
+      }
+    } else {
+      let lastOut = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        output[i] = (lastOut + 0.02 * white) / 1.02;
+        lastOut = output[i];
+        output[i] *= profile === 'ocean' ? 0.26 : profile === 'cafe' ? 0.24 : 0.22;
+      }
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    if (profile === 'forest') {
+      filter.type = 'bandpass';
+      filter.frequency.value = 640;
+      filter.Q.value = 0.9;
+    } else if (profile === 'stream') {
+      filter.type = 'bandpass';
+      filter.frequency.value = 1280;
+      filter.Q.value = 0.7;
+    } else if (profile === 'cafe') {
+      filter.type = 'lowpass';
+      filter.frequency.value = 520;
+    } else {
+      filter.type = 'lowpass';
+      filter.frequency.value = 3200;
+    }
+
+    const gain = ctx.createGain();
+    gain.gain.value = 0.24 * layerScale;
+
+    if (profile === 'ocean' || profile === 'forest') {
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      lfo.frequency.value = profile === 'ocean' ? 0.14 : 0.22;
+      lfoGain.gain.value = (profile === 'ocean' ? 0.11 : 0.07) * layerScale;
+      lfo.connect(lfoGain);
+      lfoGain.connect(gain.gain);
+      lfo.start();
+      this.lfos.push(lfo);
+    }
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+    src.start();
+    this.srcs.push(src);
+  }
+
+  start(
+    primary: AmbientProfile,
+    secondary: AmbientProfile = 'off',
+    volume: number = this.volume
+  ) {
     this.stop();
-    if (profile === 'off') return;
+    this.volume = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.7));
+    const activeProfiles = [primary, secondary].filter(
+      (p, idx, arr): p is Exclude<AmbientProfile, 'off'> => p !== 'off' && arr.indexOf(p) === idx
+    );
+    if (activeProfiles.length === 0) return;
     try {
       const AudioCtx = window.AudioContext || (window as WebkitWindow).webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
       this.ctx = ctx;
 
-      if (profile === 'tick') {
-        this.tickTimer = window.setInterval(() => {
-          if (!this.ctx) return;
-          const now = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(920, now);
-          gain.gain.setValueAtTime(0.04, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.03);
-        }, 1000);
-        return;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      if (typeof document !== 'undefined') {
+        const handleVisibility = () => {
+          if (document.visibilityState === 'visible' && this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        };
+        this.visibilityHandler = handleVisibility;
+        document.addEventListener('visibilitychange', handleVisibility);
       }
 
-      const bufferSize = ctx.sampleRate * 4;
-      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-      const output = buffer.getChannelData(0);
-      if (profile === 'rain' || profile === 'forest' || profile === 'stream') {
-        let b0 = 0, b1 = 0, b2 = 0;
-        const amp = profile === 'stream' ? 0.068 : profile === 'forest' ? 0.048 : 0.055;
-        for (let i = 0; i < bufferSize; i++) {
-          const white = Math.random() * 2 - 1;
-          b0 = 0.99765 * b0 + white * 0.099046;
-          b1 = 0.963 * b1 + white * 0.2965164;
-          b2 = 0.57 * b2 + white * 1.0526913;
-          output[i] = (b0 + b1 + b2 + white * 0.1848) * amp;
+      const masterGain = ctx.createGain();
+      masterGain.gain.value = this.volume;
+      masterGain.connect(ctx.destination);
+      this.masterGain = masterGain;
+
+      const isDual = activeProfiles.length > 1;
+      activeProfiles.forEach((profile, idx) => {
+        const layerScale = isDual ? (idx === 0 ? 0.88 : 0.65) : 1;
+        if (profile === 'tick') {
+          this.tickTimer = window.setInterval(() => {
+            if (!this.ctx || !this.masterGain) return;
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(920, now);
+            gain.gain.setValueAtTime(0.04 * layerScale, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.03);
+          }, 1000);
+          return;
         }
-      } else {
-        let lastOut = 0;
-        for (let i = 0; i < bufferSize; i++) {
-          const white = Math.random() * 2 - 1;
-          output[i] = (lastOut + 0.02 * white) / 1.02;
-          lastOut = output[i];
-          output[i] *= profile === 'ocean' ? 0.26 : profile === 'cafe' ? 0.24 : 0.22;
-        }
-      }
-
-      const src = ctx.createBufferSource();
-      src.buffer = buffer;
-      src.loop = true;
-
-      const filter = ctx.createBiquadFilter();
-      if (profile === 'forest') {
-        filter.type = 'bandpass';
-        filter.frequency.value = 640;
-        filter.Q.value = 0.9;
-      } else if (profile === 'stream') {
-        filter.type = 'bandpass';
-        filter.frequency.value = 1280;
-        filter.Q.value = 0.7;
-      } else if (profile === 'cafe') {
-        filter.type = 'lowpass';
-        filter.frequency.value = 520;
-      } else {
-        filter.type = 'lowpass';
-        filter.frequency.value = 3200;
-      }
-
-      const gain = ctx.createGain();
-      gain.gain.value = 0.24;
-
-      if (profile === 'ocean' || profile === 'forest') {
-        const lfo = ctx.createOscillator();
-        const lfoGain = ctx.createGain();
-        lfo.frequency.value = profile === 'ocean' ? 0.14 : 0.22;
-        lfoGain.gain.value = profile === 'ocean' ? 0.11 : 0.07;
-        lfo.connect(lfoGain);
-        lfoGain.connect(gain.gain);
-        lfo.start();
-        this.lfo = lfo;
-      }
-
-      src.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
-      src.start();
-      this.src = src;
+        this.createNoiseLayer(ctx, masterGain, profile, layerScale);
+      });
     } catch {
       this.stop();
     }

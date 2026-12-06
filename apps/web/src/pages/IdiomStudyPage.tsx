@@ -22,6 +22,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  CONFUSABLE_WORD_PAIRS,
   IDIOM_CONTEXT_DRILLS,
   IDIOM_GROUPS,
   IdiomEntry,
@@ -30,6 +31,7 @@ import {
   IdiomReviewOutcome,
   MistakeItem,
   PracticeRecord,
+  READING_FRAGMENT_DRILLS,
   StudyQueueScope,
   buildIdiomStudyQueue,
   computeIdiomSummary,
@@ -44,6 +46,7 @@ import {
   uid,
 } from '@xingce/core';
 import { IdiomContextRunner } from '../components/IdiomContextRunner';
+import { ReadingFragmentRunner } from '../components/ReadingFragmentRunner';
 import { XiaoAnMascotFx, pickXiaoAnSettlementLine } from '../components/XiaoAnMascotFx';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
@@ -62,7 +65,7 @@ interface IdiomStudyPageProps {
   xp: number;
   bestStreak: number;
   soundEnabled: boolean;
-  initialMode?: 'hub' | 'quiz' | 'cards' | 'context';
+  initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable';
   initialRoundSize?: number;
   initialScope?: StudyQueueScope;
   onToggleSound: () => void;
@@ -138,9 +141,11 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   onAddMistakes,
   onBack,
 }) => {
-  const [view, setView] = useState<'hub' | 'quiz' | 'cards' | 'context' | 'summary'>(
-    initialMode === 'context' ? 'context' : 'hub'
+  const [view, setView] = useState<'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'summary'>(
+    initialMode === 'context' || initialMode === 'reading' || initialMode === 'confusable' ? initialMode : 'hub'
   );
+  const [confusableQuery, setConfusableQuery] = useState('');
+  const [revealedConfusable, setRevealedConfusable] = useState<Set<string>>(() => new Set());
   const [scope, setScope] = useState<StudyQueueScope>(initialScope ?? 'smart');
   const [roundSize, setRoundSize] = useState<number>(initialRoundSize ?? 15);
   const [activeGroupIdx, setActiveGroupIdx] = useState<number | undefined>(undefined);
@@ -692,6 +697,120 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
       </div>
     </div>
   ) : null;
+
+  if (view === 'reading') {
+    return (
+      <ReadingFragmentRunner
+        soundEnabled={soundEnabled}
+        onToggleSound={onToggleSound}
+        onSavePracticeRecord={onSavePracticeRecord}
+        onAddMistakes={onAddMistakes}
+        onBack={() => {
+          setView('hub');
+          scrollPageToTop(false);
+        }}
+      />
+    );
+  }
+
+  if (view === 'confusable') {
+    const q = confusableQuery.trim();
+    const filteredPairs = q
+      ? CONFUSABLE_WORD_PAIRS.filter(
+          (p) =>
+            p.left.includes(q) ||
+            p.right.includes(q) ||
+            p.focus.includes(q) ||
+            p.quickTip.includes(q)
+        )
+      : CONFUSABLE_WORD_PAIRS;
+    return (
+      <div className="app-shell app-shell--no-tab" style={{ gap: 12 }}>
+        <div className="ios-nav-bar">
+          <button type="button" className="ios-back-btn" onClick={() => setView('hub')}>
+            <ChevronLeft size={21} /> 返回言语
+          </button>
+          <span style={{ fontWeight: 700, fontSize: 16 }}>高频易混词辨析</span>
+          <span className="tabular" style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
+            {CONFUSABLE_WORD_PAIRS.length} 组
+          </span>
+        </div>
+
+        <div className="card card-blue" style={{ padding: 14, borderRadius: 18 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>专治考场“二选一总踩坑”</div>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
+            先口头区分左右两词侧重，再点卡片查看区别口诀与例句。
+          </div>
+          <div style={{ position: 'relative', marginTop: 10 }}>
+            <Search
+              size={14}
+              color="var(--text-muted)"
+              style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+            />
+            <input
+              className="input-field"
+              style={{ paddingLeft: 34, fontSize: 13 }}
+              placeholder="搜成语或辨析点（如：首当其冲、一蹴而就）"
+              value={confusableQuery}
+              onChange={(e) => setConfusableQuery(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="tablet-2col" style={{ gap: 10 }}>
+          {filteredPairs.map((pair) => {
+            const expanded = revealedConfusable.has(pair.id);
+            return (
+              <div
+                key={pair.id}
+                className="card"
+                style={{ padding: 14, borderRadius: 18, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 8 }}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setRevealedConfusable((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(pair.id)) next.delete(pair.id);
+                    else next.add(pair.id);
+                    return next;
+                  });
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--accent)' }}>{pair.left}</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>vs</span>
+                    <span style={{ fontSize: 16, fontWeight: 700, color: '#5856D6' }}>{pair.right}</span>
+                  </div>
+                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent)' }}>
+                    {expanded ? '收起' : '点开辨析'}
+                  </span>
+                </div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                  {pair.focus}
+                </div>
+                {expanded ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 6, borderTop: '0.5px solid var(--border)' }}>
+                    <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--text)' }}>
+                      <strong style={{ color: 'var(--accent)' }}>{pair.left}：</strong>{pair.leftNote}
+                    </div>
+                    <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--text)' }}>
+                      <strong style={{ color: '#5856D6' }}>{pair.right}：</strong>{pair.rightNote}
+                    </div>
+                    <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--good)', background: 'rgba(52,199,89,0.1)', padding: '6px 9px', borderRadius: 10 }}>
+                      口诀：{pair.quickTip}
+                    </div>
+                    <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
+                      例句：{pair.miniExample}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   // =========================================================================
   // VIEW 0: EXAM-STYLE SENTENCE CONTEXT LOGIC FILL-IN-THE-BLANK (146 题真题语境)
@@ -1807,6 +1926,32 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
             >
               <Sparkles size={16} /> 逻辑填空 · 真题语境（{IDIOM_CONTEXT_DRILLS.length} 题 · 含安徽真题与近似词）
             </button>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+              <button
+                type="button"
+                className="btn btn-tonal btn-pill tile-pressable"
+                style={{ padding: '11px 10px', fontSize: 13 }}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setView('reading');
+                  scrollPageToTop(false);
+                }}
+              >
+                <BookOpen size={15} /> 片段阅读真题 ({READING_FRAGMENT_DRILLS.length} 题)
+              </button>
+              <button
+                type="button"
+                className="btn btn-pill tile-pressable"
+                style={{ padding: '11px 10px', fontSize: 13, color: 'var(--accent)' }}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setView('confusable');
+                  scrollPageToTop(false);
+                }}
+              >
+                <Lightbulb size={15} /> 易混词辨析 ({CONFUSABLE_WORD_PAIRS.length} 组)
+              </button>
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
               <button
                 type="button"

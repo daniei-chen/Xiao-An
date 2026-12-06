@@ -352,6 +352,9 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
         auth_provider TEXT NOT NULL DEFAULT 'account',
         wechat_openid TEXT UNIQUE,
         compliant INTEGER NOT NULL DEFAULT 0,
+        last_app_version TEXT,
+        last_version_code INTEGER,
+        last_seen_at INTEGER,
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL
       );
@@ -375,6 +378,9 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
     for (const ddl of [
       'ALTER TABLE users ADD COLUMN invite_code TEXT;',
       'ALTER TABLE users ADD COLUMN compliant INTEGER NOT NULL DEFAULT 0;',
+      'ALTER TABLE users ADD COLUMN last_app_version TEXT;',
+      'ALTER TABLE users ADD COLUMN last_version_code INTEGER;',
+      'ALTER TABLE users ADD COLUMN last_seen_at INTEGER;',
       "ALTER TABLE feedback_entries ADD COLUMN status TEXT NOT NULL DEFAULT 'open';",
       'ALTER TABLE feedback_entries ADD COLUMN admin_note TEXT;',
       'ALTER TABLE feedback_entries ADD COLUMN handled_at INTEGER;',
@@ -429,6 +435,16 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
     `);
     const updateUserProfileStmt = db.prepare(`
       UPDATE users SET nickname = ?, avatar_url = ?, avatar_preset = ?, updated_at = ? WHERE id = ?
+    `);
+    const updateUserClientVersionStmt = db.prepare(`
+      UPDATE users
+      SET last_app_version = COALESCE(?, last_app_version),
+          last_version_code = COALESCE(?, last_version_code),
+          last_seen_at = ?
+      WHERE id = ?
+    `);
+    const updateUserPasswordStmt = db.prepare(`
+      UPDATE users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE id = ?
     `);
     const insertSessionStmt = db.prepare(`
       INSERT INTO user_sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)
@@ -528,6 +544,17 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
         const updatedAt = Date.now();
         updateUserProfileStmt.run(nextNickname, nextAvatarUrl ?? null, nextAvatarPreset ?? 'bear-default', updatedAt, id);
         return selectUserByIdStmt.get(id);
+      },
+      touchUserClientVersion(id, appVersion, versionCode, seenAt = Date.now()) {
+        if (!id) return;
+        updateUserClientVersionStmt.run(appVersion ?? null, versionCode ?? null, seenAt, id);
+      },
+      updateUserPassword(id, passwordHash, passwordSalt) {
+        return Number(updateUserPasswordStmt.run(passwordHash, passwordSalt, Date.now(), id).changes) === 1;
+      },
+      revokeUserSessions(userId) {
+        if (!userId) return;
+        deleteUserSessionsStmt.run(userId);
       },
       createSession(userId) {
         const now = Date.now();
@@ -688,7 +715,7 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
         };
       },
       adminStats() {
-        const users = db.prepare('SELECT compliant, created_at FROM users').all();
+        const users = db.prepare('SELECT compliant, created_at, last_app_version, last_version_code, last_seen_at FROM users').all();
         const feedback = db.prepare('SELECT status, created_at FROM feedback_entries').all();
         const syncs = db.prepare('SELECT updated_at, length(payload_json) AS bytes FROM sync_profiles').all();
         const invites = db.prepare('SELECT max_uses, used_count, disabled FROM invite_codes').all();
@@ -706,6 +733,7 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
           userCreatedAt: users.map((u) => u.created_at),
           feedbackCreatedAt: feedback.map((x) => x.created_at),
           syncUpdatedAt: syncs.map((x) => x.updated_at),
+          clientVersions: aggregateClientVersions(users),
           now,
         };
       },
@@ -869,6 +897,39 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
       usersMap.set(id, next);
       flushUsers();
       return next;
+    },
+    touchUserClientVersion(id, appVersion, versionCode, seenAt = Date.now()) {
+      const cur = usersMap.get(id);
+      if (!cur) return;
+      usersMap.set(id, {
+        ...cur,
+        last_app_version: appVersion ?? cur.last_app_version ?? null,
+        last_version_code: versionCode ?? cur.last_version_code ?? null,
+        last_seen_at: seenAt,
+      });
+      flushUsers();
+    },
+    updateUserPassword(id, passwordHash, passwordSalt) {
+      const cur = usersMap.get(id);
+      if (!cur) return false;
+      usersMap.set(id, {
+        ...cur,
+        password_hash: passwordHash,
+        password_salt: passwordSalt,
+        updated_at: Date.now(),
+      });
+      flushUsers();
+      return true;
+    },
+    revokeUserSessions(userId) {
+      let changed = false;
+      for (const [k, s] of sessionsMap.entries()) {
+        if (s.user_id === userId) {
+          sessionsMap.delete(k);
+          changed = true;
+        }
+      }
+      if (changed) flushSessions();
     },
     createSession(userId) {
       const now = Date.now();
@@ -1068,6 +1129,7 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
         userCreatedAt: users.map((u) => u.created_at),
         feedbackCreatedAt: feedbackList.map((x) => x.createdAt),
         syncUpdatedAt: syncs.map((x) => x.updatedAt),
+        clientVersions: aggregateClientVersions(users),
         now: Date.now(),
       };
     },
@@ -1246,7 +1308,7 @@ function sendJson(res, status, data, extraHeaders = {}) {
     'X-Content-Type-Options': 'nosniff',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, HEAD, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Key, X-Admin-Token, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Key, X-Admin-Token, Authorization, X-App-Version, X-App-Version-Code',
     ...extraHeaders,
   });
   res.end(JSON.stringify(data));
@@ -1308,6 +1370,52 @@ function resolveSafeFile(baseDir, relPath) {
 
 function userSyncKey(userId) {
   return `user:${userId}`;
+}
+
+function generateTempPassword(length = 8) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  let out = '';
+  while (out.length < length) {
+    const idx = crypto.randomInt(0, chars.length);
+    out += chars[idx];
+  }
+  return out;
+}
+
+function extractClientVersion(req, body) {
+  const rawVer = String(req?.headers?.['x-app-version'] ?? body?.appVersion ?? '').trim();
+  const appVersion = /^[0-9A-Za-z._-]{1,32}$/.test(rawVer) ? rawVer : null;
+  const rawCode = Number(req?.headers?.['x-app-version-code'] ?? body?.versionCode);
+  const versionCode = Number.isInteger(rawCode) && rawCode > 0 ? rawCode : null;
+  return { appVersion, versionCode };
+}
+
+function aggregateClientVersions(users) {
+  const buckets = new Map();
+  for (const u of users || []) {
+    const version = u?.last_app_version ? String(u.last_app_version) : '未上报 / 旧版';
+    const versionCode = u?.last_version_code == null ? null : Number(u.last_version_code);
+    const seenAt = u?.last_seen_at == null ? null : Number(u.last_seen_at);
+    const key = `${version}::${versionCode ?? ''}`;
+    const existing = buckets.get(key);
+    if (existing) {
+      existing.count += 1;
+      if (seenAt != null && (existing.lastSeenAt == null || seenAt > existing.lastSeenAt)) {
+        existing.lastSeenAt = seenAt;
+      }
+    } else {
+      buckets.set(key, {
+        version,
+        versionCode,
+        count: 1,
+        lastSeenAt: seenAt,
+      });
+    }
+  }
+  return [...buckets.values()].sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count;
+    return (b.versionCode ?? -1) - (a.versionCode ?? -1);
+  });
 }
 
 function syncProfileIntoPayload(userRow, payload) {
@@ -1552,7 +1660,7 @@ export function createSyncServer(options = {}) {
         res.writeHead(204, {
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, PATCH, HEAD, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Key, X-Admin-Token, Authorization',
+          'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Key, X-Admin-Token, Authorization, X-App-Version, X-App-Version-Code',
         });
         res.end();
         return;
@@ -1779,6 +1887,10 @@ export function createSyncServer(options = {}) {
             sendJson(res, 403, { ok: false, error: '邀请码刚刚被用完，请换一个邀请码重试' });
             return;
           }
+          const cv = extractClientVersion(req, body);
+          if (cv.appVersion || cv.versionCode) {
+            store.touchUserClientVersion(user.id, cv.appVersion, cv.versionCode, now);
+          }
           const key = userSyncKey(user.id);
           const initialPayload = body.payload
             ? mergeSyncPayloads(createEmptyPayload(), body.payload)
@@ -1789,7 +1901,7 @@ export function createSyncServer(options = {}) {
           sendJson(res, 200, {
             ok: true,
             token,
-            user: publicUserView(user),
+            user: publicUserView(store.findUserById(user.id) || user),
             payload: finalPayload,
             syncedAt: Date.now(),
           });
@@ -1844,6 +1956,8 @@ export function createSyncServer(options = {}) {
             return;
           }
           limiter.reset(accountKey);
+          const cv = extractClientVersion(req, body);
+          store.touchUserClientVersion(user.id, cv.appVersion, cv.versionCode, Date.now());
           const key = userSyncKey(user.id);
           const serverPayload = store.get(key) ?? createEmptyPayload();
           const merged = body.payload
@@ -1869,6 +1983,96 @@ export function createSyncServer(options = {}) {
         const token = extractBearerToken(req);
         if (token) store.revokeSession(token);
         sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      if (pathname === '/api/auth/change-password' && req.method === 'POST') {
+        const token = extractBearerToken(req);
+        const user = store.resolveSession(token);
+        if (!user) {
+          sendJson(res, 401, { ok: false, error: '登录态已失效，请重新登录' });
+          return;
+        }
+        try {
+          const body = await readJsonBody(req, 16 * 1024);
+          const currentPassword = String(body.currentPassword || '');
+          const newPassword = String(body.newPassword || '');
+          if (user.password_hash && !verifyPassword(currentPassword, user.password_salt, user.password_hash)) {
+            sendJson(res, 401, { ok: false, error: '当前密码不正确' });
+            return;
+          }
+          if (newPassword.length < 6 || newPassword.length > 128) {
+            sendJson(res, 400, { ok: false, error: '新密码长度需在 6 到 128 位之间' });
+            return;
+          }
+          const { salt, hash } = hashPassword(newPassword);
+          store.updateUserPassword(user.id, hash, salt);
+          store.revokeUserSessions(user.id);
+          const nextToken = store.createSession(user.id);
+          sendJson(res, 200, { ok: true, token: nextToken, message: '密码修改成功' });
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '修改密码失败' });
+        }
+        return;
+      }
+
+      if (pathname === '/api/auth/reset-password' && req.method === 'POST') {
+        try {
+          const ipCheck = limiter.check(
+            `reset:ip:${getClientIp(req)}`,
+            rateLimits.loginPerIp.max,
+            rateLimits.loginPerIp.windowMs
+          );
+          if (!ipCheck.allowed) {
+            sendJson(
+              res,
+              429,
+              { ok: false, error: '操作过于频繁，请稍后再试', retryAfterSec: ipCheck.retryAfterSec },
+              { 'Retry-After': String(ipCheck.retryAfterSec) }
+            );
+            return;
+          }
+          const body = await readJsonBody(req, 16 * 1024);
+          const username = sanitizeUsername(body.username);
+          const normalizedInvite = normalizeInviteCode(body.inviteCode);
+          const newPassword = String(body.newPassword || '');
+          if (!username || !normalizedInvite) {
+            sendJson(res, 400, { ok: false, error: '请输入正确的账号名和 8 位注册邀请码' });
+            return;
+          }
+          if (newPassword.length < 6 || newPassword.length > 128) {
+            sendJson(res, 400, { ok: false, error: '新密码长度需在 6 到 128 位之间' });
+            return;
+          }
+          const accountKey = `reset:acct:${username}`;
+          const lock = limiter.peek(accountKey, rateLimits.loginPerAccount.max);
+          if (lock.locked) {
+            sendJson(
+              res,
+              429,
+              { ok: false, error: '尝试次数过多，请稍后再试', retryAfterSec: lock.retryAfterSec },
+              { 'Retry-After': String(lock.retryAfterSec) }
+            );
+            return;
+          }
+          const user = store.findUserByUsername(username);
+          const storedInvite = user?.invite_code ? normalizeInviteCode(user.invite_code) : null;
+          if (!user || !storedInvite || !safeTokenEquals(storedInvite, normalizedInvite)) {
+            limiter.check(accountKey, rateLimits.loginPerAccount.max, rateLimits.loginPerAccount.windowMs);
+            sendJson(res, 401, {
+              ok: false,
+              error: '账号名或注册邀请码不正确（未绑定邀请码的老账号请联系管理员重置）',
+            });
+            return;
+          }
+          limiter.reset(accountKey);
+          const { salt, hash } = hashPassword(newPassword);
+          store.updateUserPassword(user.id, hash, salt);
+          store.revokeUserSessions(user.id);
+          sendJson(res, 200, { ok: true, message: '密码已重置，请使用新密码登录' });
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '重置密码失败' });
+        }
         return;
       }
 
@@ -1949,6 +2153,8 @@ export function createSyncServer(options = {}) {
           sendJson(res, 401, { ok: false, error: '登录态已失效，请重新登录' });
           return;
         }
+        const cv = extractClientVersion(req, null);
+        store.touchUserClientVersion(user.id, cv.appVersion, cv.versionCode, Date.now());
         const key = userSyncKey(user.id);
         const payload = syncProfileIntoPayload(user, store.get(key) ?? createEmptyPayload());
         sendJson(res, 200, { ok: true, user: publicUserView(user), payload, syncedAt: Date.now() });
@@ -1982,6 +2188,8 @@ export function createSyncServer(options = {}) {
           const { payload: merged, dropped } = mergeSyncPayloadsWithStats(existing, incoming);
           const finalPayload = syncProfileIntoPayload(user, merged);
           store.set(key, finalPayload);
+          const cv = extractClientVersion(req, body);
+          store.touchUserClientVersion(user.id, cv.appVersion, cv.versionCode, Date.now());
           sendJson(res, 200, {
             ok: true,
             user: publicUserView(user),
@@ -2144,6 +2352,7 @@ export function createSyncServer(options = {}) {
               feedback: fb.buckets,
               syncs: sy.buckets,
             },
+            clientVersions: stats.clientVersions || [],
             system: {
               version: release.manifest?.latest?.version || null,
               versionCode:
@@ -2312,6 +2521,40 @@ export function createSyncServer(options = {}) {
             sendJson(res, 200, { ok: true, deleted: true, id });
           } catch (err) {
             sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '删除失败' });
+          }
+          return;
+        }
+
+        if (pathname === '/api/admin/users/reset-password' && req.method === 'POST') {
+          try {
+            const body = await readJsonBody(req, 16 * 1024);
+            const id = String(body.id || '').trim();
+            if (!id) {
+              sendJson(res, 400, { ok: false, error: '缺少用户 id' });
+              return;
+            }
+            const target = store.findUserById(id);
+            if (!target) {
+              sendJson(res, 404, { ok: false, error: '用户不存在' });
+              return;
+            }
+            const customRaw = body.newPassword == null ? '' : String(body.newPassword).trim();
+            if (customRaw && (customRaw.length < 6 || customRaw.length > 128)) {
+              sendJson(res, 400, { ok: false, error: '临时密码长度需在 6 到 128 位之间' });
+              return;
+            }
+            const temporaryPassword = customRaw || generateTempPassword(8);
+            const { salt, hash } = hashPassword(temporaryPassword);
+            store.updateUserPassword(target.id, hash, salt);
+            store.revokeUserSessions(target.id);
+            sendJson(res, 200, {
+              ok: true,
+              id: target.id,
+              username: target.username || '',
+              temporaryPassword,
+            });
+          } catch (err) {
+            sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '重置密码失败' });
           }
           return;
         }

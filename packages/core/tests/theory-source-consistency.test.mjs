@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { POLITICAL_THEORY_CARDS } from '../dist/esm/index.js';
+import {
+  POLITICAL_COMBO_DRILLS,
+  POLITICAL_THEORY_CARDS,
+  buildPoliticalComboBatch,
+  politicalComboToPracticeQuestion,
+} from '../dist/esm/index.js';
 
 /* ============================================================================
  * 政治理论卡出处序数的自洽守卫
@@ -153,4 +158,53 @@ test('政治理论卡：每张卡的出处三要素齐备且不自相矛盾', ()
       );
     }
   }
+});
+
+test('政治理论组合判断：12 道真题同构训练均严格源自已核验卡片且答案序号自洽', () => {
+  assert.ok(POLITICAL_COMBO_DRILLS.length >= 12, `组合判断题量不少于 12，当前 ${POLITICAL_COMBO_DRILLS.length}`);
+  const cardIds = new Set(POLITICAL_THEORY_CARDS.map((c) => c.id));
+  const seenIds = new Set();
+
+  for (const item of POLITICAL_COMBO_DRILLS) {
+    assert.ok(!seenIds.has(item.id), `重复题目 id：${item.id}`);
+    seenIds.add(item.id);
+    assert.equal(item.statements.length, 4, `${item.id} 必须恰有 ①②③④ 4 条判断`);
+    assert.deepEqual(
+      item.statements.map((s) => s.num),
+      ['①', '②', '③', '④'],
+      `${item.id} 编号必须是 ①②③④`,
+    );
+    assert.equal(item.options.length, 4, `${item.id} 必须有 4 个选项`);
+    assert.equal(new Set(item.options).size, 4, `${item.id} 四个组合选项必须互不相同`);
+    assert.ok(item.answerIndex >= 0 && item.answerIndex <= 3, `${item.id} answerIndex 越界`);
+
+    for (const cid of item.sourceCardIds) {
+      assert.ok(cardIds.has(cid), `${item.id} 引用了不存在的卡片 ${cid}`);
+    }
+    for (const s of item.statements) {
+      assert.ok(cardIds.has(s.cardId), `${item.id} 条目 ${s.num} 引用了不存在的卡片 ${s.cardId}`);
+      assert.ok(item.sourceCardIds.includes(s.cardId), `${item.id} sourceCardIds 漏收录 ${s.cardId}`);
+    }
+
+    const expectedCombo = item.statements
+      .filter((s) => (item.mode === 'correct' ? s.isCorrect : !s.isCorrect))
+      .map((s) => s.num)
+      .join('');
+    assert.equal(
+      item.options[item.answerIndex],
+      expectedCombo,
+      `${item.id} 正确选项「${item.options[item.answerIndex]}」与逐条真假推导「${expectedCombo}」不一致`,
+    );
+
+    const pq = politicalComboToPracticeQuestion(item);
+    assert.equal(pq.category, 'theory');
+    assert.equal(pq.answerType, 'choice');
+    assert.equal(pq.options?.length, 4);
+    assert.equal(pq.expectedValue, expectedCombo);
+  }
+
+  assert.equal(buildPoliticalComboBatch(6).length, 6);
+  assert.throws(() => buildPoliticalComboBatch(0));
+  assert.throws(() => buildPoliticalComboBatch(-2));
+  assert.throws(() => buildPoliticalComboBatch(1.5));
 });

@@ -45,8 +45,8 @@ export type PracticeRoute =
   | { view: 'cognitive'; initialGameId?: CognitiveGameId }
   | { view: 'number_series' }
   | { view: 'warmup' }
-  | { view: 'idioms'; initialMode?: 'hub' | 'quiz' | 'cards' | 'context'; initialRoundSize?: number; initialScope?: StudyQueueScope }
-  | { view: 'theory'; initialCardId?: string; initialSection?: 'lecture' | 'cards' }
+  | { view: 'idioms'; initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable'; initialRoundSize?: number; initialScope?: StudyQueueScope }
+  | { view: 'theory'; initialCardId?: string; initialSection?: 'lecture' | 'combo' | 'cards' }
   | { view: 'shenlun'; initialTab?: ShenlunTab; initialPaper?: AnhuiPaperId };
 
 /**
@@ -120,6 +120,8 @@ const XIAOAN_QUOTES: string[] = [
   '成语和实词辨析别硬背，放回语境读一遍搭配感最准。',
   '政治理论讲求准确识记，常看常新比死记硬背更扎实。',
   '申论要点来自材料本身，多用规范表达替换口语话术。',
+  '数量关系挑工程、行程、容斥母题拿分，性价比最高。',
+  '错题连续两次独立做对就能斩题，每天清空到期队列最稳。',
   '累了就打开专注白噪音休息一下，保持状态才能走得远。',
   '按自己的节奏稳步向前，每一次积累都在靠近上岸目标。',
 ];
@@ -205,12 +207,14 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
   lastActivity,
   liveFocusBadge,
   records,
+  mistakes,
   focusSessions,
   onUpdateExamTarget,
   onToggleTheme,
   onOpenCheatsheet,
   onOpenScratchpad,
   onJumpFocus,
+  onJumpMistakes,
   onNavigate,
 }) => {
   const [quantOpen, setQuantOpen] = useState(false);
@@ -222,8 +226,18 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
   const examPresets = useMemo(() => getUpcomingExamPresets(), []);
 
   const now = new Date();
+  const nowMs = now.getTime();
   const greeting = getTimeGreeting(now.getHours());
-  const activeQuote =
+  const dueMistakesCount = useMemo(
+    () =>
+      mistakes.filter((m) => !m.mastered && (!m.nextReviewAt || m.nextReviewAt <= nowMs)).length,
+    [mistakes, nowMs]
+  );
+  const daysUntilExam = useMemo(
+    () => computeDaysUntil(targetExamDate, now),
+    [targetExamDate, now]
+  );
+  const dailyQuote =
     XIAOAN_QUOTES[(now.getMonth() * 31 + now.getDate() + quoteOffset) % XIAOAN_QUOTES.length];
 
   const todayStudySeconds = useMemo(() => {
@@ -242,6 +256,25 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     }
     return Math.round(total);
   }, [records, focusSessions]);
+
+  const heroStateQuote = useMemo(() => {
+    if (quoteOffset > 0) return dailyQuote;
+    if (liveFocusBadge) {
+      return `专注计时正在运行（${liveFocusBadge}），沉住气把眼前这组题稳稳拿下。`;
+    }
+    if (daysUntilExam !== null && daysUntilExam >= 0 && daysUntilExam <= 30) {
+      return daysUntilExam === 0
+        ? '今天上场，稳住心态把会做的分全部装进口袋。'
+        : `考前冲刺剩 ${daysUntilExam} 天，保持手感比盲目刷生题更关键。`;
+    }
+    if (dueMistakesCount > 0) {
+      return `今天有 ${dueMistakesCount} 道到期错题待消灭，花几分钟把坑填平最提分。`;
+    }
+    if (todayStudySeconds >= 3600) {
+      return '今天已经稳稳积累满 1 小时了，记得护眼放松，顺手复盘几道错题就很好。';
+    }
+    return dailyQuote;
+  }, [quoteOffset, dailyQuote, liveFocusBadge, daysUntilExam, dueMistakesCount, todayStudySeconds]);
 
   useEffect(() => {
     if (!quantOpen) return;
@@ -336,8 +369,8 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     {
       id: 'verbal',
       title: VERBAL_SECTION_NAME,
-      description: `逻辑填空 ${CONTENT_STATS.logicFillDrills} 题\n高频成语 ${CONTENT_STATS.idioms} 词`,
-      meta: `${CONTENT_STATS.idiomGroups} 组 · 真题语境`,
+      description: `逻辑填空 ${CONTENT_STATS.logicFillDrills} 题 · 片段阅读 ${CONTENT_STATS.readingFragments} 题\n高频成语 ${CONTENT_STATS.idioms} 词`,
+      meta: `${CONTENT_STATS.idiomGroups} 组 · 双胞胎易混词`,
       grad: 'linear-gradient(180deg, #7472EC 0%, #5856D6 100%)',
       icon: <IconVerbalJewel />,
       action: () => {
@@ -605,7 +638,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
                 <RefreshCw size={11} /> 换一句
               </button>
             </div>
-            <p className="home-xiaoan-hero__quote">{activeQuote}</p>
+            <p className="home-xiaoan-hero__quote">{heroStateQuote}</p>
           </div>
         </div>
 
@@ -616,17 +649,40 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
               {formatTodayStudyDuration(todayStudySeconds)}
             </strong>
             <span className="home-xiaoan-hero__stat-hint">
-              {todayStudySeconds === 0 ? '挑个模块开始今天的积累吧' : '继续保持你的节奏'}
+              {todayStudySeconds === 0
+                ? '挑个模块开始今天的积累吧'
+                : dueMistakesCount > 0
+                ? `还有 ${dueMistakesCount} 道到期错题待复习`
+                : '继续保持你的节奏'}
             </span>
           </div>
-          <button
-            type="button"
-            className="home-xiaoan-hero__cta"
-            onClick={onJumpFocus}
-          >
-            <Clock3 size={14} />
-            <span>{liveFocusBadge ? `专注中 ${liveFocusBadge}` : '去专注'}</span>
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            {dueMistakesCount > 0 ? (
+              <button
+                type="button"
+                className="home-xiaoan-hero__cta"
+                onClick={() => {
+                  triggerHaptic('light');
+                  onJumpMistakes();
+                }}
+                style={{
+                  background: 'rgba(255, 255, 255, 0.16)',
+                  color: '#fff',
+                  border: '1px solid rgba(255, 255, 255, 0.28)',
+                }}
+              >
+                <span>待复习 {dueMistakesCount}</span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="home-xiaoan-hero__cta"
+              onClick={onJumpFocus}
+            >
+              <Clock3 size={14} />
+              <span>{liveFocusBadge ? `专注中 ${liveFocusBadge}` : '去专注'}</span>
+            </button>
+          </div>
         </div>
       </section>
 

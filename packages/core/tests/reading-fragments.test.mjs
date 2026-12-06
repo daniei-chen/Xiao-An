@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { READING_FRAGMENT_DRILLS, buildReadingFragmentBatch } from '../dist/esm/index.js';
+import {
+  CONFUSABLE_WORD_PAIRS,
+  READING_FRAGMENT_DRILLS,
+  buildReadingFragmentBatch,
+  readingFragmentToPracticeQuestion,
+} from '../dist/esm/index.js';
 
 /* ============================================================================
  * 片段阅读（2026 安徽卷 Q56–Q70，15 题）
@@ -248,4 +253,22 @@ test('反向夹具：组卷非法入参必须显式拒绝', () => {
 test('片段阅读：题干唯一（不得与逻辑填空重复）', () => {
   const keys = READING_FRAGMENT_DRILLS.map((d) => d.passage.replace(/[\s　]/g, '').slice(0, 40));
   assert.equal(new Set(keys).size, keys.length, '片段阅读材料有重复');
+});
+
+test('片段阅读转 PracticeQuestion 快照与易混双胞胎词库完整性', () => {
+  const [sample] = buildReadingFragmentBatch(1);
+  const q = readingFragmentToPracticeQuestion(sample);
+  assert.equal(q.category, 'idioms');
+  assert.equal(q.subType, 'reading_fragment');
+  assert.equal(q.options?.length, 4);
+  assert.equal(q.expectedValue, sample.options[sample.answerIndex]);
+  assert.equal(q.materialText, sample.passage);
+
+  assert.ok(CONFUSABLE_WORD_PAIRS.length >= 15, '高频易混词对不得少于 15 组');
+  const ids = CONFUSABLE_WORD_PAIRS.map((p) => p.id);
+  assert.equal(new Set(ids).size, CONFUSABLE_WORD_PAIRS.length, '易混词对 id 必须唯一');
+  for (const pair of CONFUSABLE_WORD_PAIRS) {
+    assert.notEqual(pair.left.trim(), pair.right.trim(), `${pair.id} 左右两词不得相同`);
+    assert.ok(pair.quickTip.trim().length > 0 && pair.miniExample.trim().length > 0);
+  }
 });

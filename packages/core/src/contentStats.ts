@@ -31,7 +31,7 @@ export const CONTENT_STATS = {
   /** Anhui A/B/C case materials. */
   anhuiCaseMaterials: 15,
   /** Formal-term (colloquial -> official wording) pairs. */
-  formalTermPairs: 46,
+  formalTermPairs: 70,
   /** Curated political-theory cards. */
   theoryCards: 24,
 } as const;

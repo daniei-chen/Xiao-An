@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   Calculator,
@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  MistakeCauseTag,
   MistakeItem,
   MockExamEntry,
   ModuleCategory,
@@ -41,6 +42,8 @@ interface ReviewPageProps {
   preferences: UserPreferences;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onToggleMastered: (id: string) => void;
+  onSetMistakeCauseTag?: (id: string, causeTag?: MistakeCauseTag) => void;
+  onRecordMistakeRetryOutcome?: (id: string, correct: boolean) => void;
   onDeleteMistake: (id: string) => void;
   onClearMastered: () => void;
   onAddMockExam: (entry: MockExamEntry) => void;
@@ -53,6 +56,20 @@ interface ReviewPageProps {
 }
 
 type CategoryFilter = 'all' | ModuleCategory;
+
+const CAUSE_TAGS: MistakeCauseTag[] = ['看错时间/单位', '公式记混', '估算偏差', '语境误判', '粗心笔误'];
+
+function formatMistakeSrsBadge(m: MistakeItem, nowMs: number): { label: string; color: string; bg: string } {
+  if (m.mastered) {
+    return { label: '已斩掌握', color: 'var(--good)', bg: 'rgba(52, 199, 89, 0.14)' };
+  }
+  const rc = m.reviewCount ?? 0;
+  if (!m.nextReviewAt || m.nextReviewAt <= nowMs) {
+    return { label: rc > 0 ? `到期巩固 (${rc}/2)` : '今日待重刷', color: '#D97706', bg: 'rgba(255, 159, 10, 0.14)' };
+  }
+  const days = Math.max(1, Math.ceil((m.nextReviewAt - nowMs) / 86400_000));
+  return { label: `巩固 ${rc}/2 · ${days}天后`, color: 'var(--accent)', bg: 'var(--accent-soft)' };
+}
 
 const CATEGORY_META: {
   id: CategoryFilter;
@@ -118,6 +135,8 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   preferences,
   onUpdatePrefs,
   onToggleMastered,
+  onSetMistakeCauseTag,
+  onRecordMistakeRetryOutcome,
   onDeleteMistake,
   onClearMastered,
   onAddMockExam,
@@ -154,6 +173,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
 
   const [retryQuestions, setRetryQuestions] = useState<PracticeQuestion[] | null>(null);
   const [retryTitle, setRetryTitle] = useState<string>('错题专项重练');
+  const retryTargetsRef = useRef<{ mistakeId: string; snapshotId?: string; prompt: string }[]>([]);
   const [exportToast, setExportToast] = useState('');
 
   useEffect(() => {
@@ -295,14 +315,34 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
     return groups;
   }, [payload.records, payload.cognitiveScores, historyCat]);
 
+  const nowMs = Date.now();
+  const dueRetryableMistakes = useMemo(
+    () =>
+      payload.mistakes.filter(
+        (m) => !m.mastered && Boolean(m.questionSnapshot) && (!m.nextReviewAt || m.nextReviewAt <= nowMs)
+      ),
+    [payload.mistakes, nowMs]
+  );
+
   const retryableInFilter = useMemo(
     () =>
       filteredMistakes
         .filter((m) => !m.mastered && m.questionSnapshot)
-        .slice(0, 15)
-        .map((m) => m.questionSnapshot!),
+        .slice(0, 15),
     [filteredMistakes]
   );
+
+  const launchRetryForMistakes = (items: MistakeItem[], title: string) => {
+    const valid = items.filter((m) => m.questionSnapshot).slice(0, 15);
+    if (valid.length === 0) return;
+    retryTargetsRef.current = valid.map((m) => ({
+      mistakeId: m.id,
+      snapshotId: m.questionSnapshot?.id,
+      prompt: m.prompt,
+    }));
+    setRetryTitle(title);
+    setRetryQuestions(valid.map((m) => m.questionSnapshot!));
+  };
 
   const startFilteredRetry = () => {
     if (retryableInFilter.length === 0) return;
@@ -312,8 +352,11 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         : mistakeCat !== 'all'
           ? getCategoryLabel(mistakeCat)
           : '全部';
-    setRetryTitle(`错题重练 · ${subLabel}`);
-    setRetryQuestions(retryableInFilter);
+    launchRetryForMistakes(retryableInFilter, `错题重练 · ${subLabel}`);
+  };
+
+  const startDueRetry = () => {
+    launchRetryForMistakes(dueRetryableMistakes, '今日到期错题重刷');
   };
 
   const handleExportMistakes = () => {
@@ -341,9 +384,28 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         onOpenScratchpad={onOpenScratchpad}
         onOpenCheatsheet={onOpenCheatsheet}
         onRestart={startFilteredRetry}
-        onComplete={onCompleteSession}
-        onMistake={onMistake}
-        onExit={() => setRetryQuestions(null)}
+        onComplete={(record, failedMistakes) => {
+          const targets = retryTargetsRef.current;
+          if (targets.length > 0 && onRecordMistakeRetryOutcome) {
+            const failedIds = new Set(failedMistakes.map((fm) => fm.questionSnapshot?.id).filter(Boolean));
+            const failedPrompts = new Set(failedMistakes.map((fm) => fm.prompt));
+            for (const target of targets) {
+              const isFailed =
+                (target.snapshotId ? failedIds.has(target.snapshotId) : false) ||
+                failedPrompts.has(target.prompt);
+              onRecordMistakeRetryOutcome(target.mistakeId, !isFailed);
+            }
+            retryTargetsRef.current = [];
+            onCompleteSession(record, []);
+            return;
+          }
+          onCompleteSession(record, failedMistakes);
+        }}
+        onMistake={retryTargetsRef.current.length > 0 ? undefined : onMistake}
+        onExit={() => {
+          retryTargetsRef.current = [];
+          setRetryQuestions(null);
+        }}
       />
     );
   }
@@ -501,12 +563,22 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
             {chartTab === 'trend' && <TrendChart points={trends} />}
             {chartTab === 'heatmap' && <Heatmap28 cells={heatmapCells} theme={preferences.theme} />}
             {chartTab === 'weakness' && (
-              weakness.length === 0 ? (
+              weakness.length === 0 && dueRetryableMistakes.length === 0 ? (
                 <div style={{ fontSize: 13, color: 'var(--text-muted)', textAlign: 'center', padding: '18px 0' }}>
                   完成练习后自动按正确率与耗时排序薄弱专项
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} className="tabular">
+                  {dueRetryableMistakes.length > 0 ? (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-pill"
+                      style={{ padding: '10px 14px', fontSize: 13 }}
+                      onClick={startDueRetry}
+                    >
+                      <Play size={13} /> 今日到期错题一键重刷（{dueRetryableMistakes.length} 题 · 对 2 次自动斩）
+                    </button>
+                  ) : null}
                   {weakness.slice(0, 8).map((w) => {
                     const barColor = w.accuracy < 65 ? 'var(--bad)' : w.accuracy >= 85 ? 'var(--good)' : 'var(--accent)';
                     return (
@@ -643,16 +715,28 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
               ) : null}
             </div>
 
-            {retryableInFilter.length > 0 ? (
-              <button
-                type="button"
-                className="btn btn-primary btn-pill"
-                style={{ padding: '11px 16px', fontSize: 13.5 }}
-                onClick={startFilteredRetry}
-              >
-                <Play size={13.5} /> 重练当前分类错题（{retryableInFilter.length} 题）
-              </button>
-            ) : null}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {dueRetryableMistakes.length > 0 ? (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-pill"
+                  style={{ flex: 1, minWidth: 160, padding: '11px 14px', fontSize: 13 }}
+                  onClick={startDueRetry}
+                >
+                  <Play size={13} /> 今日到期重刷（{dueRetryableMistakes.length} 题）
+                </button>
+              ) : null}
+              {retryableInFilter.length > 0 ? (
+                <button
+                  type="button"
+                  className="btn btn-tonal btn-pill"
+                  style={{ flex: 1, minWidth: 140, padding: '11px 14px', fontSize: 13 }}
+                  onClick={startFilteredRetry}
+                >
+                  <Play size={13} /> 按当前筛选重练（{retryableInFilter.length} 题）
+                </button>
+              ) : null}
+            </div>
           </div>
 
           {/* Categorized Mistake List */}
@@ -663,10 +747,12 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
               </div>
             ) : (
               <div className="tablet-2col" style={{ gap: 10 }}>
-                {filteredMistakes.slice(0, 60).map((m) => (
+                {filteredMistakes.slice(0, 60).map((m) => {
+                  const srs = formatMistakeSrsBadge(m, nowMs);
+                  return (
                   <div key={m.id} className="surface-pill" style={{ padding: 14, borderRadius: 18 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <span
                           style={{
                             fontSize: 10.5,
@@ -681,6 +767,19 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                         </span>
                         <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
                           {m.subTypeLabel}
+                        </span>
+                        <span
+                          className="tabular"
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 700,
+                            color: srs.color,
+                            background: srs.bg,
+                            padding: '2px 7px',
+                            borderRadius: 999,
+                          }}
+                        >
+                          {srs.label}
                         </span>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -713,8 +812,27 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                     <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.5 }}>
                       {m.explanation}
                     </div>
+                    {onSetMistakeCauseTag ? (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 8 }}>
+                        {CAUSE_TAGS.map((tag) => {
+                          const active = m.causeTag === tag;
+                          return (
+                            <button
+                              key={tag}
+                              type="button"
+                              className={`chip ${active ? 'active' : ''}`}
+                              style={{ padding: '3px 8px', fontSize: 10 }}
+                              onClick={() => onSetMistakeCauseTag(m.id, active ? undefined : tag)}
+                            >
+                              {tag}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
