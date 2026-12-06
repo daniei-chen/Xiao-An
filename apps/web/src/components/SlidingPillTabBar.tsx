@@ -90,6 +90,7 @@ export function SlidingPillTabBar<T extends string>({
         <div
           ref={barRef}
           className="floating-tab-bar"
+          style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
           role="tablist"
           aria-label="主导航栏"
           onPointerDown={handlePointerDown}

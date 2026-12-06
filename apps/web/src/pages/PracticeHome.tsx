@@ -487,8 +487,8 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
           <section className="home-plan" aria-labelledby="today-plan-title">
             <div className="home-plan__head">
               <div>
-                <h2 id="today-plan-title">今日计划</h2>
-                <span className="home-plan__eyebrow">按顺序完成，随时可以继续</span>
+                <h2 id="today-plan-title">今日推荐</h2>
+                <span className="home-plan__eyebrow">按时间挑一组直接开练</span>
               </div>
               <span className="home-plan__duration tabular">{dailyMinutesBudget}<small>分钟 · {budgetTasks.length} 项</small></span>
             </div>

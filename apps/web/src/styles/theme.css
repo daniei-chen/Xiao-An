@@ -838,7 +838,7 @@ body,
     0 2px 8px rgba(0, 0, 0, 0.045),
     inset 0 1px 1px rgba(255, 255, 255, 0.96);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   position: relative;
   user-select: none;
   touch-action: pan-y;
@@ -891,6 +891,8 @@ body,
 .floating-tab-item {
   position: relative;
   z-index: 1;
+  min-width: 0;
+  white-space: nowrap;
   background: transparent;
   border: none;
   color: #2c2c2e;
@@ -2471,33 +2473,6 @@ html {
   font-size: 11px;
   cursor: pointer;
 }
-
-.home-stats {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  padding: 4px 0 14px;
-  border-bottom: 1px solid var(--border);
-}
-
-.home-stats > div,
-.home-stats > button {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-}
-
-.home-stats > * + * { border-left: 1px solid var(--border); }
-.home-stats strong { font-size: 20px; line-height: 1.1; }
-.home-stats strong small { margin-left: 2px; font-size: 10px; font-weight: 600; }
-.home-stats span { color: var(--text-secondary); font-size: 11px; white-space: nowrap; }
-.home-stats button { cursor: pointer; }
-.home-stats button strong { color: var(--accent); }
-.home-stats button.has-mistakes strong { color: var(--bad); }
 
 .home-section-heading {
   display: flex;

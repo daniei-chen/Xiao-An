@@ -21,7 +21,8 @@ interface PlanPageProps {
   onJumpFocus?: () => void;
 }
 
-const STORAGE_KEY = 'xiaoan_plan_todos_v1';
+const STORAGE_KEY = 'xiaoan_plan_todos_v2';
+const LEGACY_STORAGE_KEY = 'xiaoan_plan_todos_v1';
 
 const SUBJECTS: { key: SubjectKey; label: string; color: string }[] = [
   { key: 'quant', label: '行测速算', color: '#0070e0' },
@@ -61,34 +62,30 @@ function dateLabel(iso: string, todayIso: string): string {
   return `${m}月${d}日 · 周${WEEK_SHORT[dt.getDay()]}`;
 }
 
-function buildDefaultTodos(todayIso: string): PlanTodo[] {
-  const tomorrowIso = addDays(todayIso, 1);
-  return [
-    { id: 'p1', title: '资料分析速算 · 两位数乘除 10 题', subject: 'quant', mins: 15, slot: '上午', startTime: '08:50', date: todayIso, done: false },
-    { id: 'p2', title: '言语理解与表达 · 逻辑填空 15 题', subject: 'verbal', mins: 25, slot: '上午', startTime: '09:30', date: todayIso, done: false },
-    { id: 'p3', title: '政治理论 · 马克讲义复习 2 专题', subject: 'theory', mins: 30, slot: '下午', startTime: '14:30', date: todayIso, done: false },
-    { id: 'p4', title: '复盘今日错题与公文规范词', subject: 'review', mins: 20, slot: '晚上', startTime: '20:00', date: todayIso, done: false },
-    { id: 'p5', title: '一表通算实战 + 安徽 A 卷大作文框架', subject: 'shenlun', mins: 45, slot: '上午', startTime: '09:00', date: tomorrowIso, done: false },
-  ];
-}
-
-function loadTodos(todayIso: string): PlanTodo[] {
+function loadTodos(): PlanTodo[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) return parsed;
+    }
+    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacy) {
+      const parsedLegacy = JSON.parse(legacy);
+      if (Array.isArray(parsedLegacy)) {
+        return parsedLegacy.filter((t) => typeof t?.id === 'string' && t.id.startsWith('p_'));
+      }
     }
   } catch {
     // ignore storage errors
   }
-  return buildDefaultTodos(todayIso);
+  return [];
 }
 
 export const PlanPage: React.FC<PlanPageProps> = ({ soundEnabled, onJumpFocus }) => {
   const todayIso = useMemo(() => toIso(new Date()), []);
   const tomorrowIso = useMemo(() => addDays(todayIso, 1), [todayIso]);
-  const [todos, setTodos] = useState<PlanTodo[]>(() => loadTodos(todayIso));
+  const [todos, setTodos] = useState<PlanTodo[]>(() => loadTodos());
   const [selectedDate, setSelectedDate] = useState<string>(todayIso);
   const [weekOffset, setWeekOffset] = useState(0);
   const [showDone, setShowDone] = useState(false);
@@ -335,13 +332,22 @@ export const PlanPage: React.FC<PlanPageProps> = ({ soundEnabled, onJumpFocus })
       <div className="card" style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 12 }}>
         <img src="./favicon.png" alt="小岸" width="40" height="40" style={{ borderRadius: 14, flexShrink: 0 }} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 700 }}>
-            <span>{openTodos.length === 0 && dayTodos.length > 0 ? '当日任务已全部完成' : `待完成 ${openTodos.length} 项`}</span>
-            <span className="tabular" style={{ color: 'var(--accent)' }}>{doneMins}/{totalMins} 分钟</span>
-          </div>
-          <div style={{ height: 6, borderRadius: 999, background: 'var(--surface)', marginTop: 8, overflow: 'hidden' }}>
-            <div style={{ width: `${progressPct}%`, height: '100%', borderRadius: 999, background: progressPct === 100 && totalMins > 0 ? 'var(--good)' : 'var(--accent)', transition: 'width 0.3s ease' }} />
-          </div>
+          {dayTodos.length === 0 ? (
+            <>
+              <div style={{ fontSize: 13, fontWeight: 700 }}>暂未安排当日计划</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>点右上角「新计划」或下方「+ 记一条」自由添加</div>
+            </>
+          ) : (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 700 }}>
+                <span>{openTodos.length === 0 ? '当日任务已全部完成' : `待完成 ${openTodos.length} 项`}</span>
+                <span className="tabular" style={{ color: 'var(--accent)' }}>{doneMins}/{totalMins} 分钟</span>
+              </div>
+              <div style={{ height: 6, borderRadius: 999, background: 'var(--surface)', marginTop: 8, overflow: 'hidden' }}>
+                <div style={{ width: `${progressPct}%`, height: '100%', borderRadius: 999, background: progressPct === 100 && totalMins > 0 ? 'var(--good)' : 'var(--accent)', transition: 'width 0.3s ease' }} />
+              </div>
+            </>
+          )}
         </div>
       </div>
 

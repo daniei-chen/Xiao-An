@@ -218,7 +218,16 @@ export const FocusPage: React.FC<FocusPageProps> = ({
               <span style={{ fontSize: 42, fontWeight: 600, letterSpacing: '-0.03em' }}>
                 {mm}:{ss}
               </span>
-              <span style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
+              <span
+                style={{
+                  fontSize: 11,
+                  color: 'var(--text-muted)',
+                  marginTop: 2,
+                  maxWidth: 124,
+                  textAlign: 'center',
+                  lineHeight: 1.4,
+                }}
+              >
                 {dialRunning
                   ? isTimeline
                     ? `累计 ${Math.floor(timelineElapsed / 60)}m · 切页不中断`
