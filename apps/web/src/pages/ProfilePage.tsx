@@ -548,18 +548,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               onClick={() => setSection('about')}
             />
           </div>
-
-          <div
-            className="tabular"
-            style={{
-              textAlign: 'center',
-              fontSize: 11.5,
-              color: 'var(--text-muted)',
-              padding: '4px 0 8px',
-            }}
-          >
-            小岸 v{APP_VERSION} · 你的日常备考助手 · 离线优先纯净版
-          </div>
         </>
       ) : (
         <>
@@ -1500,10 +1488,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   )}
                 </div>
               ) : null}
-
-              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', textAlign: 'center', lineHeight: 1.5 }}>
-                小岸 v{APP_VERSION} · 你的日常备考助手 · 离线优先纯净版
-              </div>
             </div>
           ) : null}
       {jsonSheetOpen ? (

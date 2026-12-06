@@ -3,13 +3,9 @@ import {
   Calendar,
   ChevronRight,
   Clock3,
-  Flame,
-  History,
   Moon,
   PenTool,
-  RefreshCw,
   Search,
-  Sparkles,
   Sun,
   BookOpen,
   X,
@@ -130,39 +126,6 @@ const QUICK_COGNITIVE: { id: CognitiveGameId; label: string }[] = [
   { id: 'shape_rotate', label: '图形旋转' },
 ];
 
-const XIAOAN_QUOTES: string[] = [
-  '今天不用求快，先把最容易提分的一小块稳稳拿住。',
-  '行测比的是节奏感，会做的果断拿下，纠结的学会绕开。',
-  '每天专注推进一点点，比考前熬夜硬刷更管用。',
-  '做完一组题记得顺手复盘错因，下次才不会掉同一个坑。',
-  '资料分析先看时间与单位，常考陷阱往往就藏在题干末句。',
-  '成语和实词辨析别硬背，放回语境读一遍搭配感最准。',
-  '政治理论讲求准确识记，常看常新比死记硬背更扎实。',
-  '申论要点来自材料本身，多用规范表达替换口语话术。',
-  '数量关系挑工程、行程、容斥母题拿分，性价比最高。',
-  '错题连续两次独立做对就能斩题，每天清空到期队列最稳。',
-  '累了就打开专注白噪音休息一下，保持状态才能走得远。',
-  '按自己的节奏稳步向前，每一次积累都在靠近上岸目标。',
-];
-
-function getTimeGreeting(hour: number): string {
-  if (hour >= 5 && hour < 12) return '早上好，我是小岸';
-  if (hour >= 12 && hour < 14) return '中午好，我是小岸';
-  if (hour >= 14 && hour < 18) return '下午好，我是小岸';
-  if (hour >= 18 && hour < 23) return '晚上好，我是小岸';
-  return '夜深了，我是小岸';
-}
-
-function formatTodayStudyDuration(totalSeconds: number): string {
-  if (totalSeconds <= 0) return '0 分钟';
-  if (totalSeconds < 60) return '1 分钟';
-  const mins = Math.floor(totalSeconds / 60);
-  if (mins < 60) return `${mins} 分钟`;
-  const hrs = Math.floor(mins / 60);
-  const remMins = mins % 60;
-  return remMins > 0 ? `${hrs} 小时 ${remMins} 分钟` : `${hrs} 小时`;
-}
-
 /* Apple SF-Style Bespoke Jewel Squircle Glyphs */
 const IconCalcJewel: React.FC = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
@@ -240,81 +203,23 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
   theme,
   targetExamName,
   targetExamDate,
-  lastActivity,
   liveFocusBadge,
   announcement,
   onDismissAnnouncement,
-  records,
-  mistakes,
-  focusSessions,
   onUpdateExamTarget,
   onToggleTheme,
   onOpenCheatsheet,
   onOpenScratchpad,
   onOpenSearch,
-  onOpenFirstAid,
   onJumpFocus,
-  onJumpMistakes,
   onNavigate,
 }) => {
   const [quantOpen, setQuantOpen] = useState(false);
   const [countdownSheetOpen, setCountdownSheetOpen] = useState(false);
   const [draftName, setDraftName] = useState(targetExamName ?? '');
   const [draftDate, setDraftDate] = useState(targetExamDate ?? '');
-  const [quoteOffset, setQuoteOffset] = useState(0);
 
   const examPresets = useMemo(() => getUpcomingExamPresets(), []);
-
-  const now = new Date();
-  const nowMs = now.getTime();
-  const greeting = getTimeGreeting(now.getHours());
-  const dueMistakesCount = useMemo(
-    () =>
-      mistakes.filter((m) => !m.mastered && (!m.nextReviewAt || m.nextReviewAt <= nowMs)).length,
-    [mistakes, nowMs]
-  );
-  const daysUntilExam = useMemo(
-    () => computeDaysUntil(targetExamDate, now),
-    [targetExamDate, now]
-  );
-  const dailyQuote =
-    XIAOAN_QUOTES[(now.getMonth() * 31 + now.getDate() + quoteOffset) % XIAOAN_QUOTES.length];
-
-  const todayStudySeconds = useMemo(() => {
-    const d = new Date();
-    const startOfToday = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-    let total = 0;
-    for (const r of records) {
-      if (r.timestamp >= startOfToday && Number.isFinite(r.durationMs) && r.durationMs > 0) {
-        total += r.durationMs / 1000;
-      }
-    }
-    for (const s of focusSessions) {
-      if (s.timestamp >= startOfToday && Number.isFinite(s.actualSeconds) && s.actualSeconds > 0) {
-        total += s.actualSeconds;
-      }
-    }
-    return Math.round(total);
-  }, [records, focusSessions]);
-
-  const heroStateQuote = useMemo(() => {
-    if (quoteOffset > 0) return dailyQuote;
-    if (liveFocusBadge) {
-      return `专注计时正在运行（${liveFocusBadge}），沉住气把眼前这组题稳稳拿下。`;
-    }
-    if (daysUntilExam !== null && daysUntilExam >= 0 && daysUntilExam <= 30) {
-      return daysUntilExam === 0
-        ? '今天上场，稳住心态把会做的分全部装进口袋。'
-        : `考前冲刺剩 ${daysUntilExam} 天，保持手感比盲目刷生题更关键。`;
-    }
-    if (dueMistakesCount > 0) {
-      return `今天有 ${dueMistakesCount} 道到期错题待消灭，花几分钟把坑填平最提分。`;
-    }
-    if (todayStudySeconds >= 3600) {
-      return '今天已经稳稳积累满 1 小时了，记得护眼放松，顺手复盘几道错题就很好。';
-    }
-    return dailyQuote;
-  }, [quoteOffset, dailyQuote, liveFocusBadge, daysUntilExam, dueMistakesCount, todayStudySeconds]);
 
   useEffect(() => {
     if (!quantOpen) return;
@@ -331,59 +236,6 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       return true;
     });
   }, [countdownSheetOpen]);
-
-  const resumeLastActivity = () => {
-    if (!lastActivity) return;
-    if (lastActivity.view === 'theory') {
-      onNavigate({ view: 'theory', initialCardId: lastActivity.subType });
-      return;
-    }
-    if (lastActivity.view === 'idioms') {
-      onNavigate({ view: 'idioms', initialMode: 'hub' });
-      return;
-    }
-    if (lastActivity.view === 'basic_calc') {
-      onNavigate({ view: 'basic_calc', initialType: lastActivity.subType as BasicCalcType | undefined });
-      return;
-    }
-    if (lastActivity.view === 'data_analysis') {
-      onNavigate({ view: 'data_analysis', initialType: lastActivity.subType as DataAnalysisType | undefined });
-      return;
-    }
-    if (lastActivity.view === 'one_table') {
-      onNavigate({ view: 'one_table' });
-      return;
-    }
-    if (lastActivity.view === 'shenlun') {
-      onNavigate({ view: 'shenlun' });
-      return;
-    }
-    if (lastActivity.view === 'number_series') {
-      onNavigate({ view: 'number_series' });
-      return;
-    }
-    if (lastActivity.view === 'judgment') {
-      onNavigate({ view: 'judgment' });
-      return;
-    }
-    if (lastActivity.view === 'common_sense') {
-      onNavigate({ view: 'common_sense' });
-      return;
-    }
-    if (lastActivity.view === 'quant_templates') {
-      onNavigate({ view: 'quant_templates' });
-      return;
-    }
-    if (lastActivity.view === 'micro_mock') {
-      onNavigate({ view: 'micro_mock' });
-      return;
-    }
-    if ((lastActivity.view as string) === 'cognitive') {
-      onNavigate({ view: 'cognitive' });
-      return;
-    }
-    onNavigate({ view: 'warmup' });
-  };
 
   const openCountdownSheet = () => {
     triggerHaptic('light');
@@ -739,78 +591,6 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
         </div>
       </div>
 
-      {/* Blue Xiao-An Companion Hero Card */}
-      <section className="home-xiaoan-hero" aria-label="小岸今日陪伴">
-        <div className="home-xiaoan-hero__main">
-          <img
-            src="./favicon.png"
-            alt="小岸"
-            className="home-xiaoan-hero__avatar"
-            width={48}
-            height={48}
-          />
-          <div className="home-xiaoan-hero__speech">
-            <div className="home-xiaoan-hero__eyebrow">
-              <span className="home-xiaoan-hero__greeting">{greeting}</span>
-              <button
-                type="button"
-                className="home-xiaoan-hero__refresh"
-                onClick={() => {
-                  triggerHaptic('light');
-                  setQuoteOffset((v) => v + 1);
-                }}
-              >
-                <RefreshCw size={11} /> 换一句
-              </button>
-            </div>
-            <p className="home-xiaoan-hero__quote">{heroStateQuote}</p>
-          </div>
-        </div>
-
-        <div className="home-xiaoan-hero__stats">
-          <div className="home-xiaoan-hero__stat-copy">
-            <span className="home-xiaoan-hero__stat-label">今日已学</span>
-            <strong className="home-xiaoan-hero__stat-value tabular">
-              {formatTodayStudyDuration(todayStudySeconds)}
-            </strong>
-            <span className="home-xiaoan-hero__stat-hint">
-              {todayStudySeconds === 0
-                ? '挑个模块开始今天的积累吧'
-                : dueMistakesCount > 0
-                ? `还有 ${dueMistakesCount} 道到期错题待复习`
-                : '继续保持你的节奏'}
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            {dueMistakesCount > 0 ? (
-              <button
-                type="button"
-                className="home-xiaoan-hero__cta"
-                onClick={() => {
-                  triggerHaptic('light');
-                  onJumpMistakes();
-                }}
-                style={{
-                  background: 'rgba(255, 255, 255, 0.16)',
-                  color: '#fff',
-                  border: '1px solid rgba(255, 255, 255, 0.28)',
-                }}
-              >
-                <span>待复习 {dueMistakesCount}</span>
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="home-xiaoan-hero__cta"
-              onClick={onJumpFocus}
-            >
-              <Clock3 size={14} />
-              <span>{liveFocusBadge ? `专注中 ${liveFocusBadge}` : '去专注'}</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
       {/* Optional Gentle Server Announcement Banner */}
       {announcement && announcement.enabled && (announcement.title || announcement.body) ? (
         <div
@@ -870,31 +650,6 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
         </div>
       ) : null}
 
-      {/* Slim Last-Activity Resume Pill (shown only if user practiced before) */}
-      {lastActivity ? (
-        <button
-          type="button"
-          className="card card-interactive"
-          onClick={resumeLastActivity}
-          style={{
-            padding: '10px 14px',
-            borderRadius: 14,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-            color: 'var(--accent)',
-            fontSize: 13,
-            fontWeight: 600,
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <History size={14} /> 接着上次：{lastActivity.label}
-          </span>
-          <ChevronRight size={15} />
-        </button>
-      ) : null}
-
       {/* Compact Horizontal List / 2x3 Rows for 6 Subject Modules */}
       <div className="home-modules">
         {homeModules.map((module) => (
@@ -924,46 +679,6 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
             </span>
           </button>
         ))}
-      </div>
-
-      {/* Unified Compact Horizontal Strips: 5-Min Warmup · 25Q Micro-Mock · Pre-Exam First Aid */}
-      <div className="home-quick-grid">
-        <button type="button" className="home-warmup card" onClick={() => onNavigate({ view: 'warmup' })}>
-          <span className="home-warmup__icon"><Flame size={16} /></span>
-          <span className="home-warmup__copy">
-            <strong>每日 5 分钟热身</strong>
-            <small>速算 · 资料 · 数推 10 题</small>
-          </span>
-          <span className="home-warmup__action">开刷</span>
-        </button>
-
-        <button type="button" className="home-warmup card" onClick={() => onNavigate({ view: 'micro_mock' })}>
-          <span
-            className="home-warmup__icon"
-            style={{ background: 'rgba(14, 165, 233, 0.14)', color: '#0284C7' }}
-          >
-            <Zap size={16} />
-          </span>
-          <span className="home-warmup__copy">
-            <strong>小岸 25 题微模考</strong>
-            <small>25 分钟五科 · 能力雷达</small>
-          </span>
-          <span className="home-warmup__action">开考</span>
-        </button>
-
-        <button type="button" className="home-warmup card" onClick={() => onOpenFirstAid?.()}>
-          <span
-            className="home-warmup__icon"
-            style={{ background: 'rgba(234, 88, 12, 0.14)', color: '#EA580C' }}
-          >
-            <Sparkles size={16} />
-          </span>
-          <span className="home-warmup__copy">
-            <strong>考前 5 分钟急救包</strong>
-            <small>高频底牌 · 红线速览</small>
-          </span>
-          <span className="home-warmup__action" style={{ color: '#EA580C' }}>速查</span>
-        </button>
       </div>
 
       {/* Apple Bottom Sheet: Quick Exam Countdown Editor */}

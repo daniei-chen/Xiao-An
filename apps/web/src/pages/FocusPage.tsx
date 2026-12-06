@@ -24,7 +24,6 @@ import {
 import { focusPresetLabel } from '../utils/labels';
 import { registerBackHandler } from '../utils/nativeBridge';
 import { AmbientProfile } from '../utils/sound';
-import { StudyRoomPanel } from '../components/StudyRoomPanel';
 
 interface FocusPageProps {
   sessions: FocusSession[];
@@ -55,12 +54,6 @@ export const FocusPage: React.FC<FocusPageProps> = ({
   soundEnabled,
   onToggleSound,
   timer,
-  authToken,
-  currentUserId,
-  serverBaseUrl,
-  localTodayFocusMinutes = 0,
-  localTodayQuestions = 0,
-  onJumpProfile,
 }) => {
   const {
     focusMode,
@@ -564,16 +557,6 @@ export const FocusPage: React.FC<FocusPageProps> = ({
           </div>
         </div>
       ) : null}
-
-      {/* 熟人小岸自习室（轻伴学打卡与加油） */}
-      <StudyRoomPanel
-        authToken={authToken}
-        currentUserId={currentUserId}
-        serverBaseUrl={serverBaseUrl}
-        localTodayFocusMinutes={localTodayFocusMinutes}
-        localTodayQuestions={localTodayQuestions}
-        onJumpProfile={onJumpProfile}
-      />
 
       {/* Recent Focus Logs (shown only when sessions exist) */}
       {sessions.length > 0 ? (
