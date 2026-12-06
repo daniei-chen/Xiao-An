@@ -255,17 +255,34 @@ export function playSlashSound(enabled: boolean) {
   });
 }
 
-export type AmbientProfile = 'off' | 'rain' | 'library' | 'tick';
+export type AmbientProfile =
+  | 'off'
+  | 'rain'
+  | 'library'
+  | 'tick'
+  | 'forest'
+  | 'ocean'
+  | 'cafe'
+  | 'stream';
 
 export class AmbientController {
   private ctx: AudioContext | null = null;
   private src: AudioBufferSourceNode | null = null;
+  private lfo: OscillatorNode | null = null;
   private tickTimer: number | null = null;
 
   stop() {
     if (this.tickTimer !== null) {
       window.clearInterval(this.tickTimer);
       this.tickTimer = null;
+    }
+    if (this.lfo) {
+      try {
+        this.lfo.stop();
+      } catch {
+        // ignore
+      }
+      this.lfo = null;
     }
     if (this.src) {
       try {
@@ -308,17 +325,18 @@ export class AmbientController {
         return;
       }
 
-      const bufferSize = ctx.sampleRate * 3;
+      const bufferSize = ctx.sampleRate * 4;
       const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
       const output = buffer.getChannelData(0);
-      if (profile === 'rain') {
+      if (profile === 'rain' || profile === 'forest' || profile === 'stream') {
         let b0 = 0, b1 = 0, b2 = 0;
+        const amp = profile === 'stream' ? 0.068 : profile === 'forest' ? 0.048 : 0.055;
         for (let i = 0; i < bufferSize; i++) {
           const white = Math.random() * 2 - 1;
           b0 = 0.99765 * b0 + white * 0.099046;
           b1 = 0.963 * b1 + white * 0.2965164;
           b2 = 0.57 * b2 + white * 1.0526913;
-          output[i] = (b0 + b1 + b2 + white * 0.1848) * 0.055;
+          output[i] = (b0 + b1 + b2 + white * 0.1848) * amp;
         }
       } else {
         let lastOut = 0;
@@ -326,15 +344,47 @@ export class AmbientController {
           const white = Math.random() * 2 - 1;
           output[i] = (lastOut + 0.02 * white) / 1.02;
           lastOut = output[i];
-          output[i] *= 0.22;
+          output[i] *= profile === 'ocean' ? 0.26 : profile === 'cafe' ? 0.24 : 0.22;
         }
       }
+
       const src = ctx.createBufferSource();
       src.buffer = buffer;
       src.loop = true;
+
+      const filter = ctx.createBiquadFilter();
+      if (profile === 'forest') {
+        filter.type = 'bandpass';
+        filter.frequency.value = 640;
+        filter.Q.value = 0.9;
+      } else if (profile === 'stream') {
+        filter.type = 'bandpass';
+        filter.frequency.value = 1280;
+        filter.Q.value = 0.7;
+      } else if (profile === 'cafe') {
+        filter.type = 'lowpass';
+        filter.frequency.value = 520;
+      } else {
+        filter.type = 'lowpass';
+        filter.frequency.value = 3200;
+      }
+
       const gain = ctx.createGain();
       gain.gain.value = 0.24;
-      src.connect(gain);
+
+      if (profile === 'ocean' || profile === 'forest') {
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        lfo.frequency.value = profile === 'ocean' ? 0.14 : 0.22;
+        lfoGain.gain.value = profile === 'ocean' ? 0.11 : 0.07;
+        lfo.connect(lfoGain);
+        lfoGain.connect(gain.gain);
+        lfo.start();
+        this.lfo = lfo;
+      }
+
+      src.connect(filter);
+      filter.connect(gain);
       gain.connect(ctx.destination);
       src.start();
       this.src = src;

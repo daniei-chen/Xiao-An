@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 export interface PillTabItem<T extends string> {
   id: T;
@@ -12,6 +12,8 @@ interface SlidingPillTabBarProps<T extends string> {
   onChange: (tab: T) => void;
 }
 
+const RELEASE_CANCEL_MARGIN = 64;
+
 export function SlidingPillTabBar<T extends string>({
   tabs,
   activeTab,
@@ -24,13 +26,34 @@ export function SlidingPillTabBar<T extends string>({
   );
   const draggingRef = useRef(false);
   const suppressNextClickRef = useRef(false);
+  const suppressResetTimerRef = useRef<number | null>(null);
+  const releaseTimerRef = useRef<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [releasedTab, setReleasedTab] = useState<T | null>(null);
   const startRef = useRef<{ x: number; moved: boolean; pointerId: number }>({
     x: 0,
     moved: false,
     pointerId: -1,
   });
+
+  useEffect(() => {
+    return () => {
+      if (releaseTimerRef.current !== null) window.clearTimeout(releaseTimerRef.current);
+      if (suppressResetTimerRef.current !== null) window.clearTimeout(suppressResetTimerRef.current);
+    };
+  }, []);
+
+  const triggerReleaseFeedback = (tabId: T) => {
+    if (releaseTimerRef.current !== null) window.clearTimeout(releaseTimerRef.current);
+    setReleasedTab(null);
+    window.requestAnimationFrame(() => {
+      setReleasedTab(tabId);
+      releaseTimerRef.current = window.setTimeout(() => {
+        setReleasedTab(null);
+      }, 220);
+    });
+  };
 
   const computeRatio = (clientX: number): number => {
     const el = barRef.current;
@@ -43,7 +66,20 @@ export function SlidingPillTabBar<T extends string>({
     return Math.max(0, Math.min(tabs.length - 1, ratio));
   };
 
+  const isWithinReleaseZone = (clientX: number, clientY: number): boolean => {
+    const el = barRef.current;
+    if (!el) return true;
+    const rect = el.getBoundingClientRect();
+    return (
+      clientX >= rect.left - RELEASE_CANCEL_MARGIN &&
+      clientX <= rect.right + RELEASE_CANCEL_MARGIN &&
+      clientY >= rect.top - RELEASE_CANCEL_MARGIN &&
+      clientY <= rect.bottom + RELEASE_CANCEL_MARGIN
+    );
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
     draggingRef.current = true;
     suppressNextClickRef.current = false;
     startRef.current = { x: e.clientX, moved: false, pointerId: e.pointerId };
@@ -68,15 +104,23 @@ export function SlidingPillTabBar<T extends string>({
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!draggingRef.current) return;
-    const wasDragged = startRef.current.moved;
     draggingRef.current = false;
     setDragging(false);
     setDragIndex(null);
-    if (wasDragged) {
-      suppressNextClickRef.current = true;
-      const finalPos = Math.round(computeRatio(e.clientX));
-      const target = tabs[finalPos];
-      if (target) onChange(target.id);
+
+    suppressNextClickRef.current = true;
+    if (suppressResetTimerRef.current !== null) window.clearTimeout(suppressResetTimerRef.current);
+    suppressResetTimerRef.current = window.setTimeout(() => {
+      suppressNextClickRef.current = false;
+    }, 100);
+
+    if (!isWithinReleaseZone(e.clientX, e.clientY)) return;
+
+    const finalPos = Math.round(computeRatio(e.clientX));
+    const target = tabs[finalPos];
+    if (target) {
+      triggerReleaseFeedback(target.id);
+      onChange(target.id);
     }
   };
 
@@ -102,37 +146,38 @@ export function SlidingPillTabBar<T extends string>({
             setDragIndex(null);
           }}
         >
-          {/* iOS 26 Liquid Glass Sliding Lens */}
+          {/* iOS 26 Liquid Glass Sliding Lens (smooth critically damped settle, zero jolt) */}
           <div
-            className={`floating-tab-pill ${isActivelySliding ? 'floating-tab-pill--dragging' : ''}`}
+            className={`floating-tab-pill ${isActivelySliding ? 'floating-tab-pill--dragging' : ''} ${
+              releasedTab ? 'floating-tab-pill--released' : ''
+            }`}
             style={{
               width: `calc((100% - 10px) / ${tabs.length})`,
-              transform: `translateX(${currentPos * 100}%) ${
-                isActivelySliding ? 'scaleX(1.07) scaleY(0.95)' : 'scale(1)'
-              }`,
+              transform: `translateX(${currentPos * 100}%)`,
               transition: isActivelySliding
                 ? 'transform 0.04s linear, box-shadow 0.15s ease'
-                : 'transform 0.38s cubic-bezier(0.28, 1.24, 0.46, 1), box-shadow 0.2s ease',
+                : 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease',
             }}
           />
           {tabs.map((tab, idx) => {
             const isHighlighted =
               dragIndex !== null ? Math.round(dragIndex) === idx : tab.id === activeTab;
+            const isReleased = releasedTab === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
                 role="tab"
                 aria-selected={tab.id === activeTab}
-                className={`floating-tab-item ${isHighlighted ? 'active' : ''}`}
-                style={{
-                  transform: isHighlighted ? 'scale(1.04)' : 'scale(1)',
-                }}
+                className={`floating-tab-item ${isHighlighted ? 'active' : ''} ${
+                  isReleased ? 'floating-tab-item--released' : ''
+                }`}
                 onClick={() => {
                   if (suppressNextClickRef.current) {
                     suppressNextClickRef.current = false;
                     return;
                   }
+                  triggerReleaseFeedback(tab.id);
                   onChange(tab.id);
                 }}
               >

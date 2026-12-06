@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, Clock3, Moon, PanelLeftClose, PanelLeftOpen, PenTool, Sun } from 'lucide-react';
 import { ThemeMode, UserProfile } from '@xingce/core';
 import { AvatarBadge } from './AvatarBadge';
@@ -22,10 +22,11 @@ interface TabletSidebarProps<T extends string> {
 }
 
 const SLOT_STEP = 48; // 44px button height + 4px vertical gap
+const RELEASE_CANCEL_MARGIN = 64;
 
 /**
  * Apple iPadOS Liquid Glass Sidebar:
- * Shares the same sliding-pill physics & pointer drag-to-scrub feel as SlidingPillTabBar.
+ * Shares the same sliding-pill physics & pointer release-to-switch feel as SlidingPillTabBar.
  */
 export function TabletSidebar<T extends string>({
   tabs,
@@ -47,13 +48,34 @@ export function TabletSidebar<T extends string>({
   const activeIndex = Math.max(0, tabs.findIndex((t) => t.id === activeTab));
   const draggingRef = useRef(false);
   const suppressClickRef = useRef(false);
+  const suppressResetTimerRef = useRef<number | null>(null);
+  const releaseTimerRef = useRef<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [releasedTab, setReleasedTab] = useState<T | null>(null);
   const startRef = useRef<{ y: number; moved: boolean; pointerId: number }>({
     y: 0,
     moved: false,
     pointerId: -1,
   });
+
+  useEffect(() => {
+    return () => {
+      if (releaseTimerRef.current !== null) window.clearTimeout(releaseTimerRef.current);
+      if (suppressResetTimerRef.current !== null) window.clearTimeout(suppressResetTimerRef.current);
+    };
+  }, []);
+
+  const triggerReleaseFeedback = (tabId: T) => {
+    if (releaseTimerRef.current !== null) window.clearTimeout(releaseTimerRef.current);
+    setReleasedTab(null);
+    window.requestAnimationFrame(() => {
+      setReleasedTab(tabId);
+      releaseTimerRef.current = window.setTimeout(() => {
+        setReleasedTab(null);
+      }, 220);
+    });
+  };
 
   const computeRatio = (clientY: number): number => {
     const el = navRef.current;
@@ -63,7 +85,20 @@ export function TabletSidebar<T extends string>({
     return Math.max(0, Math.min(tabs.length - 1, relY / SLOT_STEP));
   };
 
+  const isWithinReleaseZone = (clientX: number, clientY: number): boolean => {
+    const el = navRef.current;
+    if (!el) return true;
+    const rect = el.getBoundingClientRect();
+    return (
+      clientX >= rect.left - RELEASE_CANCEL_MARGIN &&
+      clientX <= rect.right + RELEASE_CANCEL_MARGIN &&
+      clientY >= rect.top - RELEASE_CANCEL_MARGIN &&
+      clientY <= rect.bottom + RELEASE_CANCEL_MARGIN
+    );
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
     draggingRef.current = true;
     suppressClickRef.current = false;
     startRef.current = { y: e.clientY, moved: false, pointerId: e.pointerId };
@@ -88,14 +123,22 @@ export function TabletSidebar<T extends string>({
 
   const handlePointerUp = (e: React.PointerEvent<HTMLElement>) => {
     if (!draggingRef.current) return;
-    const moved = startRef.current.moved;
     draggingRef.current = false;
     setDragging(false);
     setDragIndex(null);
-    if (moved) {
-      suppressClickRef.current = true;
-      const target = tabs[Math.round(computeRatio(e.clientY))];
-      if (target) onChange(target.id);
+
+    suppressClickRef.current = true;
+    if (suppressResetTimerRef.current !== null) window.clearTimeout(suppressResetTimerRef.current);
+    suppressResetTimerRef.current = window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 100);
+
+    if (!isWithinReleaseZone(e.clientX, e.clientY)) return;
+
+    const target = tabs[Math.round(computeRatio(e.clientY))];
+    if (target) {
+      triggerReleaseFeedback(target.id);
+      onChange(target.id);
     }
   };
 
@@ -152,16 +195,19 @@ export function TabletSidebar<T extends string>({
         }}
       >
         <div
-          className={`tablet-nav-pill ${isSliding ? 'tablet-nav-pill--dragging' : ''}`}
+          className={`tablet-nav-pill ${isSliding ? 'tablet-nav-pill--dragging' : ''} ${
+            releasedTab ? 'tablet-nav-pill--released' : ''
+          }`}
           style={{
             transform: `translateY(${currentPos * SLOT_STEP}px)`,
             transition: isSliding
               ? 'transform 0.04s linear'
-              : 'transform 0.34s cubic-bezier(0.22, 1.16, 0.36, 1)',
+              : 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         />
         {tabs.map((tab, idx) => {
           const active = dragIndex !== null ? Math.round(dragIndex) === idx : tab.id === activeTab;
+          const isReleased = releasedTab === tab.id;
           return (
             <button
               key={tab.id}
@@ -170,12 +216,15 @@ export function TabletSidebar<T extends string>({
               aria-selected={tab.id === activeTab}
               aria-label={tab.label}
               title={tab.label}
-              className={`tablet-nav-item ${active ? 'active' : ''}`}
+              className={`tablet-nav-item ${active ? 'active' : ''} ${
+                isReleased ? 'tablet-nav-item--released' : ''
+              }`}
               onClick={() => {
                 if (suppressClickRef.current) {
                   suppressClickRef.current = false;
                   return;
                 }
+                triggerReleaseFeedback(tab.id);
                 onChange(tab.id);
               }}
             >

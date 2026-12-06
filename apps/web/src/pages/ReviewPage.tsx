@@ -129,7 +129,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   initialSection,
 }) => {
   const [section, setSection] = useState<'overview' | 'mistakes' | 'history'>(initialSection ?? 'overview');
-  const [chartTab, setChartTab] = useState<'weekly' | 'trend' | 'heatmap'>('weekly');
+  const [chartTab, setChartTab] = useState<'weekly' | 'trend' | 'heatmap' | 'weakness' | 'mocks'>('weekly');
 
   useEffect(() => {
     if (initialSection) setSection(initialSection);
@@ -387,185 +387,112 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         </div>
       ) : null}
 
-      {/* ===================== 1. 数据概览 ===================== */}
+      {/* ===================== 1. 数据概览 (Compact Single-Screen Dashboard) ===================== */}
       {section === 'overview' && (
         <>
-          <div className="tabular tablet-kpi-4">
-            <div className="card" style={{ padding: '14px 16px' }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>累计做题</div>
-              <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginTop: 4 }}>
-                {summary.totalQuestions}
-              </div>
+          <div
+            className="card tabular"
+            style={{
+              padding: '12px 8px',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(4, 1fr)',
+              textAlign: 'center',
+              gap: 4,
+            }}
+          >
+            <div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>累计做题</div>
+              <div style={{ fontSize: 20, fontWeight: 800, marginTop: 2 }}>{summary.totalQuestions}</div>
             </div>
-            <div className="card card-blue" style={{ padding: '14px 16px' }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)' }}>总体正确率</div>
-              <div
-                style={{
-                  fontSize: 28,
-                  fontWeight: 700,
-                  letterSpacing: '-0.03em',
-                  marginTop: 4,
-                  color: 'var(--accent)',
-                }}
-              >
-                {summary.overallAccuracy}%
-              </div>
+            <div>
+              <div style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 600 }}>正确率</div>
+              <div style={{ fontSize: 20, fontWeight: 800, marginTop: 2, color: 'var(--accent)' }}>{summary.overallAccuracy}%</div>
             </div>
-            <div className="card" style={{ padding: '14px 16px' }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>单题均耗</div>
-              <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginTop: 4 }}>
-                {summary.avgSecPerQuestion}s
-              </div>
+            <div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>单题均耗</div>
+              <div style={{ fontSize: 20, fontWeight: 800, marginTop: 2 }}>{summary.avgSecPerQuestion}s</div>
             </div>
-            <div className="card" style={{ padding: '14px 16px' }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>累计专注</div>
-              <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginTop: 4 }}>
-                {summary.totalFocusMinutes}m
-              </div>
+            <div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>累计专注</div>
+              <div style={{ fontSize: 20, fontWeight: 800, marginTop: 2 }}>{summary.totalFocusMinutes}m</div>
             </div>
           </div>
 
-          <div className="tablet-2col">
-          <div className="card" style={{ padding: 16 }}>
+          <div className="card" style={{ padding: 14 }}>
             <SegmentedControl
               value={chartTab}
               onChange={setChartTab}
               style={{ marginBottom: 14 }}
               options={[
-                { id: 'weekly', label: '本周变化' },
-                { id: 'trend', label: '7日趋势' },
-                { id: 'heatmap', label: '28日热力' },
+                { id: 'weekly', label: '本周' },
+                { id: 'trend', label: '趋势' },
+                { id: 'heatmap', label: '热力' },
+                { id: 'weakness', label: '薄弱' },
+                { id: 'mocks', label: '模考' },
               ]}
             />
             {chartTab === 'weekly' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: 13.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <TrendingUp size={15} color="var(--accent)" /> 近 7 天真实记录（不估算分数）
+                  <span style={{ fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <TrendingUp size={14} color="var(--accent)" /> 近 7 天真实记录
                   </span>
-                  <span className="tabular" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                  <span className="tabular" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                     学习 {weeklyGrowth.activeDays} 天
                   </span>
                 </div>
 
                 <div className="tabular" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
-                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 18 }}>
+                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 14 }}>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>速算/专项（客观题）</div>
-                    <div style={{ fontSize: 16, fontWeight: 800, marginTop: 3 }}>
+                    <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2 }}>
                       {weeklyGrowth.speedQuestions > 0 ? `${weeklyGrowth.speedQuestions} 题` : '本周未练'}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
-                      {weeklyGrowth.speedObjectiveAcc !== null
-                        ? `客观正确率 ${weeklyGrowth.speedObjectiveAcc}%`
-                        : '按需开启 3-5 分钟热身'}
+                      {weeklyGrowth.speedObjectiveAcc !== null ? `客观正确率 ${weeklyGrowth.speedObjectiveAcc}%` : '按需热身'}
                     </div>
                   </div>
 
-                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 18 }}>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>成语积累（辨析与自评分开）</div>
-                    <div style={{ fontSize: 16, fontWeight: 800, marginTop: 3 }}>
+                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 14 }}>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>成语积累</div>
+                    <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2 }}>
                       {weeklyGrowth.idiomQuizReviewed + weeklyGrowth.idiomCardSelfRated > 0
                         ? `${weeklyGrowth.idiomQuizReviewed} 测 · ${weeklyGrowth.idiomCardSelfRated} 卡`
                         : '本周未练'}
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
-                      辨析测验与翻转自评独立统计
-                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>辨析与自评独立统计</div>
                   </div>
 
-                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 18 }}>
+                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 14 }}>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>政治理论精选</div>
-                    <div style={{ fontSize: 16, fontWeight: 800, marginTop: 3 }}>
+                    <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2 }}>
                       {weeklyGrowth.theoryReadThisWeek > 0 ? `已读 ${weeklyGrowth.theoryReadThisWeek} 篇` : '本周未读'}
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
-                      收藏回顾 {weeklyGrowth.theorySavedTotal} 篇
-                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>收藏 {weeklyGrowth.theorySavedTotal} 篇</div>
                   </div>
 
-                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 18 }}>
+                  <div className="surface-pill" style={{ padding: '10px 12px', borderRadius: 14 }}>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>专注计时</div>
-                    <div style={{ fontSize: 16, fontWeight: 800, marginTop: 3 }}>
+                    <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2 }}>
                       {weeklyGrowth.focusMinutesThisWeek > 0 ? `${weeklyGrowth.focusMinutesThisWeek} 分钟` : '本周未记'}
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
-                      支持切页不中断与纸笔学习
-                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>切页不中断</div>
                   </div>
                 </div>
 
-                {/* Strictly Comparable Same-Spec Speed Deltas */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>
-                    同规格耗时与正确率变化
-                  </div>
-                  {weeklyGrowth.comparableDeltas.length === 0 ? (
-                    <div
-                      style={{
-                        fontSize: 12,
-                        color: 'var(--text-muted)',
-                        background: 'var(--surface)',
-                        padding: '10px 12px',
-                        borderRadius: 14,
-                        lineHeight: 1.5,
-                      }}
-                    >
-                      同一速算专项在相同题量、难度与容差条件下完成 2 轮以上后，这里会展示真实前后对比，不混比不同规格数据。
-                    </div>
-                  ) : (
-                    weeklyGrowth.comparableDeltas.map((d, idx) => (
+                {weeklyGrowth.comparableDeltas.length > 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {weeklyGrowth.comparableDeltas.map((d, idx) => (
                       <div
                         key={`${d.label}-${idx}`}
                         className="surface-pill tabular"
-                        style={{
-                          padding: '9px 12px',
-                          borderRadius: 14,
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          gap: 8,
-                          fontSize: 12.5,
-                        }}
+                        style={{ padding: '8px 12px', borderRadius: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12 }}
                       >
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 700 }}>{d.label}</div>
-                          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{d.specText}</div>
-                        </div>
-                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                          <div
-                            style={{
-                              fontWeight: 700,
-                              color: d.savedSec > 0.2 ? 'var(--good)' : d.savedSec < -0.2 ? 'var(--bad)' : 'var(--text)',
-                            }}
-                          >
-                            {d.savedSec > 0.2
-                              ? `快了 ${d.savedSec}s`
-                              : d.savedSec < -0.2
-                                ? `慢了 ${Math.abs(d.savedSec)}s`
-                                : '速度持平'}
-                          </div>
-                          <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-                            {d.prevAcc}% → {d.latestAcc}%
-                          </div>
-                        </div>
+                        <span style={{ fontWeight: 700 }}>{d.label}</span>
+                        <span style={{ fontWeight: 700, color: d.savedSec > 0.2 ? 'var(--good)' : d.savedSec < -0.2 ? 'var(--bad)' : 'var(--text)' }}>
+                          {d.prevAcc}% → {d.latestAcc}%
+                        </span>
                       </div>
-                    ))
-                  )}
-                </div>
-
-                {weeklyGrowth.highlights.length > 0 ? (
-                  <div
-                    style={{
-                      fontSize: 12,
-                      color: 'var(--text-secondary)',
-                      background: 'var(--accent-soft)',
-                      padding: '9px 12px',
-                      borderRadius: 14,
-                      lineHeight: 1.5,
-                    }}
-                  >
-                    {weeklyGrowth.highlights.map((h, i) => (
-                      <div key={i}>· {h}</div>
                     ))}
                   </div>
                 ) : null}
@@ -573,136 +500,69 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
             )}
             {chartTab === 'trend' && <TrendChart points={trends} />}
             {chartTab === 'heatmap' && <Heatmap28 cells={heatmapCells} theme={preferences.theme} />}
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-          {/* 专项薄弱度排行 with visual accuracy bar */}
-          <div className="card" style={{ padding: 16 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 10 }}>专项薄弱度排行</div>
-            {weakness.length === 0 ? (
-              <div style={{ fontSize: 13, color: 'var(--text-muted)', textAlign: 'center', padding: '14px 0' }}>
-                完成练习后自动按正确率与耗时排序薄弱专项
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }} className="tabular">
-                {weakness.slice(0, 8).map((w) => {
-                  const barColor =
-                    w.accuracy < 65 ? 'var(--bad)' : w.accuracy >= 85 ? 'var(--good)' : 'var(--accent)';
-                  return (
-                    <div
-                      key={w.subType}
-                      className="surface-pill"
-                      style={{
-                        padding: '10px 13px',
-                        borderRadius: 18,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 6,
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
-                        <span style={{ fontWeight: 600 }}>{w.label}</span>
-                        <span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
-                          <strong style={{ color: barColor }}>{w.accuracy}%</strong> · 均{w.avgSec}s · {w.attempts}题
-                        </span>
-                      </div>
-                      <div style={{ height: 4, borderRadius: 999, background: 'var(--surface-alt)', overflow: 'hidden' }}>
-                        <div
-                          style={{
-                            height: '100%',
-                            width: `${Math.max(4, w.accuracy)}%`,
-                            borderRadius: 999,
-                            background: barColor,
-                            transition: 'width 0.35s ease',
-                          }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* 模考成绩追踪 (Real 考公人 Mock Score Log) */}
-          <div className="card" style={{ padding: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <div>
-                <div style={{ fontSize: 14, fontWeight: 700 }}>套卷模考成绩</div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 1 }}>
-                  追踪国省考真题 / 机构模考提分轨迹
+            {chartTab === 'weakness' && (
+              weakness.length === 0 ? (
+                <div style={{ fontSize: 13, color: 'var(--text-muted)', textAlign: 'center', padding: '18px 0' }}>
+                  完成练习后自动按正确率与耗时排序薄弱专项
                 </div>
-              </div>
-              <button
-                type="button"
-                className="btn btn-soft btn-pill"
-                style={{ padding: '6px 12px', fontSize: 12.5 }}
-                onClick={() => setMockSheetOpen(true)}
-              >
-                <Plus size={14} /> 记模考
-              </button>
-            </div>
-            {(payload.mockExams ?? []).length === 0 ? (
-              <div style={{ fontSize: 12.5, color: 'var(--text-muted)', textAlign: 'center', padding: '14px 0' }}>
-                点击右上角「记模考」，记录每次模考总分与资料/判断/言语正确率
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} className="tabular">
-                {(payload.mockExams ?? []).slice(0, 10).map((m) => (
-                  <div
-                    key={m.id}
-                    className="surface-pill"
-                    style={{
-                      padding: '11px 13px',
-                      borderRadius: 18,
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 10,
-                    }}
-                  >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 14, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {m.title}
-                      </div>
-                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
-                        {new Date(m.timestamp).toLocaleDateString()}
-                        {m.dataAcc ? ` · 资料${m.dataAcc}%` : ''}
-                        {m.logicAcc ? ` · 判断${m.logicAcc}%` : ''}
-                        {m.verbalAcc ? ` · 言语${m.verbalAcc}%` : ''}
-                      </div>
-                      {m.note ? (
-                        <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>
-                          {m.note}
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} className="tabular">
+                  {weakness.slice(0, 8).map((w) => {
+                    const barColor = w.accuracy < 65 ? 'var(--bad)' : w.accuracy >= 85 ? 'var(--good)' : 'var(--accent)';
+                    return (
+                      <div key={w.subType} className="surface-pill" style={{ padding: '10px 12px', borderRadius: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
+                          <span style={{ fontWeight: 600 }}>{w.label}</span>
+                          <span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
+                            <strong style={{ color: barColor }}>{w.accuracy}%</strong> · 均{w.avgSec}s · {w.attempts}题
+                          </span>
                         </div>
-                      ) : null}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                      <span
-                        style={{
-                          fontSize: 16,
-                          fontWeight: 800,
-                          color: m.totalScore >= 75 ? 'var(--good)' : 'var(--accent)',
-                        }}
-                      >
-                        {m.totalScore}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-icon"
-                        style={{ width: 26, height: 26, color: 'var(--text-muted)' }}
-                        onClick={() => onDeleteMockExam(m.id)}
-                        title="删除记录"
-                      >
-                        <Trash2 size={12.5} />
-                      </button>
-                    </div>
+                        <div style={{ height: 4, borderRadius: 999, background: 'var(--surface-alt)', overflow: 'hidden' }}>
+                          <div style={{ height: '100%', width: `${Math.max(4, w.accuracy)}%`, borderRadius: 999, background: barColor }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            )}
+            {chartTab === 'mocks' && (
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>追踪国省考真题 / 模考提分轨迹</span>
+                  <button type="button" className="btn btn-soft btn-pill" style={{ padding: '6px 12px', fontSize: 12 }} onClick={() => setMockSheetOpen(true)}>
+                    <Plus size={14} /> 记模考
+                  </button>
+                </div>
+                {(payload.mockExams ?? []).length === 0 ? (
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center', padding: '16px 0' }}>
+                    点「记模考」，记录每次模考总分与三大模块正确率
                   </div>
-                ))}
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} className="tabular">
+                    {(payload.mockExams ?? []).slice(0, 10).map((m) => (
+                      <div key={m.id} className="surface-pill" style={{ padding: '10px 12px', borderRadius: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 14, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.title}</div>
+                          <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                            {new Date(m.timestamp).toLocaleDateString()}
+                            {m.dataAcc ? ` · 资料${m.dataAcc}%` : ''}
+                            {m.logicAcc ? ` · 判断${m.logicAcc}%` : ''}
+                            {m.verbalAcc ? ` · 言语${m.verbalAcc}%` : ''}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                          <span style={{ fontSize: 16, fontWeight: 800, color: m.totalScore >= 75 ? 'var(--good)' : 'var(--accent)' }}>{m.totalScore}</span>
+                          <button type="button" className="btn btn-icon" style={{ width: 26, height: 26, color: 'var(--text-muted)' }} onClick={() => onDeleteMockExam(m.id)} title="删除记录">
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
-          </div>
-          </div>
           </div>
         </>
       )}

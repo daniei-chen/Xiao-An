@@ -194,12 +194,14 @@ interface PersistedFocusState {
 function defaultState(): PersistedFocusState {
   const stages = buildExamTimeline();
   const stageIdx = firstAvailableStageIndex(stages);
+  const initialPreset = FOCUS_PRESETS.find((p) => p.id === 'pomodoro_25') ?? FOCUS_PRESETS[0];
+  const initialMinutes = initialPreset?.minutes ?? 25;
   return {
     focusMode: 'single',
-    presetId: 'data_20',
-    customMinutes: '20',
-    totalSec: 20 * 60,
-    remainSec: 20 * 60,
+    presetId: initialPreset?.id ?? 'pomodoro_25',
+    customMinutes: String(initialMinutes),
+    totalSec: initialMinutes * 60,
+    remainSec: initialMinutes * 60,
     running: false,
     singleEndAt: null,
     singleRunId: null,
