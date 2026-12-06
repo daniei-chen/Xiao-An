@@ -36,6 +36,7 @@ const STORAGE_KEY = 'xingce_minimal_payload_v2';
 const LEGACY_PLAN_KEY_V2 = 'xiaoan_plan_todos_v2';
 const LEGACY_PLAN_KEY_V1 = 'xiaoan_plan_todos_v1';
 const PLAN_MIGRATED_FLAG = 'xiaoan_plan_todos_migrated_v3';
+const THEME_AUTO_MIGRATED_FLAG = 'xiaoan_theme_auto_migrated_v1';
 const AUTH_TOKEN_KEY = 'xiaoan_auth_token_v1';
 const AUTH_USER_KEY = 'xiaoan_auth_user_v1';
 
@@ -171,10 +172,27 @@ function loadLegacyLocalPlanTodos(): PlanTodoItem[] {
   }
 }
 
+function resolveEffectiveTheme(mode: UserPreferences['theme']): 'light' | 'dark' {
+  if (mode === 'light' || mode === 'dark') return mode;
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  return 'light';
+}
+
 function loadInitialPayload(): SyncPayload {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    const base = raw ? hydratePayload(JSON.parse(raw) as Partial<SyncPayload>) : createEmptyPayload();
+    let base = raw ? hydratePayload(JSON.parse(raw) as Partial<SyncPayload>) : createEmptyPayload();
+    if (!localStorage.getItem(THEME_AUTO_MIGRATED_FLAG)) {
+      localStorage.setItem(THEME_AUTO_MIGRATED_FLAG, '1');
+      if (base.preferences.theme !== 'system') {
+        base = {
+          ...base,
+          preferences: { ...base.preferences, theme: 'system' },
+        };
+      }
+    }
     if (!localStorage.getItem(PLAN_MIGRATED_FLAG)) {
       const legacyTodos = loadLegacyLocalPlanTodos();
       localStorage.setItem(PLAN_MIGRATED_FLAG, '1');
@@ -212,6 +230,9 @@ function resolveApiOrigin(preferredServerUrl?: string): string {
 
 export function useAppStore() {
   const [payload, setPayload] = useState<SyncPayload>(loadInitialPayload);
+  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() =>
+    resolveEffectiveTheme(payload.preferences.theme)
+  );
   const payloadRef = useRef<SyncPayload>(payload);
   payloadRef.current = payload;
 
@@ -285,13 +306,25 @@ export function useAppStore() {
   }, []);
 
   useEffect(() => {
-    const theme = payload.preferences.theme;
-    document.documentElement.setAttribute('data-theme', theme);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute('content', theme === 'dark' ? '#000000' : '#FFFFFF');
+    const mode = payload.preferences.theme;
+    const apply = () => {
+      const effective = resolveEffectiveTheme(mode);
+      setResolvedTheme(effective);
+      document.documentElement.setAttribute('data-theme', effective);
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) {
+        meta.setAttribute('content', effective === 'dark' ? '#000000' : '#FFFFFF');
+      }
+      syncNativeTheme(effective);
+    };
+    apply();
+    if (mode !== 'system' || typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
     }
-    syncNativeTheme(theme);
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => apply();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
   }, [payload.preferences.theme]);
 
   // 讲义字号档位同步到 <html data-reader-scale>，由 CSS 变量 --reader-font-scale 生效
@@ -1178,6 +1211,7 @@ export function useAppStore() {
 
   return {
     payload,
+    resolvedTheme,
     authToken,
     authUser,
     lastSyncedAt,

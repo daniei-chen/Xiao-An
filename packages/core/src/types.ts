@@ -1,6 +1,6 @@
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export type KeypadOrder = 'asc' | 'desc' | 'shuffle';
-export type ThemeMode = 'light' | 'dark';
+export type ThemeMode = 'system' | 'light' | 'dark';
 export type PresentationMode = 'formula' | 'material';
 export type AnswerInputMode = 'fill' | 'choice';
 export type NBackLevel = 0 | 1 | 2;

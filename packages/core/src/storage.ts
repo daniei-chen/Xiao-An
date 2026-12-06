@@ -26,7 +26,7 @@ export const DEFAULT_PROFILE: UserProfile = {
 };
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
-  theme: 'light',
+  theme: 'system',
   keypadOrder: 'asc',
   stylusMode: false,
   quickFeedback: false,

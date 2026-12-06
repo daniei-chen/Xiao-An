@@ -77,7 +77,6 @@ export const PlanPage: React.FC<PlanPageProps> = ({
   const [selectedDate, setSelectedDate] = useState<string>(todayIso);
   const [weekOffset, setWeekOffset] = useState(0);
   const [showDone, setShowDone] = useState(false);
-  const [quickTitle, setQuickTitle] = useState('');
   const [cheerMsg, setCheerMsg] = useState<string | null>(null);
   const [editing, setEditing] = useState<Omit<PlanTodoItem, 'updatedAt'> | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -166,22 +165,6 @@ export const PlanPage: React.FC<PlanPageProps> = ({
     }
   };
 
-  const addQuickTodo = () => {
-    const title = quickTitle.trim();
-    if (!title) return;
-    onUpsertTodo({
-      id: 'p_' + Date.now(),
-      title,
-      subject: 'custom',
-      mins: 30,
-      period: 'none',
-      startTime: '',
-      date: selectedDate,
-      done: false,
-    });
-    setQuickTitle('');
-  };
-
   const openEditor = (existing?: PlanTodoItem) => {
     setEditing(
       existing
@@ -221,20 +204,7 @@ export const PlanPage: React.FC<PlanPageProps> = ({
     setEditing(null);
   };
 
-  const addPresetTodo = (title: string, subject: PlanSubjectKey, mins: number) => {
-    onUpsertTodo({
-      id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-      title,
-      subject,
-      mins,
-      period: 'none',
-      startTime: '',
-      date: selectedDate,
-      done: false,
-    });
-  };
-
-  const renderTodoItem = (t: PlanTodoItem, isLast: boolean) => {
+  const renderTodoItem = (t: PlanTodoItem) => {
     const sub = SUBJECTS.find((s) => s.key === t.subject) ?? SUBJECTS[5];
     return (
       <div
@@ -242,9 +212,10 @@ export const PlanPage: React.FC<PlanPageProps> = ({
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 12,
-          padding: '12px 14px',
-          borderBottom: isLast ? 'none' : '1px solid var(--border)',
+          gap: 10,
+          padding: '10px 12px',
+          borderRadius: 14,
+          background: 'var(--surface)',
         }}
       >
         <button
@@ -255,7 +226,7 @@ export const PlanPage: React.FC<PlanPageProps> = ({
             width: 22,
             height: 22,
             borderRadius: 999,
-            border: `2px solid ${sub.color}`,
+            border: '2px solid var(--accent)',
             background: 'transparent',
             display: 'inline-flex',
             alignItems: 'center',
@@ -265,38 +236,22 @@ export const PlanPage: React.FC<PlanPageProps> = ({
           }}
         />
         <div style={{ flex: 1, minWidth: 0, cursor: 'pointer' }} onClick={() => openEditor(t)}>
-          <div style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.4, color: 'var(--text)' }}>{t.title}</div>
+          <div style={{ fontSize: 14, fontWeight: 600 }}>{t.title}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2, fontSize: 11, color: 'var(--text-muted)' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: sub.color, fontWeight: 600 }}>
-              <span style={{ width: 6, height: 6, borderRadius: 999, background: sub.color }} />
-              {sub.label}
-            </span>
+            <span style={{ color: sub.color, fontWeight: 600 }}>{sub.label}</span>
             {t.startTime ? <span className="tabular">{t.startTime}</span> : null}
             <span className="tabular">{t.mins} 分钟</span>
           </div>
         </div>
         <button
           type="button"
+          className="btn btn-icon"
+          style={{ width: 30, height: 30 }}
           onClick={() => onStartFocusForPlan(t)}
           title="载入到专注计时"
           aria-label={`专注 ${t.title}`}
-          style={{
-            border: 'none',
-            borderRadius: 999,
-            padding: '5px 10px',
-            background: 'var(--accent-soft)',
-            color: 'var(--accent)',
-            fontSize: 11,
-            fontWeight: 700,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 4,
-            cursor: 'pointer',
-            flexShrink: 0,
-          }}
         >
-          <Clock3 size={12} />
-          <span>专注</span>
+          <Clock3 size={14} />
         </button>
       </div>
     );
@@ -327,6 +282,7 @@ export const PlanPage: React.FC<PlanPageProps> = ({
             boxShadow: 'var(--shadow-float)',
           }}
         >
+          <img src="./favicon.png" alt="小岸" width="28" height="28" style={{ borderRadius: 10 }} />
           <span style={{ fontSize: 13, fontWeight: 700 }}>{cheerMsg}</span>
           <Sparkles size={14} color="var(--warn)" />
         </div>
@@ -363,28 +319,13 @@ export const PlanPage: React.FC<PlanPageProps> = ({
         </div>
       </div>
 
-      {/* Unified Calendar & Progress Card */}
-      <div className="card" style={{ padding: '14px 14px 12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+      {/* 7-Day Calendar Strip */}
+      <div className="card" style={{ padding: '12px 12px 14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+          <span style={{ fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <Calendar size={14} color="var(--accent)" />
-            <span style={{ fontSize: 13, fontWeight: 700 }}>本周日程</span>
-            {dayTodos.length > 0 ? (
-              <span
-                className="tabular"
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  padding: '2px 8px',
-                  borderRadius: 999,
-                  background: openTodos.length === 0 ? 'rgba(52, 199, 89, 0.14)' : 'var(--accent-soft)',
-                  color: openTodos.length === 0 ? 'var(--good)' : 'var(--accent)',
-                }}
-              >
-                {openTodos.length === 0 ? '全部完成' : `${doneTodos.length}/${dayTodos.length} · ${doneMins}/${totalMins}m`}
-              </span>
-            ) : null}
-          </div>
+            多日日程
+          </span>
           <div style={{ display: 'flex', gap: 4 }}>
             <button
               type="button"
@@ -406,7 +347,6 @@ export const PlanPage: React.FC<PlanPageProps> = ({
             </button>
           </div>
         </div>
-
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4 }}>
           {weekDays.map((d) => {
             const isSel = d.iso === selectedDate;
@@ -443,179 +383,77 @@ export const PlanPage: React.FC<PlanPageProps> = ({
             );
           })}
         </div>
-
-        {dayTodos.length > 0 ? (
-          <div style={{ height: 4, borderRadius: 999, background: 'var(--surface)', marginTop: 10, overflow: 'hidden' }}>
-            <div
-              style={{
-                width: `${progressPct}%`,
-                height: '100%',
-                borderRadius: 999,
-                background: progressPct === 100 && totalMins > 0 ? 'var(--good)' : 'var(--accent)',
-                transition: 'width 0.3s ease',
-              }}
-            />
-          </div>
-        ) : null}
       </div>
 
-      {/* Slim Quick-Add Strip */}
-      <div
-        className="card"
-        style={{
-          padding: '6px 8px 6px 14px',
-          borderRadius: 14,
-          display: 'flex',
-          gap: 8,
-          alignItems: 'center',
-        }}
-      >
-        <Plus size={15} color="var(--text-muted)" />
-        <input
-          style={{
-            flex: 1,
-            border: 'none',
-            background: 'transparent',
-            color: 'var(--text)',
-            fontSize: 13,
-            outline: 'none',
-            padding: '6px 0',
-          }}
-          placeholder="记一条今日待办（回车直接添加）"
-          value={quickTitle}
-          onChange={(e) => setQuickTitle(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') addQuickTodo();
-          }}
-        />
-        <button
-          type="button"
-          className={quickTitle.trim() ? 'btn btn-primary btn-pill' : 'btn btn-tonal btn-pill'}
-          style={{ padding: '7px 14px', fontSize: 12 }}
-          onClick={addQuickTodo}
-        >
-          添加
-        </button>
-      </div>
-
-      {/* Empty State with One-Tap Starter Presets */}
-      {dayTodos.length === 0 ? (
-        <div className="card" style={{ padding: '18px 16px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center' }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>这一天还没有安排计划</div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5 }}>
-            在上方直接输入添加，或点下方常用项快速加入日程
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center', marginTop: 2 }}>
-            <button
-              type="button"
-              className="chip"
-              style={{ fontSize: 11, padding: '5px 10px' }}
-              onClick={() => addPresetTodo('资料分析 2 组', 'quant', 25)}
-            >
-              + 资料分析 25m
-            </button>
-            <button
-              type="button"
-              className="chip"
-              style={{ fontSize: 11, padding: '5px 10px' }}
-              onClick={() => addPresetTodo('言语成语与填空 20 题', 'verbal', 20)}
-            >
-              + 言语刷题 20m
-            </button>
-            <button
-              type="button"
-              className="chip"
-              style={{ fontSize: 11, padding: '5px 10px' }}
-              onClick={() => addPresetTodo('申论格子纸工坊 1 题', 'shenlun', 30)}
-            >
-              + 申论工坊 30m
-            </button>
-          </div>
+      {/* Xiao-An Summary Strip */}
+      <div className="card" style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 12 }}>
+        <img src="./favicon.png" alt="小岸" width="40" height="40" style={{ borderRadius: 14, flexShrink: 0 }} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {dayTodos.length === 0 ? (
+            <>
+              <div style={{ fontSize: 13, fontWeight: 700 }}>暂未安排当日计划</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>点击右上角「新建计划」，轻松安排今日或未来日程</div>
+            </>
+          ) : (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 700 }}>
+                <span>{openTodos.length === 0 ? '当日任务已全部完成' : `待完成 ${openTodos.length} 项`}</span>
+                <span className="tabular" style={{ color: 'var(--accent)' }}>{doneMins}/{totalMins} 分钟</span>
+              </div>
+              <div style={{ height: 6, borderRadius: 999, background: 'var(--surface)', marginTop: 8, overflow: 'hidden' }}>
+                <div style={{ width: `${progressPct}%`, height: '100%', borderRadius: 999, background: progressPct === 100 && totalMins > 0 ? 'var(--good)' : 'var(--accent)', transition: 'width 0.3s ease' }} />
+              </div>
+            </>
+          )}
         </div>
-      ) : null}
+      </div>
 
-      {/* Flat Unbucketed Tasks (Apple Reminders inset-divider list) */}
+      {/* Flat Unbucketed Tasks (shown without any period heading) */}
       {unbucketed.length > 0 ? (
-        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-          {unbucketed.map((t, i) => renderTodoItem(t, i === unbucketed.length - 1))}
+        <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {unbucketed.map(renderTodoItem)}
         </div>
       ) : null}
 
-      {/* On-Demand Period Sections */}
+      {/* On-Demand Period Sections (ONLY appear when tasks exist in that period!) */}
       {activePeriodSections.map((sec) => {
         const minsSum = sec.items.reduce((s, t) => s + t.mins, 0);
         return (
-          <div key={sec.key} className="card" style={{ padding: 0, overflow: 'hidden' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '10px 14px',
-                borderBottom: '1px solid var(--border)',
-                background: 'var(--surface)',
-              }}
-            >
-              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>{sec.label}</span>
-              <span className="tabular" style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>{minsSum} 分钟</span>
+          <div key={sec.key} className="card" style={{ padding: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+              <span style={{ fontSize: 14, fontWeight: 700 }}>{sec.label}</span>
+              <span className="tabular" style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent)' }}>{minsSum} 分钟</span>
             </div>
-            {sec.items.map((t, i) => renderTodoItem(t, i === sec.items.length - 1))}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {sec.items.map(renderTodoItem)}
+            </div>
           </div>
         );
       })}
 
       {/* Collapsible Done Drawer */}
       {doneTodos.length > 0 ? (
-        <div className="card" style={{ padding: '12px 14px' }}>
+        <div className="card" style={{ padding: 14 }}>
           <button
             type="button"
             onClick={() => setShowDone((v) => !v)}
-            style={{
-              width: '100%',
-              border: 0,
-              background: 'transparent',
-              color: 'var(--text-secondary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              fontSize: 13,
-              fontWeight: 700,
-              cursor: 'pointer',
-              padding: 0,
-            }}
+            style={{ width: '100%', border: 0, background: 'transparent', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13, fontWeight: 700, cursor: 'pointer', padding: 0 }}
           >
             <span>已完成 · {doneTodos.length}</span>
             <ChevronDown size={16} style={{ transform: showDone ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s ease' }} />
           </button>
           {showDone ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
               {doneTodos.map((t) => (
-                <div key={t.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, opacity: 0.7 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                    <button
-                      type="button"
-                      onClick={() => toggleTodo(t.id)}
-                      style={{
-                        width: 22,
-                        height: 22,
-                        borderRadius: 999,
-                        border: 0,
-                        background: 'var(--good)',
-                        color: '#fff',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <Check size={13} />
-                    </button>
-                    <span style={{ fontSize: 13, textDecoration: 'line-through', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {t.title}
-                    </span>
-                  </div>
-                  <span className="tabular" style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>{t.mins}m</span>
+                <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 10, opacity: 0.65 }}>
+                  <button
+                    type="button"
+                    onClick={() => toggleTodo(t.id)}
+                    style={{ width: 22, height: 22, borderRadius: 999, border: 0, background: 'var(--good)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, cursor: 'pointer' }}
+                  >
+                    <Check size={13} />
+                  </button>
+                  <span style={{ fontSize: 13, textDecoration: 'line-through' }}>{t.title}</span>
                 </div>
               ))}
             </div>

@@ -395,7 +395,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const examValue = preferences.targetExamName
     ? preferences.targetExamName + (daysLeft === null ? '' : ' · ' + daysLeft + ' 天')
     : '未设置';
-  const themeValue = (preferences.theme === 'dark' ? '深色' : '浅色') +
+  const themeValue = (preferences.theme === 'dark' ? '深色' : preferences.theme === 'light' ? '浅色' : '跟随系统') +
     ' · ' + (TOLERANCE_LABELS[preferences.toleranceScale ?? 'standard'] ?? '标准') + '容差';
   const accountValue = authUser ? '已登录 @' + (authUser.username || '已登录') : '未登录';
   const recordValue = payload.records.length + ' 条记录';
@@ -1068,23 +1068,23 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               <div className="inset-row">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <span className="settings-icon" style={{ background: '#1D1D1F' }}>
-                    {preferences.theme === 'dark' ? <Sun size={15.5} /> : <Moon size={15.5} />}
+                    {preferences.theme === 'dark' ? <Moon size={15.5} /> : <Sun size={15.5} />}
                   </span>
                   <div>
-                    <div style={{ fontSize: 16, fontWeight: 600 }}>OLED 纯黑模式</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>亮白 / 纯黑高对比护眼</div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>外观主题</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>跟随系统 / 浅色 / 深色</div>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className={'toggle-switch' + (preferences.theme === 'dark' ? ' on' : '')}
-                  onClick={() =>
-                    onUpdatePrefs({ theme: preferences.theme === 'dark' ? 'light' : 'dark' })
-                  }
-                  aria-label="OLED 纯黑模式"
-                >
-                  <span className="toggle-thumb" />
-                </button>
+                <SegmentedControl
+                  value={preferences.theme === 'light' || preferences.theme === 'dark' ? preferences.theme : 'system'}
+                  onChange={(theme) => onUpdatePrefs({ theme })}
+                  style={{ width: 186 }}
+                  options={[
+                    { id: 'system', label: '跟随系统' },
+                    { id: 'light', label: '浅色' },
+                    { id: 'dark', label: '深色' },
+                  ]}
+                />
               </div>
 
               <div className="inset-divider" />

@@ -1,14 +1,21 @@
 import React from 'react';
-import { HeatmapDayCell } from '@xingce/core';
+import { HeatmapDayCell, ThemeMode } from '@xingce/core';
 
 const LEVEL_COLORS_LIGHT = ['#ebebf0', 'rgba(0,122,255,0.22)', 'rgba(0,122,255,0.46)', 'rgba(0,122,255,0.74)', '#007aff'];
 const LEVEL_COLORS_DARK = ['#2c2c2e', 'rgba(10,132,255,0.28)', 'rgba(10,132,255,0.52)', 'rgba(10,132,255,0.78)', '#0a84ff'];
 
-export const Heatmap28: React.FC<{ cells: HeatmapDayCell[]; theme: 'light' | 'dark' }> = ({
+export const Heatmap28: React.FC<{ cells: HeatmapDayCell[]; theme: ThemeMode }> = ({
   cells,
   theme,
 }) => {
-  const palette = theme === 'dark' ? LEVEL_COLORS_DARK : LEVEL_COLORS_LIGHT;
+  const isDark =
+    theme === 'dark' ||
+    (theme === 'system' &&
+      typeof window !== 'undefined' &&
+      (document.documentElement.getAttribute('data-theme') === 'dark' ||
+        (typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches)));
+  const palette = isDark ? LEVEL_COLORS_DARK : LEVEL_COLORS_LIGHT;
   const activeDays = cells.filter((c) => c.count > 0).length;
 
   return (

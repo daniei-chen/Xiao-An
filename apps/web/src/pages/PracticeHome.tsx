@@ -481,7 +481,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
   return (
     <div className="app-shell">
       {/* Compact Header Strip */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '2px 2px 0' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '2px 2px 0' }}>
         <div
           className="top-bar-eyebrow tablet-date-strip tabular"
           style={{
@@ -510,7 +510,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
                   color: 'var(--text-secondary)',
                   fontWeight: 700,
                   fontSize: 11,
-                  padding: '4px 8px',
+                  padding: '4px 9px',
                   borderRadius: 999,
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -571,6 +571,11 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
               </span>
             </button>
           </div>
+        </div>
+
+        <div className="home-desktop-header">
+          <h1 className="top-bar-title">学习</h1>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>六大备考板块 · 即点即练</span>
         </div>
 
         <div className="top-bar phone-only-header" style={{ padding: 0, alignItems: 'center' }}>

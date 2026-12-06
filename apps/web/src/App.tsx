@@ -410,7 +410,7 @@ export const App: React.FC = () => {
         <TabletSidebar<MainTab>
           tabs={navTabs}
           activeTab={activeTab}
-          theme={store.payload.preferences.theme}
+          theme={store.resolvedTheme}
           collapsed={sidebarCollapsed}
           profile={store.payload.profile}
           isSignedIn={Boolean(store.authUser)}
@@ -427,7 +427,7 @@ export const App: React.FC = () => {
           onToggleTheme={() => {
             triggerHaptic('light');
             store.updatePreferences({
-              theme: store.payload.preferences.theme === 'dark' ? 'light' : 'dark',
+              theme: store.resolvedTheme === 'dark' ? 'light' : 'dark',
             });
           }}
         />
@@ -436,7 +436,7 @@ export const App: React.FC = () => {
         <Suspense fallback={<PageFallback />}>
           {practiceRoute.view === 'home' && (
             <PracticeHome
-              theme={store.payload.preferences.theme}
+              theme={store.resolvedTheme}
               targetExamName={store.payload.preferences.targetExamName}
               targetExamDate={store.payload.preferences.targetExamDate}
               dailyMinutesBudget={store.payload.preferences.dailyMinutesBudget}
@@ -464,7 +464,7 @@ export const App: React.FC = () => {
               onToggleTheme={() => {
                 triggerHaptic('light');
                 store.updatePreferences({
-                  theme: store.payload.preferences.theme === 'dark' ? 'light' : 'dark',
+                  theme: store.resolvedTheme === 'dark' ? 'light' : 'dark',
                 });
               }}
               onOpenCheatsheet={() => setCheatsheetOpen(true)}
@@ -769,7 +769,7 @@ export const App: React.FC = () => {
             }
             onSplitChange={setScratchSplitActive}
             onClose={() => setScratchpadOpen(false)}
-            theme={store.payload.preferences.theme}
+            theme={store.resolvedTheme}
           />
         </Suspense>
       ) : null}

@@ -335,7 +335,7 @@ if (typeof window !== 'undefined') {
   };
 }
 
-export function syncNativeTheme(theme: ThemeMode): void {
+export function syncNativeTheme(theme: 'light' | 'dark'): void {
   try {
     window.XingceNative?.setTheme?.(theme);
   } catch {

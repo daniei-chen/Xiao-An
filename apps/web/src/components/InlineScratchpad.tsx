@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Eraser, PenTool, RotateCcw } from 'lucide-react';
+import { ThemeMode } from '@xingce/core';
 
 interface Stroke {
   points: { x: number; y: number }[];
@@ -8,7 +9,7 @@ interface Stroke {
 }
 
 interface InlineScratchpadProps {
-  theme: 'light' | 'dark';
+  theme: ThemeMode;
   stylusMode: boolean;
   onToggleStylus: () => void;
   resetSignal?: string | number;
@@ -33,10 +34,18 @@ export const InlineScratchpad: React.FC<InlineScratchpadProps> = ({
   const [autoClear, setAutoClear] = useState<boolean>(true);
   const [hasInk, setHasInk] = useState<boolean>(false);
 
+  const isDark =
+    theme === 'dark' ||
+    (theme === 'system' &&
+      typeof window !== 'undefined' &&
+      (document.documentElement.getAttribute('data-theme') === 'dark' ||
+        (typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches)));
+
   const resolveInk = (c: 'auto' | 'blue' | 'red') => {
-    if (c === 'blue') return theme === 'dark' ? '#38BDF8' : '#007AFF';
-    if (c === 'red') return theme === 'dark' ? '#FF453A' : '#FF3B30';
-    return theme === 'dark' ? '#F5F5F7' : '#1D1D1F';
+    if (c === 'blue') return isDark ? '#38BDF8' : '#007AFF';
+    if (c === 'red') return isDark ? '#FF453A' : '#FF3B30';
+    return isDark ? '#F5F5F7' : '#1D1D1F';
   };
 
   const redraw = () => {
