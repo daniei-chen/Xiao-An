@@ -186,34 +186,35 @@ git clone https://github.com/daniei-chen/Xiao-An.git
 cd Xiao-An
 npm install
 
-# 2. 运行全量门禁（core 110 条 + server 11 条 = 121，含版本一致性检查）
+# 2. 运行全量门禁（229 项测试：core + 排版棘轮 + 对比度 + 服务端双引擎 + 版本一致性检查）
 npm test
 
 # 3. 构建 Web 生产包并启动本地全栈服务（官网 / + 在线版 /app/ + 发布接口）
 npm run build:web
 npm run dev:server
-# 访问 http://localhost:3870/
+# 访问 http://localhost:3870/app/
 
 # 4. 构建 Android 客户端 APK（需配置 JDK 17 与 Android SDK）
 npm run build:apk
+
+# 5. 发版前一键核验（生成 APK 并验证签名清单后执行）
+node scripts/release-xiaoan.mjs --check-only
 ```
 
 ---
 
-## 协作约定（多 agent 开发）
+## 协作约定（多 Agent 开发与文档延续）
 
-> **改代码前先读 `AGENTS.md`。** 完整规则在 `D:\AI\Gemini\小岸\AGENTS.md`，
-> 当前状态与踩过的坑在 `D:\AI\Gemini\小岸\DEV_LOG.md`。
+> **改代码前先读 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)**（工作区环境下同时阅读工作区根目录的 `AGENTS.md`、`DEV_LOG.md` 与 `服务器与GitHub运维手册.md`）。
 
-### 开发日志是强制的
+### 开发文档与日志延续规则（强制）
 
-**每次改动进入 `main` 必须在 `DEV_LOG.md` 追加一条**，格式见该文件末尾「日志规范」。
+**每次功能迭代、UI/架构调整或发版上线，必须同步维护开发文档，缺失文档更新的提交视为未完成：**
 
-写「为什么」不写「是什么」——「是什么」看代码。认知修正（我以为是这样、查了发现不是）
-与被门禁抓到的缺陷**必须记**。**日志缺失的提交视为未完成。**
+1. **随仓规范文档**：同步更新 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) 中的版本基线、产品边界、门禁规则与发版流程（禁止写入服务器 IP、私钥、Token 或个人本机绝对路径）。
+2. **开发日志**：工作区根 `DEV_LOG.md` 顶部必须追加一条，重点写「为什么」「认知修正」与「被门禁抓到的坑」。
 
-理由：不同 agent 不断接手时，代码只能告诉下一个 agent「是什么」，
-只有日志能告诉它「为什么」和「别再踩哪个坑」。
+理由：不同 Agent 不断接手时，代码只能告诉下一个 Agent「是什么」，只有同步维护的开发文档与日志能告诉它「产品边界、为什么这样取舍、以及别再踩哪个坑」。
 
 ### 三条最容易出人命的硬约束
 
@@ -222,12 +223,11 @@ npm run build:apk
    WebView origin 变化、localStorage 读不到，**所有用户本地数据凭空消失**
 3. **`storage.ts` 绝不能 import `markLecture.js`** —— 会把 32 万字讲义拖进首屏
 
-### 门禁
+### 门禁与随仓文档
 
-`npm test`（174 条）必须全绿。新增测试文件要同时接进**两处**入口
-（根 `package.json` 与 `packages/core/package.json`），否则门禁自检会红。
+`npm test`（**229 项**）必须全绿，且 `npm run build:web` 须通过文案白名单、板块命名守卫与首屏 gzip `≤ 252,036 B` 校验。新增测试文件要同时接进**两处**入口（根 `package.json` 与 `packages/core/package.json`），否则门禁自检会红。
 
-完整 9 条硬约束、协作边界、发版 preflight、PowerShell 陷阱表见 `AGENTS.md`。
+完整多 Agent 协作边界、产品定位延续规则、发版 preflight 与踩坑清单见 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)。
 
 ---
 
