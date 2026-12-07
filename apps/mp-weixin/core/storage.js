@@ -26,7 +26,7 @@ exports.DEFAULT_PROFILE = {
     updatedAt: 0,
 };
 exports.DEFAULT_PREFERENCES = {
-    theme: 'light',
+    theme: 'system',
     keypadOrder: 'asc',
     stylusMode: false,
     quickFeedback: false,
@@ -60,6 +60,7 @@ function createEmptyPayload() {
         shenlunMasteredIds: [],
         theoryProgress: {},
         lectureProgress: {},
+        planTodos: [],
         // 从未打卡：显式给 undefined（键存在但无值），与 mergeDailyCheckIn「两侧都缺就返回 undefined」
         // 的口径一致——不凭空造一条 {streakDays:0} 记录。
         dailyCheckIn: undefined,
@@ -333,12 +334,16 @@ function sanitizeImportedPayload(raw) {
         'idiomProgress' in obj ||
         'focusSessions' in obj ||
         'theoryProgress' in obj ||
-        'customIdioms' in obj;
+        'customIdioms' in obj ||
+        'planTodos' in obj;
     if (!hasKnownKey)
         return null;
     const base = createEmptyPayload();
     const safeArray = (val, check) => Array.isArray(val) ? val.filter(check) : [];
     const isObjWithId = (x) => Boolean(x && typeof x === 'object' && typeof x.id === 'string');
+    const isValidPlanTodo = (x) => isObjWithId(x) &&
+        typeof x.title === 'string' &&
+        typeof x.date === 'string';
     const now = Date.now();
     return {
         ...base,
@@ -380,6 +385,25 @@ function sanitizeImportedPayload(raw) {
         lectureProgress: obj.lectureProgress && typeof obj.lectureProgress === 'object' && !Array.isArray(obj.lectureProgress)
             ? obj.lectureProgress
             : {},
+        planTodos: safeArray(obj.planTodos, isValidPlanTodo).map((item) => {
+            const cleanTag = typeof item.customTag === 'string' && item.customTag.trim()
+                ? item.customTag.trim().slice(0, 20)
+                : undefined;
+            const cleanEnd = typeof item.endTime === 'string' && item.endTime.trim()
+                ? item.endTime.trim()
+                : undefined;
+            return {
+                ...item,
+                mins: typeof item.mins === 'number' && Number.isFinite(item.mins) && item.mins >= 0
+                    ? Math.round(item.mins)
+                    : 25,
+                done: Boolean(item.done),
+                updatedAt: typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt) ? item.updatedAt : 0,
+                ...(cleanEnd ? { endTime: cleanEnd } : {}),
+                ...(cleanTag ? { customTag: cleanTag } : {}),
+                ...(item.deleted ? { deleted: true } : {}),
+            };
+        }),
         profile: obj.profile && typeof obj.profile === 'object' && !Array.isArray(obj.profile)
             ? { ...exports.DEFAULT_PROFILE, ...obj.profile }
             : { ...exports.DEFAULT_PROFILE },
@@ -492,6 +516,9 @@ function mergeSyncPayloadsWithStats(local, remote, options = {}) {
         'theoryProgress',
         'lectureProgress',
         'dailyCheckIn',
+        'planTodos',
+        'fsrsStates',
+        'customClozeNotes',
     ]);
     const unknownTop = {};
     for (const src of [local, remote]) {
@@ -532,6 +559,18 @@ function mergeSyncPayloadsWithStats(local, remote, options = {}) {
             // 且清空后会被云端原样带回来（见本文件 mergeSyncPayloads 的客户端义务）。
             // 天数取最大（不归零是留存设计）、todayDone 取较大者、日期串取字典序较大者。
             dailyCheckIn: mergeDailyCheckIn(local.dailyCheckIn, remote.dailyCheckIn),
+            // 计划列表不参与 resetAt 水位过滤（清空刷题记录不清未来排课），按 id + updatedAt 合并含软删除墓碑
+            planTodos: mergePlanTodos(local.planTodos ?? [], remote.planTodos ?? []),
+            ...(local.fsrsStates || remote.fsrsStates
+                ? {
+                    fsrsStates: keepMap(mergeFsrsStates(local.fsrsStates ?? {}, remote.fsrsStates ?? {}), (v) => v.lastReviewAt ?? 0),
+                }
+                : {}),
+            ...(local.customClozeNotes || remote.customClozeNotes
+                ? {
+                    customClozeNotes: mergeCustomClozeNotes(local.customClozeNotes ?? [], remote.customClozeNotes ?? []),
+                }
+                : {}),
         },
         dropped: {
             records: records.dropped,
@@ -556,15 +595,83 @@ function mergeMistakesWithDropped(a, b, maxItems) {
             map.set(m.id, m);
         }
         else {
+            const mergedReview = Math.max(prev.reviewCount ?? 0, m.reviewCount ?? 0);
+            const mergedNext = Math.max(prev.nextReviewAt ?? 0, m.nextReviewAt ?? 0);
+            const causeTag = m.causeTag ?? prev.causeTag;
             map.set(m.id, {
                 ...prev,
                 ...m,
                 mastered: Boolean(prev.mastered || m.mastered),
+                ...(causeTag ? { causeTag } : {}),
+                ...(mergedReview > 0 ? { reviewCount: mergedReview } : {}),
+                ...(mergedNext > 0 ? { nextReviewAt: mergedNext } : {}),
             });
         }
     }
     const all = Array.from(map.values()).sort((x, y) => y.timestamp - x.timestamp);
     return { items: all.slice(0, maxItems), dropped: Math.max(0, all.length - maxItems) };
+}
+function mergePlanTodos(a, b) {
+    const map = new Map();
+    for (const item of a) {
+        if (item && typeof item.id === 'string')
+            map.set(item.id, item);
+    }
+    for (const item of b) {
+        if (!item || typeof item.id !== 'string')
+            continue;
+        const prev = map.get(item.id);
+        if (!prev) {
+            map.set(item.id, item);
+            continue;
+        }
+        const prevTs = typeof prev.updatedAt === 'number' ? prev.updatedAt : 0;
+        const nextTs = typeof item.updatedAt === 'number' ? item.updatedAt : 0;
+        if (nextTs > prevTs) {
+            map.set(item.id, item);
+        }
+        else if (nextTs === prevTs) {
+            map.set(item.id, {
+                ...prev,
+                ...item,
+                done: Boolean(prev.done || item.done),
+                deleted: Boolean(prev.deleted || item.deleted) || undefined,
+            });
+        }
+    }
+    return Array.from(map.values())
+        .sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0) || y.date.localeCompare(x.date))
+        .slice(0, 500);
+}
+function mergeFsrsStates(a, b) {
+    const out = { ...a };
+    for (const [cardId, item] of Object.entries(b)) {
+        if (!item || typeof item !== 'object')
+            continue;
+        const prev = out[cardId];
+        if (!prev || (item.lastReviewAt ?? 0) >= (prev.lastReviewAt ?? 0)) {
+            out[cardId] = item;
+        }
+    }
+    return out;
+}
+function mergeCustomClozeNotes(a, b) {
+    const map = new Map();
+    for (const n of a) {
+        if (n && typeof n.id === 'string')
+            map.set(n.id, n);
+    }
+    for (const n of b) {
+        if (!n || typeof n.id !== 'string')
+            continue;
+        const prev = map.get(n.id);
+        if (!prev || (n.updatedAt ?? 0) >= (prev.updatedAt ?? 0)) {
+            map.set(n.id, n);
+        }
+    }
+    return Array.from(map.values())
+        .sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0))
+        .slice(0, 200);
 }
 function mergeMistakes(a, b) {
     return mergeMistakesWithDropped(a, b, exports.SYNC_LIMITS.mistakes).items;

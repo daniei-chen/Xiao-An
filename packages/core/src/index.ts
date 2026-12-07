@@ -24,3 +24,8 @@ export * from './quantTemplates.js';
 export * from './verbalExtra.js';
 export * from './shenlunWorkshop.js';
 export * from './microMock.js';
+export * from './fsrs.js';
+export * from './genesisDrills.js';
+export * from './knowledgeGraph.js';
+export * from './shenlunGenesis.js';
+export * from './idiomEnrichment.js';

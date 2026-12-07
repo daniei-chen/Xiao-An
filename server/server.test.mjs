@@ -2623,5 +2623,49 @@ test('Batch 6 admin.js VM 沙箱回归：公告加载/保存、用户详情弹�
   assert.match(getEl('auditRows').innerHTML, /更新公告/);
 });
 
+test('Project Genesis 服务端端点：/api/content/hotspots 与 /api/ota/manifest', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xiaoan-genesis-srv-'));
+  const adminToken = 'genesis_admin_secret_token_32chars_ok';
+  const { server } = createSyncServer({
+    dataDir: tmpDir,
+    storeEngine: 'json',
+    adminToken,
+    accessLog: false,
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address();
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+  try {
+    const hsRes = await fetch(`${baseUrl}/api/content/hotspots`);
+    assert.equal(hsRes.status, 200);
+    const hs = await hsRes.json();
+    assert.equal(hs.ok, true);
+    assert.ok(Array.isArray(hs.items) && hs.items.length >= 4);
+
+    const putRes = await fetch(`${baseUrl}/api/admin/hotspots`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+      body: JSON.stringify({
+        packVersion: '2026.12-test',
+        items: [{ id: 'hot_test', title: '测试热点', dateTag: '热更', summary: '摘要', examAngle: '考点', quizPrompt: '问题？', quizOptions: ['对', '错', '空', '无'], answerIndex: 0, explanation: '解析' }],
+      }),
+    });
+    assert.equal(putRes.status, 200);
+    const hsAfter = await (await fetch(`${baseUrl}/api/content/hotspots`)).json();
+    assert.equal(hsAfter.packVersion, '2026.12-test');
+    assert.equal(hsAfter.count, 1);
+
+    const otaRes = await fetch(`${baseUrl}/api/ota/manifest`);
+    assert.equal(otaRes.status, 200);
+    const ota = await otaRes.json();
+    assert.equal(ota.ok, true);
+    assert.ok(typeof ota.version === 'string' && typeof ota.assetCount === 'number');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 
 

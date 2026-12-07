@@ -8,9 +8,9 @@
   ],
   "facts": {
     "logicFill": {
-      "total": 147,
+      "total": 180,
       "real": 50,
-      "selfMade": 97,
+      "selfMade": 130,
       "realYears": "2022–2026"
     },
     "realAnswers": {
@@ -20,8 +20,8 @@
       "pendingYears": "2025/2026"
     },
     "idioms": {
-      "groups": 70,
-      "words": 730
+      "groups": 73,
+      "words": 810
     },
     "calc": {
       "oneTableItems": 13,

@@ -506,9 +506,10 @@ test('stress test: ABCD choice options are always strictly unique & ascending, t
   assert.equal(gradeAnswer(sample, '105.5', 1.6).correct, true); // relaxed ±6.4%
 });
 
-test('idiom library (70 groups, 730 unique words) and Baicizhan SRS scheduling + confusable distractors + dedup', () => {
-  assert.equal(IDIOM_GROUPS.length, 70);
-  assert.equal(IDIOM_LIBRARY.length, 730);
+test('idiom library (73 groups, 800+ unique words) and Baicizhan SRS scheduling + confusable distractors + dedup', () => {
+  assert.ok(IDIOM_GROUPS.length >= 73, `应包含至少 73 组高频成语，实际 ${IDIOM_GROUPS.length}`);
+  assert.ok(IDIOM_LIBRARY.length >= 800, `扩充后词库应 >= 800 词，实际 ${IDIOM_LIBRARY.length}`);
+  assert.equal(IDIOM_LIBRARY.length, CONTENT_STATS.idioms, 'IDIOM_LIBRARY 数量需与 CONTENT_STATS.idioms 保持一致');
   // Strict zero-duplicate invariant across all built-in idioms
   const normWords = IDIOM_LIBRARY.map((i) => normalizeIdiomWord(i.word));
   assert.equal(new Set(normWords).size, IDIOM_LIBRARY.length, 'Built-in idiom library must have zero duplicate words');

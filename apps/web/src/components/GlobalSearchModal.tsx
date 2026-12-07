@@ -24,6 +24,7 @@ interface GlobalSearchModalProps {
   customIdioms: IdiomEntry[];
   onClose: () => void;
   onNavigatePractice: (route: PracticeRoute) => void;
+  onToggleTheme?: () => void;
   onOpenCheatsheet: () => void;
   onJumpMistakes: () => void;
 }
@@ -48,6 +49,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   customIdioms,
   onClose,
   onNavigatePractice,
+  onToggleTheme,
   onOpenCheatsheet,
   onJumpMistakes,
 }) => {
@@ -377,6 +379,32 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, minHeight: 220 }}>
           {!query.trim() ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '8px 2px' }}>
+              <div style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 700 }}>
+                极客快捷命令 · 直达核心能力
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {[
+                  { label: '逻辑填空刷小题', fn: () => onNavigatePractice({ view: 'idioms', initialMode: 'context' }) },
+                  { label: '高频易混成语辨析', fn: () => onNavigatePractice({ view: 'idioms', initialMode: 'confusable' }) },
+                  { label: '硬核小题实验室', fn: () => onNavigatePractice({ view: 'genesis_lab' }) },
+                  { label: 'FSRS 抢救雷达', fn: () => onNavigatePractice({ view: 'cognitive_radar' }) },
+                  ...(onToggleTheme ? [{ label: '切换深/浅主题', fn: onToggleTheme }] : []),
+                ].map((cmd) => (
+                  <button
+                    key={cmd.label}
+                    type="button"
+                    className="chip active"
+                    style={{ fontSize: 11, padding: '5px 10px' }}
+                    onClick={() => {
+                      onClose();
+                      cmd.fn();
+                    }}
+                  >
+                    {cmd.label}
+                  </button>
+                ))}
+              </div>
+
               <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
                 热门检索词 · 点击直达对应知识点
               </div>

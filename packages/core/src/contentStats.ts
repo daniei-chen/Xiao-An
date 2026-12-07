@@ -10,7 +10,7 @@
  */
 export const CONTENT_STATS = {
   /** Total logic-fill context drills (Anhui real exam + hand-crafted + expansion). */
-  logicFillDrills: 147,
+  logicFillDrills: 180,
   /** Subset of logicFillDrills tagged as Anhui real exam questions. */
   anhuiDrills: 50,
   /**
@@ -21,9 +21,9 @@ export const CONTENT_STATS = {
    */
   readingFragments: 15,
   /** Thematic groups in the idiom library. */
-  idiomGroups: 70,
+  idiomGroups: 73,
   /** Unique built-in idioms. */
-  idioms: 730,
+  idioms: 810,
   /** Shenlun countermeasure templates. */
   shenlunCountermeasures: 20,
   /** Official document formats. */

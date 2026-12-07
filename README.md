@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.15"><img src="https://img.shields.io/badge/最新版本-v0.0.15-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.15" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.16"><img src="https://img.shields.io/badge/最新版本-v0.0.16-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.16" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -123,10 +123,10 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>⚔️ 147 题逻辑填空（真题语境）&amp; 730 词防重成语库</h3>
+      <h3>⚔️ 180 题逻辑填空（真题语境）&amp; 810 词防重成语库</h3>
       <ul>
-        <li><strong>147 道真题级逻辑填空（含 50 道 2022–2026 安徽省考真题 + 97 道自编进阶题）</strong>：选完即展示<strong>「近似易混词辨析」</strong>与未收录 4 字词一键补录，错题自动沉淀入错题本。</li>
-        <li>完整收录 <strong>70 组共 730 个</strong>零重复高频近义易混成语，支持随时 <strong>「+ 补充个人词条」实时全库查重</strong>，杜绝重复收录并融入艾宾浩斯复习。</li>
+        <li><strong>180 道真题级逻辑填空（含 50 道 2022–2026 安徽省考真题 + 130 道自编进阶题）</strong>：选完即展示选项内嵌大白话释义、<strong>「近似易混词辨析」</strong>与未收录 4 字词一键补录，错题自动沉淀入错题本。</li>
+        <li>完整收录 <strong>73 组共 810 个</strong>零重复高频近义易混成语（+100 条高频双字实词速查），支持随时 <strong>「+ 补充个人词条」实时全库查重</strong>，杜绝重复收录并融入艾宾浩斯复习。</li>
         <li>首页重构为<strong>「推荐 / 行测速算 / 言语理解与表达 / 政治理论 / 申论思维」</strong>五类液态玻璃切换，一屏直达无滚动疲劳。</li>
       </ul>
     </td>
@@ -168,7 +168,7 @@ Xiao-An/
 
 ### 直接使用（无需配置环境）
 - **访问官网与扫码下载**：[https://kaogong.art/download](https://kaogong.art/download)
-- **GitHub Releases 下载 APK**：[xiaoan-v0.0.15.apk](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.15)（内置真 IPv4 优先直连应用内更新弹窗 + SHA-256 强制校验，支持从 `v0.0.1`–`v0.0.14` 无损覆盖升级，本地记录与个人词条完整保留）
+- **GitHub Releases 下载 APK**：[xiaoan-v0.0.16.apk](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.16)（内置真 IPv4 优先直连应用内更新弹窗 + SHA-256 强制校验，支持从 `v0.0.1`–`v0.0.15` 无损覆盖升级，本地记录与个人词条完整保留）
 - **浏览器 / iPad 免安装在线刷题**：[https://kaogong.art/app/](https://kaogong.art/app/)
 
 ### 本地开发与自行构建

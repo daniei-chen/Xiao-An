@@ -60,6 +60,7 @@ interface ReviewPageProps {
   onOpenCheatsheet: () => void;
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
+  onOpenCognitiveRadar?: () => void;
   initialSection?: 'overview' | 'mistakes' | 'history';
 }
 
@@ -159,6 +160,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   onOpenCheatsheet,
   onCompleteSession,
   onMistake,
+  onOpenCognitiveRadar,
   initialSection,
 }) => {
   const [section, setSection] = useState<'overview' | 'mistakes' | 'history'>(initialSection ?? 'overview');
@@ -390,6 +392,31 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
     window.setTimeout(() => setExportToast(''), 2200);
   };
 
+  const handleExportAnkiTsv = () => {
+    const source = filteredMistakes.length > 0 ? filteredMistakes : payload.mistakes;
+    if (source.length === 0) return;
+    const rows = source.map((m) => {
+      const front = `[${m.subTypeLabel}] ${m.prompt.replace(/[\r\n\t]+/g, ' ')}`;
+      const back = `答案：${m.expectedAnswer}｜解析：${(m.explanation || '').replace(/[\r\n\t]+/g, ' ')}`;
+      return `${front}\t${back}\t小岸::${m.category}`;
+    });
+    const blob = new Blob([rows.join('\n')], { type: 'text/tab-separated-values;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `xiaoan-anki-${new Date().toISOString().slice(0, 10)}.tsv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setExportToast('已导出 Anki 制表符卡组 (.tsv)');
+    window.setTimeout(() => setExportToast(''), 2200);
+  };
+
+  const handlePrintA4Sheet = () => {
+    if (typeof window !== 'undefined' && typeof window.print === 'function') {
+      window.print();
+    }
+  };
+
   if (retryQuestions) {
     return (
       <PracticeRunner
@@ -505,6 +532,21 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
               <div style={{ fontSize: 20, fontWeight: 800, marginTop: 2 }}>{summary.totalFocusMinutes}m</div>
             </div>
           </div>
+
+          {onOpenCognitiveRadar ? (
+            <button
+              type="button"
+              className="card card-blue card-interactive"
+              style={{ padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', textAlign: 'left' }}
+              onClick={onOpenCognitiveRadar}
+            >
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent)' }}>FSRS-5 临界抢救 &amp; 六科分数预测</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>查看 24h 学习节律、Top-3 提分处方与 90 秒遗忘抢救</div>
+              </div>
+              <span className="chip active" style={{ fontSize: 11, padding: '4px 10px' }}>打开雷达</span>
+            </button>
+          ) : null}
 
           <div className="card" style={{ padding: 14 }}>
             <SegmentedControl
@@ -794,6 +836,16 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                 </button>
               ) : null}
             </div>
+            {payload.mistakes.length > 0 ? (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="chip" style={{ fontSize: 11, padding: '5px 10px' }} onClick={handlePrintA4Sheet}>
+                  打印 A4 错题卷 (PDF)
+                </button>
+                <button type="button" className="chip" style={{ fontSize: 11, padding: '5px 10px' }} onClick={handleExportAnkiTsv}>
+                  导出 Anki 卡组 (.tsv)
+                </button>
+              </div>
+            ) : null}
           </div>
 
           {/* Categorized Mistake List */}

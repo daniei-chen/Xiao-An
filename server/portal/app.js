@@ -489,7 +489,7 @@
         q: '【高频成语 · 语境匹配】面对复杂多变的市场环境，唯有保持战略定力、久久为功，切忌（　　）、浅尝辄止。',
         options: ['急功近利', '好高骛远', '因循守旧', '墨守成规'],
         ans: 0,
-        tip: '与“久久为功”构成精准反义并列的是“急功近利”，小岸 730 词库高频必背！',
+        tip: '与“久久为功”构成精准反义并列的是“急功近利”，小岸 810 词库高频必背！',
       },
     ],
     shenlun: [
@@ -683,7 +683,7 @@
       const data = await res.json();
       if (!data) return;
 
-      const ver = data.version ? `v${data.version}` : 'v0.0.15';
+      const ver = data.version ? `v${data.version}` : 'v0.0.16';
       const sizeText = data.sizeText || '';
       const navVer = document.getElementById('nav-version');
       const heroBadge = document.getElementById('hero-apk-badge');

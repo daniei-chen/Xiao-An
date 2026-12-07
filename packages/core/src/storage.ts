@@ -1,7 +1,9 @@
 import {
   CognitiveScore,
+  CustomClozeNote,
   DailyCheckInState,
   FocusSession,
+  FsrsCardState,
   IdiomEntry,
   IdiomMemoryState,
   LectureTopicProgress,
@@ -448,13 +450,29 @@ export function sanitizeImportedPayload(raw: unknown): SyncPayload | null {
       obj.lectureProgress && typeof obj.lectureProgress === 'object' && !Array.isArray(obj.lectureProgress)
         ? (obj.lectureProgress as Record<string, LectureTopicProgress>)
         : {},
-    planTodos: safeArray<PlanTodoItem>(obj.planTodos, isValidPlanTodo).map((item) => ({
-      ...item,
-      mins: typeof item.mins === 'number' && Number.isFinite(item.mins) && item.mins > 0 ? Math.round(item.mins) : 25,
-      done: Boolean(item.done),
-      updatedAt: typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt) ? item.updatedAt : 0,
-      ...(item.deleted ? { deleted: true } : {}),
-    })),
+    planTodos: safeArray<PlanTodoItem>(obj.planTodos, isValidPlanTodo).map((item) => {
+      const cleanTag =
+        typeof item.customTag === 'string' && item.customTag.trim()
+          ? item.customTag.trim().slice(0, 20)
+          : undefined;
+      const cleanEnd =
+        typeof item.endTime === 'string' && item.endTime.trim()
+          ? item.endTime.trim()
+          : undefined;
+      return {
+        ...item,
+        mins:
+          typeof item.mins === 'number' && Number.isFinite(item.mins) && item.mins >= 0
+            ? Math.round(item.mins)
+            : 25,
+        done: Boolean(item.done),
+        updatedAt:
+          typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt) ? item.updatedAt : 0,
+        ...(cleanEnd ? { endTime: cleanEnd } : {}),
+        ...(cleanTag ? { customTag: cleanTag } : {}),
+        ...(item.deleted ? { deleted: true } : {}),
+      };
+    }),
     profile:
       obj.profile && typeof obj.profile === 'object' && !Array.isArray(obj.profile)
         ? { ...DEFAULT_PROFILE, ...(obj.profile as Partial<UserProfile>) }
@@ -632,6 +650,8 @@ export function mergeSyncPayloadsWithStats(
     'lectureProgress',
     'dailyCheckIn',
     'planTodos',
+    'fsrsStates',
+    'customClozeNotes',
   ]);
   const unknownTop: Record<string, unknown> = {};
   for (const src of [local, remote] as unknown as Record<string, unknown>[]) {
@@ -685,6 +705,22 @@ export function mergeSyncPayloadsWithStats(
     dailyCheckIn: mergeDailyCheckIn(local.dailyCheckIn, remote.dailyCheckIn),
     // 计划列表不参与 resetAt 水位过滤（清空刷题记录不清未来排课），按 id + updatedAt 合并含软删除墓碑
     planTodos: mergePlanTodos(local.planTodos ?? [], remote.planTodos ?? []),
+    ...(local.fsrsStates || remote.fsrsStates
+      ? {
+          fsrsStates: keepMap(
+            mergeFsrsStates(local.fsrsStates ?? {}, remote.fsrsStates ?? {}),
+            (v) => v.lastReviewAt ?? 0
+          ),
+        }
+      : {}),
+    ...(local.customClozeNotes || remote.customClozeNotes
+      ? {
+          customClozeNotes: mergeCustomClozeNotes(
+            local.customClozeNotes ?? [],
+            remote.customClozeNotes ?? []
+          ),
+        }
+      : {}),
     },
     dropped: {
       records: records.dropped,
@@ -762,6 +798,41 @@ function mergePlanTodos(a: PlanTodoItem[], b: PlanTodoItem[]): PlanTodoItem[] {
   return Array.from(map.values())
     .sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0) || y.date.localeCompare(x.date))
     .slice(0, 500);
+}
+
+function mergeFsrsStates(
+  a: Record<string, FsrsCardState>,
+  b: Record<string, FsrsCardState>
+): Record<string, FsrsCardState> {
+  const out: Record<string, FsrsCardState> = { ...a };
+  for (const [cardId, item] of Object.entries(b)) {
+    if (!item || typeof item !== 'object') continue;
+    const prev = out[cardId];
+    if (!prev || (item.lastReviewAt ?? 0) >= (prev.lastReviewAt ?? 0)) {
+      out[cardId] = item;
+    }
+  }
+  return out;
+}
+
+function mergeCustomClozeNotes(
+  a: CustomClozeNote[],
+  b: CustomClozeNote[]
+): CustomClozeNote[] {
+  const map = new Map<string, CustomClozeNote>();
+  for (const n of a) {
+    if (n && typeof n.id === 'string') map.set(n.id, n);
+  }
+  for (const n of b) {
+    if (!n || typeof n.id !== 'string') continue;
+    const prev = map.get(n.id);
+    if (!prev || (n.updatedAt ?? 0) >= (prev.updatedAt ?? 0)) {
+      map.set(n.id, n);
+    }
+  }
+  return Array.from(map.values())
+    .sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0))
+    .slice(0, 200);
 }
 
 function mergeMistakes(a: MistakeItem[], b: MistakeItem[]): MistakeItem[] {

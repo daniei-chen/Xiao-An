@@ -13,7 +13,7 @@ exports.CONTENT_STATS = void 0;
  */
 exports.CONTENT_STATS = {
     /** Total logic-fill context drills (Anhui real exam + hand-crafted + expansion). */
-    logicFillDrills: 147,
+    logicFillDrills: 180,
     /** Subset of logicFillDrills tagged as Anhui real exam questions. */
     anhuiDrills: 50,
     /**
@@ -24,9 +24,9 @@ exports.CONTENT_STATS = {
      */
     readingFragments: 15,
     /** Thematic groups in the idiom library. */
-    idiomGroups: 70,
+    idiomGroups: 73,
     /** Unique built-in idioms. */
-    idioms: 730,
+    idioms: 810,
     /** Shenlun countermeasure templates. */
     shenlunCountermeasures: 20,
     /** Official document formats. */
@@ -34,7 +34,7 @@ exports.CONTENT_STATS = {
     /** Anhui A/B/C case materials. */
     anhuiCaseMaterials: 15,
     /** Formal-term (colloquial -> official wording) pairs. */
-    formalTermPairs: 46,
+    formalTermPairs: 70,
     /** Curated political-theory cards. */
     theoryCards: 24,
 };

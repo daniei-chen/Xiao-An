@@ -22,6 +22,7 @@ import {
   PenTool,
   RefreshCw,
   Send,
+  Sparkles,
   Sun,
   Trash2,
   Type,
@@ -32,6 +33,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  AccentColorId,
   DEFAULT_PROFILE,
   SyncPayload,
   UserPreferences,
@@ -191,6 +193,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const [feedbackState, setFeedbackState] = useState<{ status: 'idle' | 'sending' | 'ok' | 'err'; text?: string }>({
     status: 'idle',
   });
+  const [otaInfo, setOtaInfo] = useState<string | null>(null);
   const portalOrigin = useMemo(() => getOfficialPortalOrigin(), []);
   const examPresets = useMemo(() => getUpcomingExamPresets(), []);
 
@@ -1185,6 +1188,54 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
               <div className="inset-row">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span className="settings-icon" style={{ background: '#0070e0' }}>
+                    <Sparkles size={15.5} />
+                  </span>
+                  <div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>主题强调色</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>海蓝 / 松绿 / 琥珀 / 紫灰</div>
+                  </div>
+                </div>
+                <SegmentedControl
+                  value={preferences.accentColor ?? 'blue'}
+                  onChange={(accentColor) => onUpdatePrefs({ accentColor: accentColor as AccentColorId })}
+                  style={{ width: 186 }}
+                  options={[
+                    { id: 'blue', label: '海蓝' },
+                    { id: 'emerald', label: '松绿' },
+                    { id: 'amber', label: '琥珀' },
+                    { id: 'violet', label: '紫灰' },
+                  ]}
+                />
+              </div>
+
+              <div className="inset-divider" />
+
+              <div className="inset-row">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span className="settings-icon" style={{ background: '#5D3FD3' }}>
+                    <Type size={15.5} />
+                  </span>
+                  <div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>全局字号舒适度</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>标准 / 舒适大字</div>
+                  </div>
+                </div>
+                <SegmentedControl
+                  value={preferences.fontScale ?? 'normal'}
+                  onChange={(fontScale) => onUpdatePrefs({ fontScale })}
+                  style={{ width: 144 }}
+                  options={[
+                    { id: 'normal', label: '标准' },
+                    { id: 'large', label: '大字' },
+                  ]}
+                />
+              </div>
+
+              <div className="inset-divider" />
+
+              <div className="inset-row">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <span className="settings-icon" style={{ background: '#007AFF' }}>
                     <Volume2 size={15.5} />
                   </span>
@@ -1432,6 +1483,23 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 >
                   <RefreshCw size={14} /> {checkingUpdate ? '检测中…' : '立即检测更新'}
                 </button>
+                <button
+                  type="button"
+                  className="btn btn-soft"
+                  style={{ fontSize: 13 }}
+                  onClick={() => {
+                    fetch('/api/ota/manifest')
+                      .then((r) => r.json())
+                      .then((d: { ok?: boolean; version?: string; bundleHash?: string; assetCount?: number }) => {
+                        if (d.ok) {
+                          setOtaInfo(`OTA 静默热更就绪 · 资源 ${d.assetCount ?? 0} 项 · 指纹 ${d.bundleHash || 'dev'}`);
+                        }
+                      })
+                      .catch(() => setOtaInfo('离线单机运行中'));
+                  }}
+                >
+                  OTA 静态指纹校验
+                </button>
                 {portalOrigin ? (
                   <a
                     href={portalOrigin + '/'}
@@ -1444,6 +1512,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   </a>
                 ) : null}
               </div>
+
+              {otaInfo ? (
+                <div style={{ fontSize: 12, color: 'var(--accent)', background: 'var(--accent-soft)', borderRadius: 14, padding: '8px 11px' }}>
+                  {otaInfo}
+                </div>
+              ) : null}
 
               {updateResult ? (
                 <div

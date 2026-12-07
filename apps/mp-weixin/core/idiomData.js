@@ -1,7 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.IDIOM_LIBRARY = exports.IDIOM_GROUPS = void 0;
-exports.IDIOM_GROUPS = [
+const idiomEnrichment_js_1 = require("./idiomEnrichment.js");
+const RAW_IDIOM_GROUPS = [
     {
         "index": 1,
         "title": "中华文明 传统文化",
@@ -353,7 +354,7 @@ exports.IDIOM_GROUPS = [
         "count": 11
     }
 ];
-exports.IDIOM_LIBRARY = [
+const RAW_IDIOM_LIBRARY = [
     {
         "id": "id_01_源远流长",
         "groupIndex": 1,
@@ -6393,3 +6394,57 @@ exports.IDIOM_LIBRARY = [
         "tone": "贬义"
     }
 ];
+function normClarityKey(word) {
+    return String(word || '').replace(/[\s·•、，。；：！？!?,.;:“”"'（）()【】[\]]+/g, '').trim();
+}
+const MERGED_RES = (() => {
+    const seen = new Set();
+    const libs = [];
+    for (const item of RAW_IDIOM_LIBRARY) {
+        const key = normClarityKey(item.word);
+        if (!key || seen.has(key))
+            continue;
+        seen.add(key);
+        const over = idiomEnrichment_js_1.IDIOM_CLARITY_OVERRIDES[item.word] ?? idiomEnrichment_js_1.IDIOM_CLARITY_OVERRIDES[key];
+        libs.push(over
+            ? {
+                ...item,
+                explanation: over.explanation,
+                tone: over.tone,
+                collocation: over.collocation,
+                ...(over.distinction ? { distinction: over.distinction } : {}),
+                ...(over.examTip ? { examTip: over.examTip } : {}),
+            }
+            : item);
+    }
+    for (const extra of idiomEnrichment_js_1.EXTRA_HIGH_FREQ_IDIOMS) {
+        const key = normClarityKey(extra.word);
+        if (!key || seen.has(key))
+            continue;
+        seen.add(key);
+        const over = idiomEnrichment_js_1.IDIOM_CLARITY_OVERRIDES[extra.word] ?? idiomEnrichment_js_1.IDIOM_CLARITY_OVERRIDES[key];
+        libs.push(over
+            ? {
+                ...extra,
+                explanation: over.explanation,
+                tone: over.tone,
+                collocation: over.collocation,
+                ...(over.distinction ? { distinction: over.distinction } : {}),
+                ...(over.examTip ? { examTip: over.examTip } : {}),
+            }
+            : extra);
+    }
+    const groupCountMap = new Map();
+    for (const entry of libs) {
+        groupCountMap.set(entry.groupIndex, (groupCountMap.get(entry.groupIndex) ?? 0) + 1);
+    }
+    const groups = [...RAW_IDIOM_GROUPS, ...idiomEnrichment_js_1.EXTRA_IDIOM_GROUPS]
+        .map((g) => ({
+        ...g,
+        count: groupCountMap.get(g.index) ?? g.count,
+    }))
+        .filter((g) => g.count > 0);
+    return { libs, groups };
+})();
+exports.IDIOM_GROUPS = MERGED_RES.groups;
+exports.IDIOM_LIBRARY = MERGED_RES.libs;

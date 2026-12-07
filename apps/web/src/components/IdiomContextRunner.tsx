@@ -22,6 +22,7 @@ import {
   buildIdiomContextBatch,
   getSimilarWordsForDrill,
   idiomDrillToPracticeQuestion,
+  lookupWordClarity,
   uid,
 } from '@xingce/core';
 import { XiaoAnMascotFx, pickXiaoAnReactionLine, pickXiaoAnSettlementLine } from './XiaoAnMascotFx';
@@ -424,15 +425,18 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
                   onClick={() => handlePick(idx)}
                   className={`btn tile-pressable ${showRed ? 'anim-shake' : ''}`}
                   style={{
-                    justifyContent: 'space-between',
+                    flexDirection: 'column',
+                    alignItems: 'stretch',
+                    justifyContent: 'flex-start',
                     textAlign: 'left',
-                    padding: '14px 15px',
+                    padding: '14px 14px',
                     borderRadius: 18,
+                    gap: 8,
                     border: showGreen
-                      ? '1.5px solid var(--good)'
+                      ? '2px solid var(--good)'
                       : showRed
-                        ? '1.5px solid var(--bad)'
-                        : '0.5px solid var(--border)',
+                        ? '2px solid var(--bad)'
+                        : '1px solid var(--border)',
                     background: showGreen
                       ? 'rgba(52, 199, 89, 0.13)'
                       : showRed
@@ -440,36 +444,94 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
                         : 'var(--surface-elevated)',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-                    <span
-                      style={{
-                        width: 26,
-                        height: 26,
-                        borderRadius: 999,
-                        background: showGreen ? 'var(--good)' : showRed ? 'var(--bad)' : 'var(--accent-soft)',
-                        color: showGreen || showRed ? '#ffffff' : 'var(--accent)',
-                        fontSize: 12.5,
-                        fontWeight: 800,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {letter}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: 16,
-                        fontWeight: 800,
-                        color: showGreen ? 'var(--good)' : showRed ? 'var(--bad)' : 'var(--text)',
-                      }}
-                    >
-                      {opt}
-                    </span>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span
+                        style={{
+                          width: 24,
+                          height: 24,
+                          borderRadius: 999,
+                          background: showGreen ? 'var(--good)' : showRed ? 'var(--bad)' : 'var(--accent-soft)',
+                          color: showGreen || showRed ? '#ffffff' : 'var(--accent)',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {letter}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 16,
+                          fontWeight: 800,
+                          color: showGreen ? 'var(--good)' : showRed ? 'var(--bad)' : 'var(--text)',
+                        }}
+                      >
+                        {opt}
+                      </span>
+                    </div>
+                    {showGreen ? <CheckCircle2 size={16} color="var(--good)" /> : null}
+                    {showRed ? <XCircle size={16} color="var(--bad)" /> : null}
                   </div>
-                  {showGreen ? <CheckCircle2 size={17} color="var(--good)" /> : null}
-                  {showRed ? <XCircle size={17} color="var(--bad)" /> : null}
+                  {answered ? (() => {
+                    const tokens = opt
+                      .split(/[\s、/／]+/)
+                      .map((s) => s.trim())
+                      .filter((s) => s.length >= 2);
+                    const infos = tokens
+                      .map((t) => lookupWordClarity(t, customIdioms))
+                      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+                    if (infos.length === 0) return null;
+                    return (
+                      <div
+                        style={{
+                          borderTop: '1px solid var(--border)',
+                          paddingTop: 6,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 4,
+                        }}
+                      >
+                        {infos.map((info) => (
+                          <div key={info.word} style={{ fontSize: 11, lineHeight: 1.4, color: 'var(--text-secondary)' }}>
+                            <strong style={{ color: 'var(--text)' }}>{info.word}</strong>
+                            {info.tone ? (
+                              <span
+                                style={{
+                                  marginLeft: 4,
+                                  marginRight: 4,
+                                  padding: '1px 5px',
+                                  borderRadius: 999,
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                  background:
+                                    info.tone === '褒义'
+                                      ? 'rgba(52,199,89,0.14)'
+                                      : info.tone === '贬义'
+                                        ? 'rgba(255,59,48,0.14)'
+                                        : 'var(--surface-alt)',
+                                  color:
+                                    info.tone === '褒义'
+                                      ? 'var(--good)'
+                                      : info.tone === '贬义'
+                                        ? 'var(--bad)'
+                                        : 'var(--text-muted)',
+                                }}
+                              >
+                                {info.tone}
+                              </span>
+                            ) : (
+                              '：'
+                            )}
+                            <span>{info.explanation}</span>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })() : null}
                 </button>
               );
             })}

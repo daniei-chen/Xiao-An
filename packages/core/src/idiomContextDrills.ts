@@ -1,5 +1,5 @@
 import { shuffleArray } from './cognitive.js';
-import { findDuplicateIdiom, findSimilarIdiomsForWord } from './idioms.js';
+import { findDuplicateIdiom, findSimilarIdiomsForWord, lookupWordClarity } from './idioms.js';
 import { IdiomEntry, PracticeQuestion } from './types.js';
 import { IDIOM_CONTEXT_DRILLS_MORE } from './idiomContextDrillsMore.js';
 
@@ -1514,12 +1514,33 @@ export function getSimilarWordsForDrill(
         pushHint({
           word: dup.entry.word,
           meaning: dup.entry.explanation,
-          diff: dup.entry.examTip || `干扰项辨析（${dup.entry.groupTitle}）`,
+          diff: dup.entry.examTip || dup.entry.distinction || `干扰项辨析（${dup.entry.groupTitle}）`,
           inLibrary: true,
           groupTitle: dup.entry.groupTitle,
         });
       } else if (!dup.exists && !addableWords.includes(dt)) {
         addableWords.push(dt);
+      }
+    }
+  }
+
+  // 4. For 2-char real words (both correct option & distractors), attach quick clarity definitions from lexicon
+  for (const opt of drill.options) {
+    const tokens2 = opt
+      .split(/\s+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 2 && s.length <= 3);
+    for (const w of tokens2) {
+      if (comparisons.length >= 8) break;
+      const info = lookupWordClarity(w, customIdioms);
+      if (info) {
+        pushHint({
+          word: info.word,
+          meaning: info.explanation,
+          diff: info.distinction || (info.collocation ? `搭配：${info.collocation}` : undefined),
+          inLibrary: info.source === 'idiom',
+          groupTitle: info.tone ? `实词速解·${info.tone}` : '高频实词',
+        });
       }
     }
   }

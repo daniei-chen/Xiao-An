@@ -1,5 +1,6 @@
 import { shuffleArray } from './cognitive.js';
 import { IDIOM_GROUPS, IDIOM_LIBRARY, IdiomGroupMeta } from './idiomData.js';
+import { HIGH_FREQ_TWO_CHAR_LEXICON, WordClarityInfo } from './idiomEnrichment.js';
 import { normalizeIdiomProgress } from './storage.js';
 import { IdiomEntry, IdiomMemoryState } from './types.js';
 
@@ -755,4 +756,41 @@ export function findSimilarIdiomsForWord(
     entry: check.entry,
     siblings: (check.siblings ?? []).slice(0, limit),
   };
+}
+
+const TWO_CHAR_INDEX = new Map(HIGH_FREQ_TWO_CHAR_LEXICON.map((x) => [x.word, x]));
+
+/**
+ * 统一查询成语库（含自定词条）与高频双字实词字典，为刷题界面每个选项直接提供大白话释义与搭配辨析。
+ */
+export function lookupWordClarity(
+  rawWord: string,
+  customIdioms?: IdiomEntry[]
+): WordClarityInfo | null {
+  const norm = normalizeIdiomWord(rawWord);
+  if (!norm) return null;
+  const dup = findDuplicateIdiom(norm, customIdioms);
+  if (dup.exists && dup.entry) {
+    return {
+      word: dup.entry.word,
+      explanation: dup.entry.explanation,
+      tone: dup.entry.tone,
+      collocation: dup.entry.collocation,
+      distinction: dup.entry.distinction,
+      examTip: dup.entry.examTip,
+      source: 'idiom',
+    };
+  }
+  const lex = TWO_CHAR_INDEX.get(norm);
+  if (lex) {
+    return {
+      word: lex.word,
+      explanation: lex.explanation,
+      tone: lex.tone,
+      collocation: lex.collocation,
+      distinction: lex.distinction,
+      source: 'lexicon',
+    };
+  }
+  return null;
 }

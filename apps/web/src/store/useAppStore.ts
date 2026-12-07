@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CognitiveScore,
+  CustomClozeNote,
   DEFAULT_PREFERENCES,
   DEFAULT_PROFILE,
   FocusSession,
+  FsrsCardState,
   IdiomEntry,
   IdiomReviewOutcome,
   LastActivityHint,
@@ -334,6 +336,21 @@ export function useAppStore() {
       resolveReaderFontScale(payload.preferences)
     );
   }, [payload.preferences]);
+
+  // 主题强调色与全局舒适字号同步到 <html data-accent / data-font-scale>
+  useEffect(() => {
+    const accent = payload.preferences.accentColor;
+    if (accent && accent !== 'blue') {
+      document.documentElement.setAttribute('data-accent', accent);
+    } else {
+      document.documentElement.removeAttribute('data-accent');
+    }
+    if (payload.preferences.fontScale === 'large') {
+      document.documentElement.setAttribute('data-font-scale', 'large');
+    } else {
+      document.documentElement.removeAttribute('data-font-scale');
+    }
+  }, [payload.preferences.accentColor, payload.preferences.fontScale]);
 
   const dismissSessionExpired = useCallback(() => setSessionExpired(false), []);
 
@@ -1167,6 +1184,61 @@ export function useAppStore() {
     }));
   }, []);
 
+  const saveFsrsState = useCallback((state: FsrsCardState) => {
+    const now = Date.now();
+    setPayload((prev) => ({
+      ...prev,
+      updatedAt: now,
+      fsrsStates: {
+        ...(prev.fsrsStates ?? {}),
+        [state.cardId]: state,
+      },
+    }));
+  }, []);
+
+  const saveCustomClozeNote = useCallback((note: CustomClozeNote) => {
+    const now = Date.now();
+    setPayload((prev) => {
+      const list = prev.customClozeNotes ?? [];
+      const exists = list.some((n) => n.id === note.id);
+      return {
+        ...prev,
+        updatedAt: now,
+        customClozeNotes: exists
+          ? list.map((n) => (n.id === note.id ? note : n))
+          : [note, ...list],
+      };
+    });
+  }, []);
+
+  const deleteCustomClozeNote = useCallback((id: string) => {
+    const now = Date.now();
+    setPayload((prev) => ({
+      ...prev,
+      updatedAt: now,
+      customClozeNotes: (prev.customClozeNotes ?? []).filter((n) => n.id !== id),
+    }));
+  }, []);
+
+  const importPlanRoadmap = useCallback((items: PlanTodoItem[]) => {
+    if (!items || items.length === 0) return;
+    const now = Date.now();
+    setPayload((prev) => ({
+      ...prev,
+      updatedAt: now,
+      planTodos: [...items, ...(prev.planTodos ?? [])].slice(0, 500),
+    }));
+  }, []);
+
+  const addSingleMistake = useCallback((item: MistakeItem) => {
+    const now = Date.now();
+    setPayload((prev) => ({
+      ...prev,
+      updatedAt: now,
+      mistakes: [item, ...prev.mistakes].slice(0, 2500),
+    }));
+  }, []);
+
   const syncWithServer = useCallback(async () => {
     const serverUrl = payload.preferences.serverUrl.trim().replace(/\/+$/, '');
     const syncKey = payload.preferences.syncKey.trim();
@@ -1257,5 +1329,10 @@ export function useAppStore() {
     togglePlanTodo,
     completePlanTodoById,
     deletePlanTodo,
+    saveFsrsState,
+    saveCustomClozeNote,
+    deleteCustomClozeNote,
+    importPlanRoadmap,
+    addSingleMistake,
   };
 }

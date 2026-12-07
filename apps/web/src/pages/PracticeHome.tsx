@@ -51,7 +51,9 @@ export type PracticeRoute =
   | { view: 'shenlun'; initialTab?: ShenlunTab; initialPaper?: AnhuiPaperId }
   | { view: 'judgment'; initialMode?: 'hub' | 'graphic' | 'logic' | 'analogy' | 'definition' }
   | { view: 'common_sense'; initialTopic?: CommonSenseTopic | 'all' }
-  | { view: 'micro_mock' };
+  | { view: 'micro_mock' }
+  | { view: 'genesis_lab' }
+  | { view: 'cognitive_radar' };
 
 /**
  * 板块正式名（与官网 server/portal/index.html 必须一致，脚本 apps/web/scripts/check-section-names.mjs 会校验）。
@@ -126,76 +128,68 @@ const QUICK_COGNITIVE: { id: CognitiveGameId; label: string }[] = [
   { id: 'shape_rotate', label: '图形旋转' },
 ];
 
-/* Apple SF-Style Bespoke Jewel Squircle Glyphs */
-const IconCalcJewel: React.FC = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-    <rect x="4" y="2.5" width="16" height="19" rx="4" stroke="#fff" strokeWidth="2" />
-    <rect x="7.2" y="5.8" width="9.6" height="3.2" rx="1.2" fill="#fff" />
-    <circle cx="8.5" cy="12.6" r="1.35" fill="#fff" />
-    <circle cx="12" cy="12.6" r="1.35" fill="#fff" />
-    <circle cx="15.5" cy="12.6" r="1.35" fill="#fff" />
-    <circle cx="8.5" cy="16.8" r="1.35" fill="#fff" />
-    <circle cx="12" cy="16.8" r="1.35" fill="#fff" />
-    <circle cx="15.5" cy="16.8" r="1.35" fill="#fff" />
+/* Crisp Apple HIG White Icons inside Settings-Style Tinted Squircles */
+const IconHomeCalc: React.FC = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="4.5" y="2.8" width="15" height="18.4" rx="3.4" />
+    <path d="M8 6.8h8" />
+    <circle cx="8.8" cy="11.5" r="0.9" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="11.5" r="0.9" fill="currentColor" stroke="none" />
+    <circle cx="15.2" cy="11.5" r="0.9" fill="currentColor" stroke="none" />
+    <circle cx="8.8" cy="15.2" r="0.9" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="15.2" r="0.9" fill="currentColor" stroke="none" />
+    <circle cx="15.2" cy="15.2" r="0.9" fill="currentColor" stroke="none" />
   </svg>
 );
 
-const IconVerbalJewel: React.FC = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-    <path
-      d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v16H6.2A2.2 2.2 0 0 0 4 21V5.5ZM20 5.5A2.5 2.5 0 0 0 17.5 3H13v16h4.8A2.2 2.2 0 0 1 20 21V5.5Z"
-      fill="#fff"
-      fillOpacity="0.22"
-      stroke="#fff"
-      strokeWidth="1.9"
-      strokeLinejoin="round"
-    />
-    <path d="M15.5 7.5h2M15.5 11h2" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" />
+const IconHomeVerbal: React.FC = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v17H6.2A2.2 2.2 0 0 0 4 21.5V5.5ZM20 5.5A2.5 2.5 0 0 0 17.5 3H13v17h4.8a2.2 2.2 0 0 1 2.2 1.5V5.5Z" />
   </svg>
 );
 
-const IconTheoryJewel: React.FC = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-    <path
-      d="M12 2.6l2.3 5.2 5.7.6-4.2 3.8 1.2 5.6L12 14.9l-5 2.9 1.2-5.6L4 8.4l5.7-.6L12 2.6Z"
-      fill="#fff"
-      fillOpacity="0.28"
-      stroke="#fff"
-      strokeWidth="1.9"
-      strokeLinejoin="round"
-    />
-    <path d="M7 20.5h10" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+const IconHomeJudgment: React.FC = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3.5" y="3.5" width="7.2" height="7.2" rx="2.1" />
+    <circle cx="16.9" cy="7.1" r="3.6" />
+    <polygon points="7.1,13.4 10.8,20.5 3.4,20.5" />
+    <rect x="13.3" y="13.3" width="7.2" height="7.2" rx="2.1" />
   </svg>
 );
 
-const IconShenlunJewel: React.FC = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-    <path
-      d="M15.8 3.6a2.4 2.4 0 0 1 3.4 3.4L8.6 17.6 4 19l1.4-4.6L15.8 3.6Z"
-      fill="#fff"
-      fillOpacity="0.24"
-      stroke="#fff"
-      strokeWidth="1.9"
-      strokeLinejoin="round"
-    />
-    <path d="M13.6 5.8l3.4 3.4M12 20h8" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" />
+const IconHomeCommonSense: React.FC = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="8.6" />
+    <ellipse cx="12" cy="12" rx="3.7" ry="8.6" />
+    <path d="M4.2 9.4h15.6M4.2 14.6h15.6" />
   </svg>
 );
 
-const IconJudgmentJewel: React.FC = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-    <rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2" fill="#fff" fillOpacity="0.28" stroke="#fff" strokeWidth="1.8" />
-    <rect x="13" y="3.5" width="7.5" height="7.5" rx="2" stroke="#fff" strokeWidth="1.8" />
-    <polygon points="7.25,13 11,20.5 3.5,20.5" fill="#fff" fillOpacity="0.28" stroke="#fff" strokeWidth="1.8" strokeLinejoin="round" />
-    <circle cx="16.75" cy="16.75" r="3.75" stroke="#fff" strokeWidth="1.8" />
+const IconHomeTheory: React.FC = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 3l2.2 4.9 5.3.6-4 3.6 1.1 5.3L12 14.7l-4.6 2.7 1.1-5.3-4-3.6 5.3-.6L12 3Z" />
+    <path d="M7 20.6h10" />
   </svg>
 );
 
-const IconCommonSenseJewel: React.FC = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-    <circle cx="12" cy="12" r="8.5" fill="#fff" fillOpacity="0.22" stroke="#fff" strokeWidth="1.9" />
-    <ellipse cx="12" cy="12" rx="3.8" ry="8.5" stroke="#fff" strokeWidth="1.7" />
-    <path d="M4.2 9.5h15.6M4.2 14.5h15.6" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" />
+const IconHomeShenlun: React.FC = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M15.8 3.6a2.3 2.3 0 0 1 3.3 3.3L8.6 17.4 4 18.8l1.4-4.6L15.8 3.6Z" />
+    <path d="M13.6 5.8l3.3 3.3M11.5 20h8.5" />
+  </svg>
+);
+
+const IconHomeLab: React.FC = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 3.2 4.2 7.6v8.8L12 20.8l7.8-4.4V7.6L12 3.2Z" />
+    <path d="M12 12v8.8M12 12 4.2 7.6M12 12l7.8-4.4" />
+  </svg>
+);
+
+const IconHomeRadar: React.FC = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="8.6" />
+    <path d="M7.5 12h2.2l1.6-3.2 2.1 6.2 1.6-3h1.5" />
   </svg>
 );
 
@@ -265,10 +259,9 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     {
       id: 'quant',
       title: '行测速算',
-      description: '资料分析 · 一表通算 · 基础计算 · 数推',
-      meta: '18 项速算',
-      grad: 'linear-gradient(180deg, #329BFF 0%, #007AFF 100%)',
-      icon: <IconCalcJewel />,
+      meta: '18 项',
+      tint: '#007AFF',
+      icon: <IconHomeCalc />,
       action: () => {
         triggerHaptic('light');
         setQuantOpen(true);
@@ -277,10 +270,9 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     {
       id: 'verbal',
       title: VERBAL_SECTION_NAME,
-      description: `逻辑填空 ${CONTENT_STATS.logicFillDrills} · 片段阅读 ${CONTENT_STATS.readingFragments} · 易混词`,
       meta: `${CONTENT_STATS.idioms} 词`,
-      grad: 'linear-gradient(180deg, #7472EC 0%, #5856D6 100%)',
-      icon: <IconVerbalJewel />,
+      tint: '#5856D6',
+      icon: <IconHomeVerbal />,
       action: () => {
         triggerHaptic('light');
         onNavigate({ view: 'idioms', initialMode: 'hub' });
@@ -289,10 +281,9 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     {
       id: 'judgment',
       title: '判断推理',
-      description: 'SVG 图推 · 逻辑演绎 · 类比 · 定义判断',
-      meta: '6 大图推',
-      grad: 'linear-gradient(180deg, #38BDF8 0%, #0284C7 100%)',
-      icon: <IconJudgmentJewel />,
+      meta: '6 类',
+      tint: '#0EA5E9',
+      icon: <IconHomeJudgment />,
       action: () => {
         triggerHaptic('light');
         onNavigate({ view: 'judgment', initialMode: 'hub' });
@@ -301,10 +292,9 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     {
       id: 'common_sense',
       title: '常识判断',
-      description: '法律 · 历史人文 · 科技地理高频考点',
-      meta: '60 道高频',
-      grad: 'linear-gradient(180deg, #F472B6 0%, #DB2777 100%)',
-      icon: <IconCommonSenseJewel />,
+      meta: '60 题',
+      tint: '#FF2D55',
+      icon: <IconHomeCommonSense />,
       action: () => {
         triggerHaptic('light');
         onNavigate({ view: 'common_sense', initialTopic: 'all' });
@@ -313,10 +303,9 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     {
       id: 'theory',
       title: '政治理论',
-      description: `马克讲义 ${MARK_LECTURE_META.totalBlanks} 考点 · 原文对照 ${CONTENT_STATS.theoryCards} 篇`,
       meta: `${MARK_LECTURE_META.topicCount} 专题`,
-      grad: 'linear-gradient(180deg, #FFB340 0%, #FF9500 100%)',
-      icon: <IconTheoryJewel />,
+      tint: '#FF9500',
+      icon: <IconHomeTheory />,
       action: () => {
         triggerHaptic('light');
         onNavigate({ view: 'theory', initialSection: 'lecture' });
@@ -325,13 +314,34 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     {
       id: 'shenlun',
       title: '申论宝库',
-      description: `25×N 考场工坊 · ${CONTENT_STATS.formalTermPairs} 组规范词`,
-      meta: '16 类公文',
-      grad: 'linear-gradient(180deg, #4CD964 0%, #28B446 100%)',
-      icon: <IconShenlunJewel />,
+      meta: '16 类',
+      tint: '#34C759',
+      icon: <IconHomeShenlun />,
       action: () => {
         triggerHaptic('light');
         onNavigate({ view: 'shenlun', initialTab: 'countermeasures' });
+      },
+    },
+    {
+      id: 'genesis_lab',
+      title: '硬核小题实验室',
+      meta: '专项',
+      tint: '#AF52DE',
+      icon: <IconHomeLab />,
+      action: () => {
+        triggerHaptic('light');
+        onNavigate({ view: 'genesis_lab' });
+      },
+    },
+    {
+      id: 'cognitive_radar',
+      title: 'FSRS 抢救 & 雷达',
+      meta: '记忆',
+      tint: '#2563EB',
+      icon: <IconHomeRadar />,
+      action: () => {
+        triggerHaptic('light');
+        onNavigate({ view: 'cognitive_radar' });
       },
     },
   ];
@@ -505,9 +515,10 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
                 aria-label="全站跨科搜索"
                 title="全站跨科搜索 (Ctrl+K)"
                 style={{
-                  border: 'none',
-                  background: 'var(--surface)',
+                  border: '1px solid var(--border)',
+                  background: 'var(--surface-elevated)',
                   color: 'var(--text-secondary)',
+                  boxShadow: 'var(--shadow-elevated)',
                   fontWeight: 700,
                   fontSize: 11,
                   padding: '4px 9px',
@@ -549,9 +560,10 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
               type="button"
               onClick={openCountdownSheet}
               style={{
-                border: 'none',
+                border: countdownBadge ? 'none' : '1px solid var(--border)',
                 color: countdownBadge ? 'var(--accent)' : 'var(--text-secondary)',
-                background: countdownBadge ? 'var(--accent-soft)' : 'var(--surface)',
+                background: countdownBadge ? 'var(--accent-soft)' : 'var(--surface-elevated)',
+                boxShadow: countdownBadge ? 'none' : 'var(--shadow-elevated)',
                 fontWeight: 700,
                 fontSize: 11,
                 padding: '4px 10px',
@@ -575,7 +587,6 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
 
         <div className="home-desktop-header">
           <h1 className="top-bar-title">学习</h1>
-          <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>六大备考板块 · 即点即练</span>
         </div>
 
         <div className="top-bar phone-only-header" style={{ padding: 0, alignItems: 'center' }}>
@@ -655,31 +666,23 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
         </div>
       ) : null}
 
-      {/* Compact Horizontal List / 2x3 Rows for 6 Subject Modules */}
+      {/* Tactile Pure-White Elevated 8-Module Entry Grid */}
       <div className="home-modules">
         {homeModules.map((module) => (
           <button
             key={module.id}
             type="button"
-            className="home-module card"
+            className="home-module"
             onClick={module.action}
           >
-            <span
-              className="home-module__icon"
-              style={{
-                background: module.grad,
-                color: '#ffffff',
-                boxShadow: '0 4px 10px rgba(0, 0, 0, 0.08)',
-              }}
-            >
-              {module.icon}
-            </span>
-            <span className="home-module__body">
-              <strong>{module.title}</strong>
-              <span className="home-module__description">{module.description}</span>
+            <span className="home-module__left">
+              <span className="home-module__icon" aria-hidden="true" style={{ background: module.tint }}>
+                {module.icon}
+              </span>
+              <span className="home-module__title">{module.title}</span>
             </span>
             <span className="home-module__right">
-              <span className="home-module__meta">{module.meta}</span>
+              <span className="home-module__meta tabular">{module.meta}</span>
               <ChevronRight size={14} color="var(--text-muted)" />
             </span>
           </button>

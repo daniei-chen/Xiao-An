@@ -85,6 +85,12 @@ const QuantTemplatesPage = lazy(() =>
 const MicroMockPage = lazy(() =>
   import('./pages/MicroMockPage').then((m) => ({ default: m.MicroMockPage }))
 );
+const GenesisLabPage = lazy(() =>
+  import('./pages/GenesisLabPage').then((m) => ({ default: m.GenesisLabPage }))
+);
+const CognitiveRadarPage = lazy(() =>
+  import('./pages/CognitiveRadarPage').then((m) => ({ default: m.CognitiveRadarPage }))
+);
 const ReviewPage = lazy(() =>
   import('./pages/ReviewPage').then((m) => ({ default: m.ReviewPage }))
 );
@@ -141,6 +147,10 @@ function describeRouteActivity(route: PracticeRoute): Omit<LastActivityHint, 'ti
       return { view: 'quant_templates', label: '数量 8 大母题' };
     case 'micro_mock':
       return { view: 'micro_mock', label: '25 题微模考' };
+    case 'genesis_lab':
+      return { view: 'genesis_lab', label: '硬核小题实验室' };
+    case 'cognitive_radar':
+      return { view: 'cognitive_radar', label: 'FSRS 抢救与雷达' };
     default:
       return null;
   }
@@ -665,6 +675,21 @@ export const App: React.FC = () => {
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
+          {practiceRoute.view === 'genesis_lab' && (
+            <GenesisLabPage
+              customClozeNotes={store.payload.customClozeNotes ?? []}
+              onSaveClozeNote={store.saveCustomClozeNote}
+              onDeleteClozeNote={store.deleteCustomClozeNote}
+              onBack={() => setPracticeRoute({ view: 'home' })}
+            />
+          )}
+          {practiceRoute.view === 'cognitive_radar' && (
+            <CognitiveRadarPage
+              payload={store.payload}
+              onSaveFsrsState={store.saveFsrsState}
+              onBack={() => setPracticeRoute({ view: 'home' })}
+            />
+          )}
         </Suspense>
       )}
 
@@ -695,6 +720,10 @@ export const App: React.FC = () => {
             onUpsertTodo={store.upsertPlanTodo}
             onToggleTodo={store.togglePlanTodo}
             onDeleteTodo={store.deletePlanTodo}
+            onJumpLinkedRoute={(routeId) => {
+              setActiveTab('practice');
+              setPracticeRoute({ view: routeId as PracticeRoute['view'] } as PracticeRoute);
+            }}
             onStartFocusForPlan={handleStartPlanFocus}
           />
         </Suspense>
@@ -718,6 +747,10 @@ export const App: React.FC = () => {
             onOpenCheatsheet={() => setCheatsheetOpen(true)}
             onCompleteSession={handleCompleteSession}
             onMistake={handleMistake}
+            onOpenCognitiveRadar={() => {
+              setActiveTab('practice');
+              setPracticeRoute({ view: 'cognitive_radar' });
+            }}
           />
         </Suspense>
       )}
@@ -797,6 +830,11 @@ export const App: React.FC = () => {
               setActiveTab('practice');
               handleNavigate(route);
             }}
+            onToggleTheme={() =>
+              store.updatePreferences({
+                theme: store.resolvedTheme === 'dark' ? 'light' : 'dark',
+              })
+            }
             onOpenCheatsheet={() => setCheatsheetOpen(true)}
             onJumpMistakes={() => {
               setReviewInitialSection('mistakes');

@@ -1,5 +1,10 @@
-/* Auto-generated directly from the user-supplied High-Frequency Civil Service Idiom DOCX (zero loss). */
+/* Auto-generated base + Project Genesis clarity overrides & high-frequency expansion. */
 import { IdiomEntry } from './types.js';
+import {
+  EXTRA_HIGH_FREQ_IDIOMS,
+  EXTRA_IDIOM_GROUPS,
+  IDIOM_CLARITY_OVERRIDES,
+} from './idiomEnrichment.js';
 
 export interface IdiomGroupMeta {
   index: number;
@@ -7,7 +12,7 @@ export interface IdiomGroupMeta {
   count: number;
 }
 
-export const IDIOM_GROUPS: IdiomGroupMeta[] = [
+const RAW_IDIOM_GROUPS: IdiomGroupMeta[] = [
   {
     "index": 1,
     "title": "中华文明 传统文化",
@@ -360,7 +365,7 @@ export const IDIOM_GROUPS: IdiomGroupMeta[] = [
   }
 ];
 
-export const IDIOM_LIBRARY: IdiomEntry[] = [
+const RAW_IDIOM_LIBRARY: IdiomEntry[] = [
   {
     "id": "id_01_源远流长",
     "groupIndex": 1,
@@ -6400,3 +6405,67 @@ export const IDIOM_LIBRARY: IdiomEntry[] = [
     "tone": "贬义"
   }
 ];
+
+function normClarityKey(word: string): string {
+  return String(word || '').replace(/[\s·•、，。；：！？!?,.;:“”"'（）()【】[\]]+/g, '').trim();
+}
+
+const MERGED_RES = (() => {
+  const seen = new Set<string>();
+  const libs: IdiomEntry[] = [];
+
+  for (const item of RAW_IDIOM_LIBRARY) {
+    const key = normClarityKey(item.word);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const over = IDIOM_CLARITY_OVERRIDES[item.word] ?? IDIOM_CLARITY_OVERRIDES[key];
+    libs.push(
+      over
+        ? {
+            ...item,
+            explanation: over.explanation,
+            tone: over.tone,
+            collocation: over.collocation,
+            ...(over.distinction ? { distinction: over.distinction } : {}),
+            ...(over.examTip ? { examTip: over.examTip } : {}),
+          }
+        : item
+    );
+  }
+
+  for (const extra of EXTRA_HIGH_FREQ_IDIOMS) {
+    const key = normClarityKey(extra.word);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const over = IDIOM_CLARITY_OVERRIDES[extra.word] ?? IDIOM_CLARITY_OVERRIDES[key];
+    libs.push(
+      over
+        ? {
+            ...extra,
+            explanation: over.explanation,
+            tone: over.tone,
+            collocation: over.collocation,
+            ...(over.distinction ? { distinction: over.distinction } : {}),
+            ...(over.examTip ? { examTip: over.examTip } : {}),
+          }
+        : extra
+    );
+  }
+
+  const groupCountMap = new Map<number, number>();
+  for (const entry of libs) {
+    groupCountMap.set(entry.groupIndex, (groupCountMap.get(entry.groupIndex) ?? 0) + 1);
+  }
+
+  const groups: IdiomGroupMeta[] = [...RAW_IDIOM_GROUPS, ...EXTRA_IDIOM_GROUPS]
+    .map((g) => ({
+      ...g,
+      count: groupCountMap.get(g.index) ?? g.count,
+    }))
+    .filter((g) => g.count > 0);
+
+  return { libs, groups };
+})();
+
+export const IDIOM_GROUPS: IdiomGroupMeta[] = MERGED_RES.groups;
+export const IDIOM_LIBRARY: IdiomEntry[] = MERGED_RES.libs;

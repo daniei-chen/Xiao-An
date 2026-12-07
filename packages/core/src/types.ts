@@ -1,6 +1,9 @@
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export type KeypadOrder = 'asc' | 'desc' | 'shuffle';
 export type ThemeMode = 'system' | 'light' | 'dark';
+export type AccentColorId = 'blue' | 'emerald' | 'amber' | 'violet';
+export type FontScaleMode = 'normal' | 'large';
+export type FsrsRating = 1 | 2 | 3 | 4;
 export type PresentationMode = 'formula' | 'material';
 export type AnswerInputMode = 'fill' | 'choice';
 export type NBackLevel = 0 | 1 | 2;
@@ -308,10 +311,30 @@ export interface LastActivityHint {
     | 'judgment'
     | 'common_sense'
     | 'quant_templates'
-    | 'micro_mock';
+    | 'micro_mock'
+    | 'genesis_lab'
+    | 'cognitive_radar';
   subType?: string;
   label: string;
   timestamp: number;
+}
+
+export interface FsrsCardState {
+  cardId: string;
+  stability: number;
+  difficulty: number;
+  reps: number;
+  lapses: number;
+  lastReviewAt: number;
+  dueAt: number;
+}
+
+export interface CustomClozeNote {
+  id: string;
+  title: string;
+  rawText: string;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export interface UserPreferences {
@@ -329,6 +352,8 @@ export interface UserPreferences {
   toleranceScale?: 'strict' | 'standard' | 'relaxed';
   dailyMinutesBudget?: 3 | 5 | 10;
   lastActivity?: LastActivityHint;
+  accentColor?: AccentColorId;
+  fontScale?: FontScaleMode;
 }
 
 export interface UserProfile {
@@ -360,10 +385,13 @@ export interface PlanTodoItem {
   mins: number;
   period: PlanTimePeriod;
   startTime: string;
+  endTime?: string;
+  customTag?: string;
   date: string;
   done: boolean;
   updatedAt: number;
   deleted?: boolean;
+  linkedRoute?: string;
 }
 
 export interface SyncPayload {
@@ -391,6 +419,8 @@ export interface SyncPayload {
   theoryProgress?: Record<string, TheoryMemoryState>;
   lectureProgress?: Record<string, LectureTopicProgress>;
   planTodos?: PlanTodoItem[];
+  fsrsStates?: Record<string, FsrsCardState>;
+  customClozeNotes?: CustomClozeNote[];
   /**
    * 今日任务打卡状态（v0.0.8）。
    *
