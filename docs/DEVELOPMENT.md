@@ -17,6 +17,14 @@
 | 当前词库与题库 | 内置成语 **74 组 840 词**（零重复、0 短释义） + **160 条**高频双字实词 + **244 道**逻辑填空（含 50 道可核真题） + **60 组**易混词卡 + **78 道**类比推理 + **80 道**常识判断 + **18 道**政治组合判断 |
 | APK 构建核验 | `5,770,096 B`，SHA-256 `9060062736a3ec71a05a12d7d0c0a1db7690749e5403bf7d729185c70ad44ff1`，原签名 |
 
+### v0.0.17 发布回执
+
+- 发布源码为 `03c8bf4`，GitHub Release `v0.0.17` 指向该提交，附件为 `xiaoan-v0.0.17.apk`，GitHub 返回的文件大小与摘要均与本地构建一致。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.17)
+- 统一发布检查通过，233 项测试全部通过，Node v22.23.3 服务端 31 项全部通过。APK 内嵌的 58 个 Web 文件逐一比对当前 dist，内容一致。aapt2 实测 versionCode 27，apksigner 验证通过且新旧包证书摘要相同，随包 androidScheme 为 http。
+- 官网与 Web 已原子部署，保留上版回退副本。外部请求核验健康接口与更新清单，`version=0.0.17`、`apkReady=true`、`releaseMismatch=false`、`strictMode=true`、`storageEngine=sqlite`。下载完整 APK 后重算 SHA-256，与本地和 GitHub 一致。
+- 线上浏览器完成 320、390、1080px 深浅色速算布局检查及 18 组科目入口布局检查，三科九条主要使用路径通过，包含 74 组词库、80 条常识考点分页，以及常识 10 题和判断四类各 5 题的结算。页面没有运行时异常。
+- 当前没有连接 Android 真机，覆盖安装仍待实机回执。词频数据通过懒加载进入，约 1.48 MB 的数据块继续产生 Vite 大小提示，首屏体积守卫通过。
+
 ---
 
 ## 2. Monorepo 架构导航
