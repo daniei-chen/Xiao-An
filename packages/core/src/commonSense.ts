@@ -1,9 +1,10 @@
 import { shuffleArray } from './cognitive.js';
 import { PracticeQuestion, QuestionOption } from './types.js';
+import { COMMON_SENSE_PHILOSOPHY_DRILLS } from './commonSensePhilosophy.js';
 
-export type CommonSenseTopic = '法律' | '历史人文' | '科技地理';
+export type CommonSenseTopic = '法律' | '历史人文' | '科技地理' | '哲学';
 
-export const COMMON_SENSE_TOPICS: CommonSenseTopic[] = ['法律', '历史人文', '科技地理'];
+export const COMMON_SENSE_TOPICS: CommonSenseTopic[] = ['法律', '历史人文', '科技地理', '哲学'];
 
 export interface CommonSenseDrill {
   id: string;
@@ -616,6 +617,7 @@ export const COMMON_SENSE_DRILLS: CommonSenseDrill[] = [
     rule: '国家气象预警标准',
     analysis: '中国气象局统一规定突发气象灾害预警信号分四级，按由低到高依次为蓝色（Ⅳ级一般）、黄色（Ⅲ级较重）、橙色（Ⅱ级严重）、红色（Ⅰ级特别严重）。',
   },
+  ...COMMON_SENSE_PHILOSOPHY_DRILLS,
 ];
 
 export function buildCommonSenseBatch(

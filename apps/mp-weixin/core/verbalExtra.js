@@ -275,8 +275,8 @@ function buildConfusableQuizBatch(count = 10) {
     if (!Number.isInteger(count) || count < 0) {
         throw new Error(`count 必须是 ≥0 的整数，实际收到 ${count}`);
     }
-    const usable = readingFragments_js_1.CONFUSABLE_WORD_PAIRS.filter((pair) => pair.miniExample.includes(`（${pair.left}）`) ||
-        pair.miniExample.includes(`（${pair.right}）`));
+    const usable = readingFragments_js_1.CONFUSABLE_WORD_PAIRS.filter((pair) => pair.quizEnabled !== false && (pair.miniExample.includes(`（${pair.left}）`) ||
+        pair.miniExample.includes(`（${pair.right}）`)));
     const picked = (0, cognitive_js_1.shuffleArray)(usable).slice(0, Math.min(count, usable.length));
     return picked.map((pair) => {
         const clauses = pair.miniExample.split('；').filter(Boolean);

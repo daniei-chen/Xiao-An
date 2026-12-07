@@ -18,7 +18,7 @@ const FORBIDDEN_OPTION_LETTERS = /(?:[A-D]项|选[A-D]|^[A-D]\.)/m;
 test('Batch 3 题库规模与结构完整性', () => {
   assert.equal(DATA_ANALYSIS_SET_THEMES.length, 5, '资料分析套组主题应为 5 类');
   assert.equal(QUANT_TEMPLATE_TOPICS.length, 8, '数量关系母题应覆盖 8 大专题');
-  assert.equal(CONFUSABLE_WORD_PAIRS.length, 40, '高频易混词对扩展至 40 组');
+  assert.equal(CONFUSABLE_WORD_PAIRS.length, 60, '高频易混词对扩展至 60 组');
   assert.equal(VERBAL_SENTENCE_DRILLS.length, 20, '言语病句与排序应共 20 题');
   assert.equal(
     VERBAL_SENTENCE_DRILLS.filter((d) => d.kind === '病句辨析').length,
@@ -99,8 +99,13 @@ test('数量 8 大母题 + 言语病句排序 + 易混双选：全覆盖且无�
     sentenceBefore,
   );
 
-  const confBatch = buildConfusableQuizBatch(40);
-  assert.equal(confBatch.length, 40, '40 组易混词均须可生成二选一测验题');
+  const eligiblePairs = CONFUSABLE_WORD_PAIRS.filter((pair) => pair.quizEnabled !== false);
+  for (const id of ['cf_06', 'cf_09', 'cf_14', 'cf_16', 'cf_23', 'cf_30', 'cf_35', 'cf_36', 'cf_38', 'cf_40', 'cf_52']) {
+    assert.equal(CONFUSABLE_WORD_PAIRS.find((pair) => pair.id === id)?.quizEnabled, false, `${id} 的示例存在交叠用法，应保留阅读而非强判二选一`);
+  }
+  const confBatch = buildConfusableQuizBatch(60);
+  assert.equal(confBatch.length, eligiblePairs.length, '只对有明确差异的例句生成二选一题');
+  assert.ok(!confBatch.some((question) => CONFUSABLE_WORD_PAIRS.some((pair) => pair.quizEnabled === false && question.id === `cfq_${pair.id}`)));
   for (const q of confBatch) {
     assert.equal(q.options?.length, 2);
     assert.equal(new Set(q.options.map((o) => o.label)).size, 2);

@@ -8,9 +8,9 @@
   ],
   "facts": {
     "logicFill": {
-      "total": 180,
+      "total": 244,
       "real": 50,
-      "selfMade": 130,
+      "selfMade": 194,
       "realYears": "2022–2026"
     },
     "realAnswers": {
@@ -20,8 +20,8 @@
       "pendingYears": "2025/2026"
     },
     "idioms": {
-      "groups": 73,
-      "words": 810
+      "groups": 74,
+      "words": 840
     },
     "calc": {
       "oneTableItems": 13,
@@ -36,7 +36,7 @@
       "parts": 14,
       "quizzes": 15,
       "topics": 55,
-      "points": "1,824",
+      "points": "1,817",
       "lectureYears": "2026–2027"
     },
     "minutes": {
@@ -50,7 +50,16 @@
     "digits": true,
     "cjkOnly": true,
     "bareZhenTi": true,
-    "words": ["训练", "模考", "全真", "上岸", "提分", "全覆盖", "持续更新", "永远"],
+    "words": [
+      "训练",
+      "模考",
+      "全真",
+      "上岸",
+      "提分",
+      "全覆盖",
+      "持续更新",
+      "永远"
+    ],
     "skipAttr": "data-copy-skip"
   },
   "scopes": [
@@ -103,7 +112,7 @@
       "scope": "meta",
       "anchor": "content=\"小岸 — 公考这一路",
       "match": "line",
-      "template": "content=\"小岸 — 公考这一路，小岸陪着你。{{logicFill.total}} 道逻辑填空（{{logicFill.real}} 道 {{logicFill.realYears}} 安徽省考可核真题 + {{logicFill.selfMade}} 道自编进阶题，题干已逐题对过卷面）、{{idioms.words}} 词零重复高频成语、马克政治理论蓝字填空讲义（{{theory.topics}} 专题 {{theory.points}} 处考点，时政覆盖至 {{currentAffairs.until}}）、申论安徽 A/B/C 三套卷与跨设备云同步。\"",
+      "template": "content=\"小岸 — 公考这一路，小岸陪着你。{{logicFill.total}} 道逻辑填空（{{logicFill.real}} 道 {{logicFill.realYears}} 安徽省考可核真题 + {{logicFill.selfMade}} 道高频词辨析与自编进阶题，真题题干已逐题对过卷面）、{{idioms.words}} 词零重复高频成语、马克政治理论蓝字填空讲义（{{theory.topics}} 专题 {{theory.points}} 处考点，时政覆盖至 {{currentAffairs.until}}）、申论安徽 A/B/C 三套卷与跨设备云同步。\"",
       "signedBy": "陈陈",
       "since": "2026-12-05"
     },
@@ -113,7 +122,7 @@
       "scope": "meta",
       "anchor": "content=\"每天 ",
       "match": "line",
-      "template": "content=\"每天 {{minutes.plan}} 分钟的公考备考助手：行测资料速算、{{logicFill.total}} 道逻辑填空（{{logicFill.real}} 道安徽省考可核真题 + {{logicFill.selfMade}} 道自编题；题干已逐题对过卷面，{{realAnswers.verifiedYears}} 的 {{realAnswers.verified}} 道答案已核对，{{realAnswers.pendingYears}} 的 {{realAnswers.pending}} 道答案待核）、{{idioms.words}} 词高频成语、马克政治理论蓝字填空讲义（时政覆盖至 {{currentAffairs.until}}）、申论安徽 A/B/C 三套卷。手机 / 平板双端，纯本地离线优先。\"",
+      "template": "content=\"每天 {{minutes.plan}} 分钟的公考备考助手：行测资料速算、{{logicFill.total}} 道逻辑填空（{{logicFill.real}} 道安徽省考可核真题 + {{logicFill.selfMade}} 道高频词辨析与自编题；真题题干已逐题对过卷面，{{realAnswers.verifiedYears}} 的 {{realAnswers.verified}} 道答案已核对，{{realAnswers.pendingYears}} 的 {{realAnswers.pending}} 道答案待核）、{{idioms.words}} 词高频成语、马克政治理论蓝字填空讲义（时政覆盖至 {{currentAffairs.until}}）、申论安徽 A/B/C 三套卷。手机 / 平板双端，纯本地离线优先。\"",
       "signedBy": "陈陈",
       "since": "2026-12-05"
     },
@@ -143,7 +152,7 @@
       "scope": "hero",
       "anchor": "<span>言语理解与表达 · ",
       "match": "text",
-      "template": "言语理解与表达 · {{logicFill.total}} 道逻辑填空（{{logicFill.real}} 可核真题 + {{logicFill.selfMade}} 自编）",
+      "template": "言语理解与表达 · {{logicFill.total}} 道逻辑填空（{{logicFill.real}} 可核真题 + {{logicFill.selfMade}} 高频词辨析与自编）",
       "signedBy": "陈陈",
       "since": "2026-12-05"
     },
@@ -183,7 +192,7 @@
       "scope": "bento",
       "anchor": "bento-badge--gold\">言语理解与表达",
       "match": "text",
-      "template": "言语理解与表达 · {{logicFill.total}} 道逻辑填空（{{logicFill.real}} 可核真题 + {{logicFill.selfMade}} 自编）",
+      "template": "言语理解与表达 · {{logicFill.total}} 道逻辑填空（{{logicFill.real}} 可核真题 + {{logicFill.selfMade}} 高频词辨析与自编）",
       "signedBy": "陈陈",
       "since": "2026-12-05"
     },
@@ -193,7 +202,7 @@
       "scope": "bento",
       "anchor": "零重复高频成语叠加实时全库查重",
       "match": "text",
-      "template": "收录 {{logicFill.total}} 道逻辑填空 = {{logicFill.real}} 道 {{logicFill.realYears}} 安徽省考可核真题 + {{logicFill.selfMade}} 道自编进阶题：{{logicFill.real}} 道可核真题的题干已逐题与卷面核对，其中 {{realAnswers.verifiedYears}} 的 {{realAnswers.verified}} 道答案也已核对，{{realAnswers.pendingYears}} 的 {{realAnswers.pending}} 道答案待核。选完即展示「近似易混词辨析」与未收录新词一键补录；{{idioms.groups}} 组 {{idioms.words}} 个零重复高频成语叠加实时全库查重。",
+      "template": "收录 {{logicFill.total}} 道逻辑填空 = {{logicFill.real}} 道 {{logicFill.realYears}} 安徽省考可核真题 + {{logicFill.selfMade}} 道高频词辨析与自编进阶题：{{logicFill.real}} 道可核真题的题干已逐题与卷面核对，其中 {{realAnswers.verifiedYears}} 的 {{realAnswers.verified}} 道答案也已核对，{{realAnswers.pendingYears}} 的 {{realAnswers.pending}} 道答案待核。选完即展示「近似易混词辨析」与未收录新词一键补录；{{idioms.groups}} 组 {{idioms.words}} 个零重复高频成语叠加实时全库查重。",
       "signedBy": "陈陈",
       "since": "2026-12-05"
     },

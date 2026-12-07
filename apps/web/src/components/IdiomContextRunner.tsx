@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -30,10 +30,13 @@ import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import { playCorrectSound, playRecordBreakSound, playStageChime, playWrongSound } from '../utils/sound';
 
+const VerbalFrequencyEvidence = lazy(() => import('./VerbalFrequencyEvidence').then((module) => ({ default: module.VerbalFrequencyEvidence })));
+
 interface IdiomContextRunnerProps {
   soundEnabled: boolean;
   customIdioms?: IdiomEntry[];
   initialCount?: number;
+  initialTag?: 'all' | IdiomContextTag;
   onToggleSound: () => void;
   onQuickAddWord?: (word: string, exampleSentence?: string) => void;
   onSavePracticeRecord: (record: PracticeRecord) => void;
@@ -48,6 +51,7 @@ interface ContextAnswerLog {
 }
 
 const ANHUI_REAL_COUNT = IDIOM_CONTEXT_DRILLS.filter((d) => d.tag === '安徽真题').length;
+const HIGH_FREQUENCY_COUNT = IDIOM_CONTEXT_DRILLS.filter((d) => d.tag === '高频词辨析').length;
 
 const TAG_OPTIONS: { id: 'all' | IdiomContextTag; label: string }[] = [
   { id: 'all', label: `全部 (${IDIOM_CONTEXT_DRILLS.length})` },
@@ -56,6 +60,8 @@ const TAG_OPTIONS: { id: 'all' | IdiomContextTag; label: string }[] = [
   { id: '语境逻辑', label: '语境逻辑' },
   { id: '对象与搭配', label: '对象与搭配' },
   { id: '感情色彩', label: '感情色彩' },
+  { id: '高频词辨析', label: `高频词辨析 (${HIGH_FREQUENCY_COUNT})` },
+  { id: '十年高频专项', label: `十年高频专项 (${IDIOM_CONTEXT_DRILLS.filter((drill) => drill.tag === '十年高频专项').length})` },
 ];
 
 function renderSentenceWithBlanks(sentence: string, filledText?: string, isCorrect?: boolean) {
@@ -99,16 +105,17 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
   soundEnabled,
   customIdioms = [],
   initialCount = 10,
+  initialTag = 'all',
   onToggleSound,
   onQuickAddWord,
   onSavePracticeRecord,
   onAddMistakes,
   onBack,
 }) => {
-  const [tag, setTag] = useState<'all' | IdiomContextTag>('all');
+  const [tag, setTag] = useState<'all' | IdiomContextTag>(initialTag);
   const [count, setCount] = useState<number>(initialCount);
   const [drills, setDrills] = useState<IdiomContextDrill[]>(() =>
-    buildIdiomContextBatch('all', initialCount)
+    buildIdiomContextBatch(initialTag, initialCount)
   );
   const [cursor, setCursor] = useState(0);
   const [pickedIndex, setPickedIndex] = useState<number | null>(null);
@@ -175,7 +182,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
         timestamp: Date.now(),
         category: 'idioms',
         subType: 'idiom_context',
-        subTypeLabel: tag === 'all' ? '逻辑填空 · 真题语境' : `逻辑填空 · ${tag}`,
+        subTypeLabel: tag === 'all' ? '逻辑填空 · 综合语境' : `逻辑填空 · ${tag}`,
         totalCount: total,
         correctCount: rightCount,
         durationMs: Math.max(1000, Date.now() - startedAtRef.current),
@@ -184,22 +191,25 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
       const wrongLogs = logs.filter((l) => !l.correct);
       if (wrongLogs.length > 0 && onAddMistakes) {
         onAddMistakes(
-          wrongLogs.map((w) => ({
-            id: uid('mis'),
-            timestamp: Date.now(),
-            category: 'idioms',
-            subType: 'idiom_context',
-            subTypeLabel: `逻辑填空·${w.drill.tag}`,
-            prompt: w.drill.sentence,
-            userAnswer: w.drill.options[w.pickedIndex] ?? '未选',
-            expectedAnswer: w.drill.options[w.drill.answerIndex],
-            formula: w.drill.keyPoint,
-            explanation: w.drill.analysis,
-            mastered: false,
-            // 必须带 snapshot：错题本「重练」只收带 questionSnapshot 的错题，
-            // 缺了它逻辑填空错题永远进不了重练队列（用户答错却无法重练）。
-            questionSnapshot: idiomDrillToPracticeQuestion(w.drill),
-          }))
+          wrongLogs.map((w) => {
+            const questionSnapshot = idiomDrillToPracticeQuestion(w.drill);
+            return {
+              id: uid('mis'),
+              timestamp: Date.now(),
+              category: 'idioms',
+              subType: 'idiom_context',
+              subTypeLabel: `逻辑填空·${w.drill.tag}`,
+              prompt: w.drill.sentence,
+              userAnswer: w.drill.options[w.pickedIndex] ?? '未选',
+              expectedAnswer: w.drill.options[w.drill.answerIndex],
+              formula: w.drill.keyPoint,
+              explanation: questionSnapshot.explanation,
+              mastered: false,
+              // 必须带 snapshot：错题本「重练」只收带 questionSnapshot 的错题，
+              // 缺了它逻辑填空错题永远进不了重练队列（用户答错却无法重练）。
+              questionSnapshot,
+            };
+          })
         );
       }
       if (rightCount / total >= 0.85) playRecordBreakSound(soundEnabled);
@@ -223,7 +233,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
           <button type="button" className="ios-back-btn" onClick={onBack}>
             <ChevronLeft size={21} /> 返回成语库
           </button>
-          <span style={{ fontWeight: 700, fontSize: 16 }}>逻辑填空 · 真题语境 · 结算</span>
+          <span style={{ fontWeight: 700, fontSize: 16 }}>逻辑填空 · 本轮结算</span>
           <button type="button" className="btn btn-icon" style={{ width: 34, height: 34 }} onClick={() => startBatch()}>
             <RotateCcw size={15} />
           </button>
@@ -272,7 +282,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
           </div>
         </div>
 
-        <div className="section-label">本轮真题陷阱复盘</div>
+        <div className="section-label">本轮陷阱复盘</div>
         <div className="tablet-2col" style={{ gap: 9 }}>
           {logs.map((item, idx) => (
             <div key={`${item.drill.id}-${idx}`} className="card" style={{ padding: '13px 15px', borderRadius: 24 }}>
@@ -308,7 +318,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
         <button type="button" className="ios-back-btn" onClick={onBack}>
           <ChevronLeft size={21} /> 返回
         </button>
-        <span style={{ fontWeight: 700, fontSize: 16 }}>逻辑填空 · 真题语境</span>
+        <span style={{ fontWeight: 700, fontSize: 16 }}>逻辑填空 · 综合训练</span>
         <button
           type="button"
           className="btn btn-icon"
@@ -425,6 +435,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
                   onClick={() => handlePick(idx)}
                   className={`btn tile-pressable ${showRed ? 'anim-shake' : ''}`}
                   style={{
+                    opacity: 1,
                     flexDirection: 'column',
                     alignItems: 'stretch',
                     justifyContent: 'flex-start',
@@ -532,6 +543,20 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
                       </div>
                     );
                   })() : null}
+                  {answered && current.optionAudit?.[idx] ? (
+                    <div
+                      style={{
+                        borderTop: '1px dashed var(--border)',
+                        paddingTop: 6,
+                        color: 'var(--text-secondary)',
+                        fontSize: 11,
+                        lineHeight: 1.4,
+                      }}
+                    >
+                      <strong style={{ color: 'var(--accent)' }}>判据：</strong>
+                      {current.optionAudit[idx]}
+                    </div>
+                  ) : null}
                 </button>
               );
             })}
@@ -562,6 +587,19 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
               <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
                 {current.analysis}
               </div>
+              {current.contextClues ? <div style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
+                <strong style={{ color: 'var(--text)' }}>语境线索</strong>
+                {current.contextClues.map((clue) => <div key={clue}>{clue}</div>)}
+              </div> : null}
+              {current.sourceRef ? (
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                  {current.sourceRef.label}{current.sourceRef.pages ? ` · ${current.sourceRef.pages}` : ''}
+                  {current.sourceRef.note ? ` · ${current.sourceRef.note}` : ''}
+                </div>
+              ) : null}
+              {current.evidenceWords ? <Suspense fallback={<div style={{ fontSize: 12 }}>正在打开选词依据…</div>}>
+                <VerbalFrequencyEvidence words={current.evidenceWords} />
+              </Suspense> : null}
 
               {/* Post-answer Similar & Confusable Words Contrast Card */}
               {similarBundle.comparisons.length > 0 ? (
@@ -659,7 +697,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
                 style={{ width: '100%', padding: '12px', marginTop: 2 }}
                 onClick={handleNext}
               >
-                {cursor + 1 >= drills.length ? '查看本轮真题战报' : '下一题'} <ArrowRight size={15} />
+                {cursor + 1 >= drills.length ? '查看本轮战报' : '下一题'} <ArrowRight size={15} />
               </button>
             </div>
           ) : null}

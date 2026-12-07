@@ -449,22 +449,10 @@ export const App: React.FC = () => {
               theme={store.resolvedTheme}
               targetExamName={store.payload.preferences.targetExamName}
               targetExamDate={store.payload.preferences.targetExamDate}
-              dailyMinutesBudget={store.payload.preferences.dailyMinutesBudget}
               lastActivity={store.payload.preferences.lastActivity}
               liveFocusBadge={focusTimer.liveBadgeText}
               announcement={siteAnnouncement}
               onDismissAnnouncement={dismissSiteAnnouncement}
-              records={store.payload.records}
-              mistakes={store.payload.mistakes}
-              focusSessions={store.payload.focusSessions}
-              idiomProgress={store.payload.idiomProgress}
-              customIdioms={store.payload.customIdioms ?? []}
-              idiomXp={store.payload.idiomXp}
-              idiomBestStreak={store.payload.idiomBestStreak}
-              theoryProgress={store.payload.theoryProgress}
-              lectureProgress={store.payload.lectureProgress}
-              shenlunMasteredCount={(store.payload.shenlunMasteredIds ?? []).length}
-              shenlunSavedCount={(store.payload.shenlunSavedIds ?? []).length}
               onChangeMinutesBudget={(dailyMinutesBudget) =>
                 store.updatePreferences({ dailyMinutesBudget })
               }

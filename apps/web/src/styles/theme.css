@@ -2577,6 +2577,82 @@ html {
   white-space: nowrap;
 }
 
+/* Subject hubs use the same quiet entry rows as the learning home. */
+.subject-page {
+  gap: 14px;
+}
+
+.subject-nav {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 64px;
+}
+
+.subject-nav > :first-child { justify-self: start; }
+.subject-nav > :last-child { justify-self: end; }
+.subject-nav .btn-icon { width: 36px; height: 36px; }
+.subject-nav .ios-back-btn { min-height: 44px; white-space: nowrap; }
+.subject-nav__title { text-align: center; font-size: 16px; font-weight: 700; }
+
+.subject-page .card {
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid rgba(15, 23, 42, 0.075);
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme='dark'] .subject-page .card {
+  background: #161618;
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.48);
+}
+
+.subject-settings { display: flex; flex-direction: column; gap: 24px; padding: 20px; }
+.subject-settings h2 { margin: 0; font-size: 16px; line-height: 1.5; }
+.subject-settings > .btn { min-height: 44px; white-space: normal; }
+.subject-stats { margin: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.subject-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.subject-fieldset legend { padding: 0; margin-bottom: 12px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.subject-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.subject-options .chip { min-height: 44px; padding: 8px 14px; font-size: 13px; }
+.subject-answer { margin: 0; color: var(--good); font-size: 14px; font-weight: 600; line-height: 1.7; }
+.subject-explanation { margin: 0; font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
+.subject-filter { display: flex; align-items: center; gap: 12px; color: var(--text-secondary); font-size: 13px; }
+.subject-filter select { flex: 1; width: 0; }
+.subject-directory { display: grid; gap: 10px; }
+.subject-directory .home-module { min-height: 64px; }
+.subject-directory__copy { display: grid; gap: 4px; min-width: 0; }
+.subject-directory__copy strong { font-size: 14px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.subject-directory__copy small { font-size: 11px; color: var(--text-secondary); }
+.subject-pagination { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+.subject-pagination .btn { padding: 8px 12px; min-height: 44px; font-size: 12px; }
+.subject-pagination > span { text-align: center; }
+.subject-memory-progress { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text-secondary); }
+.subject-memory-progress strong { color: var(--text); }
+.subject-group-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; text-align: left; color: var(--text); cursor: pointer; }
+.subject-guide { padding: 12px 14px; }
+.subject-guide summary { min-height: 44px; cursor: pointer; font-size: 14px; font-weight: 600; line-height: 1.5; }
+.subject-guide summary small { display: block; margin-top: 4px; font-size: 11px; color: var(--text-secondary); }
+.subject-guide > p { margin-top: 14px; }
+
+@media (max-width: 359px) {
+  .subject-nav { grid-template-columns: 52px minmax(0, 1fr) 52px; }
+  .subject-page .home-module { padding: 14px; gap: 8px; }
+  .subject-settings { padding: 16px; gap: 20px; }
+}
+
+@media (min-width: 1024px) {
+  .subject-directory { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 359px) {
+  .home-module__meta {
+    max-width: 56px;
+    white-space: normal;
+    text-align: right;
+    line-height: 1.4;
+  }
+}
+
 /* Tactile Pure-White Plan Cards & Segmented Control */
 .plan-card {
   background: #ffffff;

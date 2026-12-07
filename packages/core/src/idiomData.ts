@@ -1,5 +1,6 @@
 /* Auto-generated base + Project Genesis clarity overrides & high-frequency expansion. */
 import { IdiomEntry } from './types.js';
+import { CORPUS_IDIOM_ADDITIONS } from './verbalVocabulary.js';
 import {
   EXTRA_HIGH_FREQ_IDIOMS,
   EXTRA_IDIOM_GROUPS,
@@ -6433,7 +6434,7 @@ const MERGED_RES = (() => {
     );
   }
 
-  for (const extra of EXTRA_HIGH_FREQ_IDIOMS) {
+  for (const extra of [...EXTRA_HIGH_FREQ_IDIOMS, ...CORPUS_IDIOM_ADDITIONS]) {
     const key = normClarityKey(extra.word);
     if (!key || seen.has(key)) continue;
     seen.add(key);
@@ -6457,7 +6458,7 @@ const MERGED_RES = (() => {
     groupCountMap.set(entry.groupIndex, (groupCountMap.get(entry.groupIndex) ?? 0) + 1);
   }
 
-  const groups: IdiomGroupMeta[] = [...RAW_IDIOM_GROUPS, ...EXTRA_IDIOM_GROUPS]
+  const groups: IdiomGroupMeta[] = [...RAW_IDIOM_GROUPS, ...EXTRA_IDIOM_GROUPS, { index: 74, title: '十年语料·高频补全', count: 0 }]
     .map((g) => ({
       ...g,
       count: groupCountMap.get(g.index) ?? g.count,

@@ -1,4 +1,5 @@
 import { PoliticalTheoryCard, PracticeQuestion, TheoryMemoryState } from './types.js';
+import { POLITICAL_COMBO_EXPANSION } from './theoryComboExpansion.js';
 
 export const THEORY_PACK_VERSION = '2026.12.w5';
 
@@ -1500,6 +1501,7 @@ export const POLITICAL_COMBO_DRILLS: PoliticalComboQuestion[] = [
     analysis: '②④正确；①混淆纲要与《建议》关系及增长区间口径；③颠倒价值量与生产率关系且混淆超额剩余价值。',
     sourceCardIds: ['th_25_fifteenth_five_year_outline', 'th_22_political_economy_commodity'],
   },
+  ...POLITICAL_COMBO_EXPANSION,
 ];
 
 export function buildPoliticalComboBatch(

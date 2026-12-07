@@ -298,8 +298,10 @@ export function buildConfusableQuizBatch(count = 10): PracticeQuestion[] {
     throw new Error(`count 必须是 ≥0 的整数，实际收到 ${count}`);
   }
   const usable = CONFUSABLE_WORD_PAIRS.filter((pair) =>
-    pair.miniExample.includes(`（${pair.left}）`) ||
-    pair.miniExample.includes(`（${pair.right}）`),
+    pair.quizEnabled !== false && (
+      pair.miniExample.includes(`（${pair.left}）`) ||
+      pair.miniExample.includes(`（${pair.right}）`)
+    ),
   );
   const picked = shuffleArray(usable).slice(0, Math.min(count, usable.length));
 

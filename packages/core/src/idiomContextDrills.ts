@@ -2,8 +2,33 @@ import { shuffleArray } from './cognitive.js';
 import { findDuplicateIdiom, findSimilarIdiomsForWord, lookupWordClarity } from './idioms.js';
 import { IdiomEntry, PracticeQuestion } from './types.js';
 import { IDIOM_CONTEXT_DRILLS_MORE } from './idiomContextDrillsMore.js';
+import { VERBAL_HIGH_FREQUENCY_DRILLS } from './verbalHighFrequency.js';
+import { VERBAL_CORPUS_DRILLS } from './verbalPracticeExpansion.js';
 
-export type IdiomContextTag = '安徽真题' | '语境逻辑' | '对象与搭配' | '感情色彩' | '双空综合';
+export type IdiomContextTag =
+  | '安徽真题'
+  | '语境逻辑'
+  | '对象与搭配'
+  | '感情色彩'
+  | '双空综合'
+  | '高频词辨析'
+  | '十年高频专项';
+
+export type IdiomContextSkill =
+  | '语境照应'
+  | '实词辨析'
+  | '成语辨析'
+  | '搭配对象'
+  | '感情色彩'
+  | '程度轻重';
+
+export interface DrillSourceRef {
+  kind: 'verified_exam' | 'provided_handout' | 'curated';
+  label: string;
+  pages?: string;
+  note?: string;
+  url?: string;
+}
 
 export interface SimilarWordHint {
   word: string;
@@ -18,11 +43,18 @@ export interface IdiomContextDrill {
   tag: IdiomContextTag;
   difficulty: '进阶' | '高频陷阱';
   sourceTag?: string;
+  sourceRef?: DrillSourceRef;
+  skill?: IdiomContextSkill;
   sentence: string;
   options: [string, string, string, string];
   answerIndex: number;
   keyPoint: string;
   analysis: string;
+  /** 每个选项的逐项判据，供内容门禁与答后复盘使用。 */
+  optionAudit?: [string, string, string, string];
+  contextClues?: string[];
+  /** 用词统计的证据词条。练习本身为原创，不对应某年真题。 */
+  evidenceWords?: string[];
   similarWords?: SimilarWordHint[];
 }
 
@@ -129,8 +161,8 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
     tag: '语境逻辑',
     difficulty: '高频陷阱',
     sentence: '同样面对老街区改造，甲地选择大拆大建另起炉灶，乙地坚持微更新留住烟火气，两种思路看似都在“焕新”，实则______。',
-    options: ['南辕北辙', '如出一辙', '截然不同', '背道而驰'],
-    answerIndex: 2,
+      options: ['截然不同', '如出一辙', '南辕北辙', '背道而驰'],
+    answerIndex: 0,
     keyPoint: '“实则”后需与“两种思路不同”的转折呼应——截然不同（毫无共同之处）；如出一辙（完全相同）与语境相反，可直接排除',
     analysis: '“截然不同”指两者界限分明、毫无共同之处，正合“看似都在‘焕新’，实则完全两样”的对比句式。“如出一辙”指两件事情非常相似、几乎一样，与题干“甲地大拆大建、乙地微更新”的差异恰恰相反，可直接排除；“南辕北辙”强调行动与自己的目的相反（主语多为同一主体）；“背道而驰”侧重方向完全相反，程度过重。',
   },
@@ -241,8 +273,8 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
     tag: '对象与搭配',
     difficulty: '高频陷阱',
     sentence: '随着直播带货门槛降低，个别领域出现了产品______的现象，既有潜心做品质的国货良心牌，也有靠话术割韭菜的劣质贴牌货。',
-    options: ['良莠不齐', '鱼龙混杂', '参差不齐', '泥沙俱下'],
-    answerIndex: 2,
+      options: ['参差不齐', '鱼龙混杂', '良莠不齐', '泥沙俱下'],
+      answerIndex: 0,
     keyPoint: '“良莠不齐”“鱼龙混杂”传统多指“人”，形容“产品/水平”高低不一优先选“参差不齐”！',
     analysis: '“参差不齐”既可形容物也可形容水平、质量高低不一致，搭配主语“产品”最严谨无争议。“良莠不齐”指好人坏人混杂，“鱼龙混杂”指坏人和好人混在一起，公考命题严卡适用对象为“人”！',
   },
@@ -1435,6 +1467,9 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
   },
   // 扩容题库（2026-12 追加：四类各 10 题）
   ...IDIOM_CONTEXT_DRILLS_MORE,
+  // 高频词辨析（依据用户提供的言语理论课重新编排）
+  ...VERBAL_HIGH_FREQUENCY_DRILLS,
+  ...VERBAL_CORPUS_DRILLS,
 ];
 
 /**
@@ -1478,20 +1513,21 @@ export function getSimilarWordsForDrill(
     .filter((s) => s.length >= 2);
 
   for (const token of tokens) {
-    const { entry, siblings } = findSimilarIdiomsForWord(token, customIdioms, 3);
+    const { entry, siblings } = findSimilarIdiomsForWord(token, customIdioms, drill.similarWords?.length ? 0 : 3);
     if (entry) {
       pushHint({
         word: entry.word,
         meaning: entry.explanation,
-        diff: entry.examTip || entry.distinction,
+        diff: entry.distinction || entry.examTip,
         inLibrary: true,
         groupTitle: entry.groupTitle,
       });
-      for (const sib of siblings) {
+      // 第 74 组按语料缺词补齐，不代表组内任意两词都容易混淆。
+      for (const sib of siblings.filter((candidate) => candidate.groupIndex !== 74)) {
         pushHint({
           word: sib.word,
           meaning: sib.explanation,
-          diff: sib.examTip || sib.distinction,
+          diff: sib.distinction || sib.examTip,
           inLibrary: true,
           groupTitle: sib.groupTitle,
         });
@@ -1514,7 +1550,7 @@ export function getSimilarWordsForDrill(
         pushHint({
           word: dup.entry.word,
           meaning: dup.entry.explanation,
-          diff: dup.entry.examTip || dup.entry.distinction || `干扰项辨析（${dup.entry.groupTitle}）`,
+          diff: dup.entry.distinction || dup.entry.examTip || `干扰项辨析（${dup.entry.groupTitle}）`,
           inLibrary: true,
           groupTitle: dup.entry.groupTitle,
         });
@@ -1569,7 +1605,7 @@ export function buildIdiomContextBatch(
   const picked = shuffleArray(pool).slice(0, Math.min(count, pool.length));
   // Shuffle option order on every launch so users genuinely read the options instead of memorizing A!
   return picked.map((item) => {
-    const indexed = item.options.map((text, idx) => ({ text, isRight: idx === item.answerIndex }));
+    const indexed = item.options.map((text, idx) => ({ text, isRight: idx === item.answerIndex, audit: item.optionAudit?.[idx] }));
     const mixed = shuffleArray(indexed);
     const nextAnswerIdx = mixed.findIndex((o) => o.isRight);
     return {
@@ -1581,6 +1617,7 @@ export function buildIdiomContextBatch(
         string,
       ],
       answerIndex: nextAnswerIdx,
+      optionAudit: item.optionAudit ? mixed.map((option) => option.audit!) as [string, string, string, string] : undefined,
     };
   });
 }
@@ -1607,6 +1644,13 @@ export function idiomDrillToPracticeQuestion(drill: IdiomContextDrill): Practice
     label: text,
   }));
   const answerId = options[drill.answerIndex]?.id ?? 'A';
+  const explanation = [
+    drill.analysis,
+    ...(drill.contextClues ?? []).map((clue) => `语境线索　${clue}`),
+    ...(drill.optionAudit ?? []).map((reason, index) => `${letters[index]} · ${drill.options[index]}　${reason}`),
+    ...(drill.similarWords ?? []).map((word) => `${word.word}　${word.meaning}${word.diff ? `　${word.diff}` : ''}`),
+    ...(drill.sourceRef ? [`${drill.sourceRef.label}${drill.sourceRef.pages ? ` · ${drill.sourceRef.pages}` : ''}${drill.sourceRef.note ? `　${drill.sourceRef.note}` : ''}`] : []),
+  ].join('\n');
   return {
     id: drill.id,
     category: 'idioms',
@@ -1617,6 +1661,6 @@ export function idiomDrillToPracticeQuestion(drill: IdiomContextDrill): Practice
     expectedValue: answerId,
     options,
     formula: drill.keyPoint,
-    explanation: drill.analysis,
+    explanation,
   };
 }

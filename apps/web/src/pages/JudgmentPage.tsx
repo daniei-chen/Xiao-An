@@ -3,6 +3,7 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronLeft,
+  ChevronRight,
   Compass,
   PenTool,
   RotateCcw,
@@ -37,6 +38,7 @@ import {
 import { GraphicReasoningSvg } from '../components/GraphicReasoningSvg';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
+import { scrollPageToTop } from '../utils/scroll';
 
 type JudgmentMode = 'hub' | 'graphic' | 'logic' | 'analogy' | 'definition';
 
@@ -99,12 +101,15 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
   const inSession = graphicQuestions !== null || choiceQuestions !== null;
 
   useEffect(() => {
+    scrollPageToTop(false);
+  }, [mode, inSession, finishedRecord !== null]);
+
+  useEffect(() => {
     return registerBackHandler(() => {
       if (finishedRecord || inSession) {
         setGraphicQuestions(null);
         setChoiceQuestions(null);
         setFinishedRecord(null);
-        setMode('hub');
         return true;
       }
       if (mode !== 'hub') {
@@ -194,7 +199,6 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
               setGraphicQuestions(null);
               setChoiceQuestions(null);
               setFinishedRecord(null);
-              setMode('hub');
             }}
           >
             <ChevronLeft size={20} /> 返回判断
@@ -294,7 +298,6 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
             className="ios-back-btn"
             onClick={() => {
               setGraphicQuestions(null);
-              setMode('hub');
             }}
           >
             <ChevronLeft size={20} /> 退出
@@ -511,7 +514,6 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
             className="ios-back-btn"
             onClick={() => {
               setChoiceQuestions(null);
-              setMode('hub');
             }}
           >
             <ChevronLeft size={20} /> 退出
@@ -661,184 +663,78 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
     );
   }
 
-  // ==================== Hub View ====================
+  const modes = [
+    { id: 'graphic' as const, title: '图形推理', meta: `${Object.keys(GRAPHIC_RULE_LABELS).length} 类规律`, tint: '#007AFF', Icon: Shapes },
+    { id: 'logic' as const, title: '逻辑判断', meta: `${LOGIC_SUBTOPICS.length} 类题型`, tint: '#5856D6', Icon: Compass },
+    { id: 'analogy' as const, title: '类比推理', meta: `${ANALOGY_DRILLS.length} 题`, tint: '#FF9500', Icon: Sparkles },
+    { id: 'definition' as const, title: '定义判断', meta: `${DEFINITION_DRILLS.length} 题`, tint: '#34C759', Icon: BookOpen },
+  ];
+  const activeMode = modes.find((item) => item.id === mode);
+
   return (
-    <div className="app-shell">
-      <div className="ios-nav-bar">
-        <button type="button" className="ios-back-btn" onClick={onBack}>
-          <ChevronLeft size={20} /> 学习
+    <div className="app-shell app-shell--no-tab subject-page">
+      <div className="ios-nav-bar subject-nav">
+        <button type="button" className="ios-back-btn" onClick={() => mode === 'hub' ? onBack() : setMode('hub')}>
+          <ChevronLeft size={20} /> {mode === 'hub' ? '学习' : '判断'}
         </button>
-        <span style={{ fontSize: 16, fontWeight: 700 }}>判断推理</span>
-        <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={onOpenCheatsheet} aria-label="速查">
-          <BookOpen size={15} />
-        </button>
+        <span className="subject-nav__title">{activeMode?.title ?? '判断推理'}</span>
+        <button type="button" className="btn btn-icon" onClick={onOpenCheatsheet} aria-label="速查"><BookOpen size={16} /></button>
       </div>
 
-      <div className="card card-blue" style={{ padding: 16 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>行测第四大板块</div>
-        <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>图形 · 逻辑 · 类比 · 定义</div>
-        <div className="tabular" style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
-          {judgmentStats.rounds > 0
-            ? `已累计练习 ${judgmentStats.total} 题 · 正确率 ${judgmentStats.acc}%`
-            : `类比 ${ANALOGY_DRILLS.length} 道 · 定义 ${DEFINITION_DRILLS.length} 道 · 图形/逻辑无限随机生成`}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
-          <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>每组题量</span>
-          <div style={{ display: 'flex', gap: 6 }}>
-            {[5, 10, 15].map((n) => (
-              <button
-                key={n}
-                type="button"
-                className={`chip ${batchSize === n ? 'chip--active' : ''}`}
-                style={{ fontSize: 12, padding: '4px 10px' }}
-                onClick={() => setBatchSize(n)}
-              >
-                {n} 题
+      {mode === 'hub' ? (
+        <>
+          {judgmentStats.rounds > 0 ? <p className="subject-stats tabular">累计 {judgmentStats.total} 题 · 正确率 {judgmentStats.acc}%</p> : null}
+          <div className="home-modules">
+            {modes.map(({ id, title, meta, tint, Icon }) => (
+              <button key={id} type="button" className="home-module" onClick={() => { triggerHaptic('light'); setMode(id); }}>
+                <span className="home-module__left">
+                  <span className="home-module__icon" style={{ background: tint }} aria-hidden="true"><Icon size={16} /></span>
+                  <span className="home-module__title">{title}</span>
+                </span>
+                <span className="home-module__right"><span className="home-module__meta tabular">{meta}</span><ChevronRight size={16} aria-hidden="true" /></span>
               </button>
             ))}
           </div>
-        </div>
-      </div>
-
-      {/* Mode 1: Graphic Reasoning */}
-      <div className="card" style={{ padding: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Shapes size={18} color="var(--accent)" />
-            <strong style={{ fontSize: 16 }}>图形推理（SVG 矢量规律题）</strong>
-          </div>
-          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>6 大考纲规律</span>
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-          <button
-            type="button"
-            className={`chip ${graphicRule === 'all' ? 'chip--active' : ''}`}
-            style={{ fontSize: 12, padding: '4px 10px' }}
-            onClick={() => setGraphicRule('all')}
-          >
-            综合混合
-          </button>
-          {(Object.keys(GRAPHIC_RULE_LABELS) as GraphicRuleKind[]).map((rk) => (
-            <button
-              key={rk}
-              type="button"
-              className={`chip ${graphicRule === rk ? 'chip--active' : ''}`}
-              style={{ fontSize: 12, padding: '4px 10px' }}
-              onClick={() => setGraphicRule(rk)}
-            >
-              {GRAPHIC_RULE_LABELS[rk]}
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          className="btn btn-primary btn-pill"
-          style={{ width: '100%', padding: '11px', fontSize: 14, marginTop: 12 }}
-          onClick={() => startGraphicSession(graphicRule, batchSize)}
-        >
-          开始图形推理
-        </button>
-      </div>
-
-      {/* Mode 2: Logic Reasoning */}
-      <div className="card" style={{ padding: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Compass size={18} color="var(--accent)" />
-            <strong style={{ fontSize: 16 }}>逻辑判断（必然 + 论证）</strong>
-          </div>
-          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>参数变式生成</span>
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-          <button
-            type="button"
-            className={`chip ${logicTopic === 'all' ? 'chip--active' : ''}`}
-            style={{ fontSize: 12, padding: '4px 10px' }}
-            onClick={() => setLogicTopic('all')}
-          >
-            全题型综合
-          </button>
-          {LOGIC_SUBTOPICS.map((st) => (
-            <button
-              key={st.id}
-              type="button"
-              className={`chip ${logicTopic === st.id ? 'chip--active' : ''}`}
-              style={{ fontSize: 12, padding: '4px 10px' }}
-              onClick={() => setLogicTopic(st.id)}
-            >
-              {st.label}
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          className="btn btn-tonal btn-pill"
-          style={{ width: '100%', padding: '11px', fontSize: 14, marginTop: 12 }}
-          onClick={() => startChoiceSession('logic', batchSize)}
-        >
-          开始逻辑判断
-        </button>
-      </div>
-
-      {/* Mode 3: Analogy */}
-      <div className="card" style={{ padding: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Sparkles size={18} color="var(--accent)" />
-            <strong style={{ fontSize: 16 }}>类比推理（60 道母题）</strong>
-          </div>
-          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>6 大高频关系</span>
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-          <button
-            type="button"
-            className={`chip ${analogyTopic === 'all' ? 'chip--active' : ''}`}
-            style={{ fontSize: 12, padding: '4px 10px' }}
-            onClick={() => setAnalogyTopic('all')}
-          >
-            全部 60 题
-          </button>
-          {ANALOGY_TOPICS.map((tp) => (
-            <button
-              key={tp}
-              type="button"
-              className={`chip ${analogyTopic === tp ? 'chip--active' : ''}`}
-              style={{ fontSize: 12, padding: '4px 10px' }}
-              onClick={() => setAnalogyTopic(tp)}
-            >
-              {tp}
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          className="btn btn-tonal btn-pill"
-          style={{ width: '100%', padding: '11px', fontSize: 14, marginTop: 12 }}
-          onClick={() => startChoiceSession('analogy', batchSize)}
-        >
-          开始类比推理
-        </button>
-      </div>
-
-      {/* Mode 4: Definition */}
-      <div className="card" style={{ padding: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <strong style={{ fontSize: 16 }}>定义判断（{DEFINITION_DRILLS.length} 道经典拆解）</strong>
-          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>主体/客体/条件</span>
-        </div>
-        <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
-          破窗效应 · 沉没成本 · 逆向选择 · 道德风险 · 行政不作为 · 表见代理等高频定义精练
-        </div>
-        <button
-          type="button"
-          className="btn btn-tonal btn-pill"
-          style={{ width: '100%', padding: '11px', fontSize: 14, marginTop: 12 }}
-          onClick={() => startChoiceSession('definition', batchSize)}
-        >
-          开始定义判断
-        </button>
-      </div>
+        </>
+      ) : (
+        <section className="card subject-settings" aria-label={`${activeMode?.title}练习设置`}>
+          {mode === 'graphic' ? (
+            <fieldset className="subject-fieldset">
+              <legend>选择规律</legend>
+              <div className="subject-options">
+                <button type="button" className={`chip ${graphicRule === 'all' ? 'active' : ''}`} aria-pressed={graphicRule === 'all'} onClick={() => setGraphicRule('all')}>综合混合</button>
+                {(Object.keys(GRAPHIC_RULE_LABELS) as GraphicRuleKind[]).map((rule) => <button key={rule} type="button" className={`chip ${graphicRule === rule ? 'active' : ''}`} aria-pressed={graphicRule === rule} onClick={() => setGraphicRule(rule)}>{GRAPHIC_RULE_LABELS[rule]}</button>)}
+              </div>
+            </fieldset>
+          ) : mode === 'logic' ? (
+            <fieldset className="subject-fieldset">
+              <legend>选择题型</legend>
+              <div className="subject-options">
+                <button type="button" className={`chip ${logicTopic === 'all' ? 'active' : ''}`} aria-pressed={logicTopic === 'all'} onClick={() => setLogicTopic('all')}>全题型综合</button>
+                {LOGIC_SUBTOPICS.map((item) => <button key={item.id} type="button" className={`chip ${logicTopic === item.id ? 'active' : ''}`} aria-pressed={logicTopic === item.id} onClick={() => setLogicTopic(item.id)}>{item.label}</button>)}
+              </div>
+            </fieldset>
+          ) : mode === 'analogy' ? (
+            <fieldset className="subject-fieldset">
+              <legend>选择关系</legend>
+              <div className="subject-options">
+                <button type="button" className={`chip ${analogyTopic === 'all' ? 'active' : ''}`} aria-pressed={analogyTopic === 'all'} onClick={() => setAnalogyTopic('all')}>全部 {ANALOGY_DRILLS.length} 题</button>
+                {ANALOGY_TOPICS.map((topic) => <button key={topic} type="button" className={`chip ${analogyTopic === topic ? 'active' : ''}`} aria-pressed={analogyTopic === topic} onClick={() => setAnalogyTopic(topic)}>{topic}</button>)}
+              </div>
+            </fieldset>
+          ) : <p className="subject-stats">{DEFINITION_DRILLS.length} 道定义拆解练习</p>}
+          <fieldset className="subject-fieldset">
+            <legend>每组题量</legend>
+            <div className="subject-options">
+              {[5, 10, 15].map((n) => <button key={n} type="button" className={`chip ${batchSize === n ? 'active' : ''}`} aria-pressed={batchSize === n} onClick={() => setBatchSize(n)}>{n} 题</button>)}
+            </div>
+          </fieldset>
+          <button type="button" className="btn btn-primary btn-pill" onClick={() => {
+            if (mode === 'graphic') startGraphicSession();
+            else startChoiceSession(mode);
+          }}>开始{activeMode?.title}</button>
+        </section>
+      )}
     </div>
   );
 };

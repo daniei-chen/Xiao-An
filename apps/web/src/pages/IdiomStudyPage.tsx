@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Flame,
   Layers,
@@ -26,6 +27,7 @@ import {
   IDIOM_CONTEXT_DRILLS,
   IDIOM_GROUPS,
   IdiomEntry,
+  IdiomContextTag,
   IdiomMemoryState,
   IdiomQuizQuestion,
   IdiomReviewOutcome,
@@ -66,6 +68,8 @@ import {
   playWrongSound,
 } from '../utils/sound';
 import { ShatterBurst } from './cognitive/CognitiveFx';
+
+const VerbalCorpusPage = lazy(() => import('./VerbalCorpusPage').then((module) => ({ default: module.VerbalCorpusPage })));
 
 interface IdiomStudyPageProps {
   progress: Record<string, IdiomMemoryState>;
@@ -149,10 +153,12 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   onAddMistakes,
   onBack,
 }) => {
-  const [view, setView] = useState<'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'sentence' | 'summary'>(
+  const [view, setView] = useState<'hub' | 'memory' | 'library' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'sentence' | 'summary' | 'corpus'>(
     initialMode === 'context' || initialMode === 'reading' || initialMode === 'confusable' ? initialMode : 'hub'
   );
   const [confusableQuery, setConfusableQuery] = useState('');
+  const [confusablePage, setConfusablePage] = useState(0);
+  const [contextInitialTag, setContextInitialTag] = useState<'all' | IdiomContextTag>('all');
   const [revealedConfusable, setRevealedConfusable] = useState<Set<string>>(() => new Set());
   const [verbalChoiceQs, setVerbalChoiceQs] = useState<PracticeQuestion[] | null>(null);
   const [verbalChoiceIdx, setVerbalChoiceIdx] = useState(0);
@@ -162,6 +168,8 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   const [verbalChoiceTitle, setVerbalChoiceTitle] = useState('');
   const [verbalChoiceSubType, setVerbalChoiceSubType] = useState('');
   const [verbalChoiceDone, setVerbalChoiceDone] = useState<PracticeRecord | null>(null);
+  const [sentenceBrowse, setSentenceBrowse] = useState(false);
+  const [sentencePage, setSentencePage] = useState(0);
   const [sentenceFilter, setSentenceFilter] = useState<VerbalSentenceKind | 'all'>('all');
   const verbalChoiceStartRef = useRef<number>(Date.now());
   const [scope, setScope] = useState<StudyQueueScope>(initialScope ?? 'smart');
@@ -171,7 +179,8 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   // Library browser state
   const [searchQuery, setSearchQuery] = useState('');
   const [libFilter, setLibFilter] = useState<'groups' | 'custom' | 'due' | 'weak' | 'unseen' | 'slashed'>('groups');
-  const [expandedGroup, setExpandedGroup] = useState<number | null>(1);
+  const [expandedGroup, setExpandedGroup] = useState<number | null>(null);
+  const [libraryPage, setLibraryPage] = useState(0);
   const [inspectIdiom, setInspectIdiom] = useState<IdiomEntry | null>(null);
 
   // Add-custom-word modal state
@@ -212,6 +221,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   const queueRef = useRef<SessionItem[]>([]);
   const cursorRef = useRef<number>(0);
   const sessionModeRef = useRef<'quiz' | 'cards'>('quiz');
+  const studyOriginRef = useRef<'memory' | 'library'>('memory');
   const activeGroupRef = useRef<number | undefined>(undefined);
   const sessionStartRef = useRef<number>(Date.now());
   const streakRef = useRef<number>(0);
@@ -254,6 +264,10 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
     [progress, xp, bestStreak, customIdioms]
   );
 
+  useEffect(() => {
+    scrollPageToTop(false);
+  }, [view, verbalChoiceQs !== null, verbalChoiceDone !== null]);
+
   // Hardware back navigation
   useEffect(() => {
     return registerBackHandler(() => {
@@ -265,16 +279,26 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
         setInspectIdiom(null);
         return true;
       }
+      if (verbalChoiceQs) {
+        setVerbalChoiceQs(null);
+        setVerbalChoiceDone(null);
+        return true;
+      }
+      if (view === 'sentence' && sentenceBrowse) {
+        setSentenceBrowse(false);
+        scrollPageToTop(false);
+        return true;
+      }
       if (view !== 'hub') {
         clearPendingTimers();
-        setView('hub');
+        setView(view === 'quiz' || view === 'cards' || view === 'summary' ? studyOriginRef.current : 'hub');
         scrollPageToTop(false);
         return true;
       }
       onBack();
       return true;
     });
-  }, [addOpen, inspectIdiom, view, onBack]);
+  }, [addOpen, inspectIdiom, view, sentenceBrowse, verbalChoiceQs, onBack]);
 
   const startSession = (
     targetMode: 'quiz' | 'cards',
@@ -283,6 +307,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
     overrideCount?: number
   ) => {
     triggerHaptic('light');
+    if (view === 'memory' || view === 'library') studyOriginRef.current = view;
     clearPendingTimers();
     const effectiveCount =
       overrideCount ??
@@ -521,7 +546,11 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
     setNewExample('');
     setNewTone('');
     setAddOpen(false);
-    if (view === 'hub') setLibFilter('custom');
+    if (view === 'library') {
+      setSearchQuery('');
+      setLibFilter('custom');
+      setLibraryPage(0);
+    }
   };
 
   // Filtered list for Library Browser
@@ -537,8 +566,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
             e.subGroup.includes(q) ||
             (e.collocation?.includes(q) ?? false) ||
             (e.distinction?.includes(q) ?? false)
-        )
-        .slice(0, 60);
+        );
     }
     if (libFilter === 'custom') {
       return customIdioms;
@@ -550,13 +578,18 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
       return allIdioms.filter((e) => isIdiomWeak(progress[e.id]));
     }
     if (libFilter === 'unseen') {
-      return allIdioms.filter((e) => !progress[e.id] || progress[e.id].seenCount === 0).slice(0, 80);
+      return allIdioms.filter((e) => !progress[e.id] || progress[e.id].seenCount === 0);
     }
     if (libFilter === 'slashed') {
       return allIdioms.filter((e) => progress[e.id]?.slashed);
     }
     return [];
   }, [searchQuery, libFilter, progress, allIdioms, customIdioms]);
+
+  const libraryIsWordList = Boolean(searchQuery.trim()) || libFilter !== 'groups';
+  const libraryCount = libraryIsWordList ? filteredLibrary.length : IDIOM_GROUPS.length;
+  const libraryPageCount = Math.max(1, Math.ceil(libraryCount / 8));
+  const currentLibraryPage = Math.min(libraryPage, libraryPageCount - 1);
 
   const addCustomModalNode = addOpen ? (
     <div className="modal-backdrop" onClick={() => setAddOpen(false)}>
@@ -935,57 +968,59 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
         ? VERBAL_SENTENCE_DRILLS
         : VERBAL_SENTENCE_DRILLS.filter((d) => d.kind === sentenceFilter);
 
+    const sentencePageCount = Math.max(1, Math.ceil(filteredList.length / 6));
+    const currentSentencePage = Math.min(sentencePage, sentencePageCount - 1);
+
     return (
-      <div className="app-shell app-shell--no-tab" style={{ gap: 12 }}>
-        <div className="ios-nav-bar">
-          <button type="button" className="ios-back-btn" onClick={() => setView('hub')}>
-            <ChevronLeft size={21} /> 返回言语
-          </button>
-          <span style={{ fontWeight: 700, fontSize: 16 }}>病句辨析与语句排序</span>
-          <span className="tabular" style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
-            {VERBAL_SENTENCE_DRILLS.length} 题
-          </span>
+      <div className="app-shell app-shell--no-tab subject-page">
+        <div className="ios-nav-bar subject-nav">
+          <button type="button" className="ios-back-btn" onClick={() => {
+            if (sentenceBrowse) setSentenceBrowse(false);
+            else setView('hub');
+            scrollPageToTop(false);
+          }}><ChevronLeft size={20} /> {sentenceBrowse ? '语句' : '言语'}</button>
+          <span className="subject-nav__title">{sentenceBrowse ? '语句考点目录' : '语句表达'}</span>
+          <span />
         </div>
-        <div className="card card-blue" style={{ padding: 14, borderRadius: 18 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>语病识别与行文逻辑专项突破</div>
-          <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-            {(['all', '病句辨析', '语句排序'] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                className={`chip ${sentenceFilter === k ? 'chip--active' : ''}`}
-                style={{ fontSize: 12, padding: '5px 10px' }}
-                onClick={() => setSentenceFilter(k)}
-              >
-                {k === 'all' ? '全部 20 题' : `${k} 10 题`}
-              </button>
+        {sentenceBrowse ? (
+          <>
+            <select className="input-field" aria-label="语句考点题型" value={sentenceFilter} onChange={(e) => { setSentenceFilter(e.target.value as typeof sentenceFilter); setSentencePage(0); }}>
+              <option value="all">全部 {VERBAL_SENTENCE_DRILLS.length} 题</option>
+              <option value="病句辨析">病句辨析</option>
+              <option value="语句排序">语句排序</option>
+            </select>
+            {filteredList.slice(currentSentencePage * 6, (currentSentencePage + 1) * 6).map((drill) => (
+              <details key={drill.id} name="sentence-guide" className="card subject-guide">
+                <summary>{drill.rule}<small>{drill.kind}</small></summary>
+                <p className="subject-explanation" style={{ whiteSpace: 'pre-line' }}>{drill.prompt}</p>
+                <p className="subject-answer">{drill.options[drill.answerIndex]}</p>
+                <p className="subject-explanation">{drill.analysis}</p>
+              </details>
             ))}
-          </div>
-          <button
-            type="button"
-            className="btn btn-primary btn-pill"
-            style={{ width: '100%', padding: '11px', fontSize: 14, marginTop: 12 }}
-            onClick={() => startSentenceDrill(sentenceFilter)}
-          >
-            立即开刷 10 题（选项随机打乱）
-          </button>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {filteredList.map((d) => (
-            <div key={d.id} className="card" style={{ padding: 14, borderRadius: 18 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>{d.kind} · {d.rule}</div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', marginTop: 4, lineHeight: 1.5, whiteSpace: 'pre-line' }}>
-                {d.prompt}
-              </div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--good)', marginTop: 6 }}>
-                正解：{d.options[d.answerIndex]}
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
-                {d.analysis}
-              </div>
-            </div>
-          ))}
-        </div>
+            <nav className="subject-pagination" aria-label="语句考点分页">
+              <button type="button" className="btn btn-tonal btn-pill" disabled={currentSentencePage === 0} onClick={() => { setSentencePage(currentSentencePage - 1); scrollPageToTop(false); }}>上一页</button>
+              <span className="tabular">{currentSentencePage + 1} / {sentencePageCount} · {filteredList.length} 题</span>
+              <button type="button" className="btn btn-tonal btn-pill" disabled={currentSentencePage + 1 >= sentencePageCount} onClick={() => { setSentencePage(currentSentencePage + 1); scrollPageToTop(false); }}>下一页</button>
+            </nav>
+          </>
+        ) : (
+          <>
+            <section className="card subject-settings" aria-label="语句练习设置">
+              <fieldset className="subject-fieldset">
+                <legend>选择题型</legend>
+                <div className="subject-options">
+                  {(['all', '病句辨析', '语句排序'] as const).map((kind) => (
+                    <button key={kind} type="button" className={`chip ${sentenceFilter === kind ? 'active' : ''}`} aria-pressed={sentenceFilter === kind} onClick={() => { setSentenceFilter(kind); setSentencePage(0); }}>{kind === 'all' ? `全部 ${VERBAL_SENTENCE_DRILLS.length} 题` : kind}</button>
+                  ))}
+                </div>
+              </fieldset>
+              <button type="button" className="btn btn-primary btn-pill" onClick={() => startSentenceDrill(sentenceFilter)}>开始练习 10 题</button>
+            </section>
+            <button type="button" className="home-module" onClick={() => { setSentenceBrowse(true); scrollPageToTop(false); }}>
+              <span className="home-module__title">考点目录</span><ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </>
+        )}
       </div>
     );
   }
@@ -1005,6 +1040,12 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
     );
   }
 
+  if (view === 'corpus') {
+    return <Suspense fallback={<div className="app-shell" role="status">正在打开十年词频…</div>}>
+      <VerbalCorpusPage onBack={() => { setView('hub'); scrollPageToTop(false); }} onPractice={() => { setContextInitialTag('十年高频专项'); setView('context'); scrollPageToTop(false); }} />
+    </Suspense>;
+  }
+
   if (view === 'confusable') {
     const q = confusableQuery.trim();
     const filteredPairs = q
@@ -1016,8 +1057,10 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
             p.quickTip.includes(q)
         )
       : CONFUSABLE_WORD_PAIRS;
+    const pageCount = Math.max(1, Math.ceil(filteredPairs.length / 6));
+    const currentPage = Math.min(confusablePage, pageCount - 1);
     return (
-      <div className="app-shell app-shell--no-tab" style={{ gap: 12 }}>
+      <div className="app-shell app-shell--no-tab subject-page" style={{ gap: 12 }}>
         <div className="ios-nav-bar">
           <button type="button" className="ios-back-btn" onClick={() => setView('hub')}>
             <ChevronLeft size={21} /> 返回言语
@@ -1028,14 +1071,9 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
           </span>
         </div>
 
-        <div className="card card-blue" style={{ padding: 14, borderRadius: 18 }}>
+        <div className="card" style={{ padding: 14, borderRadius: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>专治考场“二选一总踩坑”</div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
-                先口头区分左右两词侧重，再点卡片查看区别口诀，或直接来一轮二选一快刷。
-              </div>
-            </div>
+            <span className="subject-stats">{filteredPairs.length} 组辨析</span>
             <button
               type="button"
               className="btn btn-primary btn-pill"
@@ -1066,40 +1104,35 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
               className="input-field"
               style={{ paddingLeft: 34, fontSize: 13 }}
               placeholder="搜成语或辨析点（如：首当其冲、一蹴而就）"
+              aria-label="搜索易混词"
               value={confusableQuery}
-              onChange={(e) => setConfusableQuery(e.target.value)}
+              onChange={(e) => { setConfusableQuery(e.target.value); setConfusablePage(0); setRevealedConfusable(new Set()); }}
             />
           </div>
         </div>
 
         <div className="tablet-2col" style={{ gap: 10 }}>
-          {filteredPairs.map((pair) => {
+          {filteredPairs.slice(currentPage * 6, (currentPage + 1) * 6).map((pair) => {
             const expanded = revealedConfusable.has(pair.id);
             return (
               <div
                 key={pair.id}
                 className="card"
                 style={{ padding: 14, borderRadius: 18, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 8 }}
-                onClick={() => {
-                  triggerHaptic('light');
-                  setRevealedConfusable((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(pair.id)) next.delete(pair.id);
-                    else next.add(pair.id);
-                    return next;
-                  });
-                }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <button type="button" className="subject-group-toggle" aria-expanded={expanded} onClick={() => {
+                  triggerHaptic('light');
+                  setRevealedConfusable(expanded ? new Set() : new Set([pair.id]));
+                }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--accent)' }}>{pair.left}</span>
                     <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>vs</span>
                     <span style={{ fontSize: 16, fontWeight: 700, color: '#5856D6' }}>{pair.right}</span>
-                  </div>
+                  </span>
                   <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent)' }}>
                     {expanded ? '收起' : '点开辨析'}
                   </span>
-                </div>
+                </button>
                 <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
                   {pair.focus}
                 </div>
@@ -1117,18 +1150,25 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                     <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
                       例句：{pair.miniExample}
                     </div>
+                    {pair.quizEnabled === false ? <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5 }}>此组存在近义或交叠用法，仅作辨析学习，暂不生成二选一题。</div> : null}
                   </div>
                 ) : null}
               </div>
             );
           })}
         </div>
+        {filteredPairs.length === 0 ? <p className="subject-stats">没有匹配的词组，试试其他关键词。</p> : null}
+        <nav className="subject-pagination" aria-label="易混词分页">
+          <button type="button" className="btn btn-tonal btn-pill" disabled={currentPage === 0} onClick={() => { setConfusablePage(currentPage - 1); setRevealedConfusable(new Set()); scrollPageToTop(false); }}>上一页</button>
+          <span className="tabular" aria-live="polite">{currentPage + 1} / {pageCount} · {filteredPairs.length} 组</span>
+          <button type="button" className="btn btn-tonal btn-pill" disabled={currentPage + 1 >= pageCount} onClick={() => { setConfusablePage(currentPage + 1); setRevealedConfusable(new Set()); scrollPageToTop(false); }}>下一页</button>
+        </nav>
       </div>
     );
   }
 
   // =========================================================================
-  // VIEW 0: EXAM-STYLE SENTENCE CONTEXT LOGIC FILL-IN-THE-BLANK (146 题真题语境)
+  // VIEW 0: EXAM-STYLE SENTENCE CONTEXT LOGIC FILL-IN-THE-BLANK
   // =========================================================================
   if (view === 'context') {
     return (
@@ -1137,6 +1177,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
           soundEnabled={soundEnabled}
           customIdioms={customIdioms}
           initialCount={initialRoundSize ?? 10}
+          initialTag={contextInitialTag}
           onToggleSound={onToggleSound}
           onQuickAddWord={(word, sentence) => openAddCustomModal(word, sentence ?? '')}
           onSavePracticeRecord={onSavePracticeRecord}
@@ -1164,8 +1205,8 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
     return (
       <div className="app-shell app-shell--no-tab" style={{ gap: 12 }}>
         <div className="ios-nav-bar">
-          <button type="button" className="ios-back-btn" onClick={() => setView('hub')}>
-            <ChevronLeft size={21} /> 词库主页
+          <button type="button" className="ios-back-btn" onClick={() => setView(studyOriginRef.current)}>
+            <ChevronLeft size={21} /> 返回
           </button>
           <span style={{ fontWeight: 700, fontSize: 16.5 }}>本轮斩词战报</span>
           <div style={{ width: 54 }} />
@@ -1236,7 +1277,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
           </div>
 
           <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 18, flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-pill" onClick={() => setView('hub')}>
+            <button type="button" className="btn btn-pill" onClick={() => setView('library')}>
               返回词库
             </button>
             <button
@@ -1336,7 +1377,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
             className="ios-back-btn"
             onClick={() => {
               clearPendingTimers();
-              setView('hub');
+              setView(studyOriginRef.current);
             }}
           >
             <ChevronLeft size={21} /> 退出
@@ -1761,7 +1802,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
             className="ios-back-btn"
             onClick={() => {
               clearPendingTimers();
-              setView('hub');
+              setView(studyOriginRef.current);
             }}
           >
             <ChevronLeft size={21} /> 退出
@@ -2069,254 +2110,97 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   // =========================================================================
   // VIEW 4: MAIN HUB (RANK + SMART LAUNCH + 66-GROUP SEARCHABLE LIBRARY)
   // =========================================================================
-  const masterPct = Math.round((summary.masteredCount / Math.max(1, summary.totalCount)) * 100);
+  if (view === 'hub') {
+    const entries = [
+      { title: '逻辑填空', meta: `${IDIOM_CONTEXT_DRILLS.length} 题`, target: 'context' as const, tint: '#007AFF', Icon: Sparkles },
+      { title: '词语记忆', meta: `${summary.totalCount} 词`, target: 'memory' as const, tint: '#5856D6', Icon: Layers },
+      { title: '易混词辨析', meta: `${CONFUSABLE_WORD_PAIRS.length} 组`, target: 'confusable' as const, tint: '#FF9500', Icon: Lightbulb },
+      { title: '片段阅读', meta: `${READING_FRAGMENT_DRILLS.length} 题`, target: 'reading' as const, tint: '#34C759', Icon: BookOpen },
+      { title: '语句表达', meta: `${VERBAL_SENTENCE_DRILLS.length} 题`, target: 'sentence' as const, tint: '#FF2D55', Icon: ArrowRight },
+      { title: '十年真题词频', meta: '2017—2026', target: 'corpus' as const, tint: '#AF52DE', Icon: Search },
+      { title: '成语词库', meta: `${IDIOM_GROUPS.length} 组`, target: 'library' as const, tint: '#00A6A6', Icon: BookOpen },
+    ];
+    return (
+      <div className="app-shell app-shell--no-tab subject-page">
+        <div className="ios-nav-bar subject-nav">
+          <button type="button" className="ios-back-btn" onClick={onBack}><ChevronLeft size={20} /> 学习</button>
+          <span className="subject-nav__title">言语理解与表达</span>
+          <span />
+        </div>
+        <div className="home-modules">
+          {entries.map(({ title, meta, target, tint, Icon }) => (
+            <button key={target} type="button" className="home-module" onClick={() => {
+              triggerHaptic('light');
+              if (target === 'context') setContextInitialTag('all');
+              setView(target);
+            }}>
+              <span className="home-module__left">
+                <span className="home-module__icon" style={{ background: tint }} aria-hidden="true"><Icon size={16} /></span>
+                <span className="home-module__title">{title}</span>
+              </span>
+              <span className="home-module__right"><span className="home-module__meta tabular">{meta}</span><ChevronRight size={16} aria-hidden="true" /></span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (view === 'memory') {
+    const hasStudyWords = buildIdiomStudyQueue(progress, { scope, count: 1, customIdioms }).length > 0;
+    return (
+      <div className="app-shell app-shell--no-tab subject-page">
+        <div className="ios-nav-bar subject-nav">
+          <button type="button" className="ios-back-btn" onClick={() => setView('hub')}><ChevronLeft size={20} /> 言语</button>
+          <span className="subject-nav__title">词语记忆</span>
+          <button type="button" className="btn btn-icon" onClick={onToggleSound} aria-label={soundEnabled ? '关闭音效' : '开启音效'}>{soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
+        </div>
+        <section className="card subject-settings" aria-label="记忆练习设置">
+          <div className="subject-memory-progress">
+            <span>已掌握 <strong className="tabular">{summary.masteredCount} / {summary.totalCount}</strong></span>
+            <span className="tabular">今日 {summary.todayReviewedCount} 词</span>
+          </div>
+          <fieldset className="subject-fieldset">
+            <legend>学习范围</legend>
+            <div className="subject-options">
+              {([
+                { id: 'smart', label: '智能复习' },
+                { id: 'due', label: `待复习 ${summary.dueCount}` },
+                { id: 'weak', label: `易错 ${summary.weakCount}` },
+                { id: 'new', label: '新词' },
+                ...(customIdioms.length > 0 ? [{ id: 'custom', label: `个人清单 ${customIdioms.length}` }] : []),
+              ] as { id: StudyQueueScope; label: string }[]).map((item) => (
+                <button key={item.id} type="button" className={`chip ${scope === item.id ? 'active' : ''}`} aria-pressed={scope === item.id} onClick={() => setScope(item.id)}>{item.label}</button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="subject-fieldset">
+            <legend>每轮词量</legend>
+            <div className="subject-options">
+              {[10, 15, 20, 30].map((n) => <button key={n} type="button" className={`chip ${roundSize === n ? 'active' : ''}`} aria-pressed={roundSize === n} onClick={() => setRoundSize(n)}>{n} 词</button>)}
+            </div>
+          </fieldset>
+          {!hasStudyWords ? <p className="subject-stats" role="status">当前范围暂无待学词，可切换学习范围。</p> : null}
+          <button type="button" className="btn btn-primary btn-pill" disabled={!hasStudyWords} onClick={() => startSession('quiz', scope)}><Swords size={16} /> 释义辨析闯关</button>
+          <button type="button" className="btn btn-tonal btn-pill" disabled={!hasStudyWords} onClick={() => startSession('cards', scope)}><Layers size={16} /> 翻转记忆卡片</button>
+        </section>
+        <button type="button" className="home-module" onClick={() => setView('library')}>
+          <span className="home-module__title">词库与个人清单</span><ChevronRight size={16} aria-hidden="true" />
+        </button>
+      </div>
+    );
+  }
 
   return (
-    <div className="app-shell app-shell--no-tab" style={{ gap: 12 }}>
-      <div className="ios-nav-bar">
-        <button type="button" className="ios-back-btn" onClick={onBack}>
-          <ChevronLeft size={21} /> 返回
-        </button>
-        <span style={{ fontWeight: 700, fontSize: 16.5, letterSpacing: '-0.02em' }}>逻辑填空 · 高频成语</span>
-        <button
-          type="button"
-          className="btn btn-icon"
-          style={{ width: 34, height: 34, color: soundEnabled ? 'var(--accent)' : 'var(--text-muted)' }}
-          onClick={onToggleSound}
-          title={soundEnabled ? '关闭音效' : '开启音效'}
-        >
-          {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
-        </button>
+    <div className="app-shell app-shell--no-tab subject-page">
+      <div className="ios-nav-bar subject-nav">
+        <button type="button" className="ios-back-btn" onClick={() => setView('hub')}><ChevronLeft size={20} /> 言语</button>
+        <span className="subject-nav__title">成语词库</span>
+        <button type="button" className="btn btn-icon" onClick={() => openAddCustomModal()} aria-label="记入个人词条"><Plus size={18} /></button>
       </div>
 
-      {/* Top Hero Dashboard + Mode Launcher (2-Col on Tablet) */}
-      <div className="tablet-2col" style={{ gap: 14, alignItems: 'stretch' }}>
-        {/* Left: Rank + Progress Hero */}
-        <div className="card card-blue" style={{ padding: 18, borderRadius: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 13 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-              <span
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 14,
-                  background: 'var(--surface-elevated)',
-                  boxShadow: 'var(--shadow-elevated)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 20,
-                }}
-              >
-                {summary.rank.badge}
-              </span>
-              <div>
-                <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>
-                  {summary.rank.title}
-                </div>
-                <div className="tabular" style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
-                  经验 {summary.xp} XP · 最高连斩 🔥{summary.bestStreak}
-                </div>
-              </div>
-            </div>
-            <span
-              className="tabular"
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: 'var(--accent)',
-                background: 'var(--surface-elevated)',
-                padding: '4px 10px',
-                borderRadius: 999,
-                boxShadow: 'var(--shadow-elevated)',
-              }}
-            >
-              {IDIOM_GROUPS.length} 组 · {summary.totalCount} 词
-            </span>
-          </div>
-
-          {/* Mastery Progress Bar */}
-          <div>
-            <div className="tabular" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 600, marginBottom: 5 }}>
-              <span style={{ color: 'var(--text-secondary)' }}>已掌握 / 牢记成语</span>
-              <span style={{ color: 'var(--accent)' }}>
-                {summary.masteredCount} / {summary.totalCount} ({masterPct}%)
-              </span>
-            </div>
-            <div style={{ height: 7, borderRadius: 99, background: 'rgba(0, 122, 255, 0.14)', overflow: 'hidden' }}>
-              <div
-                style={{
-                  height: '100%',
-                  width: `${Math.max(2, masterPct)}%`,
-                  background: 'linear-gradient(90deg, #007AFF 0%, #34C759 100%)',
-                  borderRadius: 99,
-                  transition: 'width 0.35s ease',
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="tabular" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 7 }}>
-            {[
-              { label: '今日已刷', value: summary.todayReviewedCount, color: 'var(--text)' },
-              { label: '待复习', value: summary.dueCount, color: summary.dueCount > 0 ? '#D97706' : 'var(--good)' },
-              { label: '易错词', value: summary.weakCount, color: summary.weakCount > 0 ? 'var(--bad)' : 'var(--text-muted)' },
-              { label: '已斩', value: summary.slashedCount, color: 'var(--good)' },
-            ].map((k) => (
-              <div
-                key={k.label}
-                style={{
-                  background: 'var(--surface-elevated)',
-                  borderRadius: 14,
-                  padding: '8px 6px',
-                  textAlign: 'center',
-                  boxShadow: 'var(--shadow-elevated)',
-                }}
-              >
-                <div style={{ fontSize: 16, fontWeight: 800, color: k.color }}>{k.value}</div>
-                <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 1 }}>{k.label}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Right: Smart Plan Launcher */}
-        <div className="card" style={{ padding: 18, borderRadius: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
-          <div>
-            <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
-              艾宾浩斯智能排课（对错记忆 · 到期自动重推）
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {(
-                [
-                  { id: 'smart', label: '智能每日计划' },
-                  { id: 'due', label: `待复习 (${summary.dueCount})` },
-                  { id: 'weak', label: `易错回炉 (${summary.weakCount})` },
-                  { id: 'new', label: '专攻新词' },
-                  ...(customIdioms.length > 0
-                    ? [{ id: 'custom' as StudyQueueScope, label: `个人清单 (${customIdioms.length})` }]
-                    : []),
-                ] as { id: StudyQueueScope; label: string }[]
-              ).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`chip ${scope === item.id ? 'active' : ''}`}
-                  style={{ padding: '5px 11px', fontSize: 12 }}
-                  onClick={() => setScope(item.id)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)' }}>每轮词量</span>
-            <div className="tabular" style={{ display: 'flex', gap: 6 }}>
-              {[10, 15, 20, 30].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  className={`chip ${roundSize === n ? 'active' : ''}`}
-                  style={{ padding: '4px 10px', fontSize: 12 }}
-                  onClick={() => setRoundSize(n)}
-                >
-                  {n}词
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <button
-              type="button"
-              className="btn btn-primary btn-pill tile-pressable"
-              style={{ padding: '13px 12px', fontSize: 14.5, width: '100%' }}
-              onClick={() => {
-                triggerHaptic('light');
-                setView('context');
-                scrollPageToTop(false);
-              }}
-            >
-              <Sparkles size={16} /> 逻辑填空 · 真题语境（{IDIOM_CONTEXT_DRILLS.length} 题 · 含安徽真题与近似词）
-            </button>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
-              <button
-                type="button"
-                className="btn btn-tonal btn-pill tile-pressable"
-                style={{ padding: '11px 10px', fontSize: 13 }}
-                onClick={() => {
-                  triggerHaptic('light');
-                  setView('reading');
-                  scrollPageToTop(false);
-                }}
-              >
-                <BookOpen size={15} /> 片段阅读真题 ({READING_FRAGMENT_DRILLS.length} 题)
-              </button>
-              <button
-                type="button"
-                className="btn btn-pill tile-pressable"
-                style={{ padding: '11px 10px', fontSize: 13, color: 'var(--accent)' }}
-                onClick={() => {
-                  triggerHaptic('light');
-                  setView('confusable');
-                  scrollPageToTop(false);
-                }}
-              >
-                <Lightbulb size={15} /> 易混词辨析 ({CONFUSABLE_WORD_PAIRS.length} 组)
-              </button>
-            </div>
-            <button
-              type="button"
-              className="btn btn-tonal btn-pill tile-pressable"
-              style={{ padding: '11px 12px', fontSize: 13, width: '100%' }}
-              onClick={() => {
-                triggerHaptic('light');
-                setView('sentence');
-                scrollPageToTop(false);
-              }}
-            >
-              <BookOpen size={15} /> 病句辨析 &amp; 语句排序专项 ({VERBAL_SENTENCE_DRILLS.length} 题)
-            </button>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
-              <button
-                type="button"
-                className="btn btn-tonal btn-pill tile-pressable"
-                style={{ padding: '11.5px 10px', fontSize: 13.5 }}
-                onClick={() => startSession('quiz', scope)}
-              >
-                <Swords size={15} /> 释义辨析闯关
-              </button>
-              <button
-                type="button"
-                className="btn btn-pill tile-pressable"
-                style={{ padding: '11.5px 10px', fontSize: 13.5, color: 'var(--accent)' }}
-                onClick={() => startSession('cards', scope)}
-              >
-                <Layers size={15} /> 翻转记忆卡片
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Search & 66-Group Library Browser + Personal Memory List */}
-      <div className="card" style={{ padding: '14px 15px', borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 11 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-          <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-secondary)' }}>
-            成语词库与个人记忆清单
-          </div>
-          <button
-            type="button"
-            className="btn btn-tonal btn-pill"
-            style={{ padding: '6px 12px', fontSize: 12.5, gap: 5 }}
-            onClick={() => openAddCustomModal()}
-          >
-            <Plus size={14} /> 记入个人词条
-          </button>
-        </div>
-
+      {/* Paginated themed library and personal memory list */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
           <div style={{ position: 'relative', flex: 1, minWidth: 200 }}>
             <Search
@@ -2329,34 +2213,23 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
               style={{ paddingLeft: 35, paddingTop: 9, paddingBottom: 9, fontSize: 13.5 }}
               placeholder={`搜索 ${summary.totalCount} 个成语、个人摘录或释义（如：侧重、贬义、源远流长）`}
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="搜索成语词库"
+              onChange={(e) => { setSearchQuery(e.target.value); setLibraryPage(0); setExpandedGroup(null); }}
             />
           </div>
-          <div className="pill-scroll" style={{ padding: 0 }}>
-            {(
-              [
-                { id: 'groups', label: `${IDIOM_GROUPS.length} 组主题` },
-                { id: 'custom', label: `个人清单(${customIdioms.length})` },
-                { id: 'due', label: `待复习(${summary.dueCount})` },
-                { id: 'weak', label: `易错(${summary.weakCount})` },
-                { id: 'unseen', label: '未学' },
-                { id: 'slashed', label: `已斩(${summary.slashedCount})` },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                className={`chip ${libFilter === f.id && !searchQuery ? 'active' : ''}`}
-                style={{ padding: '5px 11px', fontSize: 12 }}
-                onClick={() => {
-                  setSearchQuery('');
-                  setLibFilter(f.id);
-                }}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+          <select className="input-field" aria-label="词库筛选" value={libFilter} onChange={(e) => {
+            setSearchQuery('');
+            setLibFilter(e.target.value as typeof libFilter);
+            setLibraryPage(0);
+            setExpandedGroup(null);
+          }}>
+            <option value="groups">{IDIOM_GROUPS.length} 组主题</option>
+            <option value="custom">个人清单 ({customIdioms.length})</option>
+            <option value="due">待复习 ({summary.dueCount})</option>
+            <option value="weak">易错 ({summary.weakCount})</option>
+            <option value="unseen">未学</option>
+            <option value="slashed">已斩 ({summary.slashedCount})</option>
+          </select>
         </div>
 
         {/* Search Results or Status Filtered List */}
@@ -2381,12 +2254,12 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
             </div>
           ) : (
             <div className="tablet-2col" style={{ gap: 8 }}>
-              {filteredLibrary.map((entry) => {
+              {filteredLibrary.slice(currentLibraryPage * 8, (currentLibraryPage + 1) * 8).map((entry) => {
                 const st = progress[entry.id];
                 return (
                   <div
                     key={entry.id}
-                    className="surface-pill"
+                    className="card"
                     style={{
                       padding: '11px 13px',
                       borderRadius: 18,
@@ -2395,11 +2268,10 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                       flexDirection: 'column',
                       gap: 4,
                     }}
-                    onClick={() => setInspectIdiom(entry)}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                        <span style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--text)' }}>{entry.word}</span>
+                      <button type="button" className="subject-group-toggle" style={{ flex: 1, justifyContent: 'flex-start', minWidth: 0 }} onClick={() => setInspectIdiom(entry)}>
+                        <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{entry.word}</span>
                         <span
                           style={{
                             fontSize: 10.5,
@@ -2409,7 +2281,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                         >
                           {entry.isCustom ? '个人清单' : `第${entry.groupIndex}组`}
                         </span>
-                      </div>
+                      </button>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span className="tabular" style={{ fontSize: 11, color: 'var(--accent)' }}>
                           {renderMasteryStars(st?.level ?? 0, st?.slashed)}
@@ -2448,9 +2320,9 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
             </div>
           )
         ) : (
-          /* 66 Themed Civil Service Exam Groups */
+          /* Themed groups are expanded one at a time. */
           <div className="tablet-2col" style={{ gap: 9 }}>
-            {IDIOM_GROUPS.map((grp) => {
+            {IDIOM_GROUPS.slice(currentLibraryPage * 8, (currentLibraryPage + 1) * 8).map((grp) => {
               const words = getIdiomsByGroup(grp.index);
               const masteredInGrp = words.filter((w) => {
                 const st = progress[w.id];
@@ -2460,26 +2332,28 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
               return (
                 <div
                   key={grp.index}
-                  className="surface-pill"
+                  className="card"
                   style={{ borderRadius: 18, padding: '11px 13px', display: 'flex', flexDirection: 'column', gap: 8 }}
                 >
-                  <div
-                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, cursor: 'pointer' }}
+                  <button
+                    type="button"
+                    className="subject-group-toggle"
+                    aria-expanded={isOpen}
                     onClick={() => setExpandedGroup(isOpen ? null : grp.index)}
                   >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
+                    <span style={{ minWidth: 0 }}>
+                      <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
                         <span className="tabular" style={{ color: 'var(--accent)', marginRight: 5 }}>
                           {String(grp.index).padStart(2, '0')}
                         </span>
                         {grp.title}
-                      </div>
-                      <div className="tabular" style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
+                      </span>
+                      <span className="tabular" style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
                         共 {words.length} 词 · 已掌握 {masteredInGrp}/{words.length}
-                      </div>
-                    </div>
+                      </span>
+                    </span>
                     {isOpen ? <ChevronUp size={16} color="var(--text-muted)" /> : <ChevronDown size={16} color="var(--text-muted)" />}
-                  </div>
+                  </button>
 
                   {isOpen ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4, borderTop: '0.5px solid var(--border)' }}>
@@ -2543,6 +2417,12 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
           </div>
         )}
       </div>
+
+      <nav className="subject-pagination" aria-label="成语词库分页">
+        <button type="button" className="btn btn-tonal btn-pill" disabled={currentLibraryPage === 0} onClick={() => { setLibraryPage(currentLibraryPage - 1); setExpandedGroup(null); scrollPageToTop(false); }}>上一页</button>
+        <span className="tabular" aria-live="polite">{currentLibraryPage + 1} / {libraryPageCount} · {libraryCount} {libraryIsWordList ? '词' : '组'}</span>
+        <button type="button" className="btn btn-tonal btn-pill" disabled={currentLibraryPage + 1 >= libraryPageCount} onClick={() => { setLibraryPage(currentLibraryPage + 1); setExpandedGroup(null); scrollPageToTop(false); }}>下一页</button>
+      </nav>
 
       {/* Word Quick-Inspect Contrast Modal */}
       {inspectIdiom ? (

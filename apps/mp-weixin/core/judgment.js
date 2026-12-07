@@ -7,6 +7,7 @@ exports.buildAnalogyBatch = buildAnalogyBatch;
 exports.buildDefinitionBatch = buildDefinitionBatch;
 const cognitive_js_1 = require("./cognitive.js");
 const math_js_1 = require("./math.js");
+const judgmentExpansion_js_1 = require("./judgmentExpansion.js");
 exports.GRAPHIC_RULE_LABELS = {
     rotation: '位置旋转',
     count_prog: '数量递变',
@@ -1349,6 +1350,7 @@ exports.ANALOGY_DRILLS = [
         rule: '古代借代文化称谓',
         analysis: '桃李借代学生，桑梓借代家乡。巾帼指代女子，须眉指代男子，杏林指代医学界（杏坛才指教育界）。',
     },
+    ...judgmentExpansion_js_1.ANALOGY_EXPANSION_DRILLS,
 ];
 function buildAnalogyBatch(count = 15, topic = 'all') {
     if (!Number.isInteger(count) || count < 0) {

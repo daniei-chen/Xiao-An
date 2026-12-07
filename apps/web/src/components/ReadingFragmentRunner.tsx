@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
-  BookOpen,
   CheckCircle2,
   ChevronLeft,
   Flame,
@@ -162,69 +161,27 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
   // Setup Screen
   if (!drills) {
     return (
-      <div className="app-shell app-shell--no-tab" style={{ gap: 12 }}>
-        <div className="ios-nav-bar">
-          <button type="button" className="ios-back-btn" onClick={onBack}>
-            <ChevronLeft size={21} /> 返回言语
-          </button>
-          <span style={{ fontWeight: 700, fontSize: 16 }}>片段阅读训练</span>
-          <button
-            type="button"
-            className="btn btn-icon"
-            style={{ width: 34, height: 34, color: soundEnabled ? 'var(--accent)' : 'var(--text-muted)' }}
-            onClick={onToggleSound}
-          >
-            {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+      <div className="app-shell app-shell--no-tab subject-page">
+        <div className="ios-nav-bar subject-nav">
+          <button type="button" className="ios-back-btn" onClick={onBack}><ChevronLeft size={20} /> 言语</button>
+          <span className="subject-nav__title">片段阅读</span>
+          <button type="button" className="btn btn-icon" onClick={onToggleSound} aria-label={soundEnabled ? '关闭音效' : '开启音效'}>
+            {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
           </button>
         </div>
-
-        <div className="card card-blue" style={{ padding: 18, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>
-              2026 安徽回忆卷 · 片段阅读与语句表达
-            </span>
-            <span
-              className="tabular"
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                color: 'var(--accent)',
-                background: 'var(--surface-elevated)',
-                padding: '4px 10px',
-                borderRadius: 999,
-              }}
-            >
-              共 {READING_FRAGMENT_DRILLS.length} 题
-            </span>
-          </div>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-            涵盖主旨意图、下文推断、语句排序、标题填入与逻辑推出；每次组卷动态打乱选项顺序，答错自动带原文材料记入错题本。
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 4 }}>
-            {[5, 10, READING_FRAGMENT_DRILLS.length].map((n) => (
-              <button
-                key={n}
-                type="button"
-                className={`btn btn-pill ${n === roundCount ? 'btn-primary' : 'btn-tonal'}`}
-                style={{ padding: '11px 8px', fontSize: 13 }}
-                onClick={() => startBatch(n)}
-              >
-                {n === READING_FRAGMENT_DRILLS.length ? `全部 ${n} 题` : `刷 ${n} 题`}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="section-label">题型速览（Q56–Q70）</div>
-        <div className="card" style={{ padding: '14px 16px', borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {['这段文字意在说明 / 概括最恰当', '接下来作者最有可能讲述', '语句排序（段落逻辑链还原）', '最适合做这段文字标题 / 填入最恰当'].map((t) => (
-            <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text-secondary)' }}>
-              <BookOpen size={14} color="var(--accent)" style={{ flexShrink: 0 }} />
-              <span>{t}</span>
+        <section className="card subject-settings" aria-label="片段阅读练习设置">
+          <p className="subject-stats">2026 安徽回忆卷 · {READING_FRAGMENT_DRILLS.length} 题</p>
+          <fieldset className="subject-fieldset">
+            <legend>选择题量开始练习</legend>
+            <div className="subject-options">
+              {[5, 10, READING_FRAGMENT_DRILLS.length].map((n) => (
+                <button key={n} type="button" className="btn btn-tonal btn-pill" onClick={() => startBatch(n)}>
+                  {n === READING_FRAGMENT_DRILLS.length ? `全部 ${n} 题` : `刷 ${n} 题`}
+                </button>
+              ))}
             </div>
-          ))}
-        </div>
+          </fieldset>
+        </section>
       </div>
     );
   }

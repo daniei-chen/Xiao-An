@@ -5,6 +5,7 @@ exports.computeTheorySummary = computeTheorySummary;
 exports.pickTodayTheoryCard = pickTodayTheoryCard;
 exports.buildPoliticalComboBatch = buildPoliticalComboBatch;
 exports.politicalComboToPracticeQuestion = politicalComboToPracticeQuestion;
+const theoryComboExpansion_js_1 = require("./theoryComboExpansion.js");
 exports.THEORY_PACK_VERSION = '2026.12.w5';
 /**
  * Curated Political Theory pack (24 verified cards).
@@ -1411,6 +1412,7 @@ exports.POLITICAL_COMBO_DRILLS = [
         analysis: '②④正确；①混淆纲要与《建议》关系及增长区间口径；③颠倒价值量与生产率关系且混淆超额剩余价值。',
         sourceCardIds: ['th_25_fifteenth_five_year_outline', 'th_22_political_economy_commodity'],
     },
+    ...theoryComboExpansion_js_1.POLITICAL_COMBO_EXPANSION,
 ];
 function buildPoliticalComboBatch(count = exports.POLITICAL_COMBO_DRILLS.length) {
     if (!Number.isInteger(count) || count <= 0) {

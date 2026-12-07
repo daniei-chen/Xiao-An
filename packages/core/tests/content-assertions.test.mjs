@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { IDIOM_CONTEXT_DRILLS, CONTENT_STATS, buildIdiomContextBatch, gradeAnswer, idiomDrillToPracticeQuestion } from '../dist/esm/index.js';
+import { IDIOM_CONTEXT_DRILLS, IDIOM_LIBRARY, HIGH_FREQ_TWO_CHAR_LEXICON, CONFUSABLE_WORD_PAIRS, CONTENT_STATS, VERBAL_CORPUS_META, VERBAL_WORD_FREQUENCIES, buildIdiomContextBatch, getSimilarWordsForDrill, getVerbalWordFrequency, gradeAnswer, idiomDrillToPracticeQuestion } from '../dist/esm/index.js';
+import { execFileSync } from 'node:child_process';
 
 /* ============================================================================
  * 题库内容断言（加题的前置条件）
@@ -18,6 +19,88 @@ import { IDIOM_CONTEXT_DRILLS, CONTENT_STATS, buildIdiomContextBatch, gradeAnswe
 
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_DIR = path.resolve(TESTS_DIR, '..', '..', '..');
+
+test('十年言语语料：年份、题目去重、来源文件指纹与模块题序完整', () => {
+  const corpus = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/verbal-corpus.json'), 'utf8'));
+  const papers = new Map(corpus.papers.map((paper) => [paper.id, paper]));
+  assert.deepEqual([...new Set(corpus.papers.map((paper) => paper.year))].sort(), Array.from({ length: 10 }, (_, index) => 2017 + index));
+  assert.equal(new Set(corpus.questions.map((question) => question.id)).size, corpus.questions.length);
+  assert.equal(VERBAL_CORPUS_META.uniqueQuestions, corpus.questions.length);
+  assert.equal(VERBAL_CORPUS_META.paperCount, corpus.papers.length);
+  assert.ok(corpus.questions.length > 1500, '统计语料需要覆盖国考与各地省考');
+  for (const paper of corpus.papers) {
+    assert.match(paper.gitBlobSha, /^[a-f0-9]{40}$/);
+    assert.match(paper.sourceUrl, /^https:\/\/github.com\//);
+  }
+  for (const question of corpus.questions) {
+    // 多空题可能只用三个词排列组合出四项，去重词形数不等于选项数。
+    assert.ok(question.words.length >= 2);
+    assert.equal(new Set(question.words).size, question.words.length);
+    assert.ok(!('options' in question) && !('stem' in question));
+    assert.ok((question.answerWords ?? []).every((word) => question.words.includes(word)));
+    for (const source of question.sources) {
+      assert.ok(papers.has(source.paperId));
+      assert.ok(Number.isInteger(source.order) && source.order > 0);
+      assert.ok(source.qid);
+    }
+  }
+  execFileSync(process.execPath, ['scripts/build-verbal-corpus.mjs', '--check'], { cwd: REPO_DIR, stdio: 'pipe' });
+});
+
+test('真题词频：同题多卷只计一次，答案频次与年份频次可独立回算', () => {
+  const corpus = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/verbal-corpus.json'), 'utf8'));
+  const papers = new Map(corpus.papers.map((paper) => [paper.id, paper]));
+  for (const word of ['相辅相成', '相得益彰', '凝聚', '融合', '不可或缺']) {
+    const containing = corpus.questions.filter((question) => question.words.includes(word));
+    const frequency = getVerbalWordFrequency(word);
+    assert.ok(frequency, word);
+    assert.equal(frequency.questionCount, containing.length, word);
+    assert.equal(frequency.answerCount, containing.filter((question) => question.answerWords?.includes(word)).length, word);
+    for (const year of Array.from({ length: 10 }, (_, index) => 2017 + index)) {
+      const expected = containing.filter((question) => question.sources.some((source) => papers.get(source.paperId).year === year)).length;
+      assert.equal(frequency.byYear[year] ?? 0, expected, `${word} ${year}`);
+    }
+  }
+  assert.ok(VERBAL_WORD_FREQUENCIES.length > 1000);
+  assert.equal(getVerbalWordFrequency('不存在于语料的测试词'), null);
+});
+
+test('词频专项原创题：逐项判据随选项重排，线索与选词依据可以追溯', () => {
+  const drills = allDrills().filter((drill) => drill.tag === '十年高频专项');
+  assert.equal(drills.length, 40);
+  for (const drill of drills) {
+    assert.equal(drill.optionAudit.length, 4);
+    assert.ok(drill.optionAudit.every((reason) => reason.length >= 18));
+    assert.ok(drill.contextClues.length > 0);
+    assert.equal(drill.sourceRef.kind, 'curated');
+    assert.ok(drill.sourceRef.url.startsWith('https://github.com/'));
+    assert.ok(drill.evidenceWords.every((word) => getVerbalWordFrequency(word)?.questionCount >= 3));
+    assert.ok(drill.analysis.length >= 80);
+    assert.ok(drill.similarWords?.length > 0);
+    const relevantWords = new Set([...drill.options.flatMap((option) => option.split(/\s+/)), ...drill.similarWords.map((word) => word.word)]);
+    assert.ok(getSimilarWordsForDrill(drill).comparisons.every((word) => relevantWords.has(word.word)), `${drill.id} 不应推荐仅同组但无关的词`);
+  }
+  for (const runtime of buildIdiomContextBatch('all', allDrills().length).filter((drill) => drill.optionAudit)) {
+    const original = allDrills().find((drill) => drill.id === runtime.id);
+    assert.equal(runtime.options[runtime.answerIndex], original.options[original.answerIndex]);
+    for (let index = 0; index < 4; index += 1) {
+      assert.equal(runtime.optionAudit[index], original.optionAudit[original.options.indexOf(runtime.options[index])]);
+    }
+  }
+});
+
+test('高频词扩充：词形去重、释义搭配和易混比较完整，新成语能进入正常记忆词库', () => {
+  assert.equal(IDIOM_LIBRARY.length, 840);
+  assert.equal(HIGH_FREQ_TWO_CHAR_LEXICON.length, 160);
+  assert.equal(new Set(HIGH_FREQ_TWO_CHAR_LEXICON.map((entry) => entry.word)).size, 160);
+  assert.equal(CONFUSABLE_WORD_PAIRS.length, 60);
+  const additions = IDIOM_LIBRARY.filter((entry) => entry.groupIndex === 74);
+  assert.equal(additions.length, 30);
+  for (const entry of additions) {
+    assert.ok(entry.explanation.length >= 15 && entry.collocation && entry.distinction);
+    assert.ok(getVerbalWordFrequency(entry.word)?.questionCount >= 3, entry.word);
+  }
+});
 
 /** 全库：IDIOM_CONTEXT_DRILLS 已在内部合并了 IDIOM_CONTEXT_DRILLS_MORE（入口只导出前者）。 */
 function allDrills() {
@@ -152,6 +235,21 @@ test('内容断言 3：四个选项必须非空且互不相同', () => {
     if (!r.ok) bad.push(`${d.id}：${r.reason}`);
   }
   assert.deepEqual(bad, [], `选项不自洽：\n  ${bad.join('\n  ')}`);
+
+  // 高频词辨析批次必须带可追溯的资料引用与逐项排除判据，避免只增加一组
+  // “看词义就能蒙”的题，却没有留下教研复核所需的证据链。
+  const highFrequency = allDrills().filter((d) => d.tag === '高频词辨析');
+  assert.equal(highFrequency.length, 24, '高频词辨析首批应有 24 题');
+  for (const d of highFrequency) {
+    assert.equal(d.answerIndex, 0, `${d.id} 静态正确项应放在 options[0]，组卷时再打乱`);
+    assert.equal(d.sourceRef?.kind, 'provided_handout', `${d.id} 缺少用户资料引用类型`);
+    assert.ok(d.sourceRef?.label && d.sourceRef.pages, `${d.id} 缺少资料名称或页码`);
+    assert.ok(d.skill, `${d.id} 缺少考查维度`);
+    assert.ok(Array.isArray(d.optionAudit) && d.optionAudit.length === 4, `${d.id} 缺少四项排除判据`);
+    assert.ok(d.optionAudit.every((item) => String(item).trim().length >= 8), `${d.id} 存在过短的选项判据`);
+    assert.ok(d.analysis.length >= 80, `${d.id} 解析过短，无法支撑逐项复盘`);
+    assert.ok((d.similarWords?.length ?? 0) > 0, `${d.id} 缺少易混词辨析卡`);
+  }
 });
 
 test('反向夹具：选项为空/重复/数量不对必须被判出来', () => {
@@ -276,7 +374,8 @@ test('逻辑填空错题快照：idiomDrillToPracticeQuestion 必须产出可被
 
     // 3. 还原度：prompt / 解析必须与原题一致（重练要看到原题）
     assert.equal(q.prompt, d.sentence, `${d.id} snapshot 的题干必须等于原句`);
-    assert.equal(q.explanation, d.analysis, `${d.id} snapshot 的解析必须等于原解析`);
+    assert.ok(q.explanation.startsWith(d.analysis), `${d.id} snapshot 必须保留完整原解析`);
+    for (const reason of d.optionAudit ?? []) assert.ok(q.explanation.includes(reason), `${d.id} 重练须保留逐项判据`);
   }
 });
 

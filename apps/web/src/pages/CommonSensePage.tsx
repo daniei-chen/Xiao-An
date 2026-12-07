@@ -3,10 +3,10 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronLeft,
+  ChevronRight,
   Globe2,
   PenTool,
   RotateCcw,
-  Search,
   Volume2,
   VolumeX,
   XCircle,
@@ -26,6 +26,7 @@ import {
 } from '@xingce/core';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
+import { scrollPageToTop } from '../utils/scroll';
 
 interface CommonSensePageProps {
   preferences: UserPreferences;
@@ -53,6 +54,9 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
   const [topic, setTopic] = useState<CommonSenseTopic | 'all'>(initialTopic);
   const [batchSize, setBatchSize] = useState<number>(15);
   const [browseQuery, setBrowseQuery] = useState('');
+  const [view, setView] = useState<'hub' | 'practice' | 'browse'>(initialTopic === 'all' ? 'hub' : 'practice');
+  const [browsePage, setBrowsePage] = useState(0);
+  const [detailId, setDetailId] = useState<string | null>(null);
 
   const [questions, setQuestions] = useState<PracticeQuestion[] | null>(null);
   const [index, setIndex] = useState(0);
@@ -84,6 +88,14 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
     });
   }, [topic, browseQuery]);
 
+  const browsePageCount = Math.max(1, Math.ceil(browseCards.length / 8));
+  const currentBrowsePage = Math.min(browsePage, browsePageCount - 1);
+  const detailCard = browseCards.find((card) => card.id === detailId);
+
+  useEffect(() => {
+    scrollPageToTop(false);
+  }, [view, detailId, currentBrowsePage, questions !== null, finishedRecord !== null]);
+
   useEffect(() => {
     return registerBackHandler(() => {
       if (finishedRecord || questions) {
@@ -91,13 +103,22 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
         setFinishedRecord(null);
         return true;
       }
+      if (detailId) {
+        setDetailId(null);
+        return true;
+      }
+      if (view !== 'hub') {
+        setView('hub');
+        return true;
+      }
       onBack();
       return true;
     });
-  }, [finishedRecord, questions, onBack]);
+  }, [finishedRecord, questions, detailId, view, onBack]);
 
   const startSession = (chosenTopic = topic, count = batchSize) => {
     triggerHaptic('light');
+    setTopic(chosenTopic);
     setIndex(0);
     setSelectedId(null);
     setCorrectCount(0);
@@ -351,139 +372,98 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
     );
   }
 
+  const openPractice = (chosenTopic: CommonSenseTopic | 'all') => {
+    triggerHaptic('light');
+    setTopic(chosenTopic);
+    setView('practice');
+  };
+
   return (
-    <div className="app-shell">
-      <div className="ios-nav-bar">
-        <button type="button" className="ios-back-btn" onClick={onBack}>
-          <ChevronLeft size={20} /> 学习
+    <div className="app-shell app-shell--no-tab subject-page">
+      <div className="ios-nav-bar subject-nav">
+        <button type="button" className="ios-back-btn" onClick={() => {
+          if (detailId) setDetailId(null);
+          else if (view !== 'hub') setView('hub');
+          else onBack();
+        }}>
+          <ChevronLeft size={20} /> {detailId ? '考点' : view === 'hub' ? '学习' : '常识'}
         </button>
-        <span style={{ fontSize: 16, fontWeight: 700 }}>常识判断</span>
-        <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={onOpenCheatsheet} aria-label="速查">
-          <BookOpen size={15} />
+        <span className="subject-nav__title">{detailCard ? '考点详解' : view === 'practice' ? (topic === 'all' ? '常识综合练习' : `${topic}专项`) : view === 'browse' ? '常识考点' : '常识判断'}</span>
+        <button type="button" className="btn btn-icon" onClick={onOpenCheatsheet} aria-label="速查">
+          <BookOpen size={16} />
         </button>
       </div>
 
-      <div className="card card-blue" style={{ padding: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
-          <Globe2 size={14} /> 行测第五大板块 · 高频常识速刷
-        </div>
-        <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>法律 · 历史人文 · 科技地理</div>
-        <div className="tabular" style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
-          {stats.rounds > 0
-            ? `已累计刷题 ${stats.total} 题 · 正确率 ${stats.acc}%`
-            : `内置 ${COMMON_SENSE_DRILLS.length} 道高频母题，覆盖行政法/民法典/安徽省情/科技常识`}
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
-          <button
-            type="button"
-            className={`chip ${topic === 'all' ? 'chip--active' : ''}`}
-            style={{ fontSize: 12, padding: '5px 10px' }}
-            onClick={() => setTopic('all')}
-          >
-            全部 60 题
-          </button>
-          {COMMON_SENSE_TOPICS.map((tp) => (
-            <button
-              key={tp}
-              type="button"
-              className={`chip ${topic === tp ? 'chip--active' : ''}`}
-              style={{ fontSize: 12, padding: '5px 10px' }}
-              onClick={() => setTopic(tp)}
-            >
-              {tp} 20 题
+      {view === 'hub' ? (
+        <>
+          {stats.rounds > 0 ? <p className="subject-stats tabular">累计 {stats.total} 题 · 正确率 {stats.acc}%</p> : null}
+          <div className="home-modules">
+            {[{ label: '综合练习', value: 'all' as const }, ...COMMON_SENSE_TOPICS.map((value) => ({ label: value, value }))].map((item) => (
+              <button key={item.value} type="button" className="home-module" onClick={() => openPractice(item.value)}>
+                <span className="home-module__left">
+                  <span className="home-module__icon" style={{ background: '#FF2D55' }} aria-hidden="true"><Globe2 size={16} /></span>
+                  <span className="home-module__title">{item.label}</span>
+                </span>
+                <span className="home-module__right">
+                  <span className="home-module__meta tabular">{item.value === 'all' ? COMMON_SENSE_DRILLS.length : COMMON_SENSE_DRILLS.filter((drill) => drill.topic === item.value).length} 题</span>
+                  <ChevronRight size={16} aria-hidden="true" />
+                </span>
+              </button>
+            ))}
+            <button type="button" className="home-module" onClick={() => { setTopic('all'); setBrowsePage(0); setView('browse'); }}>
+              <span className="home-module__left">
+                <span className="home-module__icon" style={{ background: '#FF9500' }} aria-hidden="true"><BookOpen size={16} /></span>
+                <span className="home-module__title">考点速查</span>
+              </span>
+              <span className="home-module__right"><span className="home-module__meta">{COMMON_SENSE_DRILLS.length} 条</span><ChevronRight size={16} aria-hidden="true" /></span>
             </button>
-          ))}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
-          <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>每组题量</span>
-          <div style={{ display: 'flex', gap: 6 }}>
-            {[10, 15, 20].map((n) => (
-              <button
-                key={n}
-                type="button"
-                className={`chip ${batchSize === n ? 'chip--active' : ''}`}
-                style={{ fontSize: 12, padding: '4px 10px' }}
-                onClick={() => setBatchSize(n)}
-              >
-                {n} 题
+          </div>
+        </>
+      ) : view === 'practice' ? (
+        <section className="card subject-settings" aria-label="常识练习设置">
+          <h2>{topic === 'all' ? '综合练习' : topic}</h2>
+          <p className="subject-stats">{topic === 'all' ? COMMON_SENSE_DRILLS.length : COMMON_SENSE_DRILLS.filter((drill) => drill.topic === topic).length} 道题可练</p>
+          <fieldset className="subject-fieldset">
+            <legend>每组题量</legend>
+            <div className="subject-options">
+              {[10, 15, 20].map((n) => <button key={n} type="button" className={`chip ${batchSize === n ? 'active' : ''}`} aria-pressed={batchSize === n} onClick={() => setBatchSize(n)}>{n} 题</button>)}
+            </div>
+          </fieldset>
+          <button type="button" className="btn btn-primary btn-pill" onClick={() => startSession()}>开始常识速刷</button>
+        </section>
+      ) : detailCard ? (
+        <article className="card subject-settings">
+          <p className="subject-stats">{detailCard.topic} · {detailCard.rule}</p>
+          <h2>{detailCard.question}</h2>
+          <p className="subject-answer">{detailCard.options[detailCard.answerIndex]}</p>
+          <p className="subject-explanation">{detailCard.analysis}</p>
+          <button type="button" className="btn btn-tonal btn-pill" onClick={() => setDetailId(null)}>返回考点目录</button>
+        </article>
+      ) : (
+        <>
+          <input type="search" className="input-field" aria-label="搜索常识考点" placeholder="搜索法条、人物、地理名词…" value={browseQuery} onChange={(e) => { setBrowseQuery(e.target.value); setBrowsePage(0); }} />
+          <label className="subject-filter">专题
+            <select className="input-field" aria-label="常识考点专题" value={topic} onChange={(e) => { setTopic(e.target.value as CommonSenseTopic | 'all'); setBrowsePage(0); }}>
+              <option value="all">全部专题</option>
+              {COMMON_SENSE_TOPICS.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <div className="subject-directory">
+            {browseCards.slice(currentBrowsePage * 8, (currentBrowsePage + 1) * 8).map((card) => (
+              <button key={card.id} type="button" className="home-module" onClick={() => setDetailId(card.id)}>
+                <span className="subject-directory__copy"><strong>{card.rule}</strong><small>{card.topic}</small></span>
+                <ChevronRight size={16} aria-hidden="true" />
               </button>
             ))}
           </div>
-        </div>
-
-        <button
-          type="button"
-          className="btn btn-primary btn-pill"
-          style={{ width: '100%', padding: '12px', fontSize: 14, marginTop: 14 }}
-          onClick={() => startSession(topic, batchSize)}
-        >
-          开始常识速刷
-        </button>
-      </div>
-
-      {/* Browseable Quick Card Deck */}
-      <div className="card" style={{ padding: 14 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-          <strong style={{ fontSize: 14 }}>高频考点速览（{browseCards.length} 条）</strong>
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            background: 'var(--surface-alt)',
-            borderRadius: 14,
-            padding: '8px 12px',
-            marginBottom: 10,
-          }}
-        >
-          <Search size={14} color="var(--text-muted)" />
-          <input
-            type="search"
-            value={browseQuery}
-            onChange={(e) => setBrowseQuery(e.target.value)}
-            placeholder="过滤法条、人物、地理名词…"
-            style={{
-              flex: 1,
-              border: 'none',
-              background: 'transparent',
-              outline: 'none',
-              color: 'var(--text)',
-              fontSize: 13,
-            }}
-          />
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {browseCards.slice(0, 20).map((d) => (
-            <div
-              key={d.id}
-              style={{
-                border: '1px solid var(--border-strong)',
-                borderRadius: 14,
-                padding: '10px 12px',
-                background: 'var(--surface)',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>
-                  {d.topic} · {d.rule}
-                </span>
-              </div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', marginTop: 4, lineHeight: 1.5 }}>
-                {d.question}
-              </div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--good)', marginTop: 4 }}>
-                正解：{d.options[d.answerIndex]}
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
-                {d.analysis}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+          {browseCards.length === 0 ? <p className="subject-stats">没有匹配的考点，试试其他关键词。</p> : null}
+          <nav className="subject-pagination" aria-label="常识考点分页">
+            <button type="button" className="btn btn-tonal btn-pill" disabled={currentBrowsePage === 0} onClick={() => setBrowsePage(currentBrowsePage - 1)}>上一页</button>
+            <span className="tabular" aria-live="polite">{currentBrowsePage + 1} / {browsePageCount} · {browseCards.length} 条</span>
+            <button type="button" className="btn btn-tonal btn-pill" disabled={currentBrowsePage + 1 >= browsePageCount} onClick={() => setBrowsePage(currentBrowsePage + 1)}>下一页</button>
+          </nav>
+        </>
+      )}
     </div>
   );
 };

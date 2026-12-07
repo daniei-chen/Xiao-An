@@ -9,7 +9,6 @@ import {
   Sun,
   BookOpen,
   X,
-  Zap,
   ChevronLeft,
 } from 'lucide-react';
 import {
@@ -19,18 +18,11 @@ import {
   CommonSenseTopic,
   CONTENT_STATS,
   DataAnalysisType,
-  FocusSession,
-  IdiomEntry,
-  IdiomMemoryState,
   LastActivityHint,
-  LectureTopicProgress,
   MARK_LECTURE_META,
-  MistakeItem,
-  PracticeRecord,
   QuantTemplateTopic,
   StudyQueueScope,
   ThemeMode,
-  TheoryMemoryState,
 } from '@xingce/core';
 import { CupertinoDatePicker } from '../components/CupertinoDatePicker';
 import { computeDaysUntil, getUpcomingExamPresets } from '../utils/examPresets';
@@ -71,22 +63,10 @@ interface PracticeHomeProps {
   theme: ThemeMode;
   targetExamName?: string;
   targetExamDate?: string;
-  dailyMinutesBudget?: 3 | 5 | 10;
   lastActivity?: LastActivityHint;
   liveFocusBadge?: string | null;
   announcement?: SiteAnnouncement | null;
   onDismissAnnouncement?: () => void;
-  records: PracticeRecord[];
-  mistakes: MistakeItem[];
-  focusSessions: FocusSession[];
-  idiomProgress?: Record<string, IdiomMemoryState>;
-  customIdioms?: IdiomEntry[];
-  idiomXp?: number;
-  idiomBestStreak?: number;
-  theoryProgress?: Record<string, TheoryMemoryState>;
-  lectureProgress?: Record<string, LectureTopicProgress>;
-  shenlunMasteredCount?: number;
-  shenlunSavedCount?: number;
   onChangeMinutesBudget: (mins: 3 | 5 | 10) => void;
   onUpdateExamTarget: (name: string, date: string) => void;
   onToggleTheme: () => void;
@@ -108,15 +88,6 @@ const QUICK_FRACTIONS: { frac: string; pct: string }[] = [
   { frac: '1/12', pct: '8.3%' },
   { frac: '1/13', pct: '7.7%' },
   { frac: '1/14', pct: '7.1%' },
-];
-
-const QUICK_DIRECT_DRILLS: { label: string; tag: string; route: PracticeRoute }[] = [
-  { label: '三位数加减', tag: '速算', route: { view: 'basic_calc', initialType: 'three_add_sub', autoStart: true } },
-  { label: '三位数除两位', tag: '直除', route: { view: 'basic_calc', initialType: 'three_div_two', autoStart: true } },
-  { label: '两位数乘两位', tag: '速算', route: { view: 'basic_calc', initialType: 'two_mul_two', autoStart: true } },
-  { label: '估算增长量', tag: '资料', route: { view: 'data_analysis', initialType: 'growth_amount', autoStart: true } },
-  { label: '计算基期', tag: '资料', route: { view: 'data_analysis', initialType: 'base_period', autoStart: true } },
-  { label: '混合增长率', tag: '资料', route: { view: 'data_analysis', initialType: 'mix_growth', autoStart: true } },
 ];
 
 const QUICK_COGNITIVE: { id: CognitiveGameId; label: string }[] = [
@@ -206,6 +177,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
   onOpenScratchpad,
   onOpenSearch,
   onJumpFocus,
+  onJumpMistakes,
   onNavigate,
 }) => {
   const [quantOpen, setQuantOpen] = useState(false);
@@ -270,7 +242,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     {
       id: 'verbal',
       title: VERBAL_SECTION_NAME,
-      meta: `${CONTENT_STATS.idioms} 词`,
+      meta: `${CONTENT_STATS.logicFillDrills} 题 · ${CONTENT_STATS.idioms} 词`,
       tint: '#5856D6',
       icon: <IconHomeVerbal />,
       action: () => {
@@ -292,7 +264,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     {
       id: 'common_sense',
       title: '常识判断',
-      meta: '60 题',
+      meta: `${CONTENT_STATS.commonSenseDrills} 题`,
       tint: '#FF2D55',
       icon: <IconHomeCommonSense />,
       action: () => {
@@ -432,26 +404,6 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
               <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>多级、幂次与图形 10 类</div>
             </div>
           </button>
-        </div>
-
-        <div className="card" style={{ padding: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 700, marginBottom: 10 }}>
-            <Zap size={15} color="var(--accent)" /> 高频专项直达（一键 10 题）
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-            {QUICK_DIRECT_DRILLS.map((drill) => (
-              <button
-                key={drill.label}
-                type="button"
-                className="tile-btn"
-                style={{ padding: '9px 8px', flexDirection: 'column', alignItems: 'flex-start', gap: 2, textAlign: 'left' }}
-                onClick={() => onNavigate(drill.route)}
-              >
-                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{drill.label}</span>
-                <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--accent)' }}>{drill.tag} · 10题</span>
-              </button>
-            ))}
-          </div>
         </div>
 
         <div className="card" style={{ padding: 16 }}>

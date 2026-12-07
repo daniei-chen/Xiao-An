@@ -1,0 +1,125 @@
+import React, { useDeferredValue, useMemo, useState } from 'react';
+import { ChevronLeft, Search } from 'lucide-react';
+import {
+  VERBAL_CORPUS_META,
+  VERBAL_WORD_FREQUENCIES,
+  lookupWordClarity,
+} from '@xingce/core';
+import { scrollPageToTop } from '../utils/scroll';
+
+interface VerbalCorpusPageProps {
+  onBack: () => void;
+  onPractice: () => void;
+}
+
+const YEARS = Array.from({ length: 10 }, (_, index) => 2017 + index);
+const PAGE_SIZE = 6;
+
+export const VerbalCorpusPage: React.FC<VerbalCorpusPageProps> = ({ onBack, onPractice }) => {
+  const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query.trim());
+  const [scope, setScope] = useState<'all' | 'national'>('all');
+  const [sort, setSort] = useState<'questionCount' | 'answerCount'>('questionCount');
+  const [page, setPage] = useState(0);
+  const [selectedWord, setSelectedWord] = useState<string | null>(null);
+
+  const rows = useMemo(() => VERBAL_WORD_FREQUENCIES.filter((row) =>
+    (deferredQuery ? row.word.includes(deferredQuery) : row.questionCount >= 3) &&
+    (scope === 'all' || row.nationalCount > 0)
+  ).sort((left, right) => {
+    if (scope === 'national' && sort === 'questionCount') return right.nationalCount - left.nationalCount || right.questionCount - left.questionCount;
+    return right[sort] - left[sort] || right.questionCount - left.questionCount;
+  }), [deferredQuery, scope, sort]);
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount - 1);
+
+  return (
+    <div className="app-shell app-shell--no-tab subject-page" style={{ gap: 12 }}>
+      <div className="ios-nav-bar">
+        <button type="button" className="ios-back-btn" onClick={onBack}>
+          <ChevronLeft size={21} /> 返回言语
+        </button>
+        <span style={{ fontSize: 16, fontWeight: 700 }}>十年真题词频</span>
+        <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>2017—2026</span>
+      </div>
+
+      <div className="card" style={{ padding: 16, display: 'grid', gap: 12 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ fontSize: 14, fontWeight: 700 }}>
+            {VERBAL_CORPUS_META.paperCount} 套卷 · {VERBAL_CORPUS_META.uniqueQuestions.toLocaleString()} 道去重题
+          </div>
+          <button type="button" className="btn btn-primary btn-pill" onClick={onPractice} style={{ fontSize: 12, padding: '8px 12px' }}>
+            练高频专项 40 题
+          </button>
+        </div>
+        <p className="subject-stats">国考、省考公开回忆资料样本 · 搜索可查 {VERBAL_CORPUS_META.wordCount.toLocaleString()} 个词形</p>
+        <details style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
+          <summary style={{ cursor: 'pointer', color: 'var(--accent)' }}>查看统计口径与年度覆盖</summary>
+          <p>国考及 31 个省级地区的公开回忆资料样本。同词同题计一次，同题跨卷去重。默认展示至少出现 3 题的 {VERBAL_CORPUS_META.recurrentWordCount.toLocaleString()} 个词形，搜索可查全部 {VERBAL_CORPUS_META.wordCount.toLocaleString()} 个词形。</p>
+          <p>{VERBAL_CORPUS_META.note}</p>
+          <p>国考 {VERBAL_CORPUS_META.nationalPaperCount} 套、{VERBAL_CORPUS_META.nationalQuestions} 道去重题。省考包括分级与专项职位卷，排除市考。筛除 {VERBAL_CORPUS_META.excludedQuestions} 条选项不完整或格式不符的出现记录。</p>
+          <p>“选项出现”含正确项与干扰项。“参考答案”依据公开题库答案。“国考出现”只统计有国考来源的去重题。筛选国考时，参考答案频次仍按整个样本统计。频次用于安排学习顺序，不能解释为下次考试概率。</p>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', textAlign: 'left', fontSize: 12 }}>
+              <caption style={{ textAlign: 'left', fontWeight: 700 }}>每年词语选项样本</caption>
+              <thead><tr><th>年度</th><th>卷数</th><th>去重题数</th></tr></thead>
+              <tbody>{Object.entries(VERBAL_CORPUS_META.papersByYear).map(([year, papers]) => <tr key={year}><td>{year}</td><td>{papers}</td><td>{VERBAL_CORPUS_META.byYear[year as keyof typeof VERBAL_CORPUS_META.byYear]}</td></tr>)}</tbody>
+            </table>
+          </div>
+          <p>一题跨不同年份出现，会计入各对应年份，因此年度题数之和可能超过全局去重题数。</p>
+          <a href={VERBAL_CORPUS_META.sourceUrl} target="_blank" rel="noreferrer">公开语料来源</a>
+        </details>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <Search size={16} aria-hidden="true" />
+          <input className="input-field" aria-label="搜索十年词频" placeholder="搜索词语，例如 相辅相成、整合" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); setSelectedWord(null); }} style={{ minWidth: 0, fontSize: 14 }} />
+        </label>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <button type="button" className={`chip ${scope === 'all' ? 'active' : ''}`} aria-pressed={scope === 'all'} onClick={() => { setScope('all'); setPage(0); setSelectedWord(null); }}>国考与省考</button>
+          <button type="button" className={`chip ${scope === 'national' ? 'active' : ''}`} aria-pressed={scope === 'national'} onClick={() => { setScope('national'); setPage(0); setSelectedWord(null); }}>有国考来源</button>
+          <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12 }}>
+            排序
+            <select className="input-field" value={sort} onChange={(event) => { setSort(event.target.value as typeof sort); setPage(0); setSelectedWord(null); }} style={{ fontSize: 12, width: 'auto' }}>
+              <option value="questionCount">{scope === 'national' ? '国考出现' : '选项出现'}</option>
+              <option value="answerCount">全样本参考答案</option>
+            </select>
+          </label>
+        </div>
+        <div role="status" style={{ fontSize: 12, color: 'var(--text-secondary)' }}>找到 {rows.length.toLocaleString()} 个词形</div>
+      </div>
+
+      {rows.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE).map((row) => {
+        const expanded = selectedWord === row.word;
+        const clarity = expanded ? lookupWordClarity(row.word) : null;
+        return (
+          <div key={row.word} className="card" style={{ padding: 12, borderRadius: 18, display: 'grid', gap: 10 }}>
+            <button type="button" aria-expanded={expanded} onClick={() => setSelectedWord(expanded ? null : row.word)} style={{ background: 'transparent', border: 0, padding: 0, color: 'var(--text)', textAlign: 'left', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+              <strong style={{ fontSize: 16 }}>{row.word}</strong>
+              <span style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.7 }}>选项 {row.questionCount} 题 · 参考答案 {row.answerCount} 题 · 国考 {row.nationalCount} 题</span>
+              <span style={{ fontSize: 12, color: 'var(--accent)' }}>{expanded ? '收起' : '看辨析与题源'}</span>
+            </button>
+            {expanded ? (
+              <div style={{ display: 'grid', gap: 9, fontSize: 13, lineHeight: 1.7 }}>
+                {clarity ? <>
+                  <div>{clarity.explanation}</div>
+                  {clarity.collocation ? <div style={{ color: 'var(--text-secondary)' }}>{clarity.collocation}</div> : null}
+                  {clarity.distinction ? <div style={{ color: 'var(--accent)' }}>{clarity.distinction}</div> : null}
+                </> : <div style={{ color: 'var(--text-secondary)' }}>此词已纳入频次统计，释义与辨析尚待编审。</div>}
+                <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', color: 'var(--text-secondary)', fontSize: 12 }}>
+                  {YEARS.map((year) => <span key={year}>{year} 年 {row.byYear[year] ?? 0} 题</span>)}
+                </div>
+                <div style={{ fontSize: 12, fontWeight: 700 }}>来源示例，使用言语模块内题序</div>
+                {row.examples.map((source) => <a key={`${source.qid}-${source.title}`} href={source.url} target="_blank" rel="noreferrer" style={{ fontSize: 12, overflowWrap: 'anywhere' }}>{source.title} · 模块第 {source.order} 题</a>)}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+      {rows.length === 0 ? <div className="card" style={{ padding: 18, fontSize: 13 }}>当前样本和筛选条件下没有匹配词形，可缩短关键词或切换国考与省考。</div> : null}
+      <nav className="subject-pagination" aria-label="词频分页">
+        <button type="button" className="btn btn-tonal btn-pill" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setSelectedWord(null); scrollPageToTop(false); }}>上一页</button>
+        <span className="tabular" aria-live="polite">{currentPage + 1} / {pageCount}</span>
+        <button type="button" className="btn btn-tonal btn-pill" disabled={currentPage + 1 >= pageCount} onClick={() => { setPage(currentPage + 1); setSelectedWord(null); scrollPageToTop(false); }}>下一页</button>
+      </nav>
+    </div>
+  );
+};

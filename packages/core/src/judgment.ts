@@ -1,6 +1,7 @@
 import { shuffleArray } from './cognitive.js';
 import { pickRandom, randInt, uid } from './math.js';
 import { PracticeQuestion, QuestionOption } from './types.js';
+import { ANALOGY_EXPANSION_DRILLS } from './judgmentExpansion.js';
 
 /* ============================================================================
  * 判断推理引擎（图形推理 SVG 描述符 + 逻辑判断 + 类比推理 60 题 + 定义判断 20 题）
@@ -974,6 +975,12 @@ export interface AnalogyDrill {
   answerIndex: 0 | 1 | 2 | 3;
   rule: string;
   analysis: string;
+  sourceRef?: {
+    kind: 'provided_handout' | 'curated';
+    label: string;
+    pages: string;
+    note?: string;
+  };
 }
 
 export const ANALOGY_DRILLS: AnalogyDrill[] = [
@@ -1528,6 +1535,7 @@ export const ANALOGY_DRILLS: AnalogyDrill[] = [
     rule: '古代借代文化称谓',
     analysis: '桃李借代学生，桑梓借代家乡。巾帼指代女子，须眉指代男子，杏林指代医学界（杏坛才指教育界）。',
   },
+  ...ANALOGY_EXPANSION_DRILLS,
 ];
 
 export function buildAnalogyBatch(

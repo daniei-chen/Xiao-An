@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.16"><img src="https://img.shields.io/badge/最新版本-v0.0.16-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.16" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.17"><img src="https://img.shields.io/badge/最新版本-v0.0.17-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.17" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -74,7 +74,7 @@
   <tr>
     <td width="50%" align="center">
       <img src="docs/assets/preview-theory-card.png" alt="政治理论原文对照卡" width="100%" /><br />
-      <sub><strong>政治理论精选（25 篇）</strong> · 原文依据与说明严格区隔 + 区别对照 + 回忆小测</sub>
+      <sub><strong>政治理论精选（24 篇）</strong> · 原文依据与说明严格区隔 + 区别对照 + 回忆小测</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/assets/preview-review-weekly.png" alt="复盘本周变化" width="100%" /><br />
@@ -123,17 +123,19 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>⚔️ 180 题逻辑填空（真题语境）&amp; 810 词防重成语库</h3>
+      <h3>⚔️ 244 题逻辑填空（综合语境）&amp; 840 词防重成语库</h3>
       <ul>
-        <li><strong>180 道真题级逻辑填空（含 50 道 2022–2026 安徽省考真题 + 130 道自编进阶题）</strong>：选完即展示选项内嵌大白话释义、<strong>「近似易混词辨析」</strong>与未收录 4 字词一键补录，错题自动沉淀入错题本。</li>
-        <li>完整收录 <strong>73 组共 810 个</strong>零重复高频近义易混成语（+100 条高频双字实词速查），支持随时 <strong>「+ 补充个人词条」实时全库查重</strong>，杜绝重复收录并融入艾宾浩斯复习。</li>
-        <li>首页重构为<strong>「推荐 / 行测速算 / 言语理解与表达 / 政治理论 / 申论思维」</strong>五类液态玻璃切换，一屏直达无滚动疲劳。</li>
+        <li><strong>244 道逻辑填空（含 50 道 2022–2026 安徽省考可核真题 + 194 道高频词辨析与自编进阶题）</strong>，作答后展示词义、语境线索与逐项判据，完整解析保留到错题本与重练结算。</li>
+        <li>收录 <strong>74 组共 840 个</strong>零重复成语、160 条高频双字实词及 60 组易混词卡，支持个人词条实时查重及间隔复习。</li>
+        <li>十年词频检索覆盖 2017—2026 年 392 套国考、省考公开题卷样本，2,012 道去重题、7,492 个统计词形，附年度频次和来源。新增 40 道语料选词原创练习，原有 24 道讲义框架题同步重审。</li>
+        <li>学习首页以 <strong>8 个核心入口</strong>直达六科、硬核小题实验室与 FSRS 抢救雷达，言语理解与表达入口显示逻辑填空题数与成语词量，常识入口显示实际题库题数。</li>
+        <li>言语、常识、判断科目采用简洁专项入口，进入专项后选择题型与题量。词库和考点目录按 6～8 条分页，进入单条后阅读辨析或解析。行测速算移除高频专项直达卡片，下方速查与热身内容上移。</li>
       </ul>
     </td>
     <td width="50%" valign="top">
       <h3>🧭 马克蓝字填空讲义 · 原文对照卡 &amp; 账号云同步</h3>
       <ul>
-        <li><strong>马克 2026–2027 政治理论讲义（55 专题 / 1,824 处考点）</strong>：完整收录 14 部分（含《政治经济学》选学 + 15 题随堂测），点一下翻出答案、再点隐藏；另含 <strong>原文对照卡</strong>（<code>/api/content/theory</code>）。</li>
+        <li><strong>马克 2026–2027 政治理论讲义（55 专题 / 1,817 处考点）</strong>：完整收录 14 部分（含《政治经济学》选学 + 15 题随堂测），点一下翻出答案、再点隐藏；另含 <strong>原文对照卡</strong>（<code>/api/content/theory</code>）。</li>
         <li><strong>个人头像昵称自定义 &amp; 跨设备云同步</strong>：支持相册裁剪上传头像 / 6 款预设头像、小岸账号注册登录跨设备无损云同步，并内置标准微信 OAuth 2.0 后端接口（配置环境变量即可启用）。</li>
         <li><strong>真 IPv4 优先直连原生更新器</strong>：Android 端内置直连 Socket+TLS IPv4 优先下载引擎，强制域名白名单与 64 位 SHA-256 校验（弹窗明示校验码）。</li>
       </ul>
@@ -152,7 +154,7 @@
 ```text
 Xiao-An/
 ├── packages/core/       # 核心题库、资料评分、百词斩成语 SRS、申论素材与本地存储（TypeScript）
-├── apps/web/            # React 18 + Vite 前端应用 + Capacitor Android 工程（手机/平板双端）
+├── apps/web/            # React 19 + Vite 前端应用 + Capacitor Android 工程（手机/平板双端）
 ├── apps/mp-weixin/      # 微信小程序同步核心与页面
 ├── server/              # 零第三方依赖 Node.js 服务（四页液态玻璃官网 + /app/ + /api/release + 206 APK 分发）
 │   ├── portal/          # 官网静态页、液态玻璃胶囊脚本、纯本地离线 SVG 二维码生成器
@@ -168,7 +170,8 @@ Xiao-An/
 
 ### 直接使用（无需配置环境）
 - **访问官网与扫码下载**：[https://kaogong.art/download](https://kaogong.art/download)
-- **GitHub Releases 下载 APK**：[xiaoan-v0.0.16.apk](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.16)（内置真 IPv4 优先直连应用内更新弹窗 + SHA-256 强制校验，支持从 `v0.0.1`–`v0.0.15` 无损覆盖升级，本地记录与个人词条完整保留）
+- **GitHub Releases 下载 APK**：[xiaoan-v0.0.17.apk](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.17)（内置真 IPv4 优先直连应用内更新弹窗 + SHA-256 强制校验，支持从 `v0.0.1`–`v0.0.16` 覆盖升级）
+- **v0.0.17 更新要求**：APK 需更新到 0.0.17 才能看到新题与本版排版。安装包为 5,770,096 B，SHA-256 为 `9060062736a3ec71a05a12d7d0c0a1db7690749e5403bf7d729185c70ad44ff1`。
 - **浏览器 / iPad 免安装在线刷题**：[https://kaogong.art/app/](https://kaogong.art/app/)
 
 ### 本地开发与自行构建
@@ -186,7 +189,7 @@ git clone https://github.com/daniei-chen/Xiao-An.git
 cd Xiao-An
 npm install
 
-# 2. 运行全量门禁（229 项测试：core + 排版棘轮 + 对比度 + 服务端双引擎 + 版本一致性检查）
+# 2. 运行全量门禁（233 项测试：core + 排版棘轮 + 对比度 + 服务端双引擎 + 版本一致性检查）
 npm test
 
 # 3. 构建 Web 生产包并启动本地全栈服务（官网 / + 在线版 /app/ + 发布接口）
@@ -225,7 +228,7 @@ node scripts/release-xiaoan.mjs --check-only
 
 ### 门禁与随仓文档
 
-`npm test`（**229 项**）必须全绿，且 `npm run build:web` 须通过文案白名单、板块命名守卫与首屏 gzip `≤ 252,036 B` 校验。新增测试文件要同时接进**两处**入口（根 `package.json` 与 `packages/core/package.json`），否则门禁自检会红。
+`npm test`（**233 项**）必须全绿，且 `npm run build:web` 须通过文案白名单、板块命名守卫与首屏 gzip `≤ 252,036 B` 校验。新增测试文件要同时接进**两处**入口（根 `package.json` 与 `packages/core/package.json`），否则门禁自检会红。
 
 完整多 Agent 协作边界、产品定位延续规则、发版 preflight 与踩坑清单见 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)。
 

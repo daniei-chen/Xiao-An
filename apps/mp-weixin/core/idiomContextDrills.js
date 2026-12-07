@@ -7,6 +7,8 @@ exports.idiomDrillToPracticeQuestion = idiomDrillToPracticeQuestion;
 const cognitive_js_1 = require("./cognitive.js");
 const idioms_js_1 = require("./idioms.js");
 const idiomContextDrillsMore_js_1 = require("./idiomContextDrillsMore.js");
+const verbalHighFrequency_js_1 = require("./verbalHighFrequency.js");
+const verbalPracticeExpansion_js_1 = require("./verbalPracticeExpansion.js");
 /**
  * Hand-crafted Civil Service Exam (国考 / 省考) Logic Fill-in-the-Blank drills.
  * Tests real sentence-context reasoning, collocation/object boundaries, semantic weight,
@@ -110,8 +112,8 @@ exports.IDIOM_CONTEXT_DRILLS = [
         tag: '语境逻辑',
         difficulty: '高频陷阱',
         sentence: '同样面对老街区改造，甲地选择大拆大建另起炉灶，乙地坚持微更新留住烟火气，两种思路看似都在“焕新”，实则______。',
-        options: ['南辕北辙', '如出一辙', '截然不同', '背道而驰'],
-        answerIndex: 2,
+        options: ['截然不同', '如出一辙', '南辕北辙', '背道而驰'],
+        answerIndex: 0,
         keyPoint: '“实则”后需与“两种思路不同”的转折呼应——截然不同（毫无共同之处）；如出一辙（完全相同）与语境相反，可直接排除',
         analysis: '“截然不同”指两者界限分明、毫无共同之处，正合“看似都在‘焕新’，实则完全两样”的对比句式。“如出一辙”指两件事情非常相似、几乎一样，与题干“甲地大拆大建、乙地微更新”的差异恰恰相反，可直接排除；“南辕北辙”强调行动与自己的目的相反（主语多为同一主体）；“背道而驰”侧重方向完全相反，程度过重。',
     },
@@ -221,8 +223,8 @@ exports.IDIOM_CONTEXT_DRILLS = [
         tag: '对象与搭配',
         difficulty: '高频陷阱',
         sentence: '随着直播带货门槛降低，个别领域出现了产品______的现象，既有潜心做品质的国货良心牌，也有靠话术割韭菜的劣质贴牌货。',
-        options: ['良莠不齐', '鱼龙混杂', '参差不齐', '泥沙俱下'],
-        answerIndex: 2,
+        options: ['参差不齐', '鱼龙混杂', '良莠不齐', '泥沙俱下'],
+        answerIndex: 0,
         keyPoint: '“良莠不齐”“鱼龙混杂”传统多指“人”，形容“产品/水平”高低不一优先选“参差不齐”！',
         analysis: '“参差不齐”既可形容物也可形容水平、质量高低不一致，搭配主语“产品”最严谨无争议。“良莠不齐”指好人坏人混杂，“鱼龙混杂”指坏人和好人混在一起，公考命题严卡适用对象为“人”！',
     },
@@ -1412,6 +1414,9 @@ exports.IDIOM_CONTEXT_DRILLS = [
     },
     // 扩容题库（2026-12 追加：四类各 10 题）
     ...idiomContextDrillsMore_js_1.IDIOM_CONTEXT_DRILLS_MORE,
+    // 高频词辨析（依据用户提供的言语理论课重新编排）
+    ...verbalHighFrequency_js_1.VERBAL_HIGH_FREQUENCY_DRILLS,
+    ...verbalPracticeExpansion_js_1.VERBAL_CORPUS_DRILLS,
 ];
 /**
  * Extract post-answer similar/confusable word comparison cards for ANY logic-fill drill.
@@ -1445,20 +1450,21 @@ function getSimilarWordsForDrill(drill, customIdioms) {
         .map((s) => s.trim())
         .filter((s) => s.length >= 2);
     for (const token of tokens) {
-        const { entry, siblings } = (0, idioms_js_1.findSimilarIdiomsForWord)(token, customIdioms, 3);
+        const { entry, siblings } = (0, idioms_js_1.findSimilarIdiomsForWord)(token, customIdioms, drill.similarWords?.length ? 0 : 3);
         if (entry) {
             pushHint({
                 word: entry.word,
                 meaning: entry.explanation,
-                diff: entry.examTip || entry.distinction,
+                diff: entry.distinction || entry.examTip,
                 inLibrary: true,
                 groupTitle: entry.groupTitle,
             });
-            for (const sib of siblings) {
+            // 第 74 组按语料缺词补齐，不代表组内任意两词都容易混淆。
+            for (const sib of siblings.filter((candidate) => candidate.groupIndex !== 74)) {
                 pushHint({
                     word: sib.word,
                     meaning: sib.explanation,
-                    diff: sib.examTip || sib.distinction,
+                    diff: sib.distinction || sib.examTip,
                     inLibrary: true,
                     groupTitle: sib.groupTitle,
                 });
@@ -1482,7 +1488,7 @@ function getSimilarWordsForDrill(drill, customIdioms) {
                 pushHint({
                     word: dup.entry.word,
                     meaning: dup.entry.explanation,
-                    diff: dup.entry.examTip || dup.entry.distinction || `干扰项辨析（${dup.entry.groupTitle}）`,
+                    diff: dup.entry.distinction || dup.entry.examTip || `干扰项辨析（${dup.entry.groupTitle}）`,
                     inLibrary: true,
                     groupTitle: dup.entry.groupTitle,
                 });
@@ -1532,13 +1538,14 @@ function buildIdiomContextBatch(tag = 'all', count = 10) {
     const picked = (0, cognitive_js_1.shuffleArray)(pool).slice(0, Math.min(count, pool.length));
     // Shuffle option order on every launch so users genuinely read the options instead of memorizing A!
     return picked.map((item) => {
-        const indexed = item.options.map((text, idx) => ({ text, isRight: idx === item.answerIndex }));
+        const indexed = item.options.map((text, idx) => ({ text, isRight: idx === item.answerIndex, audit: item.optionAudit?.[idx] }));
         const mixed = (0, cognitive_js_1.shuffleArray)(indexed);
         const nextAnswerIdx = mixed.findIndex((o) => o.isRight);
         return {
             ...item,
             options: [mixed[0].text, mixed[1].text, mixed[2].text, mixed[3].text],
             answerIndex: nextAnswerIdx,
+            optionAudit: item.optionAudit ? mixed.map((option) => option.audit) : undefined,
         };
     });
 }
@@ -1564,6 +1571,13 @@ function idiomDrillToPracticeQuestion(drill) {
         label: text,
     }));
     const answerId = options[drill.answerIndex]?.id ?? 'A';
+    const explanation = [
+        drill.analysis,
+        ...(drill.contextClues ?? []).map((clue) => `语境线索　${clue}`),
+        ...(drill.optionAudit ?? []).map((reason, index) => `${letters[index]} · ${drill.options[index]}　${reason}`),
+        ...(drill.similarWords ?? []).map((word) => `${word.word}　${word.meaning}${word.diff ? `　${word.diff}` : ''}`),
+        ...(drill.sourceRef ? [`${drill.sourceRef.label}${drill.sourceRef.pages ? ` · ${drill.sourceRef.pages}` : ''}${drill.sourceRef.note ? `　${drill.sourceRef.note}` : ''}`] : []),
+    ].join('\n');
     return {
         id: drill.id,
         category: 'idioms',
@@ -1574,6 +1588,6 @@ function idiomDrillToPracticeQuestion(drill) {
         expectedValue: answerId,
         options,
         formula: drill.keyPoint,
-        explanation: drill.analysis,
+        explanation,
     };
 }

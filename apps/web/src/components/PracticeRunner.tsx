@@ -520,7 +520,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
               <div
                 key={item.question.id}
                 className="card"
-                style={{ padding: '12px 14px', borderRadius: 24 }}
+                style={{ padding: '12px 14px', borderRadius: 24, minWidth: 0 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
@@ -630,7 +630,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
                 </div>
 
                 {showExplanation ? (
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6, lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6, lineHeight: 1.5, whiteSpace: 'pre-line' }}>
                     {item.question.explanation}
                   </div>
                 ) : null}

@@ -3,7 +3,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.COMMON_SENSE_DRILLS = exports.COMMON_SENSE_TOPICS = void 0;
 exports.buildCommonSenseBatch = buildCommonSenseBatch;
 const cognitive_js_1 = require("./cognitive.js");
-exports.COMMON_SENSE_TOPICS = ['法律', '历史人文', '科技地理'];
+const commonSensePhilosophy_js_1 = require("./commonSensePhilosophy.js");
+exports.COMMON_SENSE_TOPICS = ['法律', '历史人文', '科技地理', '哲学'];
 exports.COMMON_SENSE_DRILLS = [
     // ==================== 法律（20 题） ====================
     {
@@ -603,6 +604,7 @@ exports.COMMON_SENSE_DRILLS = [
         rule: '国家气象预警标准',
         analysis: '中国气象局统一规定突发气象灾害预警信号分四级，按由低到高依次为蓝色（Ⅳ级一般）、黄色（Ⅲ级较重）、橙色（Ⅱ级严重）、红色（Ⅰ级特别严重）。',
     },
+    ...commonSensePhilosophy_js_1.COMMON_SENSE_PHILOSOPHY_DRILLS,
 ];
 function buildCommonSenseBatch(topic = 'all', count = 15) {
     if (!Number.isInteger(count) || count < 0) {

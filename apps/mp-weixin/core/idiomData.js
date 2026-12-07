@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.IDIOM_LIBRARY = exports.IDIOM_GROUPS = void 0;
+const verbalVocabulary_js_1 = require("./verbalVocabulary.js");
 const idiomEnrichment_js_1 = require("./idiomEnrichment.js");
 const RAW_IDIOM_GROUPS = [
     {
@@ -6417,7 +6418,7 @@ const MERGED_RES = (() => {
             }
             : item);
     }
-    for (const extra of idiomEnrichment_js_1.EXTRA_HIGH_FREQ_IDIOMS) {
+    for (const extra of [...idiomEnrichment_js_1.EXTRA_HIGH_FREQ_IDIOMS, ...verbalVocabulary_js_1.CORPUS_IDIOM_ADDITIONS]) {
         const key = normClarityKey(extra.word);
         if (!key || seen.has(key))
             continue;
@@ -6438,7 +6439,7 @@ const MERGED_RES = (() => {
     for (const entry of libs) {
         groupCountMap.set(entry.groupIndex, (groupCountMap.get(entry.groupIndex) ?? 0) + 1);
     }
-    const groups = [...RAW_IDIOM_GROUPS, ...idiomEnrichment_js_1.EXTRA_IDIOM_GROUPS]
+    const groups = [...RAW_IDIOM_GROUPS, ...idiomEnrichment_js_1.EXTRA_IDIOM_GROUPS, { index: 74, title: '十年语料·高频补全', count: 0 }]
         .map((g) => ({
         ...g,
         count: groupCountMap.get(g.index) ?? g.count,

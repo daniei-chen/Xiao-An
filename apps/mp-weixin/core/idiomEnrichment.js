@@ -1,11 +1,42 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.HIGH_FREQ_TWO_CHAR_LEXICON = exports.EXTRA_HIGH_FREQ_IDIOMS = exports.EXTRA_IDIOM_GROUPS = exports.IDIOM_CLARITY_OVERRIDES = void 0;
+const verbalVocabulary_js_1 = require("./verbalVocabulary.js");
 /**
  * 覆写与补全：把原有释义过短、偏文言直译或缺少搭配辨析的高频成语重写为「一句大白话+用法场景」。
  * 约定：explanation 不使用括号括注且避免直接重复词条本身，确保辨析题干干净无泄露。
  */
 exports.IDIOM_CLARITY_OVERRIDES = {
+    "参差不齐": {
+        "explanation": "长短高低不一致，也可形容水平、质量或程度存在差异。",
+        "tone": "中性",
+        "collocation": "水平参差不齐 · 质量参差不齐",
+        "distinction": "“良莠不齐”常指好坏混杂。不可仅因它多用于人，就宣称所有事物语境都不能使用。"
+    },
+    "望其项背": {
+        "explanation": "能够望见对方的颈项和背部，比喻可以赶得上或接近，常用于否定语境。",
+        "tone": "中性",
+        "collocation": "难以望其项背 · 已能望其项背",
+        "distinction": "“望尘莫及”表示远远落后、赶不上，阅读时还须核对否定词的作用范围。"
+    },
+    "不一而足": {
+        "explanation": "同类事物或现象不止一个而是很多，无法一一列举齐全。",
+        "tone": "中性",
+        "collocation": "类似现象不一而足 · 相关例子不一而足",
+        "distinction": "不能仅限定为种类多。与不胜枚举有交叠，不宜只凭种类和数量硬作二选一。"
+    },
+    "相得益彰": {
+        "explanation": "两者互相配合之后，双方的长处、作用和表现更加显著。",
+        "tone": "褒义",
+        "collocation": "图文相得益彰 · 传统与现代设计相得益彰",
+        "distinction": "突出配合后表现更好。与“相辅相成”并非绝对互斥，要看其他空及具体线索。"
+    },
+    "相辅相成": {
+        "explanation": "两种事物互相配合、补充和促进，共同促成某件事或某种结果。",
+        "tone": "中性",
+        "collocation": "研究与应用相辅相成 · 理论与实践相辅相成",
+        "distinction": "侧重相互配合。与“相得益彰”存在交叠，具体选项须结合全句，不能仅凭“缺一不可”作形式逻辑上的必要条件推断。"
+    },
     // === 原库 54 条过短（≤12 字）释义全部清晰化 ===
     连绵不绝: {
         explanation: '形容山脉、水流、雨雪或文脉等接连不断、一直延续下去，中间没有间断。',
@@ -356,11 +387,11 @@ exports.IDIOM_CLARITY_OVERRIDES = {
         distinction: '极易误解成“冲在最前面带头表率”，其实原意是最先挨打、最先遭殃或最先受影响！',
         examTip: '绝不用于褒义赞扬“一马当先”，必用于受波及/受冲击对象',
     },
-    差强人意: {
-        explanation: '经过努力后大体上还能让人勉强满意，意为尚可、过得去，绝对不是让人很不满意。',
-        tone: '中性',
-        collocation: '虽然略有瑕疵但整体差强人意',
-        distinction: '望文生义高频杀手：“差”读 chā，是“稍微、尚且”，整体意为“尚可、勉强满意”而非极差。',
+    "差强人意": {
+        "explanation": "大体上还能使人满意，容许有不足，并不表示令人非常失望。",
+        "tone": "中性",
+        "collocation": "整体差强人意 · 结果尚能差强人意",
+        "distinction": "“差”有尚、略的意思。“不尽人意”突出不够满意，两者在有瑕疵的语境可能接近，应读清评价重心。"
     },
     不刊之论: {
         explanation: '比喻观点非常精辟正确，经得起历史检验，绝对不可更改或删削的权威言论或定论。',
@@ -392,12 +423,11 @@ exports.IDIOM_CLARITY_OVERRIDES = {
         collocation: '对前期隐患信号却不以为意',
         distinction: '“没当回事儿/轻视”选不以为意；“觉得你说的不对”选不以为然。',
     },
-    炙手可热: {
-        explanation: '手一靠近就被炙烤得发烫，古今严格用来讽刺某些人物权势太大、气焰极其嚣张，让人不敢接近。',
-        tone: '贬义',
-        collocation: '昔日炙手可热的权贵',
-        distinction: '考场对象与色彩双错陷阱！绝不能用来夸新能源汽车、AI 大模型或文创产品多火多受欢迎。',
-        examTip: '严禁用于褒义形容商品、行业、技术、偶像特别火爆！',
+    "炙手可热": {
+        "explanation": "手一靠近就感到烫，常用义比喻权势大、气焰盛，使人不敢接近。",
+        "tone": "贬义",
+        "collocation": "炙手可热的权贵 · 权势炙手可热",
+        "distinction": "考试需注意权势与气焰这一常用义。现代也可见形容热门的使用现象，应依据具体语境和所考义项判断，避免仅凭一个“热”字选词。"
     },
     文不加点: {
         explanation: '写文章从头到尾一气呵成、不用停下来做任何修改，形容文思敏捷、下笔极快，绝非“不会加标点符号”。',
@@ -2067,7 +2097,6 @@ exports.HIGH_FREQ_TWO_CHAR_LEXICON = [
     { word: '下沉', explanation: '上级机关的编制、资金、干部或医疗专家资源不再全挤在市里，主动往乡镇社区最基层派送贴近群众。', tone: '褒义', collocation: '服务下沉末梢 · 优质医疗下沉' },
     { word: '普惠', explanation: '公共服务、金融或补贴不再只照顾少数巨头，而是公平覆盖照拂到绝大多数普通百姓小微商户。', tone: '褒义', collocation: '普惠托育 · 普惠金融 · 普惠民生' },
     { word: '审慎', explanation: '做判断或决定处罚前考虑得非常周到小心，不轻易动用严厉“一刀切”大杀招。', tone: '褒义', collocation: '包容审慎监管 · 审慎评估风险' },
-    { word: '矫枉过正', explanation: '把弯掉的东西掰直时用力太大结果弯向了反方向，比喻纠偏过头造成新的极端失衡。', tone: '贬义', collocation: '防止执行过程中矫枉过正', distinction: '常见四字提示词：反面警示一刀切过度纠偏' },
     { word: '包容', explanation: '心胸与制度留有弹性容错空间，接纳多元声音、小微新业态成长试错，不轻易一棒子打死。', tone: '褒义', collocation: '包容新业态 · 包容审慎执法' },
     { word: '精准', explanation: '看准真需求、真痛点后再精准投入资源，杜绝“大水漫灌”、一刀切粗糙管理。', tone: '褒义', collocation: '精准施策 · 精准识别帮扶' },
     { word: '精细', explanation: '管理服务颗粒度做得很细很小、顾及微末体感，类似在城市上做“绣花工”不敷衍粗放。', tone: '褒义', collocation: '城市精细化治理 · 精细服务' },
@@ -2076,7 +2105,6 @@ exports.HIGH_FREQ_TWO_CHAR_LEXICON = [
     { word: '格局', explanation: '指经济产业结构布局、视野胸怀站位的高远度以及势力整体的分布态势。', tone: '中性', collocation: '新发展格局 · 产业分布格局' },
     { word: '包含', explanation: '整体里面含有或囊括进若干下属分支，多为客观逻辑范围包含。', tone: '中性', collocation: '体系包含三大块 · 方案包含多项条款' },
     { word: '创造', explanation: '把历史上原本从来没有出现过的新产品、新制度或者精神财富动手造出来。', tone: '褒义', collocation: '创造性转化 · 创造就业岗位' },
-    { word: '提升', explanation: '往上抬高能力、水平、标准与服务满意度。', tone: '褒义', collocation: '提升治理效能 · 提升服务质感' },
     { word: '配合', explanation: '按照分工默契地从旁帮助呼应完成共同工作目标。', tone: '中性', collocation: '协同配合 · 密切配合' },
     { word: '搭配', explanation: '按一定美感、规律或功能互补把几样东西合理组合摆在一起。', tone: '中性', collocation: '词汇搭配 · 合理搭配营养' },
     { word: '改变', explanation: '让事物原来固有的形态、面貌或习惯格局往不同方向转换变化。', tone: '中性', collocation: '改变面貌 · 改变出行习惯' },
@@ -2108,4 +2136,5 @@ exports.HIGH_FREQ_TWO_CHAR_LEXICON = [
     { word: '抽离', explanation: '原本在里面起到关键顶梁柱支撑的资金或干部资源硬给撤走了。', tone: '中性', collocation: '确保优质骨干不从基层抽离' },
     { word: '摇摆', explanation: '态度方向不坚定，今天左顾明天右盼，动不动就被短期杂音吓得改口风。', tone: '贬义', collocation: '战略定力不能遇到难关就摇摆' },
     { word: '放弃', explanation: '因为遇到阻力或诱惑把原本定下一直守住的目标原则丢手不要了。', tone: '中性', collocation: '不能轻易放弃基础研发投入' },
+    ...verbalVocabulary_js_1.CORPUS_LEXICON_ADDITIONS,
 ];

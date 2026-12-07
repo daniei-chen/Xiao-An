@@ -4,7 +4,7 @@ exports.CONTENT_STATS = void 0;
 /**
  * Static counts of the built-in content libraries.
  *
- * The home page shows these numbers ("146 题真题填空 · 70 组 730 词" ...) but must NOT import the
+ * The home page shows question and vocabulary counts but must NOT import the
  * heavy data modules just to read `.length`: doing so drags 600KB+ of question banks into the
  * first-screen bundle. Importing this tiny module instead keeps the home page light.
  *
@@ -13,7 +13,7 @@ exports.CONTENT_STATS = void 0;
  */
 exports.CONTENT_STATS = {
     /** Total logic-fill context drills (Anhui real exam + hand-crafted + expansion). */
-    logicFillDrills: 180,
+    logicFillDrills: 244,
     /** Subset of logicFillDrills tagged as Anhui real exam questions. */
     anhuiDrills: 50,
     /**
@@ -24,9 +24,9 @@ exports.CONTENT_STATS = {
      */
     readingFragments: 15,
     /** Thematic groups in the idiom library. */
-    idiomGroups: 73,
+    idiomGroups: 74,
     /** Unique built-in idioms. */
-    idioms: 810,
+    idioms: 840,
     /** Shenlun countermeasure templates. */
     shenlunCountermeasures: 20,
     /** Official document formats. */
@@ -37,4 +37,6 @@ exports.CONTENT_STATS = {
     formalTermPairs: 70,
     /** Curated political-theory cards. */
     theoryCards: 24,
+    /** Built-in common-sense questions across all topics. */
+    commonSenseDrills: 80,
 };
