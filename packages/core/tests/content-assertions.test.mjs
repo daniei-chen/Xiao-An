@@ -61,7 +61,7 @@ test('大版本来源：原题指纹、参考答案转录、组合判断与词�
   const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object'
     ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
   const normalize = value => String(value).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
-    .normalize('NFKC').replace(/\s+/g, ' ').trim();
+    .normalize('NFKC').replace(/\s+/g, '').trim();
   for (const row of sources.values()) {
     assert.equal(row.sha256, createHash('sha256').update(JSON.stringify(canonical(row.question))).digest('hex'), row.id);
     assert.ok(row.source.url.includes(ledger.revision), row.id);
@@ -275,7 +275,7 @@ test('高频词扩充：词形去重、释义搭配和易混比较完整，新�
   assert.equal(IDIOM_LIBRARY.length, 2500);
   assert.equal(HIGH_FREQ_TWO_CHAR_LEXICON.length, 160);
   assert.equal(new Set(HIGH_FREQ_TWO_CHAR_LEXICON.map((entry) => entry.word)).size, 160);
-  assert.equal(CONFUSABLE_WORD_PAIRS.length, 250);
+  assert.equal(CONFUSABLE_WORD_PAIRS.length, 418);
   const additions = IDIOM_LIBRARY.filter((entry) => entry.groupIndex === 74);
   assert.equal(additions.length, 30);
   for (const entry of additions) {
@@ -294,7 +294,7 @@ export function stemKey(sentence) {
   return String(sentence)
     .replace(/[\s　]/g, '')
     .replace(/[，。、；：？！“”‘’（）《》【】…—\-~`'".,;:?!()[\]]/g, '')
-    .slice(0, 40);
+    .trim();
 }
 
 /**
@@ -404,10 +404,10 @@ test('反向夹具：题干去重 key 必须忽略空白与标点差异', () => 
   assert.equal(stemKey('未来，数字科技将会持续'), stemKey('未来数字科技将会持续'));
   // 真正不同的题干 → 必须不同
   assert.notEqual(stemKey('中国有着悠久灿烂的文明'), stemKey('《永乐大典》成书于明永乐六年'));
-  // 长度截断到 40 字：前 40 字相同即判重复（这是刻意的，宁可误报不可漏报）
+  // 完整规范化题干作为唯一键，避免同一材料的不同题被错误合并。
   const a = '甲'.repeat(40) + '乙';
   const b = '甲'.repeat(40) + '丙';
-  assert.equal(stemKey(a), stemKey(b));
+  assert.notEqual(stemKey(a), stemKey(b));
 });
 
 test('内容断言 3：四个选项必须非空且互不相同', () => {

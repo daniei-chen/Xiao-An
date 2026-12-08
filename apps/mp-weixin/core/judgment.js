@@ -12,6 +12,8 @@ const contentReview_js_1 = require("./contentReview.js");
 const subjectContentSamples_js_1 = require("./subjectContentSamples.js");
 const majorAnalogyData_js_1 = require("./majorAnalogyData.js");
 const majorDefinitionData_js_1 = require("./majorDefinitionData.js");
+const providedAnalogyData_js_1 = require("./providedAnalogyData.js");
+const providedAnalogyGroup2Data_js_1 = require("./providedAnalogyGroup2Data.js");
 exports.GRAPHIC_RULE_LABELS = {
     rotation: '位置旋转',
     count_prog: '数量递变',
@@ -809,6 +811,8 @@ exports.ANALOGY_TOPICS = [
 ];
 exports.ANALOGY_DRILLS = [
     ...majorAnalogyData_js_1.MAJOR_ANALOGY_DRILLS,
+    ...providedAnalogyData_js_1.PROVIDED_ANALOGY_DRILLS,
+    ...providedAnalogyGroup2Data_js_1.PROVIDED_ANALOGY_DRILLS,
     ...subjectContentSamples_js_1.SAMPLE_ANALOGY_DRILLS,
     // ---------- 并列反对（10 题） ----------
     {

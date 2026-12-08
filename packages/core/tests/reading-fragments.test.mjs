@@ -41,7 +41,7 @@ const OFFICIAL_ANSWERS = {
 const RECALLED_DRILLS = READING_FRAGMENT_DRILLS.filter((drill) => drill.id.startsWith('rf26_'));
 
 test('片段阅读：15 题齐全，id 与题号对应', () => {
-  assert.equal(READING_FRAGMENT_DRILLS.length, 120, '15 道安徽回忆资料题、4 道原创样板及 101 道公开题卷精选');
+  assert.equal(READING_FRAGMENT_DRILLS.length, 400, '15 道安徽回忆资料题、4 道原创样板及公开题卷精选');
   assert.equal(RECALLED_DRILLS.length, 15, '2026 卷言语板块片段阅读应为 Q56–Q70 共 15 题');
   const ids = RECALLED_DRILLS.map((d) => d.id).sort();
   const expected = Array.from({ length: 15 }, (_, i) => `rf26_${56 + i}`).sort();
@@ -249,7 +249,7 @@ test('反向夹具：组卷非法入参必须显式拒绝', () => {
   assert.throws(() => buildReadingFragmentBatch(NaN), /≥0 的整数/);
   // 0 与超量都要正常返回，不报错
   assert.equal(buildReadingFragmentBatch(0).length, 0);
-  assert.equal(buildReadingFragmentBatch(999).length, 120);
+  assert.equal(buildReadingFragmentBatch(999).length, 400);
 });
 
 test('片段阅读：题干唯一（不得与逻辑填空重复）', () => {

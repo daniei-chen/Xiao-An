@@ -5,29 +5,29 @@
 
 ---
 
-## 1. 当前版本基线（2026-12-08）
+## 1. 当前版本基线（2026-12-09）
 
 | 维度 | 当前值 |
 |---|---|
-| 权威版本源 | 根目录 [`version.json`](../version.json)：**`v0.0.19`** / `versionCode: 29` |
-| 主分支 | `main`（GitHub：`daniei-chen/Xiao-An`），发布 Tag `v0.0.19` 指向源码提交 `d761c18`，上一版为 `v0.0.18` / `5e84806` |
+| 权威版本源 | 根目录 [`version.json`](../version.json)：**`v0.0.20`** / `versionCode: 30` |
+| 发布基线 | 线上仍为 `v0.0.19` / `d761c18`，当前工作分支为 `work/v0.0.20-mature`，目标 `v0.0.20` / `versionCode 30` |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
 | 自动化门禁 | 本地 `npm test` 共 **247 项**，含来源、旧快照判分、续做、同步与原生存档回归 |
 | Node 22 服务端门禁 | `npm run test:server:node22` 共 **31 项** |
-| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`（`v0.0.19` 实测 `152,447 B` / `148.9 KiB`） |
-| 当前本地分支 | `main`，已快进合入 `work/major-upgrade-20261208` 的三个内容提交 |
-| 当前本地内容 | **144 组 2500 个**学习词条 + **800 道**正式逻辑填空与 **20 道**待核资料 + **250 组**不重复辨析 + **120 道**片段阅读 + **250 道**类比 + **150 道**定义 + **400 道**常识 + **180 道**政治组合判断 |
-| APK 构建核验 | `7,237,731 B`，SHA-256 `874f8e2c0ddd09afd57cae85000b20d23777f94ddf36f0aba055d17fb438fb83`，沿用原签名 |
+| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，v0.0.20 构建后复测 |
+| 当前本地分支 | `work/v0.0.20-mature`，已完成多科扩库和用户题本去重导入 |
+| 当前本地内容 | **144 组 2500 个**学习词条 + **1593 道**正式逻辑填空与 **20 道**待核资料 + **418 组**不重复辨析 + **400 道**片段阅读 + **526 道**类比 + **400 道**定义 + **1000 道**常识 + **200 道**政治组合判断 |
+| APK 构建核验 | v0.0.20 待构建，签名必须沿用原证书 |
 
-### v0.0.19 发版验证
+### v0.0.20 当前验收
 
-完整发布检查通过 247/247 项测试及 Web 构建，Node v22.23.3 服务端门禁为 31/31。APK 实测版本为 0.0.19 / versionCode 29，`apksigner` 验证签名沿用历史证书，69 个 Web 文件及 2 个桥接文件与当前构建逐字节一致，WebView origin 保持 `http://localhost`。
+内容阶段已通过 247/247 项测试。剩余 Web 构建、Node v22.23.3 服务端、APK versionCode 30、签名、随包资源和线上健康接口将在发布前按 [v0.0.20 升级计划](MAJOR-UPGRADE-20261209-V0.0.20.md)逐项完成。
 
 Android 15 模拟器安装 v0.0.18，写入旧成绩、错题与个人词条后覆盖安装新包，原有数据保留。逻辑填空答错后强制结束应用，重开可恢复原题、选项顺序、错题及部分成绩。完成后再强制结束，存档保持清除且只保留一条 9/10 成绩。此次没有连接物理真机，模拟器记录随发布归档保存。
 
 上述验证发现 WebView 的 `localStorage` 写入完成仍可能尚未落盘。`learningStorage.ts` 统一学习数据和练习存档，Android 通过白名单原生接口同步写入 `SharedPreferences.commit()`，保留 WebView 镜像以兼容既有数据。首次读取没有原生值时沿用旧数据，清除使用空值墓碑，防止进程重启后旧镜像复活。原生写入失败继续提示保存异常，网页和旧原生接口沿用现有本地存储。测试执行真实 TypeScript 实现，覆盖镜像失败、原生失败、墓碑及旧接口回落。
 
-### v0.0.19 发布回执
+### v0.0.19 发布回执（历史）
 
 GitHub Release [v0.0.19](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.19) 已发布，Tag 指向源码提交 `d761c18549c4cdd21dde5079f5a8892ee4b357b3`。生产部署已完成，`https://kaogong.art/api/health` 返回 v0.0.19、`apkReady=true`、`releaseMismatch=false`、`strictMode=true`、`storageEngine=sqlite`。`/api/release` 为 versionCode 29，与本地 APK 清单一致，`/`、`/download`、`/app/` 均返回 HTTP 200。
 

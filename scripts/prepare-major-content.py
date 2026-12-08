@@ -37,6 +37,16 @@ def identity(stem, options):
         re.sub(r'[^\u4e00-\u9fff\da-z]', '', option.lower()) for option in options))
 
 
+def text_identity(text):
+    """Identify the same prompt even when a source changed option formatting."""
+    return re.sub(r'[^\u4e00-\u9fff\da-z]', '', clean(text).lower())
+
+
+def reading_prefix_identity(text):
+    """Match the app's material guard, which uses the first 40 visible chars."""
+    return re.sub(r'[^\u4e00-\u9fff\da-z]', '', clean(text).lower())[:40]
+
+
 def source(paper, question):
     url = f"https://github.com/Sireneason/xingce-quiz/blob/{revision}/data/papers/{paper['id']}.json"
     return {'label': f"{paper['paper']}（公开回忆资料）", 'url': url,
@@ -122,10 +132,8 @@ def select(records, baseline_name, target, mapper):
               'ANALOGY_DRILLS': 'stem', 'DEFINITION_DRILLS': 'definition',
               'COMMON_SENSE_DRILLS': 'question'}
     field = fields[baseline_name]
-    seen = {identity(row[field], row['options']) for row in old}
-    def stem_prefix(value):
-        return re.sub(r'''[\s　，。、；：？！“”‘’（）《》【】…—\-~`'".,;:?!()\[\]]''', '', value)[:40]
-    seen_prefixes = {stem_prefix(row[field]) for row in old}
+    key_fn = reading_prefix_identity if baseline_name == 'READING_FRAGMENT_DRILLS' else text_identity
+    seen = {key_fn(row[field]) for row in old}
     results = []
     # Prefer shorter, explicit analyses and rotate years to avoid one-paper runs.
     ordered = sorted(records, key=lambda pair: (-pair[0]['year'], len(clean(pair[1].get('analysis', ''))), pair[1]['qid']))
@@ -139,17 +147,15 @@ def select(records, baseline_name, target, mapper):
                 ordered.append(strata[year].pop(0))
     for paper, question in ordered:
         options = [clean(row['t']) for row in question['opts']]
-        key = identity(clean(question['stem']), options)
-        if key in seen:
-            continue
         item = mapper(paper, question, options)
         if item is None:
             continue
-        prefix = stem_prefix(item[field])
-        if baseline_name in ['IDIOM_CONTEXT_DRILLS', 'READING_FRAGMENT_DRILLS'] and prefix in seen_prefixes:
+        # Deduplicate the rendered app payload. Source stems may encode the
+        # same blank with different underscore counts or line breaks.
+        key = key_fn(item[field])
+        if key in seen:
             continue
         seen.add(key)
-        seen_prefixes.add(prefix)
         results.append(item)
         record(item, paper, question)
         if len(results) + len(old) >= target:
@@ -263,7 +269,7 @@ def common(paper, question, options):
             'analysis': without_letters(raw, options), **metadata(paper, question)}
 
 
-def political_items(records):
+def political_items(records, target):
     items = []
     seen = set()
     nums = '①②③④'
@@ -326,7 +332,7 @@ def political_items(records):
     # recast as a combination task. Preserve its topic and reverse the ask so
     # the selected group has three statements. Never infer missing judgments.
     for paper, question in candidates:
-        if len(items) >= 180 - len(baseline['POLITICAL_COMBO_DRILLS']):
+        if len(items) >= target - len(baseline['POLITICAL_COMBO_DRILLS']):
             break
         stem = clean(question['stem'])
         if any(num in stem for num in nums):
@@ -376,7 +382,7 @@ def political_items(records):
     return items
 
 
-def confusable_items(records):
+def confusable_items(records, target):
     old = baseline['CONFUSABLE_WORD_PAIRS']
     seen = {tuple(sorted([pair['left'], pair['right']])) for pair in old}
     words = {entry['word'] for name in ['IDIOM_LIBRARY', 'HIGH_FREQ_TWO_CHAR_LEXICON'] for entry in baseline[name]}
@@ -412,7 +418,7 @@ def confusable_items(records):
             items.append(item)
             record(item, paper, question, '提取原题正确项与干扰项的实际语境判据，阅读辨析卡，不自动生成二选一')
             break
-        if len(items) + len(old) >= 250:
+        if len(items) + len(old) >= target:
             break
     report['CONFUSABLE_WORD_PAIRS'] = len(items) + len(old)
     return items
@@ -428,11 +434,11 @@ for directory in [cache / 'verbal-research/papers', cache / 'major-upgrade/paper
                     records.append((paper, question))
 
 specs = [
-    ('majorContextData.ts', 'IdiomContextDrill', 'idiomContextDrills', 'MAJOR_CONTEXT_DRILLS', 'IDIOM_CONTEXT_DRILLS', 800, '逻辑填空', context),
-    ('majorReadingData.ts', 'ReadingFragmentDrill', 'readingFragments', 'MAJOR_READING_DRILLS', 'READING_FRAGMENT_DRILLS', 120, '片段阅读', reading),
-    ('majorAnalogyData.ts', 'AnalogyDrill', 'judgment', 'MAJOR_ANALOGY_DRILLS', 'ANALOGY_DRILLS', 250, '类比推理', analogy),
-    ('majorDefinitionData.ts', 'DefinitionDrill', 'judgment', 'MAJOR_DEFINITION_DRILLS', 'DEFINITION_DRILLS', 150, '定义判断', definition),
-    ('majorCommonData.ts', 'CommonSenseDrill', 'commonSense', 'MAJOR_COMMON_DRILLS', 'COMMON_SENSE_DRILLS', 400, '常识', common),
+    ('majorContextData.ts', 'IdiomContextDrill', 'idiomContextDrills', 'MAJOR_CONTEXT_DRILLS', 'IDIOM_CONTEXT_DRILLS', 2400, '逻辑填空', context),
+    ('majorReadingData.ts', 'ReadingFragmentDrill', 'readingFragments', 'MAJOR_READING_DRILLS', 'READING_FRAGMENT_DRILLS', 400, '片段阅读', reading),
+    ('majorAnalogyData.ts', 'AnalogyDrill', 'judgment', 'MAJOR_ANALOGY_DRILLS', 'ANALOGY_DRILLS', 600, '类比推理', analogy),
+    ('majorDefinitionData.ts', 'DefinitionDrill', 'judgment', 'MAJOR_DEFINITION_DRILLS', 'DEFINITION_DRILLS', 400, '定义判断', definition),
+    ('majorCommonData.ts', 'CommonSenseDrill', 'commonSense', 'MAJOR_COMMON_DRILLS', 'COMMON_SENSE_DRILLS', 1000, '常识', common),
 ]
 for filename, type_name, import_from, export_name, baseline_name, target, tag, mapper in specs:
     candidates = [(paper, question) for paper, question in records
@@ -440,8 +446,8 @@ for filename, type_name, import_from, export_name, baseline_name, target, tag, m
     items = select(candidates, baseline_name, target, mapper)
     emit(filename, type_name, import_from, export_name, items)
 
-emit('majorPoliticalData.ts', 'PoliticalComboQuestion', 'theory', 'MAJOR_POLITICAL_COMBOS', political_items(records))
-emit('majorConfusableData.ts', 'ConfusableWordPair', 'readingFragments', 'MAJOR_CONFUSABLE_PAIRS', confusable_items(records))
+emit('majorPoliticalData.ts', 'PoliticalComboQuestion', 'theory', 'MAJOR_POLITICAL_COMBOS', political_items(records, 600))
+emit('majorConfusableData.ts', 'ConfusableWordPair', 'readingFragments', 'MAJOR_CONFUSABLE_PAIRS', confusable_items(records, 800))
 
 ledger = {'revision': revision, 'identity': '公开回忆资料，参考答案与解析按源题转录；非官方原卷',
           'items': source_rows}

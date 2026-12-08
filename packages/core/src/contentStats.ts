@@ -10,7 +10,7 @@
  */
 export const CONTENT_STATS = {
   /** Formal logic-fill drills, including sourced public recollections and curated practice. */
-  logicFillDrills: 800,
+  logicFillDrills: 1593,
   /** Subset of logicFillDrills tagged as Anhui real exam questions. */
   anhuiDrills: 30,
   /**
@@ -19,7 +19,7 @@ export const CONTENT_STATS = {
    * 刻意与 `anhuiDrills` 分开：那一个保持「逻辑填空」语义，首页副标题的
    * 「逻辑填空 N 题」不能被片段阅读稀释成错误承诺。
    */
-  readingFragments: 120,
+  readingFragments: 400,
   /** Thematic groups in the idiom library. */
   idiomGroups: 144,
   /** Unique learning entries, including idioms and two-character vocabulary. */
@@ -35,5 +35,5 @@ export const CONTENT_STATS = {
   /** Curated political-theory cards. */
   theoryCards: 24,
   /** Built-in common-sense questions across all topics. */
-  commonSenseDrills: 400,
+  commonSenseDrills: 1000,
 } as const;

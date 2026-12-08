@@ -18,8 +18,8 @@ import {
 
 const FORBIDDEN_OPTION_LETTERS = /(?:[A-D]项|选[A-D]|^[A-D]\.)/m;
 
-test('题库规模与专题完整性：类比 250 题、定义 150 题、常识 400 题', () => {
-  assert.equal(ANALOGY_DRILLS.length, 250);
+test('题库规模与专题完整性：类比 526 题、定义 400 题、常识 1000 题', () => {
+  assert.equal(ANALOGY_DRILLS.length, 526);
   const expectedAnalogyTopicCounts = {
     并列反对: 15,
     包容组成: 14,
@@ -29,21 +29,23 @@ test('题库规模与专题完整性：类比 250 题、定义 150 题、常识 
     语义成语: 17,
   };
   for (const topic of ANALOGY_TOPICS) {
-    const count = ANALOGY_DRILLS.filter((d) => d.topic === topic && !d.id.startsWith('major_')).length;
+    const count = ANALOGY_DRILLS.filter((d) => d.topic === topic && !d.id.startsWith('major_') && !d.id.startsWith('provided_')).length;
     assert.equal(count, expectedAnalogyTopicCounts[topic], `类比专题「${topic}」题量口径异常`);
   }
 
   const expansion = ANALOGY_DRILLS.filter((d) => d.sourceRef?.kind === 'provided_handout');
-  assert.equal(expansion.length, 18, '用户提供类比题本首批应有 18 题');
+  assert.equal(expansion.length, 80, '用户提供类比题本扩展总量应包含既有 18 道与本批 62 道');
   for (const d of expansion) {
     assert.ok(d.sourceRef?.label && d.sourceRef.pages, `${d.id} 缺少题本页码来源`);
     assert.ok(d.analysis.length >= 70, `${d.id} 解析过短，无法支撑关系辨析`);
     assert.ok(!FORBIDDEN_OPTION_LETTERS.test(d.analysis), `${d.id} 解析不得依赖运行时选项字母`);
   }
+  assert.equal(ANALOGY_DRILLS.filter((d) => d.id.startsWith('provided_')).length, 62);
+  assert.equal(ANALOGY_DRILLS.filter((d) => d.id.startsWith('provided_') && d.review?.status === 'pending').length, 62);
 
-  assert.equal(DEFINITION_DRILLS.length, 150);
+  assert.equal(DEFINITION_DRILLS.length, 400);
 
-  assert.equal(COMMON_SENSE_DRILLS.length, 400);
+  assert.equal(COMMON_SENSE_DRILLS.length, 1000);
   for (const topic of COMMON_SENSE_TOPICS) {
     const count = COMMON_SENSE_DRILLS.filter((d) => d.topic === topic && !d.id.startsWith('major_')).length;
     assert.equal(count, topic === '哲学' ? 26 : 20, `常识专题「${topic}」数量须与样板扩充一致`);

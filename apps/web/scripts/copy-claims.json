@@ -8,11 +8,11 @@
   ],
   "facts": {
     "logicFill": {
-      "total": 800,
+      "total": 1593,
       "real": 30,
       "curated": 294,
       "realYears": "2022–2024",
-      "public": 476
+      "public": 1269
     },
     "realAnswers": {
       "verified": 30,
@@ -47,12 +47,12 @@
       "until": "2026 年 3 月"
     },
     "practice": {
-      "confusables": 250,
-      "reading": 120,
-      "analogy": 250,
-      "definition": 150,
-      "commonSense": 400,
-      "political": 180
+      "confusables": 418,
+      "reading": 400,
+      "analogy": 526,
+      "definition": 400,
+      "commonSense": 1000,
+      "political": 200
     }
   },
   "trigger": {

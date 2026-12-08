@@ -6,6 +6,8 @@ import { formatContentSources, type ReviewedContent } from './contentReview.js';
 import { SAMPLE_ANALOGY_DRILLS, SAMPLE_DEFINITION_DRILLS } from './subjectContentSamples.js';
 import { MAJOR_ANALOGY_DRILLS } from './majorAnalogyData.js';
 import { MAJOR_DEFINITION_DRILLS } from './majorDefinitionData.js';
+import { PROVIDED_ANALOGY_DRILLS } from './providedAnalogyData.js';
+import { PROVIDED_ANALOGY_DRILLS as PROVIDED_ANALOGY_GROUP2_DRILLS } from './providedAnalogyGroup2Data.js';
 
 /* ============================================================================
  * 判断推理引擎（图形推理 SVG 描述符 + 逻辑判断 + 类比推理 60 题 + 定义判断 20 题）
@@ -989,6 +991,8 @@ export interface AnalogyDrill extends ReviewedContent {
 
 export const ANALOGY_DRILLS: AnalogyDrill[] = [
   ...MAJOR_ANALOGY_DRILLS,
+  ...PROVIDED_ANALOGY_DRILLS,
+  ...PROVIDED_ANALOGY_GROUP2_DRILLS,
   ...SAMPLE_ANALOGY_DRILLS,
   // ---------- 并列反对（10 题） ----------
   {
