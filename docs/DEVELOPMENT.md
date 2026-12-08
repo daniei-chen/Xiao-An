@@ -9,13 +9,22 @@
 
 | 维度 | 当前值 |
 |---|---|
-| 权威版本源 | 根目录 [`version.json`](../version.json)：**`v0.0.17`** / `versionCode: 27` |
-| 主分支 | `main`（GitHub：`daniei-chen/Xiao-An`），本地内容分支 `work/content-samples-20261208` |
+| 权威版本源 | 根目录 [`version.json`](../version.json)：**`v0.0.18`** / `versionCode: 28` |
+| 主分支 | `main`（GitHub：`daniei-chen/Xiao-An`），发布 Tag `v0.0.18` 指向源码提交 `5e84806` |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
 | 自动化门禁 | `npm test` 共 **237 项**，含首批内容的 4 项审核断言 |
-| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`（`v0.0.17` 实测 `150,720 B` / `147.2 KiB`） |
+| Node 22 服务端门禁 | `npm run test:server:node22` 共 **31 项** |
+| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`（`v0.0.18` 实测 `151,232 B` / `147.7 KiB`） |
 | 当前本地内容 | 成语 **84 组 1040 词** + **160 条**双字实词 + **324 道**正式逻辑填空与 **20 道**待核资料 + **80 组**不重复辨析卡 + **19 道**片段阅读 + **82 道**类比 + **24 道**定义 + **86 道**常识 + **22 道**政治组合判断 |
-| APK 构建核验 | `5,770,096 B`，SHA-256 `9060062736a3ec71a05a12d7d0c0a1db7690749e5403bf7d729185c70ad44ff1`，原签名 |
+| APK 构建核验 | `5,846,957 B`，SHA-256 `e5d81474d4e32ebe49f7aea3e777fead1e1b07bf7cec56ef1d529aab690b36a0`，沿用原签名 |
+
+### v0.0.18 发布回执
+
+- GitHub Release `v0.0.18` 已发布，源码 Tag 指向 `5e84806`，附件 `xiaoan-v0.0.18.apk` 的大小和 SHA-256 与本地构建一致。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.18)
+- `npm run release:check` 通过，237 项测试全部通过；`npm run test:server:node22` 在 Node v22.23.3 下 31 项全部通过。Web 构建通过，首屏 gzip 151,232 B，低于 252,036 B 上限。
+- APK 版本为 0.0.18 / versionCode 28，签名摘要沿用历史版本。生产健康接口返回 `apkReady=true`、`releaseMismatch=false`、`strictMode=true`、`storageEngine=sqlite`。更新接口版本、大小和 SHA-256 与本地构建一致，完整下载 APK 后复算摘要相同。
+- 官网首页、下载页与 `/app/` 均返回 HTTP 200。服务器发布前回退包保存在 `.release-backups/v0.0.18-pre-20261208-5e84806`，旧版 core 与 Web dist 目录也保留在原部署目录旁。
+- 本次未连接 Android 真机，覆盖安装没有实机验证。约 1.48 MB 的懒加载词频块仍有既有 Vite 大小提示，首屏体积守卫通过。
 
 ### 2026-12-08 本地内容样板
 
@@ -25,7 +34,7 @@
 
 20 道参考答案待核资料从所有正常组卷中隔离。审核元数据缺失的存量按尚未附本轮复核记录统计，后续按批补审。词典原始文本及指纹保存于 `packages/core/data/sample-word-sources.json`，该开发证据文件通过测试读取，学习端使用独立编写的说明。
 
-本轮用户授权本地可回退开发与端口预览。版本元数据仍标识已发布的 v0.0.17。准备后续发布时，需要构建对应新版 APK 并写明更新 APK 后才能看到新题。
+本批内容与练习交互已随 v0.0.18 发布。APK 需更新到 0.0.18 才能获得本版新题与复盘体验，网页版随生产部署更新。
 
 本批验收为 237/237 测试通过、Web 构建通过，首屏 gzip 为 150,714 B。六项真实文件变异均被拦截。浏览器完成 18 组科目入口布局、6 组核验页布局、首批 10 题练习、11 道新旧错题重练及 22 道跨科样板作答，进度与成绩保存通过。完整记录见本批审核文档。
 
@@ -147,7 +156,7 @@ node scripts/build-verbal-corpus.mjs --source-dir <source-directory>
 npm --prefix "." --workspace=@xingce/web run dev -- --host 127.0.0.1 --port 5174
 ```
 
-v0.0.17 已于 2026-12-07 发布，versionCode 为 27。APK 需更新到 0.0.17 才能看到新题与本版排版，网页版随部署更新。
+v0.0.18 已于 2026-12-08 发布，versionCode 为 28。APK 需更新到 0.0.18 才能看到新题与本版练习复盘体验，网页版随部署更新。
 
 ---
 

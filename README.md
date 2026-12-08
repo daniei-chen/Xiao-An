@@ -176,7 +176,7 @@ Xiao-An/
 
 ### 直接使用（无需配置环境）
 - **访问官网与扫码下载**：[https://kaogong.art/download](https://kaogong.art/download)
-- **GitHub Releases 下载 APK**：[xiaoan-v0.0.18.apk](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.18)（内置真 IPv4 优先直连应用内更新弹窗 + SHA-256 强制校验，支持从 `v0.0.1`–`v0.0.17` 覆盖升级）
+- **GitHub Releases 下载 APK**：[xiaoan-v0.0.18.apk](https://github.com/daniei-chen/Xiao-An/releases/download/v0.0.18/xiaoan-v0.0.18.apk)（内置真 IPv4 优先直连应用内更新弹窗 + SHA-256 强制校验，支持从 `v0.0.1`–`v0.0.17` 覆盖升级）
 - **v0.0.18 更新要求**：APK 需更新到 0.0.18 才能看到新题与本版练习复盘改进。APK 大小 `5,846,957 B`，SHA-256 `e5d81474d4e32ebe49f7aea3e777fead1e1b07bf7cec56ef1d529aab690b36a0`。
 - **浏览器 / iPad 免安装在线刷题**：[https://kaogong.art/app/](https://kaogong.art/app/)
 
