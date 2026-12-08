@@ -290,6 +290,8 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
         scrollPageToTop(false);
         return true;
       }
+      // Logical fill-in owns its setup, practice and summary back navigation.
+      if (view === 'context') return false;
       if (view !== 'hub') {
         clearPendingTimers();
         setView(view === 'quiz' || view === 'cards' || view === 'summary' ? studyOriginRef.current : 'hub');

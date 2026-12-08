@@ -2634,6 +2634,44 @@ html {
 .subject-guide summary small { display: block; margin-top: 4px; font-size: 11px; color: var(--text-secondary); }
 .subject-guide > p { margin-top: 14px; }
 
+/* Logical fill-in uses a setup view and optional explanation sections. */
+.context-runner { gap: 12px; }
+.context-progress { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.context-streak { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); }
+.context-question { padding: 18px; display: grid; gap: 10px; }
+.context-sentence { margin: 0; max-width: 720px; font-size: 16px; font-weight: 600; line-height: 1.8; overflow-wrap: anywhere; }
+.context-blank { display: inline; padding: 0 4px 2px; border-bottom: 2px solid var(--accent); color: var(--accent); font-weight: 700; }
+.context-options { display: grid; gap: 8px; }
+.context-option { display: flex; justify-content: flex-start; gap: 12px; width: 100%; min-height: 56px; padding: 12px 14px; border-radius: 18px; text-align: left; color: var(--text); background: var(--surface-elevated); border: 1px solid var(--border); }
+.context-option:disabled { opacity: 1; cursor: default; }
+.context-option > :nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; font-weight: 600; }
+.context-option > svg { flex-shrink: 0; }
+.context-option__letter { display: grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; border-radius: 99px; font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); }
+.context-option--right { border: 2px solid var(--good); color: var(--good); background: rgba(52, 199, 89, 0.1); }
+.context-option--wrong { border: 2px solid var(--bad); color: var(--bad); background: rgba(255, 59, 48, 0.08); }
+.context-option--right .context-option__letter { color: #fff; background: var(--good); }
+.context-option--wrong .context-option__letter { color: #fff; background: var(--bad); }
+.context-feedback { padding: 16px; display: grid; gap: 10px; }
+.context-feedback__result { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
+.context-feedback__result--right { color: var(--good); }
+.context-feedback__result--wrong { color: var(--bad); }
+.context-key-point { margin: 0; font-size: 13px; line-height: 1.7; color: var(--accent); }
+.context-details { border-top: 1px solid var(--border); }
+.context-details > summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-size: 13px; line-height: 1.7; font-weight: 600; }
+.context-details > summary > span { margin-left: 6px; font-size: 11px; color: var(--text-secondary); font-weight: 400; }
+.context-detail-body { display: grid; gap: 12px; padding: 0 0 12px; font-size: 13px; line-height: 1.7; color: var(--text-secondary); overflow-wrap: anywhere; }
+.context-detail-body p { margin: 4px 0 0; }
+.context-detail-body strong { color: var(--text); }
+.context-next { width: 100%; min-height: 44px; }
+.context-summary { padding: 20px; display: grid; justify-items: center; gap: 12px; }
+.context-summary .subject-options { justify-content: center; }
+.context-summary .btn { min-height: 44px; }
+.context-score { font-size: 42px; font-weight: 700; line-height: 1.1; color: var(--accent); }
+.context-review-row { padding: 12px 14px; }
+.context-review-row .subject-group-toggle > svg { flex-shrink: 0; }
+.context-review-row .context-detail-body { padding-top: 12px; }
+.context-review-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 1.7; }
+
 @media (max-width: 359px) {
   .subject-nav { grid-template-columns: 52px minmax(0, 1fr) 52px; }
   .subject-page .home-module { padding: 14px; gap: 8px; }

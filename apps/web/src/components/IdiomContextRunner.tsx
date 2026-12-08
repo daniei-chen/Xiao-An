@@ -1,13 +1,12 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
-  BookOpen,
   CheckCircle2,
   ChevronLeft,
+  ChevronRight,
   Flame,
   Plus,
   RotateCcw,
-  Sparkles,
   Volume2,
   VolumeX,
   XCircle,
@@ -25,7 +24,6 @@ import {
   lookupWordClarity,
   uid,
 } from '@xingce/core';
-import { XiaoAnMascotFx, pickXiaoAnReactionLine, pickXiaoAnSettlementLine } from './XiaoAnMascotFx';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import { playCorrectSound, playRecordBreakSound, playStageChime, playWrongSound } from '../utils/sound';
@@ -50,53 +48,27 @@ interface ContextAnswerLog {
   correct: boolean;
 }
 
-const ANHUI_REAL_COUNT = IDIOM_CONTEXT_DRILLS.filter((d) => d.tag === '安徽真题').length;
-const HIGH_FREQUENCY_COUNT = IDIOM_CONTEXT_DRILLS.filter((d) => d.tag === '高频词辨析').length;
-
 const TAG_OPTIONS: { id: 'all' | IdiomContextTag; label: string }[] = [
-  { id: 'all', label: `全部 (${IDIOM_CONTEXT_DRILLS.length})` },
-  { id: '首批精编', label: `首批精编 (${IDIOM_CONTEXT_DRILLS.filter((drill) => drill.tag === '首批精编').length})` },
-  { id: '安徽真题', label: `安徽真题 (${ANHUI_REAL_COUNT})` },
+  { id: 'all', label: '全部题目' },
+  { id: '首批精编', label: '首批精编' },
+  { id: '安徽真题', label: '安徽真题' },
   { id: '双空综合', label: '双空综合' },
   { id: '语境逻辑', label: '语境逻辑' },
   { id: '对象与搭配', label: '对象与搭配' },
   { id: '感情色彩', label: '感情色彩' },
-  { id: '高频词辨析', label: `高频词辨析 (${HIGH_FREQUENCY_COUNT})` },
-  { id: '十年高频专项', label: `十年高频专项 (${IDIOM_CONTEXT_DRILLS.filter((drill) => drill.tag === '十年高频专项').length})` },
+  { id: '高频词辨析', label: '高频词辨析' },
+  { id: '十年高频专项', label: '十年高频专项' },
 ];
+const RESULT_PAGE_SIZE = 5;
 
-function renderSentenceWithBlanks(sentence: string, filledText?: string, isCorrect?: boolean) {
+function renderSentenceWithBlanks(sentence: string, filledText?: string) {
   const parts = sentence.split('______');
-  if (parts.length <= 1) return sentence;
-  const filledTokens = filledText ? filledText.trim().split(/\s+/) : [];
-  return parts.map((part, idx) => (
-    <React.Fragment key={idx}>
+  const filledTokens = filledText?.trim().split(/\s+/) ?? [];
+  return parts.map((part, index) => (
+    <React.Fragment key={index}>
       {part}
-      {idx < parts.length - 1 ? (
-        <span
-          style={{
-            display: 'inline-block',
-            minWidth: 68,
-            padding: '0 8px',
-            margin: '0 3px',
-            borderBottom: `2px solid ${
-              filledText
-                ? isCorrect
-                  ? 'var(--good)'
-                  : 'var(--accent)'
-                : 'var(--accent)'
-            }`,
-            color: filledText
-              ? isCorrect
-                ? 'var(--good)'
-                : 'var(--accent)'
-              : 'var(--accent)',
-            fontWeight: 800,
-            textAlign: 'center',
-          }}
-        >
-          {filledTokens[idx] ?? filledTokens[0] ?? '　　'}
-        </span>
+      {index < parts.length - 1 ? (
+        <span className="context-blank">{filledTokens[index] ?? '　　'}</span>
       ) : null}
     </React.Fragment>
   ));
@@ -113,27 +85,72 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
   onAddMistakes,
   onBack,
 }) => {
+  const [phase, setPhase] = useState<'setup' | 'practice' | 'summary'>('setup');
   const [tag, setTag] = useState<'all' | IdiomContextTag>(initialTag);
-  const [count, setCount] = useState<number>(initialCount);
-  const [drills, setDrills] = useState<IdiomContextDrill[]>(() =>
-    buildIdiomContextBatch(initialTag, initialCount)
-  );
+  const [count, setCount] = useState(initialCount);
+  const [drills, setDrills] = useState<IdiomContextDrill[]>([]);
   const [cursor, setCursor] = useState(0);
   const [pickedIndex, setPickedIndex] = useState<number | null>(null);
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
   const [logs, setLogs] = useState<ContextAnswerLog[]>([]);
-  const [finished, setFinished] = useState(false);
-  const startedAtRef = useRef<number>(Date.now());
+  const [sourceExpanded, setSourceExpanded] = useState(false);
+  const [showAllResults, setShowAllResults] = useState(false);
+  const [resultPage, setResultPage] = useState(0);
+  const [expandedResult, setExpandedResult] = useState<string | null>(null);
+  const startedAtRef = useRef(0);
+  const logsRef = useRef<ContextAnswerLog[]>([]);
+  const pickedIndexRef = useRef<number | null>(null);
+  const roundSavedRef = useRef(false);
+  const advancingRef = useRef(false);
+
+  const current = drills[cursor] ?? null;
+  const availableCount = tag === 'all'
+    ? IDIOM_CONTEXT_DRILLS.length
+    : IDIOM_CONTEXT_DRILLS.filter((drill) => drill.tag === tag).length;
+  const similarBundle = useMemo(
+    () => current ? getSimilarWordsForDrill(current, customIdioms) : { comparisons: [], addableWords: [] },
+    [current, customIdioms]
+  );
+
+  const saveRound = () => {
+    const answeredLogs = logsRef.current;
+    if (roundSavedRef.current || answeredLogs.length === 0) return;
+    roundSavedRef.current = true;
+    const label = tag === 'all' ? '综合语境' : tag;
+    const partial = answeredLogs.length < drills.length;
+    onSavePracticeRecord({
+      id: uid('rec'),
+      timestamp: Date.now(),
+      category: 'idioms',
+      subType: 'idiom_context',
+      subTypeLabel: `逻辑填空 · ${label}${partial ? ' · 部分完成' : ''}`,
+      totalCount: answeredLogs.length,
+      correctCount: answeredLogs.filter((log) => log.correct).length,
+      durationMs: Math.max(1000, Date.now() - startedAtRef.current),
+      evaluationKind: 'objective',
+    });
+  };
+
+  const returnToSetup = () => {
+    saveRound();
+    setPhase('setup');
+    scrollPageToTop(false);
+  };
 
   useEffect(() => {
     return registerBackHandler(() => {
-      onBack();
+      if (phase === 'setup') onBack();
+      else returnToSetup();
       return true;
     });
-  }, [onBack]);
+  });
 
-  const startBatch = (nextTag: 'all' | IdiomContextTag = tag, nextCount: number = count, customList?: IdiomContextDrill[]) => {
+  useEffect(() => {
+    advancingRef.current = false;
+  }, [cursor, phase]);
+
+  const startBatch = (nextTag = tag, nextCount = count, customList?: IdiomContextDrill[]) => {
     triggerHaptic('light');
     const nextDrills = customList ?? buildIdiomContextBatch(nextTag, nextCount);
     setTag(nextTag);
@@ -144,571 +161,280 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
     setStreak(0);
     setBestStreak(0);
     setLogs([]);
-    setFinished(false);
+    setSourceExpanded(false);
+    setShowAllResults(false);
+    setResultPage(0);
+    setExpandedResult(null);
     startedAtRef.current = Date.now();
+    logsRef.current = [];
+    pickedIndexRef.current = null;
+    roundSavedRef.current = false;
+    advancingRef.current = false;
+    setPhase('practice');
     scrollPageToTop(false);
   };
 
-  const current = drills[cursor] ?? null;
-
-  const similarBundle = useMemo(
-    () => (current ? getSimilarWordsForDrill(current, customIdioms) : { comparisons: [], addableWords: [] }),
-    [current, customIdioms]
-  );
-
-  const handlePick = (optIdx: number) => {
-    if (!current || pickedIndex !== null) return;
-    setPickedIndex(optIdx);
-    const isRight = optIdx === current.answerIndex;
-    const nextStreak = isRight ? streak + 1 : 0;
+  const handlePick = (optionIndex: number) => {
+    if (!current || phase !== 'practice' || pickedIndexRef.current !== null) return;
+    pickedIndexRef.current = optionIndex;
+    setPickedIndex(optionIndex);
+    const correct = optionIndex === current.answerIndex;
+    const nextStreak = correct ? streak + 1 : 0;
     setStreak(nextStreak);
-    setBestStreak((b) => Math.max(b, nextStreak));
-    setLogs((prev) => [...prev, { drill: current, pickedIndex: optIdx, correct: isRight }]);
+    setBestStreak((previous) => Math.max(previous, nextStreak));
+    const nextLogs = [...logsRef.current, { drill: current, pickedIndex: optionIndex, correct }];
+    logsRef.current = nextLogs;
+    setLogs(nextLogs);
 
-    if (isRight) {
+    if (correct) {
       playCorrectSound(soundEnabled, nextStreak);
       triggerHaptic('success');
     } else {
       playWrongSound(soundEnabled);
       triggerHaptic('error');
-    }
-  };
-
-  const handleNext = () => {
-    if (cursor + 1 >= drills.length) {
-      const rightCount = logs.filter((l) => l.correct).length;
-      const total = Math.max(1, logs.length);
-      onSavePracticeRecord({
-        id: uid('rec'),
+      const snapshot = idiomDrillToPracticeQuestion(current);
+      onAddMistakes?.([{
+        id: uid('mis'),
         timestamp: Date.now(),
         category: 'idioms',
         subType: 'idiom_context',
-        subTypeLabel: tag === 'all' ? '逻辑填空 · 综合语境' : `逻辑填空 · ${tag}`,
-        totalCount: total,
-        correctCount: rightCount,
-        durationMs: Math.max(1000, Date.now() - startedAtRef.current),
-        evaluationKind: 'objective',
-      });
-      const wrongLogs = logs.filter((l) => !l.correct);
-      if (wrongLogs.length > 0 && onAddMistakes) {
-        onAddMistakes(
-          wrongLogs.map((w) => {
-            const questionSnapshot = idiomDrillToPracticeQuestion(w.drill);
-            return {
-              id: uid('mis'),
-              timestamp: Date.now(),
-              category: 'idioms',
-              subType: 'idiom_context',
-              subTypeLabel: `逻辑填空·${w.drill.tag}`,
-              prompt: w.drill.sentence,
-              userAnswer: w.drill.options[w.pickedIndex] ?? '未选',
-              expectedAnswer: w.drill.options[w.drill.answerIndex],
-              formula: w.drill.keyPoint,
-              explanation: questionSnapshot.explanation,
-              mastered: false,
-              // 必须带 snapshot：错题本「重练」只收带 questionSnapshot 的错题，
-              // 缺了它逻辑填空错题永远进不了重练队列（用户答错却无法重练）。
-              questionSnapshot,
-            };
-          })
-        );
-      }
-      if (rightCount / total >= 0.85) playRecordBreakSound(soundEnabled);
-      else playStageChime(soundEnabled);
-      setFinished(true);
-      scrollPageToTop(false);
-      return;
+        subTypeLabel: `逻辑填空·${current.tag}`,
+        prompt: current.sentence,
+        userAnswer: current.options[optionIndex],
+        expectedAnswer: current.options[current.answerIndex],
+        formula: current.keyPoint,
+        explanation: snapshot.explanation,
+        mastered: false,
+        questionSnapshot: snapshot,
+      }]);
     }
-    setCursor((c) => c + 1);
-    setPickedIndex(null);
+    // 最后一题答完即保存，返回和结算共用同一防重状态。
+    if (nextLogs.length === drills.length) saveRound();
   };
 
-  if (finished) {
-    const rightCount = logs.filter((l) => l.correct).length;
-    const wrongDrills = logs.filter((l) => !l.correct).map((l) => l.drill);
-    const acc = Math.round((rightCount / Math.max(1, logs.length)) * 100);
+  const handleNext = () => {
+    if (pickedIndexRef.current === null || advancingRef.current) return;
+    advancingRef.current = true;
+    if (cursor + 1 >= drills.length) {
+      saveRound();
+      const rightCount = logsRef.current.filter((log) => log.correct).length;
+      setShowAllResults(rightCount === logsRef.current.length);
+      if (rightCount / logsRef.current.length >= 0.85) playRecordBreakSound(soundEnabled);
+      else playStageChime(soundEnabled);
+      setPhase('summary');
+    } else {
+      setCursor((previous) => previous + 1);
+      setPickedIndex(null);
+      pickedIndexRef.current = null;
+      setSourceExpanded(false);
+    }
+    scrollPageToTop(false);
+  };
+
+  if (phase === 'setup') {
+    return (
+      <div className="app-shell app-shell--no-tab subject-page context-runner">
+        <div className="ios-nav-bar subject-nav">
+          <button type="button" className="ios-back-btn" onClick={onBack}><ChevronLeft size={20} /> 言语</button>
+          <span className="subject-nav__title">逻辑填空</span>
+          <button type="button" className="btn btn-icon" onClick={onToggleSound} aria-label={soundEnabled ? '关闭音效' : '开启音效'}>
+            {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+          </button>
+        </div>
+        <section className="card subject-settings" aria-label="逻辑填空练习设置">
+          <label className="subject-filter">
+            练习范围
+            <select className="input-field" value={tag} onChange={(event) => setTag(event.target.value as 'all' | IdiomContextTag)}>
+              {TAG_OPTIONS.map((option) => {
+                const total = option.id === 'all' ? IDIOM_CONTEXT_DRILLS.length : IDIOM_CONTEXT_DRILLS.filter((drill) => drill.tag === option.id).length;
+                return <option key={option.id} value={option.id}>{option.label} · {total} 题</option>;
+              })}
+            </select>
+          </label>
+          <fieldset className="subject-fieldset">
+            <legend>每轮题量</legend>
+            <div className="subject-options">
+              {[5, 10, 15, 20].map((size) => (
+                <button key={size} type="button" className={`chip ${count === size ? 'active' : ''}`} aria-pressed={count === size} onClick={() => setCount(size)}>{size} 题</button>
+              ))}
+            </div>
+          </fieldset>
+          <button type="button" className="btn btn-primary btn-pill" disabled={availableCount === 0} onClick={() => startBatch()}>开始 {Math.min(count, availableCount)} 题 <ArrowRight size={16} /></button>
+          <p className="subject-stats">错题即时保存，返回选题时记录本轮已答题目。</p>
+        </section>
+      </div>
+    );
+  }
+
+  if (phase === 'summary') {
+    const rightCount = logs.filter((log) => log.correct).length;
+    const wrongLogs = logs.filter((log) => !log.correct);
+    const accuracy = Math.round(rightCount / Math.max(1, logs.length) * 100);
+    const resultLogs = showAllResults ? logs : wrongLogs;
+    const pageCount = Math.max(1, Math.ceil(resultLogs.length / RESULT_PAGE_SIZE));
+    const currentPage = Math.min(resultPage, pageCount - 1);
 
     return (
-      <div className="app-shell app-shell--no-tab" style={{ gap: 12 }}>
-        <div className="ios-nav-bar">
-          <button type="button" className="ios-back-btn" onClick={onBack}>
-            <ChevronLeft size={21} /> 返回成语库
-          </button>
-          <span style={{ fontWeight: 700, fontSize: 16 }}>逻辑填空 · 本轮结算</span>
-          <button type="button" className="btn btn-icon" style={{ width: 34, height: 34 }} onClick={() => startBatch()}>
-            <RotateCcw size={15} />
-          </button>
+      <div className="app-shell app-shell--no-tab subject-page context-runner">
+        <div className="ios-nav-bar subject-nav">
+          <button type="button" className="ios-back-btn" onClick={returnToSetup}><ChevronLeft size={20} /> 选题</button>
+          <span className="subject-nav__title">本轮结果</span>
+          <span />
         </div>
-
-        <div className="card card-blue anim-pop" style={{ textAlign: 'center', padding: '22px 18px', borderRadius: 24 }}>
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
-            <XiaoAnMascotFx mood={acc >= 80 ? 'celebrate' : 'encourage'} size="lg" />
-          </div>
-          <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)', marginBottom: 4 }}>
-            {pickXiaoAnSettlementLine(acc)}
-          </div>
-          <div
-            className="tabular"
-            style={{
-              fontSize: 42,
-              fontWeight: 800,
-              letterSpacing: '-0.04em',
-              color: acc >= 80 ? 'var(--good)' : acc >= 60 ? 'var(--accent)' : 'var(--bad)',
-              lineHeight: 1.1,
-            }}
-          >
-            {acc}%
-          </div>
-          <div className="tabular" style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 6 }}>
-            答对 {rightCount}/{logs.length} 题 · 最高连对 🔥{bestStreak}
-          </div>
-
-          <div style={{ display: 'flex', gap: 9, justifyContent: 'center', marginTop: 16, flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-pill" onClick={onBack}>
-              返回词库
-            </button>
-            {wrongDrills.length > 0 ? (
-              <button
-                type="button"
-                className="btn btn-pill"
-                style={{ background: 'rgba(255,59,48,0.12)', color: 'var(--bad)', border: 'none', boxShadow: 'none' }}
-                onClick={() => startBatch(tag, wrongDrills.length, wrongDrills)}
-              >
-                重刷 {wrongDrills.length} 道错题
-              </button>
+        <section className="card context-summary" aria-label="本轮成绩">
+          <strong className="context-score tabular">{accuracy}%</strong>
+          <p className="subject-stats">答对 {rightCount} / {logs.length} 题 · 最长连对 {bestStreak} 题</p>
+          <div className="subject-options">
+            {wrongLogs.length > 0 ? (
+              <button type="button" className="btn btn-tonal btn-pill" onClick={() => {
+                const ids = new Set(wrongLogs.map((log) => log.drill.id));
+                const retry = buildIdiomContextBatch('all', IDIOM_CONTEXT_DRILLS.length).filter((drill) => ids.has(drill.id));
+                startBatch(tag, retry.length, retry);
+              }}>重练 {wrongLogs.length} 道错题</button>
             ) : null}
-            <button type="button" className="btn btn-primary btn-pill" onClick={() => startBatch()}>
-              <RotateCcw size={14.5} /> 再刷一组
-            </button>
+            <button type="button" className="btn btn-primary btn-pill" onClick={() => startBatch()}><RotateCcw size={14} /> 再练一组</button>
           </div>
+        </section>
+        <div className="subject-options" role="group" aria-label="本轮复盘范围">
+          <button type="button" className={`chip ${!showAllResults ? 'active' : ''}`} aria-pressed={!showAllResults} onClick={() => { setShowAllResults(false); setResultPage(0); setExpandedResult(null); }}>错题 {wrongLogs.length}</button>
+          <button type="button" className={`chip ${showAllResults ? 'active' : ''}`} aria-pressed={showAllResults} onClick={() => { setShowAllResults(true); setResultPage(0); setExpandedResult(null); }}>全部 {logs.length}</button>
         </div>
-
-        <div className="section-label">本轮陷阱复盘</div>
-        <div className="tablet-2col" style={{ gap: 9 }}>
-          {logs.map((item, idx) => (
-            <div key={`${item.drill.id}-${idx}`} className="card" style={{ padding: '13px 15px', borderRadius: 24 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '2px 8px', borderRadius: 999 }}>
-                  #{idx + 1} · {item.drill.tag}
-                </span>
-                <span style={{ fontSize: 12, fontWeight: 700, color: item.correct ? 'var(--good)' : 'var(--bad)' }}>
-                  {item.correct ? '✓ 精准拿捏' : `× 选了 ${item.drill.options[item.pickedIndex]}`}
-                </span>
-              </div>
-              <div style={{ fontSize: 13.5, lineHeight: 1.7, color: 'var(--text)' }}>
-                {renderSentenceWithBlanks(item.drill.sentence, item.drill.options[item.drill.answerIndex], true)}
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 7, lineHeight: 1.5 }}>
-                <strong style={{ color: 'var(--accent)' }}>考点：</strong>
-                {item.drill.analysis}
-              </div>
-            </div>
-          ))}
-        </div>
+        {resultLogs.length === 0 ? <p className="subject-stats">本轮没有错题。</p> : null}
+        {resultLogs.slice(currentPage * RESULT_PAGE_SIZE, (currentPage + 1) * RESULT_PAGE_SIZE).map((log) => {
+          const expanded = expandedResult === log.drill.id;
+          return (
+            <article key={log.drill.id} className="card context-review-row">
+              <button type="button" className="subject-group-toggle" aria-expanded={expanded} onClick={() => setExpandedResult(expanded ? null : log.drill.id)}>
+                <span className="context-review-preview">{log.drill.sentence}</span>
+                {log.correct ? <CheckCircle2 size={18} color="var(--good)" /> : <XCircle size={18} color="var(--bad)" />}
+                <ChevronRight size={16} style={{ transform: expanded ? 'rotate(90deg)' : undefined }} />
+              </button>
+              {expanded ? (
+                <div className="context-detail-body">
+                  <p className="subject-answer">正确答案 {log.drill.options[log.drill.answerIndex]}</p>
+                  {!log.correct ? <p>你的选择 {log.drill.options[log.pickedIndex]}</p> : null}
+                  <p className="subject-explanation">{log.drill.analysis}</p>
+                </div>
+              ) : null}
+            </article>
+          );
+        })}
+        {pageCount > 1 ? (
+          <nav className="subject-pagination" aria-label="本轮复盘分页">
+            <button type="button" className="btn btn-tonal btn-pill" disabled={currentPage === 0} onClick={() => { setResultPage(currentPage - 1); setExpandedResult(null); scrollPageToTop(false); }}>上一页</button>
+            <span>{currentPage + 1} / {pageCount} · {resultLogs.length} 题</span>
+            <button type="button" className="btn btn-tonal btn-pill" disabled={currentPage + 1 >= pageCount} onClick={() => { setResultPage(currentPage + 1); setExpandedResult(null); scrollPageToTop(false); }}>下一页</button>
+          </nav>
+        ) : null}
       </div>
     );
   }
 
   if (!current) return null;
   const answered = pickedIndex !== null;
-  const isRightPick = answered && pickedIndex === current.answerIndex;
+  const correct = pickedIndex === current.answerIndex;
 
   return (
-    <div className="app-shell app-shell--no-tab" style={{ gap: 11 }}>
-      <div className="ios-nav-bar">
-        <button type="button" className="ios-back-btn" onClick={onBack}>
-          <ChevronLeft size={21} /> 返回
-        </button>
-        <span style={{ fontWeight: 700, fontSize: 16 }}>逻辑填空 · 综合训练</span>
-        <button
-          type="button"
-          className="btn btn-icon"
-          style={{ width: 34, height: 34, color: soundEnabled ? 'var(--accent)' : 'var(--text-muted)' }}
-          onClick={onToggleSound}
-        >
-          {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+    <div className="app-shell app-shell--no-tab subject-page context-runner">
+      <div className="ios-nav-bar subject-nav">
+        <button type="button" className="ios-back-btn" onClick={returnToSetup}><ChevronLeft size={20} /> 选题</button>
+        <span className="subject-nav__title">逻辑填空</span>
+        <button type="button" className="btn btn-icon" onClick={onToggleSound} aria-label={soundEnabled ? '关闭音效' : '开启音效'}>
+          {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
         </button>
       </div>
-
-      {/* Category & Round Size Bar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-        <div className="pill-scroll" style={{ padding: 0, flex: 1 }}>
-          {TAG_OPTIONS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={`chip ${tag === t.id ? 'active' : ''}`}
-              style={{ padding: '4.5px 10px', fontSize: 11.5 }}
-              onClick={() => startBatch(t.id, count)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <div className="tabular" style={{ display: 'flex', gap: 5 }}>
-          {[10, 15, 20].map((n) => (
-            <button
-              key={n}
-              type="button"
-              className={`chip ${count === n ? 'active' : ''}`}
-              style={{ padding: '4px 8px', fontSize: 11.5 }}
-              onClick={() => startBatch(tag, n)}
-            >
-              {n}题
-            </button>
-          ))}
-        </div>
+      <div className="context-progress subject-stats tabular">
+        <span>{cursor + 1} / {drills.length} · {current.tag}</span>
+        {streak >= 2 ? <span className="context-streak"><Flame size={14} /> 连对 {streak}</span> : null}
       </div>
-
-      {/* Progress & Streak */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div className="tabular" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '3px 10px', borderRadius: 999 }}>
-              {cursor + 1} / {drills.length}
-            </span>
-            <span style={{ fontSize: 11.5, fontWeight: 700, color: current.difficulty === '高频陷阱' ? '#D97706' : 'var(--text-secondary)', background: current.difficulty === '高频陷阱' ? 'rgba(255,159,10,0.14)' : 'var(--surface-alt)', padding: '3px 9px', borderRadius: 999 }}>
-              {current.tag} · {current.difficulty}
-            </span>
-            {current.sourceTag ? (
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#0284C7', background: 'rgba(14, 165, 233, 0.13)', padding: '3px 9px', borderRadius: 999 }}>
-                {current.sourceTag}
-              </span>
-            ) : null}
-          </div>
-          {streak >= 2 ? (
-            <span key={streak} className="anim-pop" style={{ fontSize: 12, fontWeight: 800, color: '#EA580C', background: 'rgba(251,146,60,0.16)', padding: '3px 9px', borderRadius: 999, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-              <Flame size={13} /> 连对 ×{streak}
-            </span>
-          ) : null}
-        </div>
-        <div style={{ height: 4, borderRadius: 99, background: 'var(--surface-alt)', overflow: 'hidden' }}>
-          <div style={{ height: '100%', width: `${((cursor + 1) / Math.max(1, drills.length)) * 100}%`, background: 'var(--accent)', borderRadius: 99, transition: 'width 0.25s ease' }} />
-        </div>
+      <section className="card context-question" aria-label="题干">
+        <p className="subject-stats">填入横线处最恰当的一项</p>
+        <p className="context-sentence">{renderSentenceWithBlanks(current.sentence, answered ? current.options[current.answerIndex] : undefined)}</p>
+        {current.sourceTag ? <p className="subject-stats">{current.sourceTag}</p> : null}
+      </section>
+      <div className="context-options" role="group" aria-label="选项">
+        {current.options.map((option, index) => {
+          const selected = pickedIndex === index;
+          const right = answered && index === current.answerIndex;
+          const wrong = answered && selected && !right;
+          return (
+            <button key={`${current.id}-${index}`} type="button" className={`btn context-option ${right ? 'context-option--right' : ''} ${wrong ? 'context-option--wrong' : ''}`} disabled={answered} onClick={() => handlePick(index)}>
+              <span className="context-option__letter">{String.fromCharCode(65 + index)}</span>
+              <span>{option}</span>
+              {right ? <CheckCircle2 size={18} aria-label="正确答案" /> : null}
+              {wrong ? <XCircle size={18} aria-label="你的选择" /> : null}
+            </button>
+          );
+        })}
       </div>
-
-      {/* Question Card + Options */}
-      <div className="tablet-split" style={{ alignItems: 'start' }}>
-        <div className="card" style={{ padding: '20px 18px', borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
-            <Sparkles size={13.5} color="var(--accent)" /> 填入画横线部分最恰当的一项是：
-          </div>
-          <div
-            style={{
-              fontSize: 16.5,
-              fontWeight: 600,
-              lineHeight: 1.8,
-              color: 'var(--text)',
-              background: 'var(--surface-elevated)',
-              padding: '16px 15px',
-              borderRadius: 18,
-              boxShadow: 'var(--shadow-elevated)',
-              // 限制栏宽：与讲义正文同一个 720px 上限。1380px 宽屏下不限会变成一行 70+ 字，
-              // 中文阅读的舒适行长约 40 字（见 theme.css .mark-lecture-body）。
-              maxWidth: 720,
-              margin: '0 auto',
-            }}
-          >
-            {renderSentenceWithBlanks(
-              current.sentence,
-              answered ? current.options[current.answerIndex] : undefined,
-              isRightPick
-            )}
-          </div>
-          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-            提示：先找语境照应词、感情色彩与适用对象，再排除陷阱选项。
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-            {current.options.map((opt, idx) => {
-              const letter = String.fromCharCode(65 + idx);
-              const isPicked = pickedIndex === idx;
-              const isRight = idx === current.answerIndex;
-              const showGreen = answered && isRight;
-              const showRed = answered && isPicked && !isRight;
-              return (
-                <button
-                  key={`${current.id}-${idx}`}
-                  type="button"
-                  disabled={answered}
-                  onClick={() => handlePick(idx)}
-                  className={`btn tile-pressable ${showRed ? 'anim-shake' : ''}`}
-                  style={{
-                    opacity: 1,
-                    flexDirection: 'column',
-                    alignItems: 'stretch',
-                    justifyContent: 'flex-start',
-                    textAlign: 'left',
-                    padding: '14px 14px',
-                    borderRadius: 18,
-                    gap: 8,
-                    border: showGreen
-                      ? '2px solid var(--good)'
-                      : showRed
-                        ? '2px solid var(--bad)'
-                        : '1px solid var(--border)',
-                    background: showGreen
-                      ? 'rgba(52, 199, 89, 0.13)'
-                      : showRed
-                        ? 'rgba(255, 59, 48, 0.11)'
-                        : 'var(--surface-elevated)',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span
-                        style={{
-                          width: 24,
-                          height: 24,
-                          borderRadius: 999,
-                          background: showGreen ? 'var(--good)' : showRed ? 'var(--bad)' : 'var(--accent-soft)',
-                          color: showGreen || showRed ? '#ffffff' : 'var(--accent)',
-                          fontSize: 12,
-                          fontWeight: 800,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          flexShrink: 0,
-                        }}
-                      >
-                        {letter}
-                      </span>
-                      <span
-                        style={{
-                          fontSize: 16,
-                          fontWeight: 800,
-                          color: showGreen ? 'var(--good)' : showRed ? 'var(--bad)' : 'var(--text)',
-                        }}
-                      >
-                        {opt}
-                      </span>
-                    </div>
-                    {showGreen ? <CheckCircle2 size={16} color="var(--good)" /> : null}
-                    {showRed ? <XCircle size={16} color="var(--bad)" /> : null}
-                  </div>
-                  {answered ? (() => {
-                    const tokens = opt
-                      .split(/[\s、/／]+/)
-                      .map((s) => s.trim())
-                      .filter((s) => s.length >= 2);
-                    const infos = tokens
-                      .map((t) => lookupWordClarity(t, customIdioms))
-                      .filter((x): x is NonNullable<typeof x> => Boolean(x));
-                    if (infos.length === 0) return null;
-                    return (
-                      <div
-                        style={{
-                          borderTop: '1px solid var(--border)',
-                          paddingTop: 6,
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 4,
-                        }}
-                      >
-                        {infos.map((info) => (
-                          <div key={info.word} style={{ fontSize: 11, lineHeight: 1.4, color: 'var(--text-secondary)' }}>
-                            <strong style={{ color: 'var(--text)' }}>{info.word}</strong>
-                            {info.tone ? (
-                              <span
-                                style={{
-                                  marginLeft: 4,
-                                  marginRight: 4,
-                                  padding: '1px 5px',
-                                  borderRadius: 999,
-                                  fontSize: 10,
-                                  fontWeight: 700,
-                                  background:
-                                    info.tone === '褒义'
-                                      ? 'rgba(52,199,89,0.14)'
-                                      : info.tone === '贬义'
-                                        ? 'rgba(255,59,48,0.14)'
-                                        : 'var(--surface-alt)',
-                                  color:
-                                    info.tone === '褒义'
-                                      ? 'var(--good)'
-                                      : info.tone === '贬义'
-                                        ? 'var(--bad)'
-                                        : 'var(--text-muted)',
-                                }}
-                              >
-                                {info.tone}
-                              </span>
-                            ) : (
-                              '：'
-                            )}
-                            <span>{info.explanation}</span>
-                          </div>
-                        ))}
-                      </div>
-                    );
-                  })() : null}
-                  {answered && current.optionAudit?.[idx] ? (
-                    <div
-                      style={{
-                        borderTop: '1px dashed var(--border)',
-                        paddingTop: 6,
-                        color: 'var(--text-secondary)',
-                        fontSize: 11,
-                        lineHeight: 1.4,
-                      }}
-                    >
-                      <strong style={{ color: 'var(--accent)' }}>判据：</strong>
-                      {current.optionAudit[idx]}
-                    </div>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-
-          {answered ? (
-            <div className="card anim-pop" style={{ padding: '14px 16px', borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 9 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-                <XiaoAnMascotFx
-                  mood={isRightPick ? (streak >= 3 ? 'streak' : 'happy') : 'oops'}
-                  size="md"
-                  badge={isRightPick ? (streak >= 3 ? `×${streak}` : '✓') : '×'}
-                />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: isRightPick ? 'var(--good)' : 'var(--bad)' }}>
-                    {isRightPick ? '✓ 语境判断精准！' : `× 正解：${current.options[current.answerIndex]}`}
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-                    {pickXiaoAnReactionLine(isRightPick, streak)}
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '7px 11px', borderRadius: 14 }}>
-                🎯 考点拆解：{current.keyPoint}
-              </div>
-
-              {!current.optionAudit ? <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-                {current.analysis}
+      {answered ? (
+        <section key={current.id} className="card context-feedback" aria-label="作答反馈">
+          <p className={`context-feedback__result ${correct ? 'context-feedback__result--right' : 'context-feedback__result--wrong'}`} role="status">
+            {correct ? '回答正确' : `正确答案 ${String.fromCharCode(65 + current.answerIndex)} · ${current.options[current.answerIndex]}`}
+          </p>
+          <p className="context-key-point">{current.keyPoint}</p>
+          {!correct && current.optionAudit?.[pickedIndex] ? <p className="subject-stats">所选项的问题 · {current.optionAudit[pickedIndex]}</p> : null}
+          <details className="context-details">
+            <summary>{current.optionAudit ? '逐项解析' : '题目解析'} <span>{current.optionAudit ? '4 项判据' : '完整解析'}</span></summary>
+            <div className="context-detail-body">
+              {current.contextClues?.length ? <div>
+                <strong>语境线索</strong>
+                {current.contextClues.map((clue) => <p key={clue}>{clue}</p>)}
               </div> : null}
-              {current.contextClues ? <div style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-                <strong style={{ color: 'var(--text)' }}>语境线索</strong>
-                {current.contextClues.map((clue) => <div key={clue}>{clue}</div>)}
-              </div> : null}
-              {current.sourceRef ? (
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.4 }}>
-                  {current.sourceRef.label}{current.sourceRef.pages ? ` · ${current.sourceRef.pages}` : ''}
-                  {current.sourceRef.note ? ` · ${current.sourceRef.note}` : ''}
+              {current.optionAudit ? current.options.map((option, index) => (
+                <div key={option}>
+                  <strong>{String.fromCharCode(65 + index)} · {option}{index === current.answerIndex ? ' · 正确项' : ''}{index === pickedIndex ? ' · 你的选择' : ''}</strong>
+                  <p>{current.optionAudit![index]}</p>
                 </div>
-              ) : null}
-              {current.review ? <details style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-                <summary style={{ cursor: 'pointer' }}>查看复核记录</summary>
-                <p>复核日期 {current.review.checkedAt} · {current.review.revision}</p>
-                {current.review.note ? <p>{current.review.note}</p> : null}
-              </details> : null}
-              {current.evidenceWords ? <Suspense fallback={<div style={{ fontSize: 12 }}>正在打开选词依据…</div>}>
-                <VerbalFrequencyEvidence words={current.evidenceWords} />
-              </Suspense> : null}
-
-              {/* Post-answer Similar & Confusable Words Contrast Card */}
-              {similarBundle.comparisons.length > 0 ? (
-                <div
-                  style={{
-                    background: 'var(--surface)',
-                    borderRadius: 18,
-                    padding: '11px 12px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 7,
-                    border: '0.5px solid var(--border)',
-                  }}
-                >
-                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: 5 }}>
-                    <BookOpen size={13.5} /> 近似易混词辨析
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {similarBundle.comparisons.map((sim, sIdx) => (
-                      <div
-                        key={`${sim.word}-${sIdx}`}
-                        style={{
-                          fontSize: 12.5,
-                          lineHeight: 1.5,
-                          background: 'var(--surface-elevated)',
-                          borderRadius: 14,
-                          padding: '7px 10px',
-                          boxShadow: 'var(--shadow-elevated)',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <strong style={{ color: 'var(--text)', fontSize: 13 }}>{sim.word}</strong>
-                          {sim.groupTitle ? (
-                            <span
-                              style={{
-                                fontSize: 10.5,
-                                fontWeight: 700,
-                                color: 'var(--accent)',
-                                background: 'var(--accent-soft)',
-                                padding: '1px 7px',
-                                borderRadius: 999,
-                              }}
-                            >
-                              {sim.groupTitle}
-                            </span>
-                          ) : null}
-                        </div>
-                        {sim.meaning ? (
-                          <div style={{ color: 'var(--text-secondary)', marginTop: 2.5, fontSize: 12 }}>
-                            {sim.meaning}
-                          </div>
-                        ) : null}
-                        {sim.diff && similarBundle.comparisons.findIndex((item) => item.diff === sim.diff) === sIdx ? (
-                          <div style={{ color: 'var(--accent)', marginTop: 2, fontSize: 11.5, fontWeight: 600 }}>
-                            辨析：{sim.diff}
-                          </div>
-                        ) : null}
-                      </div>
-                    ))}
-                  </div>
+              )) : <p>{current.analysis}</p>}
+              <details className="context-details">
+                <summary>词义与搭配</summary>
+                <div className="context-detail-body">
+                  {Array.from(new Set(current.options.flatMap((option) => option.split(/[\s、/／]+/))))
+                    .map((word) => lookupWordClarity(word, customIdioms))
+                    .filter((info): info is NonNullable<typeof info> => Boolean(info))
+                    .map((info) => <div key={info.word}>
+                      <p><strong>{info.word}</strong> · {info.explanation}</p>
+                      {info.collocation ? <p>常见搭配 · {info.collocation}</p> : null}
+                    </div>)}
                 </div>
-              ) : null}
-
-              {/* 1-Tap Add Uncollected 4-Char Idioms to Personal Library (Strict Non-Duplicate) */}
-              {onQuickAddWord && similarBundle.addableWords.length > 0 ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>
-                    词库未收录新词：
-                  </span>
-                  {similarBundle.addableWords.map((w) => (
-                    <button
-                      key={w}
-                      type="button"
-                      className="chip"
-                      style={{
-                        padding: '4px 10px',
-                        fontSize: 11.5,
-                        color: 'var(--accent)',
-                        background: 'var(--accent-soft)',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 3,
-                      }}
-                      onClick={() => onQuickAddWord(w, current.sentence)}
-                    >
-                      <Plus size={12} /> 补录「{w}」
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-
-              <button
-                type="button"
-                className="btn btn-primary btn-pill"
-                style={{ width: '100%', padding: '12px', marginTop: 2 }}
-                onClick={handleNext}
-              >
-                {cursor + 1 >= drills.length ? '查看本轮战报' : '下一题'} <ArrowRight size={15} />
-              </button>
+              </details>
             </div>
+          </details>
+          {similarBundle.comparisons.length > 0 ? (
+            <details className="context-details">
+              <summary>易混词辨析 <span>{similarBundle.comparisons.length} 词</span></summary>
+              <div className="context-detail-body">
+                {similarBundle.comparisons.map((word, index) => (
+                  <div key={word.word}>
+                    <strong>{word.word}</strong>
+                    <p>{word.meaning}</p>
+                    {word.diff && similarBundle.comparisons.findIndex((other) => other.diff === word.diff) === index ? <p className="context-key-point">{word.diff}</p> : null}
+                  </div>
+                ))}
+                {onQuickAddWord && similarBundle.addableWords.length > 0 ? (
+                  <div className="subject-options">
+                    {similarBundle.addableWords.map((word) => <button key={word} type="button" className="btn btn-tonal btn-pill" onClick={() => onQuickAddWord(word, current.sentence)}><Plus size={14} /> 补录「{word}」</button>)}
+                  </div>
+                ) : null}
+              </div>
+            </details>
           ) : null}
-        </div>
-      </div>
+          <details className="context-details" onToggle={(event) => setSourceExpanded(event.currentTarget.open)}>
+            <summary>来源与复核</summary>
+            {sourceExpanded ? <div className="context-detail-body">
+              <p>{current.sourceRef?.label ?? current.sourceTag ?? '小岸整理练习'}</p>
+              {current.sourceRef?.pages ? <p>{current.sourceRef.pages}</p> : null}
+              {current.sourceRef?.note ? <p>{current.sourceRef.note}</p> : null}
+              {current.review ? <p>复核日期 {current.review.checkedAt} · {current.review.revision}</p> : null}
+              {!current.review ? <p>尚未附本轮复核记录。</p> : null}
+              {current.review?.note ? <p>{current.review.note}</p> : null}
+              {current.evidenceWords ? <Suspense fallback={<p>正在打开选词依据…</p>}><VerbalFrequencyEvidence words={current.evidenceWords} /></Suspense> : null}
+            </div> : null}
+          </details>
+          <button type="button" className="btn btn-primary btn-pill context-next" onClick={handleNext}>{cursor + 1 >= drills.length ? '查看本轮结果' : '下一题'} <ArrowRight size={16} /></button>
+        </section>
+      ) : null}
     </div>
   );
 };
