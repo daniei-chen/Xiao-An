@@ -22,6 +22,13 @@ test('错因：各科使用可解释的标签，旧计算错因保持可读', ()
 });
 
 test('片段与政治快照：参考答案为选项原文时，点击选项 ID 仍正确判分并兼容旧存档', () => {
+  for (const item of POLITICAL_COMBO_DRILLS) {
+    const snapshot = politicalComboToPracticeQuestion(item);
+    for (const statement of item.statements) assert.ok(snapshot.explanation.includes(statement.reason), item.id);
+    if (item.statements.every(statement => item.analysis.includes(statement.reason))) {
+      assert.equal(snapshot.explanation, item.analysis + formatContentSources(item), `${item.id} 已有的逐项依据只展示一次`);
+    }
+  }
   for (const question of [
     ...READING_FRAGMENT_DRILLS.map(readingFragmentToPracticeQuestion),
     ...POLITICAL_COMBO_DRILLS.map(politicalComboToPracticeQuestion),

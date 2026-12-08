@@ -1433,6 +1433,10 @@ function buildPoliticalComboBatch(count = exports.POLITICAL_COMBO_DRILLS.length)
     }));
 }
 function politicalComboToPracticeQuestion(item) {
+    const additionalReasons = item.statements.filter(statement => !item.analysis.includes(statement.reason));
+    const detail = additionalReasons.length
+        ? `\n\n【逐项辨析】\n${additionalReasons.map(statement => `${statement.num} ${statement.isCorrect ? '✓' : '✗'} ${statement.reason}`).join('\n')}`
+        : '';
     return {
         id: item.id,
         category: 'theory',
@@ -1447,6 +1451,6 @@ function politicalComboToPracticeQuestion(item) {
         })),
         expectedValue: item.options[item.answerIndex] ?? item.options[0],
         formula: item.topicTag,
-        explanation: `${item.analysis}\n\n【逐项辨析】\n${item.statements.map((s) => `${s.num} ${s.isCorrect ? '✓' : '✗'} ${s.reason}`).join('\n')}` + (0, contentReview_js_1.formatContentSources)(item),
+        explanation: item.analysis + detail + (0, contentReview_js_1.formatContentSources)(item),
     };
 }

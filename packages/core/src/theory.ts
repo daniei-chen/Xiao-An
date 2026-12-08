@@ -1528,6 +1528,10 @@ export function buildPoliticalComboBatch(
 }
 
 export function politicalComboToPracticeQuestion(item: PoliticalComboQuestion): PracticeQuestion {
+  const additionalReasons = item.statements.filter(statement => !item.analysis.includes(statement.reason));
+  const detail = additionalReasons.length
+    ? `\n\n【逐项辨析】\n${additionalReasons.map(statement => `${statement.num} ${statement.isCorrect ? '✓' : '✗'} ${statement.reason}`).join('\n')}`
+    : '';
   return {
     id: item.id,
     category: 'theory',
@@ -1542,6 +1546,6 @@ export function politicalComboToPracticeQuestion(item: PoliticalComboQuestion): 
     })),
     expectedValue: item.options[item.answerIndex] ?? item.options[0],
     formula: item.topicTag,
-    explanation: `${item.analysis}\n\n【逐项辨析】\n${item.statements.map((s) => `${s.num} ${s.isCorrect ? '✓' : '✗'} ${s.reason}`).join('\n')}` + formatContentSources(item),
+    explanation: item.analysis + detail + formatContentSources(item),
   };
 }
