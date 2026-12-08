@@ -10,7 +10,7 @@
 | 维度 | 当前值 |
 |---|---|
 | 权威版本源 | 根目录 [`version.json`](../version.json)：**`v0.0.19`** / `versionCode: 29` |
-| 主分支 | `main`（GitHub：`daniei-chen/Xiao-An`），本轮准备发布 Tag `v0.0.19`，已发布基线为 `v0.0.18` / `5e84806` |
+| 主分支 | `main`（GitHub：`daniei-chen/Xiao-An`），发布 Tag `v0.0.19` 指向源码提交 `d761c18`，上一版为 `v0.0.18` / `5e84806` |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
 | 自动化门禁 | 本地 `npm test` 共 **247 项**，含来源、旧快照判分、续做、同步与原生存档回归 |
 | Node 22 服务端门禁 | `npm run test:server:node22` 共 **31 项** |
@@ -26,6 +26,14 @@
 Android 15 模拟器安装 v0.0.18，写入旧成绩、错题与个人词条后覆盖安装新包，原有数据保留。逻辑填空答错后强制结束应用，重开可恢复原题、选项顺序、错题及部分成绩。完成后再强制结束，存档保持清除且只保留一条 9/10 成绩。此次没有连接物理真机，模拟器记录随发布归档保存。
 
 上述验证发现 WebView 的 `localStorage` 写入完成仍可能尚未落盘。`learningStorage.ts` 统一学习数据和练习存档，Android 通过白名单原生接口同步写入 `SharedPreferences.commit()`，保留 WebView 镜像以兼容既有数据。首次读取没有原生值时沿用旧数据，清除使用空值墓碑，防止进程重启后旧镜像复活。原生写入失败继续提示保存异常，网页和旧原生接口沿用现有本地存储。测试执行真实 TypeScript 实现，覆盖镜像失败、原生失败、墓碑及旧接口回落。
+
+### v0.0.19 发布回执
+
+GitHub Release [v0.0.19](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.19) 已发布，Tag 指向源码提交 `d761c18549c4cdd21dde5079f5a8892ee4b357b3`。生产部署已完成，`https://kaogong.art/api/health` 返回 v0.0.19、`apkReady=true`、`releaseMismatch=false`、`strictMode=true`、`storageEngine=sqlite`。`/api/release` 为 versionCode 29，与本地 APK 清单一致，`/`、`/download`、`/app/` 均返回 HTTP 200。
+
+生产 APK 为 7,237,731 B，SHA-256 为 `874f8e2c0ddd09afd57cae85000b20d23777f94ddf36f0aba055d17fb438fb83`。官网 `/download/apk` 与 GitHub 附件均完整下载并复算同一摘要。生产发布前回退包位于 `.release-backups/v0.0.19-pre-20261208-c72713e`，不含生产数据库。工作区发布证据与独立恢复存档位于 `历史归档/本地回退存档/20261208-v0.0.19-release/`。
+
+线上浏览器通过 8 类练习、18 组入口布局、6 组展开来源布局与 12 类边界检查，运行时异常为 0。APK 需更新到 0.0.19 才能看到新题和原生存档修复，网页版随生产部署更新。此次没有连接物理真机，Android 覆盖升级和强制结束续做场景在 Android 15 模拟器完成。
 
 ### 2026-12-08 大版本本地验收
 
