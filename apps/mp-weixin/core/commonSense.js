@@ -4,9 +4,12 @@ exports.COMMON_SENSE_DRILLS = exports.COMMON_SENSE_TOPICS = void 0;
 exports.buildCommonSenseBatch = buildCommonSenseBatch;
 const cognitive_js_1 = require("./cognitive.js");
 const commonSensePhilosophy_js_1 = require("./commonSensePhilosophy.js");
+const contentReview_js_1 = require("./contentReview.js");
 const subjectContentSamples_js_1 = require("./subjectContentSamples.js");
+const majorCommonData_js_1 = require("./majorCommonData.js");
 exports.COMMON_SENSE_TOPICS = ['法律', '历史人文', '科技地理', '哲学'];
 exports.COMMON_SENSE_DRILLS = [
+    ...majorCommonData_js_1.MAJOR_COMMON_DRILLS,
     ...subjectContentSamples_js_1.SAMPLE_COMMON_SENSE_DRILLS,
     // ==================== 法律（20 题） ====================
     {
@@ -635,7 +638,7 @@ function buildCommonSenseBatch(topic = 'all', count = 15) {
             expectedValue: letters[correctIdx >= 0 ? correctIdx : 0],
             options,
             formula: item.rule,
-            explanation: item.analysis,
+            explanation: item.analysis + (0, contentReview_js_1.formatContentSources)(item),
         };
     });
 }

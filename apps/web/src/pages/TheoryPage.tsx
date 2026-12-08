@@ -644,7 +644,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
         <Suspense
           fallback={
             <div className="card" style={{ textAlign: 'center', padding: '32px 16px', fontSize: 13, color: 'var(--text-muted)' }}>
-              正在载入政治理论组合判断真题训练…
+              正在载入政治理论组合判断练习…
             </div>
           }
         >

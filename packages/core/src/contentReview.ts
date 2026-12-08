@@ -18,6 +18,13 @@ export interface ReviewedContent {
   sourceRefs?: ContentSource[];
 }
 
+/** Keeps source identity in saved question snapshots after later bank updates. */
+export function formatContentSources(content: ReviewedContent): string {
+  if (!content.sourceRefs?.length) return '';
+  return '\n\n【来源】\n' + content.sourceRefs.map(source =>
+    [source.label, source.location, source.url].filter(Boolean).join('\n')).join('\n\n');
+}
+
 /** Accepts loaded data so the home screen need not import any content libraries. */
 export function summarizeContentReviews(items: readonly { review?: Pick<ContentReview, 'status'> }[]) {
   const reviewed = items.filter((item) => item.review?.status === 'reviewed').length;

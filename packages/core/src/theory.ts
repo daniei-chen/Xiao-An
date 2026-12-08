@@ -1,7 +1,9 @@
 import { PoliticalTheoryCard, PracticeQuestion, TheoryMemoryState } from './types.js';
 import { POLITICAL_COMBO_EXPANSION } from './theoryComboExpansion.js';
-import type { ReviewedContent } from './contentReview.js';
+import { formatContentSources, type ReviewedContent } from './contentReview.js';
 import { SAMPLE_POLITICAL_COMBOS } from './politicalContentSamples.js';
+import { MAJOR_POLITICAL_COMBOS } from './majorPoliticalData.js';
+import { shuffleArray } from './cognitive.js';
 
 export const THEORY_PACK_VERSION = '2026.12.w5';
 
@@ -989,7 +991,7 @@ export interface PoliticalComboStatement {
   text: string;
   isCorrect: boolean;
   reason: string;
-  cardId: string;
+  cardId?: string;
 }
 
 export interface PoliticalComboQuestion extends ReviewedContent {
@@ -997,6 +999,8 @@ export interface PoliticalComboQuestion extends ReviewedContent {
   title: string;
   topicTag: string;
   stem: string;
+  /** A true statement can still fail to match the question's argument. */
+  judgmentKind?: 'truth' | 'match';
   mode: 'correct' | 'incorrect';
   statements: [
     PoliticalComboStatement,
@@ -1505,6 +1509,7 @@ export const POLITICAL_COMBO_DRILLS: PoliticalComboQuestion[] = [
     sourceCardIds: ['th_25_fifteenth_five_year_outline', 'th_22_political_economy_commodity'],
   },
   ...POLITICAL_COMBO_EXPANSION,
+  ...MAJOR_POLITICAL_COMBOS,
 ];
 
 export function buildPoliticalComboBatch(
@@ -1514,7 +1519,7 @@ export function buildPoliticalComboBatch(
     throw new Error(`无效题量 count=${count}：必须是正整数`);
   }
   const safeCount = Math.min(count, POLITICAL_COMBO_DRILLS.length);
-  return POLITICAL_COMBO_DRILLS.slice(0, safeCount).map((item) => ({
+  return shuffleArray(POLITICAL_COMBO_DRILLS).slice(0, safeCount).map((item) => ({
     ...item,
     statements: [...item.statements] as PoliticalComboQuestion['statements'],
     options: [...item.options] as PoliticalComboQuestion['options'],
@@ -1537,6 +1542,6 @@ export function politicalComboToPracticeQuestion(item: PoliticalComboQuestion): 
     })),
     expectedValue: item.options[item.answerIndex] ?? item.options[0],
     formula: item.topicTag,
-    explanation: `${item.analysis}\n\n【逐项辨析】\n${item.statements.map((s) => `${s.num} ${s.isCorrect ? '✓' : '✗'} ${s.reason}`).join('\n')}`,
+    explanation: `${item.analysis}\n\n【逐项辨析】\n${item.statements.map((s) => `${s.num} ${s.isCorrect ? '✓' : '✗'} ${s.reason}`).join('\n')}` + formatContentSources(item),
   };
 }

@@ -9,21 +9,21 @@
  * to update this file fails the test instead of silently showing stale numbers in the UI.
  */
 export const CONTENT_STATS = {
-  /** Total logic-fill context drills (Anhui real exam + hand-crafted + expansion). */
-  logicFillDrills: 324,
+  /** Formal logic-fill drills, including sourced public recollections and curated practice. */
+  logicFillDrills: 800,
   /** Subset of logicFillDrills tagged as Anhui real exam questions. */
   anhuiDrills: 30,
   /**
-   * 15 道 2026 安徽回忆卷片段阅读（Q56–Q70）及 4 道原创样板。
+   * 安徽回忆卷、原创样板及公开题卷精选片段阅读。
    *
    * 刻意与 `anhuiDrills` 分开：那一个保持「逻辑填空」语义，首页副标题的
    * 「逻辑填空 N 题」不能被片段阅读稀释成错误承诺。
    */
-  readingFragments: 19,
+  readingFragments: 120,
   /** Thematic groups in the idiom library. */
-  idiomGroups: 84,
-  /** Unique built-in idioms. */
-  idioms: 1040,
+  idiomGroups: 144,
+  /** Unique learning entries, including idioms and two-character vocabulary. */
+  idioms: 2500,
   /** Shenlun countermeasure templates. */
   shenlunCountermeasures: 20,
   /** Official document formats. */
@@ -35,5 +35,5 @@ export const CONTENT_STATS = {
   /** Curated political-theory cards. */
   theoryCards: 24,
   /** Built-in common-sense questions across all topics. */
-  commonSenseDrills: 86,
+  commonSenseDrills: 400,
 } as const;

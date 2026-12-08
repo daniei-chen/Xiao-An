@@ -33,6 +33,7 @@ __exportStar(require("./markLecture.js"), exports);
 __exportStar(require("./lectureMeta.js"), exports);
 __exportStar(require("./contentStats.js"), exports);
 __exportStar(require("./contentReview.js"), exports);
+__exportStar(require("./practiceSession.js"), exports);
 __exportStar(require("./verbalCorpus.js"), exports);
 __exportStar(require("./dailyTask.js"), exports);
 __exportStar(require("./readingFragments.js"), exports);

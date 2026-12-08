@@ -591,10 +591,14 @@ function gradeAnswer(question, rawInput, toleranceMultiplier = 1) {
         }
         const expectedOpt = question.answerType === 'choice'
             ? question.options?.find((o) => o.id.toUpperCase() === expectedStr.toUpperCase())
+                ?? question.options?.find((o) => normalizeMathInput(o.label).toUpperCase() === expectedStr.toUpperCase())
             : undefined;
         const userOpt = question.answerType === 'choice'
             ? question.options?.find((o) => o.id.toUpperCase() === trimmed.toUpperCase())
+                ?? question.options?.find((o) => normalizeMathInput(o.label).toUpperCase() === trimmed.toUpperCase())
             : undefined;
+        if (expectedOpt && userOpt)
+            correct = expectedOpt.id.toUpperCase() === userOpt.id.toUpperCase();
         return {
             correct,
             userAnswer: userOpt?.label ?? (trimmed || '未作答'),

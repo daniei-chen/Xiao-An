@@ -84,7 +84,7 @@ exports.SYNC_LIMITS = {
     cognitiveScores: 500,
     mockExams: 200,
 };
-function mergeByIdWithDropped(a, b, maxItems) {
+function mergeByIdWithDropped(a, b, maxItems, preferIncoming) {
     const map = new Map();
     for (const item of a)
         map.set(item.id, item);
@@ -96,7 +96,7 @@ function mergeByIdWithDropped(a, b, maxItems) {
         else {
             const existingTs = existing.timestamp ?? 0;
             const incomingTs = item.timestamp ?? 0;
-            if (incomingTs >= existingTs) {
+            if (preferIncoming ? preferIncoming(item, existing) : incomingTs >= existingTs) {
                 map.set(item.id, { ...existing, ...item });
             }
         }
@@ -484,7 +484,9 @@ function mergeSyncPayloadsWithStats(local, remote, options = {}) {
         }
         return out;
     };
-    const records = mergeByIdWithDropped(keep(local.records ?? []), keep(remote.records ?? []), exports.SYNC_LIMITS.records);
+    const records = mergeByIdWithDropped(keep(local.records ?? []), keep(remote.records ?? []), exports.SYNC_LIMITS.records, (incoming, existing) => /^(round_|context_)/.test(incoming.id) && incoming.totalCount !== existing.totalCount
+        ? incoming.totalCount > existing.totalCount
+        : incoming.timestamp >= existing.timestamp);
     const mistakes = mergeMistakesWithDropped(keep(local.mistakes ?? []), keep(remote.mistakes ?? []), exports.SYNC_LIMITS.mistakes);
     const focusSessions = mergeByIdWithDropped(keep(local.focusSessions ?? []), keep(remote.focusSessions ?? []), exports.SYNC_LIMITS.focusSessions);
     const cognitiveScores = mergeByIdWithDropped(keep(local.cognitiveScores ?? []), keep(remote.cognitiveScores ?? []), exports.SYNC_LIMITS.cognitiveScores);
@@ -602,6 +604,7 @@ function mergeMistakesWithDropped(a, b, maxItems) {
                 ...prev,
                 ...m,
                 mastered: Boolean(prev.mastered || m.mastered),
+                ...(prev.uncertain || m.uncertain ? { uncertain: true } : {}),
                 ...(causeTag ? { causeTag } : {}),
                 ...(mergedReview > 0 ? { reviewCount: mergedReview } : {}),
                 ...(mergedNext > 0 ? { nextReviewAt: mergedNext } : {}),

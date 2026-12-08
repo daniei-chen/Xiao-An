@@ -2,8 +2,10 @@ import { shuffleArray } from './cognitive.js';
 import { PracticeQuestion } from './types.js';
 import { IdiomContextDrill } from './idiomContextDrills.js';
 import { CORPUS_CONFUSABLE_ADDITIONS } from './verbalVocabulary.js';
-import type { ReviewedContent } from './contentReview.js';
+import { formatContentSources, type ReviewedContent } from './contentReview.js';
 import { SAMPLE_CONFUSABLE_PAIRS, SAMPLE_READING_DRILLS } from './verbalReadingSamples.js';
+import { MAJOR_READING_DRILLS } from './majorReadingData.js';
+import { MAJOR_CONFUSABLE_PAIRS } from './majorConfusableData.js';
 
 /**
  * 2026 安徽省考《行测》言语理解与表达 · 片段阅读与语句表达（Q56–Q70，共 15 题）。
@@ -38,6 +40,7 @@ export interface ReadingFragmentDrill extends ReviewedContent {
 }
 
 export const READING_FRAGMENT_DRILLS: ReadingFragmentDrill[] = [
+  ...MAJOR_READING_DRILLS,
   ...SAMPLE_READING_DRILLS,
   {
     id: 'rf26_56',
@@ -312,7 +315,7 @@ export function readingFragmentToPracticeQuestion(drill: ReadingFragmentDrill): 
     })),
     expectedValue: drill.options[drill.answerIndex] ?? drill.options[0],
     formula: drill.sourceTag,
-    explanation: drill.analysis,
+    explanation: drill.analysis + formatContentSources(drill),
   };
 }
 
@@ -330,6 +333,7 @@ export interface ConfusableWordPair extends ReviewedContent {
 }
 
 export const CONFUSABLE_WORD_PAIRS: ConfusableWordPair[] = [
+  ...MAJOR_CONFUSABLE_PAIRS,
   ...SAMPLE_CONFUSABLE_PAIRS,
   ...CORPUS_CONFUSABLE_ADDITIONS,
   {

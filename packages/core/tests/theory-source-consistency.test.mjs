@@ -160,7 +160,7 @@ test('政治理论卡：每张卡的出处三要素齐备且不自相矛盾', ()
   }
 });
 
-test('政治理论组合判断：12 道真题同构训练均严格源自已核验卡片且答案序号自洽', () => {
+test('政治理论组合判断：原文卡与公开资料分别可追溯，组合答案与逐项判断自洽', () => {
   assert.ok(POLITICAL_COMBO_DRILLS.length >= 12, `组合判断题量不少于 12，当前 ${POLITICAL_COMBO_DRILLS.length}`);
   const cardIds = new Set(POLITICAL_THEORY_CARDS.map((c) => c.id));
   const seenIds = new Set();
@@ -182,8 +182,13 @@ test('政治理论组合判断：12 道真题同构训练均严格源自已核�
       assert.ok(cardIds.has(cid), `${item.id} 引用了不存在的卡片 ${cid}`);
     }
     for (const s of item.statements) {
-      assert.ok(cardIds.has(s.cardId), `${item.id} 条目 ${s.num} 引用了不存在的卡片 ${s.cardId}`);
-      assert.ok(item.sourceCardIds.includes(s.cardId), `${item.id} sourceCardIds 漏收录 ${s.cardId}`);
+      if (s.cardId) {
+        assert.ok(cardIds.has(s.cardId), `${item.id} 条目 ${s.num} 引用了不存在的卡片 ${s.cardId}`);
+        assert.ok(item.sourceCardIds.includes(s.cardId), `${item.id} sourceCardIds 漏收录 ${s.cardId}`);
+      } else {
+        assert.ok(item.id.startsWith('major_') && item.sourceRefs?.some(source => source.url?.includes('/blob/')), `${item.id} 缺少独立题卷来源`);
+        assert.ok(s.reason.length >= 25, `${item.id} 缺少参考解析`);
+      }
     }
 
     const expectedCombo = item.statements

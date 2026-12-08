@@ -19,6 +19,9 @@ import {
 import { triggerHaptic } from '../utils/nativeBridge';
 import { stableOptionOrder } from '../utils/optionOrder';
 import { playCorrectSound, playStageChime, playWrongSound } from '../utils/sound';
+import { useChoiceProgress } from '../utils/choiceProgress';
+import { PracticeResumeCard } from './PracticeResumeCard';
+import { AnswerReview } from './AnswerReview';
 
 interface PoliticalComboRunnerProps {
   soundEnabled: boolean;
@@ -36,40 +39,42 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
   onMistake,
 }) => {
   const [batchSize, setBatchSize] = useState<6 | 12>(12);
-  const [roundKey, setRoundKey] = useState<number>(1);
   const [idx, setIdx] = useState<number>(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [streak, setStreak] = useState<number>(0);
-  const [startedAt, setStartedAt] = useState<number>(() => Date.now());
   const [finished, setFinished] = useState<boolean>(false);
-
-  const questions: PoliticalComboQuestion[] = useMemo(
-    () => buildPoliticalComboBatch(batchSize),
-    [batchSize, roundKey]
-  );
+  const [questions, setQuestions] = useState<PoliticalComboQuestion[]>([]);
+  const progress = useChoiceProgress('political', 'theory', (record, mistakes) => {
+    onSavePracticeRecord(record);
+    mistakes.forEach(mistake => onMistake?.(mistake));
+  }, onMistake);
 
   const current = questions[idx] ?? questions[0];
 
   const displayOptions = useMemo(() => {
     if (!current) return [];
-    const order = stableOptionOrder(current.options.length, `${current.id}_r${roundKey}`);
-    return order.map((origIdx, dispIdx) => ({
-      dispIdx,
+    return current.options.map((label, origIdx) => ({
+      dispIdx: origIdx,
       origIdx,
-      letter: OPTION_LETTERS[dispIdx] ?? 'A',
-      label: current.options[origIdx],
+      letter: OPTION_LETTERS[origIdx] ?? 'A',
+      label,
     }));
-  }, [current, roundKey]);
+  }, [current]);
 
   const restartBatch = (size: 6 | 12) => {
     triggerHaptic('light');
     setBatchSize(size);
-    setRoundKey((k) => k + 1);
     setIdx(0);
     setAnswers({});
     setStreak(0);
-    setStartedAt(Date.now());
     setFinished(false);
+    const seed = uid('political');
+    const batch = buildPoliticalComboBatch(size).map(question => {
+      const order = stableOptionOrder(4, `${question.id}_${seed}`);
+      return { ...question, options: order.map(index => question.options[index]) as PoliticalComboQuestion['options'], answerIndex: order.indexOf(question.answerIndex) as PoliticalComboQuestion['answerIndex'] };
+    });
+    setQuestions(batch);
+    progress.begin(batch.map(politicalComboToPracticeQuestion), '政治理论 · 组合判断', 'theory_combo', { politics: batch });
   };
 
   const selectedOrigIdx = current ? answers[current.id] : undefined;
@@ -82,7 +87,7 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
   );
 
   const handleSelectOption = (origIdx: number) => {
-    if (!current || answers[current.id] !== undefined) return;
+    if (!current || answers[current.id] !== undefined || !progress.answer(idx, `${current.id}_${origIdx}`)) return;
     const right = origIdx === current.answerIndex;
     const nextAnswers = { ...answers, [current.id]: origIdx };
     setAnswers(nextAnswers);
@@ -95,30 +100,16 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
     } else {
       playWrongSound(soundEnabled);
       triggerHaptic('error');
-      if (onMistake) {
-        onMistake({
-          id: uid('mis'),
-          timestamp: Date.now(),
-          category: 'theory',
-          subType: 'theory_combo',
-          subTypeLabel: '政治理论 · 组合判断',
-          prompt: `${current.title}｜${current.stem}`,
-          materialText: current.statements.map((s) => `${s.num} ${s.text}`).join('\n'),
-          userAnswer: current.options[origIdx] ?? '',
-          expectedAnswer: current.options[current.answerIndex] ?? '',
-          formula: current.topicTag,
-          explanation: current.analysis,
-          mastered: false,
-          questionSnapshot: politicalComboToPracticeQuestion(current),
-        });
-      }
     }
   };
 
   const handleNextOrFinish = () => {
+    if (!isAnswered) return;
     triggerHaptic('light');
+    const next = progress.advance();
+    if (next === undefined) return;
     if (idx + 1 < questions.length) {
-      setIdx((i) => i + 1);
+      setIdx(next!);
       return;
     }
     if (!finished) {
@@ -127,17 +118,6 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
       if (totalRight >= Math.ceil(questions.length * 0.7)) {
         playStageChime(soundEnabled);
       }
-      onSavePracticeRecord({
-        id: uid('rec'),
-        timestamp: Date.now(),
-        category: 'theory',
-        subType: 'theory_combo',
-        subTypeLabel: '政治理论 · 组合判断',
-        totalCount: questions.length,
-        correctCount: totalRight,
-        durationMs: Math.max(3000, Date.now() - startedAt),
-        evaluationKind: 'objective',
-      });
     }
   };
 
@@ -155,7 +135,7 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
           <Sparkles size={24} color="var(--accent)" />
         </div>
         <div style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
-          错题已自动带材料快照收录至「复盘 → 错题本」，可按遗忘曲线定期重刷并点击原卡巩固限定词。
+          错题和标记不确定的题目已保存到「复盘 → 错题本」，可展开解析、查看出处并重新练习。
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button
@@ -178,7 +158,22 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
     );
   }
 
-  if (!current) return null;
+  if (!current) return <div style={{ display: 'grid', gap: 12 }}>
+    {progress.saved?.politics ? <PracticeResumeCard answered={progress.saved.answers.length} total={progress.saved.questions.length} label="政治理论 · 组合判断" onDiscard={progress.clear} warning={progress.warning} onResume={() => {
+      const saved = progress.resume();
+      if (!saved?.politics) return;
+      setQuestions(saved.politics); setIdx(saved.cursor); setBatchSize(saved.politics.length <= 6 ? 6 : 12);
+      setAnswers(Object.fromEntries(saved.answers.map((answer, index) => [saved.questions[index].id, saved.questions[index].options!.findIndex(option => option.id === answer)])));
+      setFinished(false); setStreak(0);
+    }} /> : null}
+    <section className="card subject-settings">
+      <p className="subject-stats">共 {POLITICAL_COMBO_DRILLS.length} 题 · 逐项判断与来源按需查看</p>
+      <div className="subject-options">
+        <button type="button" className="btn btn-primary btn-pill" onClick={() => restartBatch(6)}>练 6 题</button>
+        <button type="button" className="btn btn-tonal btn-pill" onClick={() => restartBatch(12)}>练 12 题</button>
+      </div>
+    </section>
+  </div>;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -191,7 +186,7 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
             style={{ padding: '5px 10px', fontSize: 12 }}
             onClick={() => batchSize !== 12 && restartBatch(12)}
           >
-            全套模拟 ({POLITICAL_COMBO_DRILLS.length}题)
+            练 12 题
           </button>
           <button
             type="button"
@@ -232,7 +227,7 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
               borderRadius: 999,
             }}
           >
-            {current.mode === 'incorrect' ? '审题：选出错误项' : '审题：选出正确项'}
+            {current.judgmentKind === 'match' ? (current.mode === 'incorrect' ? '选择不符合题意的组合' : '选择符合题意的组合') : (current.mode === 'incorrect' ? '选择错误表述的组合' : '选择正确表述的组合')}
           </span>
         </div>
 
@@ -277,7 +272,8 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
                   <span style={{ flex: 1 }}>{st.text}</span>
                 </div>
                 {isAnswered ? (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, paddingTop: 4, borderTop: '0.5px solid var(--border)' }}>
+                  <details style={{ fontSize: 12, paddingTop: 4, borderTop: '0.5px solid var(--border)' }}>
+                    <summary style={{ cursor: 'pointer', color: st.isCorrect ? 'var(--good)' : 'var(--bad)' }}>{current.judgmentKind === 'match' ? (st.isCorrect ? '符合题意 · 查看依据' : '不符题意 · 查看判据') : (st.isCorrect ? '表述正确 · 查看依据' : '表述有误 · 查看判据')}</summary>
                     <span
                       style={{
                         fontSize: 12,
@@ -286,18 +282,18 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
                         fontWeight: 600,
                       }}
                     >
-                      {st.isCorrect ? '✓ 表述正确：' : '✗ 设坑点：'}
+                      {st.isCorrect ? '✓ ' : '✗ '}
                       {st.reason}
                     </span>
-                    <button
+                    {st.cardId ? <button
                       type="button"
                       className="chip"
                       style={{ padding: '2px 8px', fontSize: 11 }}
-                      onClick={() => onOpenCard(st.cardId)}
+                      onClick={() => onOpenCard(st.cardId!)}
                     >
                       <BookOpen size={11} /> 查看原文卡
-                    </button>
-                  </div>
+                    </button> : null}
+                  </details>
                 ) : null}
               </div>
             );
@@ -369,9 +365,7 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
             <div style={{ fontSize: 13, fontWeight: 700, color: isCorrect ? 'var(--good)' : 'var(--bad)' }}>
               {isCorrect ? '判断准确！' : `正确答案：${current.options[current.answerIndex]}（已自动存入错题本）`}
             </div>
-            <div style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
-              {current.analysis}
-            </div>
+            <AnswerReview key={current.id} category="theory" correct={isCorrect} explanation={politicalComboToPracticeQuestion(current).explanation} onKeep={progress.keep} warning={progress.warning} />
             <button
               type="button"
               className="btn btn-primary"

@@ -374,21 +374,36 @@ export function useAppStore() {
   }, []);
 
   const addPracticeRecord = useCallback((record: PracticeRecord) => {
-    setPayload((prev) => ({
-      ...prev,
-      updatedAt: Date.now(),
-      records: [record, ...prev.records].slice(0, 600),
-    }));
+    setPayload((prev) => {
+      const existing = prev.records.find(item => item.id === record.id);
+      if (existing && existing.totalCount > record.totalCount) return prev;
+      return {
+        ...prev,
+        updatedAt: Date.now(),
+        records: [record, ...prev.records.filter(item => item.id !== record.id)].slice(0, 600),
+      };
+    });
     setPracticeSyncTick((n) => n + 1);
   }, []);
 
   const addMistakes = useCallback((items: MistakeItem[]) => {
     if (items.length === 0) return;
-    setPayload((prev) => ({
-      ...prev,
-      updatedAt: Date.now(),
-      mistakes: [...items, ...prev.mistakes].slice(0, 400),
-    }));
+    setPayload((prev) => {
+      const existing = new Map(prev.mistakes.map(item => [item.id, item]));
+      const incoming = new Map(items.map(item => {
+        const saved = existing.get(item.id);
+        return [item.id, saved ? {
+          ...saved,
+          ...(item.causeTag ? { causeTag: item.causeTag } : {}),
+          ...(item.uncertain ? { uncertain: true } : {}),
+        } : item] as const;
+      }));
+      return {
+        ...prev,
+        updatedAt: Date.now(),
+        mistakes: [...incoming.values(), ...prev.mistakes.filter(item => !incoming.has(item.id))].slice(0, 400),
+      };
+    });
   }, []);
 
   const toggleMistakeMastered = useCallback((id: string) => {

@@ -101,7 +101,8 @@ export interface SyncDropped {
 function mergeByIdWithDropped<T extends { id: string; timestamp?: number }>(
   a: T[],
   b: T[],
-  maxItems: number
+  maxItems: number,
+  preferIncoming?: (incoming: T, existing: T) => boolean
 ): { items: T[]; dropped: number } {
   const map = new Map<string, T>();
   for (const item of a) map.set(item.id, item);
@@ -112,7 +113,7 @@ function mergeByIdWithDropped<T extends { id: string; timestamp?: number }>(
     } else {
       const existingTs = existing.timestamp ?? 0;
       const incomingTs = item.timestamp ?? 0;
-      if (incomingTs >= existingTs) {
+      if (preferIncoming ? preferIncoming(item, existing) : incomingTs >= existingTs) {
         map.set(item.id, { ...existing, ...item });
       }
     }
@@ -600,7 +601,10 @@ export function mergeSyncPayloadsWithStats(
   const records = mergeByIdWithDropped<PracticeRecord>(
     keep(local.records ?? []),
     keep(remote.records ?? []),
-    SYNC_LIMITS.records
+    SYNC_LIMITS.records,
+    (incoming, existing) => /^(round_|context_)/.test(incoming.id) && incoming.totalCount !== existing.totalCount
+      ? incoming.totalCount > existing.totalCount
+      : incoming.timestamp >= existing.timestamp
   );
   const mistakes = mergeMistakesWithDropped(
     keep(local.mistakes ?? []),
@@ -760,6 +764,7 @@ function mergeMistakesWithDropped(
         ...prev,
         ...m,
         mastered: Boolean(prev.mastered || m.mastered),
+        ...(prev.uncertain || m.uncertain ? { uncertain: true } : {}),
         ...(causeTag ? { causeTag } : {}),
         ...(mergedReview > 0 ? { reviewCount: mergedReview } : {}),
         ...(mergedNext > 0 ? { nextReviewAt: mergedNext } : {}),

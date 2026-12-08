@@ -2,8 +2,10 @@ import { shuffleArray } from './cognitive.js';
 import { pickRandom, randInt, uid } from './math.js';
 import { PracticeQuestion, QuestionOption } from './types.js';
 import { ANALOGY_EXPANSION_DRILLS } from './judgmentExpansion.js';
-import type { ReviewedContent } from './contentReview.js';
+import { formatContentSources, type ReviewedContent } from './contentReview.js';
 import { SAMPLE_ANALOGY_DRILLS, SAMPLE_DEFINITION_DRILLS } from './subjectContentSamples.js';
+import { MAJOR_ANALOGY_DRILLS } from './majorAnalogyData.js';
+import { MAJOR_DEFINITION_DRILLS } from './majorDefinitionData.js';
 
 /* ============================================================================
  * 判断推理引擎（图形推理 SVG 描述符 + 逻辑判断 + 类比推理 60 题 + 定义判断 20 题）
@@ -986,6 +988,7 @@ export interface AnalogyDrill extends ReviewedContent {
 }
 
 export const ANALOGY_DRILLS: AnalogyDrill[] = [
+  ...MAJOR_ANALOGY_DRILLS,
   ...SAMPLE_ANALOGY_DRILLS,
   // ---------- 并列反对（10 题） ----------
   {
@@ -1571,7 +1574,7 @@ export function buildAnalogyBatch(
       expectedValue: letters[correctIdx >= 0 ? correctIdx : 0],
       options,
       formula: item.rule,
-      explanation: item.analysis,
+      explanation: item.analysis + formatContentSources(item),
     };
   });
 }
@@ -1592,6 +1595,7 @@ export interface DefinitionDrill extends ReviewedContent {
 }
 
 export const DEFINITION_DRILLS: DefinitionDrill[] = [
+  ...MAJOR_DEFINITION_DRILLS,
   ...SAMPLE_DEFINITION_DRILLS,
   {
     id: 'def_01',
@@ -1924,7 +1928,7 @@ export function buildDefinitionBatch(count = 10): PracticeQuestion[] {
       expectedValue: letters[correctIdx >= 0 ? correctIdx : 0],
       options,
       formula: `拆解要素：${item.keyElements}`,
-      explanation: item.analysis,
+      explanation: item.analysis + formatContentSources(item),
     };
   });
 }

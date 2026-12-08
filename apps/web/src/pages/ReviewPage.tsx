@@ -34,6 +34,7 @@ import {
   computeWeaknessRanking,
   computeWeeklyGrowthSnapshot,
   formatMistakesForExport,
+  getMistakeCauseTags,
   readCheckIn,
   uid,
 } from '@xingce/core';
@@ -65,8 +66,6 @@ interface ReviewPageProps {
 }
 
 type CategoryFilter = 'all' | ModuleCategory;
-
-const CAUSE_TAGS: MistakeCauseTag[] = ['看错时间/单位', '公式记混', '估算偏差', '语境误判', '粗心笔误'];
 
 function formatMistakeSrsBadge(m: MistakeItem, nowMs: number): { label: string; color: string; bg: string } {
   if (m.mastered) {
@@ -171,7 +170,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   }, [initialSection]);
 
   // Mistake filters (status -> category -> subType)
-  const [mistakeStatus, setMistakeStatus] = useState<'active' | 'mastered' | 'all'>('active');
+  const [mistakeStatus, setMistakeStatus] = useState<'active' | 'uncertain' | 'mastered' | 'all'>('active');
   const [mistakeCat, setMistakeCat] = useState<CategoryFilter>('all');
   const [mistakeSubType, setMistakeSubType] = useState<string>('all');
 
@@ -246,6 +245,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
     () =>
       payload.mistakes.filter((m) => {
         if (mistakeStatus === 'active') return !m.mastered;
+        if (mistakeStatus === 'uncertain') return Boolean(m.uncertain) && !m.mastered;
         if (mistakeStatus === 'mastered') return m.mastered;
         return true;
       }),
@@ -798,6 +798,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                 style={{ flex: 1 }}
                 options={[
                   { id: 'active', label: '未掌握' },
+                  { id: 'uncertain', label: '待巩固' },
                   { id: 'mastered', label: '已掌握' },
                   { id: 'all', label: '全部' },
                 ]}
@@ -914,7 +915,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                     </div>
                     <div style={{ fontSize: 16, fontWeight: 700, marginTop: 8 }}>{m.prompt}</div>
                     <div className="tabular" style={{ fontSize: 12.5, marginTop: 5 }}>
-                      <span style={{ color: 'var(--bad)' }}>错填：{m.userAnswer}</span>
+                      <span style={{ color: m.uncertain ? 'var(--accent)' : 'var(--bad)' }}>{m.uncertain ? '待巩固' : '错填'}　{m.userAnswer}</span>
                       {' ｜ '}
                       <span style={{ color: 'var(--good)', fontWeight: 700 }}>正解：{m.expectedAnswer}</span>
                     </div>
@@ -923,7 +924,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                     </div>
                     {onSetMistakeCauseTag ? (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 8 }}>
-                        {CAUSE_TAGS.map((tag) => {
+                        {[...new Set([...getMistakeCauseTags(m.category), ...(m.causeTag ? [m.causeTag] : [])])].map((tag) => {
                           const active = m.causeTag === tag;
                           return (
                             <button

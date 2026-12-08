@@ -5,8 +5,12 @@ exports.buildReadingFragmentBatch = buildReadingFragmentBatch;
 exports.readingFragmentToPracticeQuestion = readingFragmentToPracticeQuestion;
 const cognitive_js_1 = require("./cognitive.js");
 const verbalVocabulary_js_1 = require("./verbalVocabulary.js");
+const contentReview_js_1 = require("./contentReview.js");
 const verbalReadingSamples_js_1 = require("./verbalReadingSamples.js");
+const majorReadingData_js_1 = require("./majorReadingData.js");
+const majorConfusableData_js_1 = require("./majorConfusableData.js");
 exports.READING_FRAGMENT_DRILLS = [
+    ...majorReadingData_js_1.MAJOR_READING_DRILLS,
     ...verbalReadingSamples_js_1.SAMPLE_READING_DRILLS,
     {
         id: 'rf26_56',
@@ -249,10 +253,11 @@ function readingFragmentToPracticeQuestion(drill) {
         })),
         expectedValue: drill.options[drill.answerIndex] ?? drill.options[0],
         formula: drill.sourceTag,
-        explanation: drill.analysis,
+        explanation: drill.analysis + (0, contentReview_js_1.formatContentSources)(drill),
     };
 }
 exports.CONFUSABLE_WORD_PAIRS = [
+    ...majorConfusableData_js_1.MAJOR_CONFUSABLE_PAIRS,
     ...verbalReadingSamples_js_1.SAMPLE_CONFUSABLE_PAIRS,
     ...verbalVocabulary_js_1.CORPUS_CONFUSABLE_ADDITIONS,
     {

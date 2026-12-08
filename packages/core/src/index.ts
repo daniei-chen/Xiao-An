@@ -17,6 +17,7 @@ export * from './markLecture.js';
 export * from './lectureMeta.js';
 export * from './contentStats.js';
 export * from './contentReview.js';
+export * from './practiceSession.js';
 export * from './verbalCorpus.js';
 export * from './dailyTask.js';
 export * from './readingFragments.js';

@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.IDIOM_LIBRARY = exports.IDIOM_GROUPS = void 0;
 const verbalVocabulary_js_1 = require("./verbalVocabulary.js");
 const verbalSampleVocabulary_js_1 = require("./verbalSampleVocabulary.js");
+const majorVocabularyData_js_1 = require("./majorVocabularyData.js");
 const idiomEnrichment_js_1 = require("./idiomEnrichment.js");
 const RAW_IDIOM_GROUPS = [
     {
@@ -6419,7 +6420,11 @@ const MERGED_RES = (() => {
             }
             : item);
     }
-    for (const extra of [...idiomEnrichment_js_1.EXTRA_HIGH_FREQ_IDIOMS, ...verbalVocabulary_js_1.CORPUS_IDIOM_ADDITIONS, ...verbalSampleVocabulary_js_1.SAMPLE_VOCABULARY]) {
+    const legacyLexicon = idiomEnrichment_js_1.HIGH_FREQ_TWO_CHAR_LEXICON.map((entry, index) => ({
+        ...entry, id: `lexicon_${entry.word}`, groupIndex: 137 + Math.floor(index / 20),
+        groupTitle: `高频实词 · ${Math.floor(index / 20) + 1}`, subGroup: '实词辨析', relatedWords: [],
+    }));
+    for (const extra of [...idiomEnrichment_js_1.EXTRA_HIGH_FREQ_IDIOMS, ...verbalVocabulary_js_1.CORPUS_IDIOM_ADDITIONS, ...verbalSampleVocabulary_js_1.SAMPLE_VOCABULARY, ...majorVocabularyData_js_1.MAJOR_VOCABULARY, ...legacyLexicon]) {
         const key = normClarityKey(extra.word);
         if (!key || seen.has(key))
             continue;
@@ -6440,7 +6445,7 @@ const MERGED_RES = (() => {
     for (const entry of libs) {
         groupCountMap.set(entry.groupIndex, (groupCountMap.get(entry.groupIndex) ?? 0) + 1);
     }
-    const sampleGroups = [...new Map(verbalSampleVocabulary_js_1.SAMPLE_VOCABULARY.map((entry) => [entry.groupIndex, { index: entry.groupIndex, title: entry.groupTitle, count: 0 }])).values()];
+    const sampleGroups = [...new Map([...verbalSampleVocabulary_js_1.SAMPLE_VOCABULARY, ...majorVocabularyData_js_1.MAJOR_VOCABULARY, ...legacyLexicon].map((entry) => [entry.groupIndex, { index: entry.groupIndex, title: entry.groupTitle, count: 0 }])).values()];
     const groups = [...RAW_IDIOM_GROUPS, ...idiomEnrichment_js_1.EXTRA_IDIOM_GROUPS, { index: 74, title: '十年语料·高频补全', count: 0 }, ...sampleGroups]
         .map((g) => ({
         ...g,

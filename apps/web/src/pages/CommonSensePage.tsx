@@ -22,11 +22,13 @@ import {
   buildCommonSenseBatch,
   evaluatePace,
   gradeAnswer,
-  uid,
 } from '@xingce/core';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
+import { useChoiceProgress } from '../utils/choiceProgress';
+import { PracticeResumeCard } from '../components/PracticeResumeCard';
+import { AnswerReview } from '../components/AnswerReview';
 
 interface CommonSensePageProps {
   preferences: UserPreferences;
@@ -62,9 +64,9 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
   const [index, setIndex] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [correctCount, setCorrectCount] = useState(0);
-  const [sessionMistakes, setSessionMistakes] = useState<MistakeItem[]>([]);
   const [finishedRecord, setFinishedRecord] = useState<PracticeRecord | null>(null);
   const sessionStartRef = useRef<number>(Date.now());
+  const progress = useChoiceProgress('common-sense', 'common_sense', onCompleteSession, onMistake);
 
   const stats = useMemo(() => {
     const mine = records.filter((r) => r.category === 'common_sense');
@@ -122,17 +124,20 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
     setIndex(0);
     setSelectedId(null);
     setCorrectCount(0);
-    setSessionMistakes([]);
     setFinishedRecord(null);
     sessionStartRef.current = Date.now();
-    setQuestions(buildCommonSenseBatch(chosenTopic, count));
+    const batch = buildCommonSenseBatch(chosenTopic, count);
+    setQuestions(batch);
+    progress.begin(batch, chosenTopic === 'all' ? '常识判断·综合' : `常识判断·${chosenTopic}`, chosenTopic);
   };
 
-  const finishSession = (total: number, finalCorrect: number, mistakes: MistakeItem[]) => {
+  const finishSession = (total: number, finalCorrect: number) => {
+    const savedRecord = progress.record();
+    if (!savedRecord) return;
     const durationMs = Math.max(1000, Date.now() - sessionStartRef.current);
     const paceGrade = evaluatePace(durationMs, total);
     const rec: PracticeRecord = {
-      id: uid('rec'),
+      id: savedRecord.id,
       timestamp: Date.now(),
       category: 'common_sense',
       subType: topic,
@@ -144,7 +149,8 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
       evaluationKind: 'objective',
     };
     setFinishedRecord(rec);
-    onCompleteSession(rec, mistakes);
+    onCompleteSession(rec, []);
+    progress.advance();
   };
 
   if (finishedRecord) {
@@ -209,7 +215,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
     const isCorrect = answered && gradeAnswer(q, selectedId).correct;
 
     const handlePick = (optId: string) => {
-      if (answered) return;
+      if (answered || !progress.answer(index, optId)) return;
       setSelectedId(optId);
       const res = gradeAnswer(q, optId);
       if (res.correct) {
@@ -219,22 +225,6 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
       } else {
         triggerHaptic('error');
         playWrongSound(preferences.soundEnabled);
-        const mistake: MistakeItem = {
-          id: uid('mis'),
-          timestamp: Date.now(),
-          category: 'common_sense',
-          subType: q.subType,
-          subTypeLabel: q.subTypeLabel,
-          prompt: q.prompt,
-          userAnswer: res.userAnswer,
-          expectedAnswer: res.expectedDisplay,
-          formula: q.formula,
-          explanation: q.explanation,
-          mastered: false,
-          questionSnapshot: q,
-        };
-        setSessionMistakes((prev) => [...prev, mistake]);
-        onMistake?.(mistake);
       }
     };
 
@@ -348,18 +338,18 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
             <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', marginTop: 6 }}>
               考点：{q.formula}
             </div>
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7, marginTop: 4 }}>
-              {q.explanation}
-            </div>
+            <AnswerReview key={q.id} category="common_sense" correct={isCorrect} explanation={q.explanation} onKeep={progress.keep} warning={progress.warning} />
             <button
               type="button"
               className="btn btn-primary btn-pill"
               style={{ width: '100%', padding: '11px', fontSize: 14, marginTop: 12 }}
               onClick={() => {
                 if (index + 1 >= questions.length) {
-                  finishSession(questions.length, correctCount, sessionMistakes);
+                  finishSession(questions.length, correctCount);
                 } else {
-                  setIndex((i) => i + 1);
+                  const next = progress.advance();
+                  if (typeof next !== 'number') return;
+                  setIndex(next);
                   setSelectedId(null);
                 }
               }}
@@ -393,6 +383,17 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
           <BookOpen size={16} />
         </button>
       </div>
+
+      {progress.saved ? <PracticeResumeCard answered={progress.saved.answers.length} total={progress.saved.questions.length} label={progress.saved.label} warning={progress.warning} onDiscard={progress.clear} onResume={() => {
+        const saved = progress.resume();
+        if (!saved) return;
+        sessionStartRef.current = saved.startedAt;
+        setQuestions(saved.questions); setIndex(saved.cursor);
+        setSelectedId(saved.answers[saved.cursor] ?? null);
+        setCorrectCount(saved.answers.filter((answer, idx) => gradeAnswer(saved.questions[idx], answer).correct).length);
+        setFinishedRecord(null); setView('practice');
+        if (saved.subType === 'all' || COMMON_SENSE_TOPICS.includes(saved.subType as CommonSenseTopic)) setTopic(saved.subType as CommonSenseTopic | 'all');
+      }} /> : null}
 
       {view === 'hub' ? (
         <>

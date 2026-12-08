@@ -8,7 +8,10 @@ exports.buildDefinitionBatch = buildDefinitionBatch;
 const cognitive_js_1 = require("./cognitive.js");
 const math_js_1 = require("./math.js");
 const judgmentExpansion_js_1 = require("./judgmentExpansion.js");
+const contentReview_js_1 = require("./contentReview.js");
 const subjectContentSamples_js_1 = require("./subjectContentSamples.js");
+const majorAnalogyData_js_1 = require("./majorAnalogyData.js");
+const majorDefinitionData_js_1 = require("./majorDefinitionData.js");
 exports.GRAPHIC_RULE_LABELS = {
     rotation: '位置旋转',
     count_prog: '数量递变',
@@ -805,6 +808,7 @@ exports.ANALOGY_TOPICS = [
     '语义成语',
 ];
 exports.ANALOGY_DRILLS = [
+    ...majorAnalogyData_js_1.MAJOR_ANALOGY_DRILLS,
     ...subjectContentSamples_js_1.SAMPLE_ANALOGY_DRILLS,
     // ---------- 并列反对（10 题） ----------
     {
@@ -1379,11 +1383,12 @@ function buildAnalogyBatch(count = 15, topic = 'all') {
             expectedValue: letters[correctIdx >= 0 ? correctIdx : 0],
             options,
             formula: item.rule,
-            explanation: item.analysis,
+            explanation: item.analysis + (0, contentReview_js_1.formatContentSources)(item),
         };
     });
 }
 exports.DEFINITION_DRILLS = [
+    ...majorDefinitionData_js_1.MAJOR_DEFINITION_DRILLS,
     ...subjectContentSamples_js_1.SAMPLE_DEFINITION_DRILLS,
     {
         id: 'def_01',
@@ -1711,7 +1716,7 @@ function buildDefinitionBatch(count = 10) {
             expectedValue: letters[correctIdx >= 0 ? correctIdx : 0],
             options,
             formula: `拆解要素：${item.keyElements}`,
-            explanation: item.analysis,
+            explanation: item.analysis + (0, contentReview_js_1.formatContentSources)(item),
         };
     });
 }

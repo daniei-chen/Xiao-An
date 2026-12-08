@@ -16,12 +16,14 @@ import {
   ReadingFragmentDrill,
   buildReadingFragmentBatch,
   readingFragmentToPracticeQuestion,
-  uid,
 } from '@xingce/core';
 import { XiaoAnMascotFx, pickXiaoAnReactionLine, pickXiaoAnSettlementLine } from './XiaoAnMascotFx';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import { playCorrectSound, playRecordBreakSound, playStageChime, playWrongSound } from '../utils/sound';
+import { useChoiceProgress } from '../utils/choiceProgress';
+import { PracticeResumeCard } from './PracticeResumeCard';
+import { AnswerReview } from './AnswerReview';
 
 interface ReadingFragmentRunnerProps {
   soundEnabled: boolean;
@@ -53,6 +55,10 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
   const [done, setDone] = useState(false);
   const startedAtRef = useRef<number>(Date.now());
   const sessionLoggedRef = useRef(false);
+  const progress = useChoiceProgress('reading', 'idioms', (record, mistakes) => {
+    onSavePracticeRecord(record);
+    if (mistakes.length) onAddMistakes?.(mistakes);
+  }, mistake => onAddMistakes?.([mistake]));
 
   useEffect(() => {
     return registerBackHandler(() => {
@@ -70,6 +76,7 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
     const batch = buildReadingFragmentBatch(count);
     setRoundCount(count);
     setDrills(batch);
+    progress.begin(batch.map(readingFragmentToPracticeQuestion), '片段阅读', 'reading_fragment');
     setIdx(0);
     setPickedIndex(null);
     setLogs([]);
@@ -89,7 +96,7 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
     const durationMs = Math.max(1000, Date.now() - startedAtRef.current);
 
     onSavePracticeRecord({
-      id: uid('rec'),
+      id: progress.record()!.id,
       timestamp: Date.now(),
       category: 'idioms',
       subType: 'reading_fragment',
@@ -102,10 +109,11 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
 
     if (acc >= 85) playRecordBreakSound(soundEnabled);
     else playStageChime(soundEnabled);
+    progress.advance();
   };
 
   const handlePick = (optIdx: number) => {
-    if (!drills || pickedIndex !== null) return;
+    if (!drills || pickedIndex !== null || !progress.answer(idx, `${drills[idx].id}_${optIdx}`)) return;
     const cur = drills[idx];
     const correct = optIdx === cur.answerIndex;
     setPickedIndex(optIdx);
@@ -122,37 +130,19 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
       setStreak(0);
       playWrongSound(soundEnabled);
       triggerHaptic('error');
-      if (onAddMistakes) {
-        const snapshot = readingFragmentToPracticeQuestion(cur);
-        onAddMistakes([
-          {
-            id: uid('mis'),
-            timestamp: Date.now(),
-            category: 'idioms',
-            subType: 'reading_fragment',
-            subTypeLabel: '片段阅读',
-            prompt: `${cur.questionType}\n${cur.passage.slice(0, 88)}...`,
-            materialText: cur.passage,
-            userAnswer: cur.options[optIdx] ?? '',
-            expectedAnswer: cur.options[cur.answerIndex] ?? '',
-            formula: cur.sourceTag,
-            explanation: cur.analysis,
-            mastered: false,
-            questionSnapshot: snapshot,
-          },
-        ]);
-      }
     }
   };
 
   const handleNext = () => {
-    if (!drills) return;
+    if (!drills || pickedIndex === null) return;
     if (idx + 1 >= drills.length) {
       finalizeRound(logs);
       setDone(true);
       scrollPageToTop(false);
     } else {
-      setIdx((i) => i + 1);
+      const next = progress.advance();
+      if (typeof next !== 'number') return;
+      setIdx(next);
       setPickedIndex(null);
       scrollPageToTop(false);
     }
@@ -169,14 +159,31 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
             {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
           </button>
         </div>
+        {progress.saved ? <PracticeResumeCard answered={progress.saved.answers.length} total={progress.saved.questions.length} label="片段阅读" onDiscard={progress.clear} warning={progress.warning} onResume={() => {
+          const saved = progress.resume();
+          if (!saved) return;
+          const restored: ReadingFragmentDrill[] = saved.questions.map(question => ({
+            id: question.id, questionType: question.prompt, passage: question.materialText ?? '',
+            options: question.options!.map(option => option.label) as ReadingFragmentDrill['options'],
+            answerIndex: question.options!.findIndex(option => option.label === question.expectedValue || option.id === question.expectedValue),
+            analysis: question.explanation, sourceTag: question.formula,
+          }));
+          const restoredLogs = saved.answers.map((answer, index) => {
+            const selected = saved.questions[index].options!.findIndex(option => option.id === answer);
+            return { drill: restored[index], pickedIndex: selected, correct: selected === restored[index].answerIndex };
+          });
+          setDrills(restored); setRoundCount(restored.length); setIdx(saved.cursor); setLogs(restoredLogs);
+          setPickedIndex(restoredLogs[saved.cursor]?.pickedIndex ?? null);
+          setStreak(0); setDone(false); sessionLoggedRef.current = false; startedAtRef.current = saved.startedAt;
+        }} /> : null}
         <section className="card subject-settings" aria-label="片段阅读练习设置">
-          <p className="subject-stats">安徽回忆资料 {READING_FRAGMENT_DRILLS.filter((drill) => drill.sourceTag.includes('网友回忆版')).length} 题 · 原创 {READING_FRAGMENT_DRILLS.filter((drill) => drill.sourceTag.startsWith('小岸原创')).length} 题</p>
+          <p className="subject-stats">共 {READING_FRAGMENT_DRILLS.length} 题 · 来源随题查看</p>
           <fieldset className="subject-fieldset">
             <legend>选择题量开始练习</legend>
             <div className="subject-options">
-              {[5, 10, READING_FRAGMENT_DRILLS.length].map((n) => (
+              {[5, 10, 20].map((n) => (
                 <button key={n} type="button" className="btn btn-tonal btn-pill" onClick={() => startBatch(n)}>
-                  {n === READING_FRAGMENT_DRILLS.length ? `全部 ${n} 题` : `刷 ${n} 题`}
+                  刷 {n} 题
                 </button>
               ))}
             </div>
@@ -329,10 +336,7 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
                 {pickXiaoAnReactionLine(isRight, streak)}
                 {!isRight ? ' · 已自动带材料记入错题本' : ''}
               </div>
-              <div style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
-                <strong style={{ color: 'var(--text)' }}>材料依据：</strong>
-                {cur.analysis}
-              </div>
+              <AnswerReview key={cur.id} category="idioms" correct={isRight} explanation={readingFragmentToPracticeQuestion(cur).explanation} onKeep={progress.keep} warning={progress.warning} />
               <button
                 type="button"
                 className="btn btn-primary btn-pill"

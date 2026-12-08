@@ -33,12 +33,14 @@ import {
   generateGraphicReasoningBatch,
   generateLogicReasoningBatch,
   gradeAnswer,
-  uid,
 } from '@xingce/core';
 import { GraphicReasoningSvg } from '../components/GraphicReasoningSvg';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
+import { useChoiceProgress } from '../utils/choiceProgress';
+import { PracticeResumeCard } from '../components/PracticeResumeCard';
+import { AnswerReview } from '../components/AnswerReview';
 
 type JudgmentMode = 'hub' | 'graphic' | 'logic' | 'analogy' | 'definition';
 
@@ -83,9 +85,9 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
   const [selectedGraphicIdx, setSelectedGraphicIdx] = useState<number | null>(null);
   const [selectedChoiceId, setSelectedChoiceId] = useState<string | null>(null);
   const [correctCount, setCorrectCount] = useState(0);
-  const [sessionMistakes, setSessionMistakes] = useState<MistakeItem[]>([]);
   const [finishedRecord, setFinishedRecord] = useState<PracticeRecord | null>(null);
   const sessionStartRef = useRef<number>(Date.now());
+  const progress = useChoiceProgress('judgment', 'judgment', onCompleteSession, onMistake);
 
   const judgmentStats = useMemo(() => {
     const mine = records.filter((r) => r.category === 'judgment');
@@ -126,7 +128,6 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
     setSelectedGraphicIdx(null);
     setSelectedChoiceId(null);
     setCorrectCount(0);
-    setSessionMistakes([]);
     setFinishedRecord(null);
     sessionStartRef.current = Date.now();
   };
@@ -135,9 +136,18 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
     triggerHaptic('light');
     resetRunnerState();
     setChoiceQuestions(null);
-    setGraphicQuestions(generateGraphicReasoningBatch(count, rule));
-    setActiveSubTitle(rule === 'all' ? '图形推理·综合' : `图形推理·${GRAPHIC_RULE_LABELS[rule]}`);
+    const batch = generateGraphicReasoningBatch(count, rule);
+    const title = rule === 'all' ? '图形推理·综合' : `图形推理·${GRAPHIC_RULE_LABELS[rule]}`;
+    setGraphicQuestions(batch);
+    setActiveSubTitle(title);
     setActiveSubTypeKey('graphic_reasoning');
+    progress.begin(batch.map(question => ({
+      id: question.id, category: 'judgment', subType: `graphic_${question.ruleKind}`,
+      subTypeLabel: `图形推理·${question.ruleLabel}`, prompt: question.prompt,
+      answerType: 'choice', expectedValue: OPTION_LETTERS[question.answerIndex],
+      options: OPTION_LETTERS.map(letter => ({ id: letter, label: letter })),
+      formula: question.formula, explanation: question.explanation,
+    })), title, 'graphic_reasoning', { graphics: batch });
   };
 
   const startChoiceSession = (kind: 'logic' | 'analogy' | 'definition', count = batchSize) => {
@@ -153,24 +163,29 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
       setChoiceQuestions(qs);
       setActiveSubTitle(`逻辑判断·${topicLabel}`);
       setActiveSubTypeKey(`logic_${logicTopic}`);
+      progress.begin(qs, `逻辑判断·${topicLabel}`, `logic_${logicTopic}`);
     } else if (kind === 'analogy') {
       const qs = buildAnalogyBatch(count, analogyTopic);
       setChoiceQuestions(qs);
       setActiveSubTitle(analogyTopic === 'all' ? '类比推理·综合' : `类比推理·${analogyTopic}`);
       setActiveSubTypeKey(`analogy_${analogyTopic}`);
+      progress.begin(qs, analogyTopic === 'all' ? '类比推理·综合' : `类比推理·${analogyTopic}`, `analogy_${analogyTopic}`);
     } else {
       const qs = buildDefinitionBatch(count);
       setChoiceQuestions(qs);
       setActiveSubTitle('定义判断·要素拆解');
       setActiveSubTypeKey('definition_judgment');
+      progress.begin(qs, '定义判断·要素拆解', 'definition_judgment');
     }
   };
 
-  const finishSession = (totalCount: number, finalCorrect: number, mistakes: MistakeItem[]) => {
+  const finishSession = (totalCount: number, finalCorrect: number) => {
+    const savedRecord = progress.record();
+    if (!savedRecord) return;
     const durationMs = Math.max(1000, Date.now() - sessionStartRef.current);
     const paceGrade = evaluatePace(durationMs, totalCount);
     const rec: PracticeRecord = {
-      id: uid('rec'),
+      id: savedRecord.id,
       timestamp: Date.now(),
       category: 'judgment',
       subType: activeSubTypeKey,
@@ -182,7 +197,8 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
       evaluationKind: 'objective',
     };
     setFinishedRecord(rec);
-    onCompleteSession(rec, mistakes);
+    onCompleteSession(rec, []);
+    progress.advance();
   };
 
   // ==================== Settlement Screen ====================
@@ -262,7 +278,7 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
     const isCorrect = answered && selectedGraphicIdx === q.answerIndex;
 
     const handleSelectGraphic = (optIdx: number) => {
-      if (answered) return;
+      if (answered || !progress.answer(index, OPTION_LETTERS[optIdx])) return;
       setSelectedGraphicIdx(optIdx);
       const ok = optIdx === q.answerIndex;
       if (ok) {
@@ -272,21 +288,6 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
       } else {
         triggerHaptic('error');
         playWrongSound(preferences.soundEnabled);
-        const mistake: MistakeItem = {
-          id: uid('mis'),
-          timestamp: Date.now(),
-          category: 'judgment',
-          subType: `graphic_${q.ruleKind}`,
-          subTypeLabel: `图形推理·${q.ruleLabel}`,
-          prompt: `${q.prompt}（规律：${q.formula}）`,
-          userAnswer: OPTION_LETTERS[optIdx],
-          expectedAnswer: `${OPTION_LETTERS[q.answerIndex]}（${q.formula}）`,
-          formula: q.formula,
-          explanation: q.explanation,
-          mastered: false,
-        };
-        setSessionMistakes((prev) => [...prev, mistake]);
-        onMistake?.(mistake);
       }
     };
 
@@ -445,18 +446,18 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
             <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', marginTop: 6 }}>
               {q.formula}
             </div>
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7, marginTop: 4 }}>
-              {q.explanation}
-            </div>
+            <AnswerReview key={q.id} category="judgment" correct={isCorrect} explanation={q.explanation} onKeep={progress.keep} warning={progress.warning} />
             <button
               type="button"
               className="btn btn-primary btn-pill"
               style={{ width: '100%', padding: '11px', fontSize: 14, marginTop: 12 }}
               onClick={() => {
                 if (index + 1 >= graphicQuestions.length) {
-                  finishSession(graphicQuestions.length, correctCount, sessionMistakes);
+                  finishSession(graphicQuestions.length, correctCount);
                 } else {
-                  setIndex((i) => i + 1);
+                  const next = progress.advance();
+                  if (typeof next !== 'number') return;
+                  setIndex(next);
                   setSelectedGraphicIdx(null);
                 }
               }}
@@ -476,7 +477,7 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
     const isCorrect = answered && gradeAnswer(q, selectedChoiceId).correct;
 
     const handlePickChoice = (optId: string) => {
-      if (answered) return;
+      if (answered || !progress.answer(index, optId)) return;
       setSelectedChoiceId(optId);
       const res = gradeAnswer(q, optId);
       if (res.correct) {
@@ -486,23 +487,6 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
       } else {
         triggerHaptic('error');
         playWrongSound(preferences.soundEnabled);
-        const mistake: MistakeItem = {
-          id: uid('mis'),
-          timestamp: Date.now(),
-          category: 'judgment',
-          subType: q.subType,
-          subTypeLabel: q.subTypeLabel,
-          prompt: q.prompt,
-          materialText: q.materialText,
-          userAnswer: res.userAnswer,
-          expectedAnswer: res.expectedDisplay,
-          formula: q.formula,
-          explanation: q.explanation,
-          mastered: false,
-          questionSnapshot: q,
-        };
-        setSessionMistakes((prev) => [...prev, mistake]);
-        onMistake?.(mistake);
       }
     };
 
@@ -639,18 +623,18 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
             <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', marginTop: 6 }}>
               {q.formula}
             </div>
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7, marginTop: 4 }}>
-              {q.explanation}
-            </div>
+            <AnswerReview key={q.id} category="judgment" correct={isCorrect} explanation={q.explanation} onKeep={progress.keep} warning={progress.warning} />
             <button
               type="button"
               className="btn btn-primary btn-pill"
               style={{ width: '100%', padding: '11px', fontSize: 14, marginTop: 12 }}
               onClick={() => {
                 if (index + 1 >= choiceQuestions.length) {
-                  finishSession(choiceQuestions.length, correctCount, sessionMistakes);
+                  finishSession(choiceQuestions.length, correctCount);
                 } else {
-                  setIndex((i) => i + 1);
+                  const next = progress.advance();
+                  if (typeof next !== 'number') return;
+                  setIndex(next);
                   setSelectedChoiceId(null);
                 }
               }}
@@ -680,6 +664,20 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
         <span className="subject-nav__title">{activeMode?.title ?? '判断推理'}</span>
         <button type="button" className="btn btn-icon" onClick={onOpenCheatsheet} aria-label="速查"><BookOpen size={16} /></button>
       </div>
+
+      {progress.saved ? <PracticeResumeCard answered={progress.saved.answers.length} total={progress.saved.questions.length} label={progress.saved.label} warning={progress.warning} onDiscard={progress.clear} onResume={() => {
+        const saved = progress.resume();
+        if (!saved) return;
+        sessionStartRef.current = saved.startedAt;
+        setGraphicQuestions(saved.graphics ?? null);
+        setChoiceQuestions(saved.graphics ? null : saved.questions);
+        setIndex(saved.cursor);
+        setSelectedChoiceId(saved.answers[saved.cursor] ?? null);
+        const graphicAnswer = OPTION_LETTERS.indexOf(saved.answers[saved.cursor] as typeof OPTION_LETTERS[number]);
+        setSelectedGraphicIdx(graphicAnswer >= 0 ? graphicAnswer : null);
+        setCorrectCount(saved.answers.filter((answer, idx) => gradeAnswer(saved.questions[idx], answer).correct).length);
+        setActiveSubTitle(saved.label); setActiveSubTypeKey(saved.subType); setFinishedRecord(null);
+      }} /> : null}
 
       {mode === 'hub' ? (
         <>

@@ -19,6 +19,9 @@ import {
   MistakeItem,
   PracticeRecord,
   buildIdiomContextBatch,
+  buildRelatedIdiomBatch,
+  getMistakeCauseTags,
+  MistakeCauseTag,
   getSimilarWordsForDrill,
   idiomDrillToPracticeQuestion,
   lookupWordClarity,
@@ -27,6 +30,7 @@ import {
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import { playCorrectSound, playRecordBreakSound, playStageChime, playWrongSound } from '../utils/sound';
+import { usePracticeDraft } from '../utils/practiceDraft';
 
 const VerbalFrequencyEvidence = lazy(() => import('./VerbalFrequencyEvidence').then((module) => ({ default: module.VerbalFrequencyEvidence })));
 
@@ -35,6 +39,7 @@ interface IdiomContextRunnerProps {
   customIdioms?: IdiomEntry[];
   initialCount?: number;
   initialTag?: 'all' | IdiomContextTag;
+  initialWords?: string[];
   onToggleSound: () => void;
   onQuickAddWord?: (word: string, exampleSentence?: string) => void;
   onSavePracticeRecord: (record: PracticeRecord) => void;
@@ -48,9 +53,42 @@ interface ContextAnswerLog {
   correct: boolean;
 }
 
+interface ContextDraft {
+  roundId: string;
+  tag: 'all' | IdiomContextTag;
+  startedAt: number;
+  elapsedMs?: number;
+  cursor: number;
+  items: IdiomContextDrill[];
+  answers: number[];
+}
+
+function isContextDraft(value: unknown): value is ContextDraft {
+  if (!value || typeof value !== 'object') return false;
+  const draft = value as ContextDraft;
+  if (typeof draft.roundId !== 'string' || !draft.roundId.startsWith('context_')
+    || !Number.isFinite(draft.startedAt) || !Number.isInteger(draft.cursor)
+    || (draft.elapsedMs !== undefined && (!Number.isFinite(draft.elapsedMs) || draft.elapsedMs < 0))
+    || !TAG_OPTIONS.some(option => option.id === draft.tag)
+    || !Array.isArray(draft.items) || draft.items.length === 0 || draft.items.length > 20
+    || !Array.isArray(draft.answers) || draft.answers.length > draft.items.length
+    || !draft.answers.every(answer => Number.isInteger(answer) && answer >= 0 && answer < 4)
+    || draft.cursor < 0 || draft.cursor >= draft.items.length
+    || (draft.answers.length !== draft.cursor && draft.answers.length !== draft.cursor + 1)
+    || new Set(draft.items.map(item => item.id)).size !== draft.items.length) return false;
+  return draft.items.every(item => {
+    return item && IDIOM_CONTEXT_DRILLS.some(drill => drill.id === item.id)
+      && typeof item.sentence === 'string' && typeof item.analysis === 'string'
+      && Number.isInteger(item.answerIndex) && item.answerIndex >= 0 && item.answerIndex < 4
+      && Array.isArray(item.options) && item.options.length === 4
+      && new Set(item.options).size === 4 && item.options.every(option => typeof option === 'string');
+  });
+}
+
 const TAG_OPTIONS: { id: 'all' | IdiomContextTag; label: string }[] = [
   { id: 'all', label: '全部题目' },
   { id: '首批精编', label: '首批精编' },
+  { id: '公开题卷精选', label: '公开题卷精选' },
   { id: '安徽真题', label: '安徽真题' },
   { id: '双空综合', label: '双空综合' },
   { id: '语境逻辑', label: '语境逻辑' },
@@ -79,6 +117,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
   customIdioms = [],
   initialCount = 10,
   initialTag = 'all',
+  initialWords,
   onToggleSound,
   onQuickAddWord,
   onSavePracticeRecord,
@@ -98,16 +137,18 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
   const [showAllResults, setShowAllResults] = useState(false);
   const [resultPage, setResultPage] = useState(0);
   const [expandedResult, setExpandedResult] = useState<string | null>(null);
+  const [causeTag, setCauseTag] = useState<MistakeCauseTag | undefined>();
+  const [keptUncertain, setKeptUncertain] = useState(false);
+  const draft = usePracticeDraft<ContextDraft>('logic-fill', isContextDraft);
+  const roundIdRef = useRef(uid('context'));
   const startedAtRef = useRef(0);
   const logsRef = useRef<ContextAnswerLog[]>([]);
   const pickedIndexRef = useRef<number | null>(null);
-  const roundSavedRef = useRef(false);
   const advancingRef = useRef(false);
 
   const current = drills[cursor] ?? null;
-  const availableCount = tag === 'all'
-    ? IDIOM_CONTEXT_DRILLS.length
-    : IDIOM_CONTEXT_DRILLS.filter((drill) => drill.tag === tag).length;
+  const availableCount = IDIOM_CONTEXT_DRILLS.filter(drill => (tag === 'all' || drill.tag === tag)
+    && (!initialWords?.length || drill.options.some(option => option.split(/\s+/).some(word => initialWords.includes(word))))).length;
   const similarBundle = useMemo(
     () => current ? getSimilarWordsForDrill(current, customIdioms) : { comparisons: [], addableWords: [] },
     [current, customIdioms]
@@ -115,12 +156,11 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
 
   const saveRound = () => {
     const answeredLogs = logsRef.current;
-    if (roundSavedRef.current || answeredLogs.length === 0) return;
-    roundSavedRef.current = true;
+    if (answeredLogs.length === 0) return;
     const label = tag === 'all' ? '综合语境' : tag;
     const partial = answeredLogs.length < drills.length;
     onSavePracticeRecord({
-      id: uid('rec'),
+      id: roundIdRef.current,
       timestamp: Date.now(),
       category: 'idioms',
       subType: 'idiom_context',
@@ -130,6 +170,54 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
       durationMs: Math.max(1000, Date.now() - startedAtRef.current),
       evaluationKind: 'objective',
     });
+  };
+
+  const persistRound = (nextLogs = logsRef.current, nextCursor = cursor) => {
+    draft.save({ roundId: roundIdRef.current, startedAt: startedAtRef.current, tag,
+      elapsedMs: Math.max(0, Date.now() - startedAtRef.current),
+      cursor: nextCursor, items: drills,
+      answers: nextLogs.map(log => log.pickedIndex) });
+  };
+
+  const saveQuestion = (drill: IdiomContextDrill, optionIndex: number, uncertain = false, selectedCause?: MistakeCauseTag) => {
+    const snapshot = idiomDrillToPracticeQuestion(drill);
+    onAddMistakes?.([{
+      id: `${roundIdRef.current}:${drill.id}`,
+      timestamp: Date.now(), category: 'idioms', subType: 'idiom_context',
+      subTypeLabel: `逻辑填空·${drill.tag}`, prompt: drill.sentence,
+      userAnswer: drill.options[optionIndex], expectedAnswer: drill.options[drill.answerIndex],
+      formula: drill.keyPoint, explanation: snapshot.explanation, mastered: false,
+      questionSnapshot: snapshot, uncertain, causeTag: selectedCause,
+    }]);
+  };
+
+  const resumeRound = () => {
+    const saved = draft.saved;
+    if (!saved) return;
+    const restored = saved.items;
+    const restoredLogs = saved.answers.map((pickedIndex, index) => ({ drill: restored[index], pickedIndex, correct: pickedIndex === restored[index].answerIndex }));
+    roundIdRef.current = saved.roundId;
+    startedAtRef.current = Date.now() - (saved.elapsedMs ?? 0);
+    logsRef.current = restoredLogs;
+    setTag(saved.tag); setCount(restored.length); setDrills(restored);
+    setCursor(saved.cursor); setLogs(restoredLogs);
+    const selected = saved.answers[saved.cursor] ?? null;
+    pickedIndexRef.current = selected;
+    setPickedIndex(selected);
+    setKeptUncertain(false); setCauseTag(undefined);
+    let currentStreak = 0;
+    let longestStreak = 0;
+    restoredLogs.forEach(log => { currentStreak = log.correct ? currentStreak + 1 : 0; longestStreak = Math.max(longestStreak, currentStreak); });
+    setStreak(currentStreak); setBestStreak(longestStreak);
+    restoredLogs.filter(log => !log.correct).forEach(log => saveQuestion(log.drill, log.pickedIndex));
+    if (restoredLogs.length) onSavePracticeRecord({
+      id: saved.roundId, timestamp: Date.now(), category: 'idioms', subType: 'idiom_context',
+      subTypeLabel: `逻辑填空 · ${saved.tag === 'all' ? '综合语境' : saved.tag}${restoredLogs.length < restored.length ? ' · 部分完成' : ''}`,
+      totalCount: restoredLogs.length, correctCount: restoredLogs.filter(log => log.correct).length,
+      durationMs: Math.max(1000, Date.now() - startedAtRef.current), evaluationKind: 'objective',
+    });
+    setPhase('practice');
+    scrollPageToTop(false);
   };
 
   const returnToSetup = () => {
@@ -152,7 +240,11 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
 
   const startBatch = (nextTag = tag, nextCount = count, customList?: IdiomContextDrill[]) => {
     triggerHaptic('light');
-    const nextDrills = customList ?? buildIdiomContextBatch(nextTag, nextCount);
+    const pool = initialWords?.length ? buildIdiomContextBatch(nextTag, IDIOM_CONTEXT_DRILLS.length)
+      .filter(drill => drill.options.some(option => option.split(/\s+/).some(word => initialWords.includes(word)))) : null;
+    const nextDrills = customList ?? (pool ? pool.slice(0, nextCount) : buildIdiomContextBatch(nextTag, nextCount));
+    if (nextDrills.length === 0) return;
+    roundIdRef.current = uid('context');
     setTag(nextTag);
     setCount(nextCount);
     setDrills(nextDrills);
@@ -165,11 +257,14 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
     setShowAllResults(false);
     setResultPage(0);
     setExpandedResult(null);
+    setCauseTag(undefined); setKeptUncertain(false);
     startedAtRef.current = Date.now();
     logsRef.current = [];
     pickedIndexRef.current = null;
-    roundSavedRef.current = false;
     advancingRef.current = false;
+    draft.save({ roundId: roundIdRef.current, tag: nextTag, startedAt: startedAtRef.current,
+      elapsedMs: 0,
+      cursor: 0, items: nextDrills, answers: [] });
     setPhase('practice');
     scrollPageToTop(false);
   };
@@ -192,24 +287,10 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
     } else {
       playWrongSound(soundEnabled);
       triggerHaptic('error');
-      const snapshot = idiomDrillToPracticeQuestion(current);
-      onAddMistakes?.([{
-        id: uid('mis'),
-        timestamp: Date.now(),
-        category: 'idioms',
-        subType: 'idiom_context',
-        subTypeLabel: `逻辑填空·${current.tag}`,
-        prompt: current.sentence,
-        userAnswer: current.options[optionIndex],
-        expectedAnswer: current.options[current.answerIndex],
-        formula: current.keyPoint,
-        explanation: snapshot.explanation,
-        mastered: false,
-        questionSnapshot: snapshot,
-      }]);
+      saveQuestion(current, optionIndex);
     }
-    // 最后一题答完即保存，返回和结算共用同一防重状态。
-    if (nextLogs.length === drills.length) saveRound();
+    persistRound(nextLogs);
+    saveRound();
   };
 
   const handleNext = () => {
@@ -222,10 +303,13 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
       if (rightCount / logsRef.current.length >= 0.85) playRecordBreakSound(soundEnabled);
       else playStageChime(soundEnabled);
       setPhase('summary');
+      draft.clear();
     } else {
       setCursor((previous) => previous + 1);
       setPickedIndex(null);
       pickedIndexRef.current = null;
+      setCauseTag(undefined); setKeptUncertain(false);
+      persistRound(logsRef.current, cursor + 1);
       setSourceExpanded(false);
     }
     scrollPageToTop(false);
@@ -242,6 +326,12 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
           </button>
         </div>
         <section className="card subject-settings" aria-label="逻辑填空练习设置">
+          {draft.saved ? <div className="subject-options">
+            <button type="button" className="btn btn-primary btn-pill" onClick={resumeRound}>继续上轮 · 已答 {draft.saved.answers.length}/{draft.saved.items.length}</button>
+            <button type="button" className="btn btn-tonal btn-pill" onClick={draft.clear}>结束上轮</button>
+          </div> : null}
+          {initialWords?.length ? <p className="subject-stats">关联词语 {initialWords.join('、')}</p> : null}
+          {draft.warning ? <p role="alert">{draft.warning}</p> : null}
           <label className="subject-filter">
             练习范围
             <select className="input-field" value={tag} onChange={(event) => setTag(event.target.value as 'all' | IdiomContextTag)}>
@@ -292,6 +382,10 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
                 startBatch(tag, retry.length, retry);
               }}>重练 {wrongLogs.length} 道错题</button>
             ) : null}
+            {wrongLogs.length > 0 ? <button type="button" className="btn btn-tonal btn-pill" onClick={() => {
+              const related = buildRelatedIdiomBatch(wrongLogs.map(log => log.drill.id), 5, drills.map(drill => drill.id));
+              if (related.length) startBatch('all', related.length, related);
+            }}>同考点补练 5 题</button> : null}
             <button type="button" className="btn btn-primary btn-pill" onClick={() => startBatch()}><RotateCcw size={14} /> 再练一组</button>
           </div>
         </section>
@@ -373,6 +467,13 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
             {correct ? '回答正确' : `正确答案 ${String.fromCharCode(65 + current.answerIndex)} · ${current.options[current.answerIndex]}`}
           </p>
           <p className="context-key-point">{current.keyPoint}</p>
+          {draft.warning ? <p role="alert">{draft.warning}</p> : null}
+          {correct ? <button type="button" className={`chip ${keptUncertain ? 'active' : ''}`} disabled={keptUncertain} onClick={() => {
+            saveQuestion(current, pickedIndex, true); setKeptUncertain(true);
+          }}>{keptUncertain ? '已加入待巩固' : '答对但不确定，稍后再练'}</button> : <details className="context-details">
+            <summary>标记错因</summary>
+            <div className="subject-options">{getMistakeCauseTags('idioms').map(cause => <button type="button" key={cause} className={`chip ${causeTag === cause ? 'active' : ''}`} onClick={() => { setCauseTag(cause); saveQuestion(current, pickedIndex, false, cause); }}>{cause}</button>)}</div>
+          </details>}
           {!correct && current.optionAudit?.[pickedIndex] ? <p className="subject-stats">所选项的问题 · {current.optionAudit[pickedIndex]}</p> : null}
           <details className="context-details">
             <summary>{current.optionAudit ? '逐项解析' : '题目解析'} <span>{current.optionAudit ? '4 项判据' : '完整解析'}</span></summary>
@@ -425,6 +526,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
             {sourceExpanded ? <div className="context-detail-body">
               <p>{current.sourceRef?.label ?? current.sourceTag ?? '小岸整理练习'}</p>
               {current.sourceRef?.pages ? <p>{current.sourceRef.pages}</p> : null}
+              {current.sourceRef?.location ? <p>{current.sourceRef.location}</p> : null}
               {current.sourceRef?.note ? <p>{current.sourceRef.note}</p> : null}
               {current.review ? <p>复核日期 {current.review.checkedAt} · {current.review.revision}</p> : null}
               {!current.review ? <p>尚未附本轮复核记录。</p> : null}

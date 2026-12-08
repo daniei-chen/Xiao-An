@@ -160,6 +160,8 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   const [confusableQuery, setConfusableQuery] = useState('');
   const [confusablePage, setConfusablePage] = useState(0);
   const [contextInitialTag, setContextInitialTag] = useState<'all' | IdiomContextTag>('all');
+  const [contextInitialWords, setContextInitialWords] = useState<string[] | undefined>();
+  const contextOriginRef = useRef<'hub' | 'library' | 'confusable'>('hub');
   const [revealedConfusable, setRevealedConfusable] = useState<Set<string>>(() => new Set());
   const [verbalChoiceQs, setVerbalChoiceQs] = useState<PracticeQuestion[] | null>(null);
   const [verbalChoiceIdx, setVerbalChoiceIdx] = useState(0);
@@ -1154,12 +1156,16 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                       <strong style={{ color: '#5856D6' }}>{pair.right}：</strong>{pair.rightNote}
                     </div>
                     <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--good)', background: 'rgba(52,199,89,0.1)', padding: '6px 9px', borderRadius: 10 }}>
-                      口诀：{pair.quickTip}
+                      判别线索 {pair.quickTip}
                     </div>
                     <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
                       例句：{pair.miniExample}
                     </div>
-                    {pair.quizEnabled === false ? <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5 }}>此组存在近义或交叠用法，仅作辨析学习，暂不生成二选一题。</div> : null}
+                    {pair.quizEnabled === false ? <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5 }}>结合所附语境阅读辨析。</div> : null}
+                    {pair.sourceRefs?.length ? <details style={{ fontSize: 11, lineHeight: 1.7 }}><summary style={{ cursor: 'pointer' }}>查看来源</summary>{pair.sourceRefs.map(source => <p key={source.label}>{source.label} · {source.location}</p>)}</details> : null}
+                    {IDIOM_CONTEXT_DRILLS.some(drill => drill.options.some(option => option.split(/\s+/).some(word => word === pair.left || word === pair.right))) ? <button type="button" className="btn btn-tonal btn-pill" onClick={() => {
+                      contextOriginRef.current = 'confusable'; setContextInitialWords([pair.left, pair.right]); setContextInitialTag('all'); setView('context'); scrollPageToTop(false);
+                    }}>练这组词的相关语境</button> : null}
                   </div>
                 ) : null}
               </div>
@@ -1185,14 +1191,17 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
         <IdiomContextRunner
           soundEnabled={soundEnabled}
           customIdioms={customIdioms}
-          initialCount={initialRoundSize ?? 10}
+          initialCount={contextInitialWords?.length ? 5 : initialRoundSize ?? 10}
           initialTag={contextInitialTag}
+          initialWords={contextInitialWords}
           onToggleSound={onToggleSound}
           onQuickAddWord={(word, sentence) => openAddCustomModal(word, sentence ?? '')}
           onSavePracticeRecord={onSavePracticeRecord}
           onAddMistakes={onAddMistakes}
           onBack={() => {
-            setView('hub');
+            setView(contextOriginRef.current);
+            setContextInitialWords(undefined);
+            contextOriginRef.current = 'hub';
             scrollPageToTop(false);
           }}
         />
@@ -2127,7 +2136,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
       { title: '片段阅读', meta: `${READING_FRAGMENT_DRILLS.length} 题`, target: 'reading' as const, tint: '#34C759', Icon: BookOpen },
       { title: '语句表达', meta: `${VERBAL_SENTENCE_DRILLS.length} 题`, target: 'sentence' as const, tint: '#FF2D55', Icon: ArrowRight },
       { title: '十年真题词频', meta: '2017—2026', target: 'corpus' as const, tint: '#AF52DE', Icon: Search },
-      { title: '成语词库', meta: `${IDIOM_GROUPS.length} 组`, target: 'library' as const, tint: '#00A6A6', Icon: BookOpen },
+      { title: '成语与实词词库', meta: `${IDIOM_GROUPS.length} 组`, target: 'library' as const, tint: '#00A6A6', Icon: BookOpen },
     ];
     return (
       <div className="app-shell app-shell--no-tab subject-page">
@@ -2204,7 +2213,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
     <div className="app-shell app-shell--no-tab subject-page">
       <div className="ios-nav-bar subject-nav">
         <button type="button" className="ios-back-btn" onClick={() => setView('hub')}><ChevronLeft size={20} /> 言语</button>
-        <span className="subject-nav__title">成语词库</span>
+        <span className="subject-nav__title">成语与实词词库</span>
         <button type="button" className="btn btn-icon" onClick={() => openAddCustomModal()} aria-label="记入个人词条"><Plus size={18} /></button>
       </div>
 
@@ -2220,7 +2229,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
             <input
               className="input-field"
               style={{ paddingLeft: 35, paddingTop: 9, paddingBottom: 9, fontSize: 13.5 }}
-              placeholder={`搜索 ${summary.totalCount} 个成语、个人摘录或释义（如：侧重、贬义、源远流长）`}
+              placeholder={`搜索 ${summary.totalCount} 个词条、个人摘录或释义`}
               value={searchQuery}
               aria-label="搜索成语词库"
               onChange={(e) => { setSearchQuery(e.target.value); setLibraryPage(0); setExpandedGroup(null); }}
@@ -2513,9 +2522,19 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
 
             {inspectIdiom.sourceRefs?.length ? <details style={{ marginTop: 12, fontSize: 12, lineHeight: 1.7, color: 'var(--text-secondary)' }}>
               <summary style={{ cursor: 'pointer', color: 'var(--accent)' }}>来源与复核</summary>
+              {inspectIdiom.dictionaryExcerpts?.map((text, index) => <p key={index}>词典原文 {index + 1} · {text}</p>)}
               {inspectIdiom.sourceRefs.map((source) => <p key={source.label}>{source.label} · {source.location}</p>)}
               {inspectIdiom.review ? <p>复核日期 {inspectIdiom.review.checkedAt} · {inspectIdiom.review.revision}</p> : null}
             </details> : null}
+
+            <div className="subject-options" style={{ marginTop: 12 }}>
+              {IDIOM_CONTEXT_DRILLS.some(drill => drill.options.some(option => option.split(/\s+/).includes(inspectIdiom.word))) ? <button type="button" className="btn btn-primary btn-pill" onClick={() => {
+                contextOriginRef.current = 'library'; setContextInitialWords([inspectIdiom.word]); setContextInitialTag('all'); setInspectIdiom(null); setView('context'); scrollPageToTop(false);
+              }}>练本词语境</button> : null}
+              {CONFUSABLE_WORD_PAIRS.some(pair => pair.left === inspectIdiom.word || pair.right === inspectIdiom.word) ? <button type="button" className="btn btn-tonal btn-pill" onClick={() => {
+                setConfusableQuery(inspectIdiom.word); setConfusablePage(0); setInspectIdiom(null); setView('confusable'); scrollPageToTop(false);
+              }}>查看相关辨析</button> : null}
+            </div>
 
             {getSiblingIdioms(inspectIdiom, 6, customIdioms).length > 0 ? (
               <div style={{ marginTop: 12 }}>

@@ -1,8 +1,9 @@
 import { shuffleArray } from './cognitive.js';
 import { PracticeQuestion, QuestionOption } from './types.js';
 import { COMMON_SENSE_PHILOSOPHY_DRILLS } from './commonSensePhilosophy.js';
-import type { ReviewedContent } from './contentReview.js';
+import { formatContentSources, type ReviewedContent } from './contentReview.js';
 import { SAMPLE_COMMON_SENSE_DRILLS } from './subjectContentSamples.js';
+import { MAJOR_COMMON_DRILLS } from './majorCommonData.js';
 
 export type CommonSenseTopic = '法律' | '历史人文' | '科技地理' | '哲学';
 
@@ -19,6 +20,7 @@ export interface CommonSenseDrill extends ReviewedContent {
 }
 
 export const COMMON_SENSE_DRILLS: CommonSenseDrill[] = [
+  ...MAJOR_COMMON_DRILLS,
   ...SAMPLE_COMMON_SENSE_DRILLS,
   // ==================== 法律（20 题） ====================
   {
@@ -655,7 +657,7 @@ export function buildCommonSenseBatch(
       expectedValue: letters[correctIdx >= 0 ? correctIdx : 0],
       options,
       formula: item.rule,
-      explanation: item.analysis,
+      explanation: item.analysis + formatContentSources(item),
     };
   });
 }

@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { LastActivityHint, PlanTodoItem, PracticeQuestion, generateDailyWarmupBatch } from '@xingce/core';
+import { PracticeDraftScope } from './utils/practiceDraft';
 import { SlidingPillTabBar } from './components/SlidingPillTabBar';
 import { TabletSidebar } from './components/TabletSidebar';
 import {
@@ -410,7 +411,7 @@ export const App: React.FC = () => {
   };
 
   return (
-    <>
+    <PracticeDraftScope.Provider key={`${store.authUser?.id ?? 'local'}:${store.payload.resetAt ?? 0}`} value={`${store.authUser?.id ?? 'local'}:${store.payload.resetAt ?? 0}`}>
       {launching ? (
         <Suspense fallback={<div className="launch-screen" />}>
           <LaunchScreen onFinish={finishLaunch} />
@@ -876,6 +877,6 @@ export const App: React.FC = () => {
           </button>
         </div>
       ) : null}
-    </>
+    </PracticeDraftScope.Provider>
   );
 };

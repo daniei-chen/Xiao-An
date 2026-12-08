@@ -1,10 +1,9 @@
-import React, { useDeferredValue, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useDeferredValue, useMemo, useState } from 'react';
 import { ChevronLeft, Search } from 'lucide-react';
 import {
-  VERBAL_CORPUS_META,
-  VERBAL_WORD_FREQUENCIES,
   lookupWordClarity,
 } from '@xingce/core';
+import { VERBAL_CORPUS_META, VERBAL_FREQUENCY_INDEX } from '../data/verbalFrequencyIndex';
 import { scrollPageToTop } from '../utils/scroll';
 
 interface VerbalCorpusPageProps {
@@ -12,7 +11,7 @@ interface VerbalCorpusPageProps {
   onPractice: () => void;
 }
 
-const YEARS = Array.from({ length: 10 }, (_, index) => 2017 + index);
+const VerbalWordSources = lazy(() => import('../components/VerbalWordSources').then(module => ({ default: module.VerbalWordSources })));
 const PAGE_SIZE = 6;
 
 export const VerbalCorpusPage: React.FC<VerbalCorpusPageProps> = ({ onBack, onPractice }) => {
@@ -23,7 +22,7 @@ export const VerbalCorpusPage: React.FC<VerbalCorpusPageProps> = ({ onBack, onPr
   const [page, setPage] = useState(0);
   const [selectedWord, setSelectedWord] = useState<string | null>(null);
 
-  const rows = useMemo(() => VERBAL_WORD_FREQUENCIES.filter((row) =>
+  const rows = useMemo(() => VERBAL_FREQUENCY_INDEX.filter((row) =>
     (deferredQuery ? row.word.includes(deferredQuery) : row.questionCount >= 3) &&
     (scope === 'all' || row.nationalCount > 0)
   ).sort((left, right) => {
@@ -104,11 +103,8 @@ export const VerbalCorpusPage: React.FC<VerbalCorpusPageProps> = ({ onBack, onPr
                   {clarity.collocation ? <div style={{ color: 'var(--text-secondary)' }}>{clarity.collocation}</div> : null}
                   {clarity.distinction ? <div style={{ color: 'var(--accent)' }}>{clarity.distinction}</div> : null}
                 </> : <div style={{ color: 'var(--text-secondary)' }}>此词已纳入频次统计，释义与辨析尚待编审。</div>}
-                <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', color: 'var(--text-secondary)', fontSize: 12 }}>
-                  {YEARS.map((year) => <span key={year}>{year} 年 {row.byYear[year] ?? 0} 题</span>)}
-                </div>
                 <div style={{ fontSize: 12, fontWeight: 700 }}>来源示例，使用言语模块内题序</div>
-                {row.examples.map((source) => <a key={`${source.qid}-${source.title}`} href={source.url} target="_blank" rel="noreferrer" style={{ fontSize: 12, overflowWrap: 'anywhere' }}>{source.title} · 模块第 {source.order} 题</a>)}
+                <Suspense fallback={<span role="status">正在读取本词题源…</span>}><VerbalWordSources key={row.word} word={row.word} /></Suspense>
               </div>
             ) : null}
           </div>

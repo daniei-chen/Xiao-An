@@ -170,7 +170,10 @@ export interface PracticeRecord {
   evaluationKind?: 'objective' | 'self_rated';
 }
 
-export type MistakeCauseTag = '看错时间/单位' | '公式记混' | '估算偏差' | '语境误判' | '粗心笔误';
+export type MistakeCauseTag = '看错时间/单位' | '公式记混' | '估算偏差' | '语境误判' | '粗心笔误'
+  | '词义不清' | '搭配对象' | '程度轻重' | '感情色彩' | '漏看关联线索'
+  | '关系方向' | '关系层级' | '必要条件' | '对应不完整' | '漏看限定条件'
+  | '概念混淆' | '条件遗漏' | '时间节点' | '原文表述';
 
 export interface MistakeItem {
   id: string;
@@ -189,6 +192,8 @@ export interface MistakeItem {
   causeTag?: MistakeCauseTag;
   reviewCount?: number;
   nextReviewAt?: number;
+  /** A correct answer explicitly kept for a later confidence check. */
+  uncertain?: boolean;
 }
 
 export interface FocusSession {
@@ -220,6 +225,8 @@ export interface IdiomEntry {
   subGroup: string;
   word: string;
   explanation: string;
+  /** Verbatim attributed dictionary senses, separate from learning notes. */
+  dictionaryExcerpts?: string[];
   examTip?: string;
   tone?: '褒义' | '贬义' | '中性';
   extraGroups?: number[];

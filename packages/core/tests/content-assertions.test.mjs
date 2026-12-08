@@ -21,6 +21,88 @@ import { execFileSync } from 'node:child_process';
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_DIR = path.resolve(TESTS_DIR, '..', '..', '..');
 
+test('大版本内容：目标规模、稳定标识、逐项解析和来源记录完整', async () => {
+  const { READING_FRAGMENT_DRILLS, ANALOGY_DRILLS, DEFINITION_DRILLS, COMMON_SENSE_DRILLS, POLITICAL_COMBO_DRILLS } = await import('../dist/esm/index.js');
+  assert.equal(new Set([...IDIOM_LIBRARY, ...HIGH_FREQ_TWO_CHAR_LEXICON].map(entry => entry.word)).size, 2500);
+  assert.equal(IDIOM_LIBRARY.length, 2500, '全部学习词条都能进入记忆词库');
+  for (const [items, minimum] of [[IDIOM_CONTEXT_DRILLS, 800], [READING_FRAGMENT_DRILLS, 120], [ANALOGY_DRILLS, 250], [DEFINITION_DRILLS, 150], [COMMON_SENSE_DRILLS, 400], [POLITICAL_COMBO_DRILLS, 180], [CONFUSABLE_WORD_PAIRS, 250]]) {
+    assert.ok(items.length >= minimum, `正式内容不足 ${minimum}`);
+    assert.equal(new Set(items.map(item => item.id)).size, items.length, 'ID 不可重复');
+    for (const item of items.filter(item => item.id.startsWith('major_'))) {
+      assert.ok(item.sourceRefs?.length || item.sourceRef || item.sourceCardIds?.length, item.id);
+      assert.ok(item.analysis?.length >= 40 || item.quickTip?.length >= 12, item.id);
+      if (item.options) {
+        assert.equal(item.options.length, 4, item.id);
+        assert.equal(new Set(item.options).size, 4, item.id);
+        assert.ok(Number.isInteger(item.answerIndex) && item.answerIndex >= 0 && item.answerIndex < 4, item.id);
+      }
+    }
+  }
+  for (const drill of IDIOM_CONTEXT_DRILLS) {
+    assert.equal(drill.optionAudit?.length, 4, drill.id);
+    assert.ok(drill.optionAudit.every(reason => reason.trim().length >= 12), drill.id);
+    assert.ok(drill.contextClues?.length > 0, drill.id);
+    assert.ok(drill.contextClues.every(clue => drill.sentence.includes(clue)), drill.id);
+    if (drill.id.startsWith('major_')) {
+      for (const reason of drill.optionAudit) {
+        assert.match(reason, /当选|排除|不符|不当|符合|正确|错误|契合|不匹配|无关/, `${drill.id} 不能把孤立释义当作排除判据`);
+        assert.ok(!/[，、：,:]$/.test(reason), `${drill.id} 不得在共享判据之前截断解析`);
+      }
+    }
+  }
+  assert.equal(new Set(CONFUSABLE_WORD_PAIRS.map(pair => [pair.left, pair.right].sort().join('|'))).size, CONFUSABLE_WORD_PAIRS.length);
+});
+
+test('大版本来源：原题指纹、参考答案转录、组合判断与词典原文可追溯', async () => {
+  const { READING_FRAGMENT_DRILLS, ANALOGY_DRILLS, DEFINITION_DRILLS, COMMON_SENSE_DRILLS, POLITICAL_COMBO_DRILLS, buildPoliticalComboBatch } = await import('../dist/esm/index.js');
+  const ledger = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/major-question-sources.json'), 'utf8'));
+  const sources = new Map(ledger.items.map(item => [item.id, item]));
+  assert.equal(sources.size, ledger.items.length);
+  const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object'
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
+  const normalize = value => String(value).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+    .normalize('NFKC').replace(/\s+/g, ' ').trim();
+  for (const row of sources.values()) {
+    assert.equal(row.sha256, createHash('sha256').update(JSON.stringify(canonical(row.question))).digest('hex'), row.id);
+    assert.ok(row.source.url.includes(ledger.revision), row.id);
+    assert.ok(row.question.qid && row.question.analysis && row.question.ans.length === 1, row.id);
+  }
+  for (const items of [IDIOM_CONTEXT_DRILLS, READING_FRAGMENT_DRILLS, ANALOGY_DRILLS, DEFINITION_DRILLS, COMMON_SENSE_DRILLS]) {
+    for (const item of items.filter(item => item.id.startsWith('major_'))) {
+      const row = sources.get(item.id);
+      assert.ok(row, item.id);
+      const answer = row.question.opts.find(option => option.k === row.question.ans[0]).t;
+      assert.equal(normalize(item.options[item.answerIndex]), normalize(answer), item.id);
+      assert.ok(!/(?:[ABCD]\s*项|选[ABCD]|答案为\s*[ABCD])/.test(item.analysis), item.id);
+    }
+  }
+  for (const item of POLITICAL_COMBO_DRILLS) {
+    const selected = item.statements.filter(statement => statement.isCorrect === (item.mode === 'correct')).map(statement => statement.num).join('');
+    assert.equal(item.options[item.answerIndex].replace(/[\s、，]/g, ''), selected, item.id);
+    if (item.id.startsWith('major_')) {
+      assert.ok(sources.has(item.id), item.id);
+      assert.ok(item.statements.every(statement => statement.reason.length >= 20), item.id);
+      if (!item.id.startsWith('major_political_combo_')) {
+        assert.ok(item.statements.some(statement => statement.reason.length < item.analysis.length), `${item.id} 按条解释，避免四次重复整篇解析`);
+      }
+    }
+  }
+  assert.equal(new Set(buildPoliticalComboBatch(POLITICAL_COMBO_DRILLS.length).map(item => item.id)).size, POLITICAL_COMBO_DRILLS.length);
+  const words = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/major-word-sources.json'), 'utf8'));
+  assert.equal(words.length, 1300);
+  for (const source of words) {
+    const word = IDIOM_LIBRARY.find(item => item.id === `major_word_${source.word}`);
+    assert.ok(word && word.sourceRefs.length, source.word);
+    assert.equal(word.explanation, source.learningExplanation, source.word);
+    assert.deepEqual(word.dictionaryExcerpts, source.definitions, source.word);
+    assert.ok(source.definitions.includes(source.definition), source.word);
+    assert.equal(source.sha256, createHash('sha256').update(source.definition).digest('hex'), source.word);
+    assert.equal(source.definitionsSha256, createHash('sha256').update(JSON.stringify(source.definitions)).digest('hex'), source.word);
+    assert.equal(getVerbalWordFrequency(source.word)?.questionCount, source.questionCount, source.word);
+    assert.deepEqual(word.relatedWords, [], '同批选词不能自动变成近义关系');
+  }
+});
+
 test('内容样板：200 个新词具有释义、搭配、辨析、例句和逐词来源', () => {
   const samples = IDIOM_LIBRARY.filter((entry) => entry.id.startsWith('sample_word_'));
   assert.equal(samples.length, 200);
@@ -190,10 +272,10 @@ test('词频专项原创题：逐项判据随选项重排，线索与选词依�
 });
 
 test('高频词扩充：词形去重、释义搭配和易混比较完整，新成语能进入正常记忆词库', () => {
-  assert.equal(IDIOM_LIBRARY.length, 1040);
+  assert.equal(IDIOM_LIBRARY.length, 2500);
   assert.equal(HIGH_FREQ_TWO_CHAR_LEXICON.length, 160);
   assert.equal(new Set(HIGH_FREQ_TWO_CHAR_LEXICON.map((entry) => entry.word)).size, 160);
-  assert.equal(CONFUSABLE_WORD_PAIRS.length, 80);
+  assert.equal(CONFUSABLE_WORD_PAIRS.length, 250);
   const additions = IDIOM_LIBRARY.filter((entry) => entry.groupIndex === 74);
   assert.equal(additions.length, 30);
   for (const entry of additions) {

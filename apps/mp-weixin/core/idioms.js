@@ -665,7 +665,7 @@ function lookupWordClarity(rawWord, customIdioms) {
             collocation: dup.entry.collocation,
             distinction: dup.entry.distinction,
             examTip: dup.entry.examTip,
-            source: 'idiom',
+            source: dup.entry.id.startsWith('lexicon_') ? 'lexicon' : 'idiom',
         };
     }
     const lex = TWO_CHAR_INDEX.get(norm);

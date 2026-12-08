@@ -6,7 +6,10 @@ exports.pickTodayTheoryCard = pickTodayTheoryCard;
 exports.buildPoliticalComboBatch = buildPoliticalComboBatch;
 exports.politicalComboToPracticeQuestion = politicalComboToPracticeQuestion;
 const theoryComboExpansion_js_1 = require("./theoryComboExpansion.js");
+const contentReview_js_1 = require("./contentReview.js");
 const politicalContentSamples_js_1 = require("./politicalContentSamples.js");
+const majorPoliticalData_js_1 = require("./majorPoliticalData.js");
+const cognitive_js_1 = require("./cognitive.js");
 exports.THEORY_PACK_VERSION = '2026.12.w5';
 /**
  * Curated Political Theory pack (24 verified cards).
@@ -1415,13 +1418,14 @@ exports.POLITICAL_COMBO_DRILLS = [
         sourceCardIds: ['th_25_fifteenth_five_year_outline', 'th_22_political_economy_commodity'],
     },
     ...theoryComboExpansion_js_1.POLITICAL_COMBO_EXPANSION,
+    ...majorPoliticalData_js_1.MAJOR_POLITICAL_COMBOS,
 ];
 function buildPoliticalComboBatch(count = exports.POLITICAL_COMBO_DRILLS.length) {
     if (!Number.isInteger(count) || count <= 0) {
         throw new Error(`无效题量 count=${count}：必须是正整数`);
     }
     const safeCount = Math.min(count, exports.POLITICAL_COMBO_DRILLS.length);
-    return exports.POLITICAL_COMBO_DRILLS.slice(0, safeCount).map((item) => ({
+    return (0, cognitive_js_1.shuffleArray)(exports.POLITICAL_COMBO_DRILLS).slice(0, safeCount).map((item) => ({
         ...item,
         statements: [...item.statements],
         options: [...item.options],
@@ -1443,6 +1447,6 @@ function politicalComboToPracticeQuestion(item) {
         })),
         expectedValue: item.options[item.answerIndex] ?? item.options[0],
         formula: item.topicTag,
-        explanation: `${item.analysis}\n\n【逐项辨析】\n${item.statements.map((s) => `${s.num} ${s.isCorrect ? '✓' : '✗'} ${s.reason}`).join('\n')}`,
+        explanation: `${item.analysis}\n\n【逐项辨析】\n${item.statements.map((s) => `${s.num} ${s.isCorrect ? '✓' : '✗'} ${s.reason}`).join('\n')}` + (0, contentReview_js_1.formatContentSources)(item),
     };
 }

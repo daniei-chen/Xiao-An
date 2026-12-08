@@ -17,6 +17,7 @@ const HIGH_FREQUENCY_SOURCE = {
 exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     {
         "id": "hf_01",
+        "contextClues": ["此后不再接收申请", "系统已收到480份申请"],
         "tag": "高频词辨析",
         "difficulty": "高频陷阱",
         "sourceTag": "讲义框架·原创辨析",
@@ -48,6 +49,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_02",
+        "contextClues": ["连续暴雨冲垮了山体", "救援车辆无法通行"],
         "tag": "高频词辨析",
         "difficulty": "高频陷阱",
         "sourceTag": "讲义框架·原创辨析",
@@ -79,6 +81,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_03",
+        "contextClues": ["最终共有537人报名", "还包括材料初审"],
         "tag": "高频词辨析",
         "difficulty": "进阶",
         "sourceTag": "讲义框架·原创辨析",
@@ -110,6 +113,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_04",
+        "contextClues": ["如实", "基层窗口排队时间过长的问题"],
         "tag": "高频词辨析",
         "difficulty": "高频陷阱",
         "sourceTag": "讲义框架·原创辨析",
@@ -141,6 +145,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_05",
+        "contextClues": ["公民依法享有选举和被选举", "都不得非法剥夺"],
         "tag": "高频词辨析",
         "difficulty": "高频陷阱",
         "sourceTag": "讲义框架·原创辨析",
@@ -172,6 +177,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_06",
+        "contextClues": ["实地", "结业测验", "是否掌握急救技能"],
         "tag": "高频词辨析",
         "difficulty": "进阶",
         "sourceTag": "讲义框架·原创辨析",
@@ -203,6 +209,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_07",
+        "contextClues": ["缺少它就不能开展实验"],
         "tag": "高频词辨析",
         "difficulty": "高频陷阱",
         "sourceTag": "讲义框架·原创辨析",
@@ -234,6 +241,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_08",
+        "contextClues": ["火山突然", "岩浆随即"],
         "tag": "高频词辨析",
         "difficulty": "高频陷阱",
         "sourceTag": "讲义框架·原创辨析",
@@ -265,6 +273,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_09",
+        "contextClues": ["一批熟悉基层治理的年轻干部", "到重点岗位"],
         "tag": "高频词辨析",
         "difficulty": "进阶",
         "sourceTag": "讲义框架·原创辨析",
@@ -281,10 +290,10 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
         "keyPoint": "提拔或任用人员用“起用”；开始使用物品、系统、场地等用“启用”。",
         "analysis": "题干对象是年轻干部，强调任用人才，应填“起用”。“启用”通常用于新设备、新系统、新印章或新的工作地点；“启发”指开导思考；“启示”指受到的教益，均不能作任用干部的谓语。",
         "optionAudit": [
-            "正确：表示提拔、任用人才。",
+            "起用表示提拔任用人才，符合把熟悉基层治理的干部安排到重点岗位的动作。",
             "易混：表示开始使用设备、系统、场所或印章。",
-            "排除：表示开导对方思考。",
-            "排除：表示从事物中得到的教益。"
+            "启发表示开导思考，不能表达组织部门把干部任用到重点岗位的决定。",
+            "启示指从事物中得到的教益，与选拔任用一批干部的动词位置不相配。"
         ],
         "similarWords": [
             {
@@ -296,6 +305,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_10",
+        "contextClues": ["时而如峰，时而似浪", "难以捉摸的视觉变化"],
         "tag": "高频词辨析",
         "difficulty": "高频陷阱",
         "sourceTag": "讲义框架·原创辨析",
@@ -327,6 +337,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_11",
+        "contextClues": ["本应承担的责任全部", "试图让别人为失误负责"],
         "tag": "高频词辨析",
         "difficulty": "高频陷阱",
         "sourceTag": "讲义框架·原创辨析",
@@ -358,6 +369,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_12",
+        "contextClues": ["青春会", "共同奋斗的片段不会轻易从记忆中褪色"],
         "tag": "高频词辨析",
         "difficulty": "进阶",
         "sourceTag": "讲义框架·原创辨析",
@@ -389,6 +401,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_13",
+        "contextClues": ["成熟程度相差明显", "分别核验适用条件"],
         "tag": "高频词辨析",
         "difficulty": "高频陷阱",
         "sourceTag": "讲义框架·原创辨析",
@@ -420,6 +433,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_14",
+        "contextClues": ["反复出现的迟到早退", "直到项目进度被拖慢才意识到问题"],
         "tag": "高频词辨析",
         "difficulty": "高频陷阱",
         "sourceTag": "讲义框架·原创辨析",
@@ -461,6 +475,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_15",
+        "contextClues": ["在多个关键指标上仍远远落后", "若仍想赶超"],
         "tag": "高频词辨析",
         "difficulty": "高频陷阱",
         "sourceTag": "讲义框架·原创辨析",
@@ -492,6 +507,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_16",
+        "contextClues": ["成千上万条可复制经验", "简短发言难以逐项列完"],
         "tag": "高频词辨析",
         "difficulty": "进阶",
         "sourceTag": "讲义框架·原创辨析",
@@ -523,6 +539,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_17",
+        "contextClues": ["有的指标达标、有的偏低", "不能一概认定全部合格"],
         "tag": "高频词辨析",
         "difficulty": "高频陷阱",
         "sourceTag": "讲义框架·原创辨析",
@@ -554,6 +571,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_18",
+        "contextClues": ["强降雨来临时", "低洼村落"],
         "tag": "高频词辨析",
         "difficulty": "高频陷阱",
         "sourceTag": "讲义框架·原创辨析",
@@ -572,8 +590,8 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
         "optionAudit": [
             "正确：表示最先受到攻击、冲击或灾害。",
             "排除：表示当前最急需办理的事情，不能修饰村落。",
-            "排除：表示带头领先，与受灾语境相反。",
-            "排除：表示事情紧迫，不能作受灾对象的谓语。"
+            "一马当先表示带头领先，不能用于描述低洼村落先受到灾害冲击的情形。",
+            "迫在眉睫表示事情十分紧迫，不说明低洼村落最先受到强降雨冲击。"
         ],
         "similarWords": [
             {
@@ -585,6 +603,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_19",
+        "contextClues": ["总体大体令人满意", "虽有两处细节需改"],
         "tag": "高频词辨析",
         "difficulty": "高频陷阱",
         "sourceTag": "讲义框架·原创辨析",
@@ -616,6 +635,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_20",
+        "contextClues": ["须分阶段试点、评估再推进", "不可能一次行动便全部完成"],
         "tag": "高频词辨析",
         "difficulty": "高频陷阱",
         "sourceTag": "讲义框架·原创辨析",
@@ -647,6 +667,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_21",
+        "contextClues": ["医护人员对高龄患者的照料", "连饮食禁忌都逐项记录"],
         "tag": "高频词辨析",
         "difficulty": "进阶",
         "sourceTag": "讲义框架·原创辨析",
@@ -678,6 +699,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_22",
+        "contextClues": ["产业应用又向科研反馈问题", "双方互相补充、配合"],
         "tag": "高频词辨析",
         "difficulty": "高频陷阱",
         "sourceTag": "讲义框架·原创辨析",
@@ -709,6 +731,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_23",
+        "contextClues": ["吸引许多机构关注", "不能据此认定它已全面普及"],
         "tag": "高频词辨析",
         "difficulty": "高频陷阱",
         "sourceTag": "讲义框架·原创辨析",
@@ -740,6 +763,7 @@ exports.VERBAL_HIGH_FREQUENCY_DRILLS = [
     },
     {
         "id": "hf_24",
+        "contextClues": ["观点严密、表达精确", "赞它无需删改"],
         "tag": "高频词辨析",
         "difficulty": "进阶",
         "sourceTag": "讲义框架·原创辨析",

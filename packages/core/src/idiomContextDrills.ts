@@ -6,6 +6,8 @@ import { VERBAL_HIGH_FREQUENCY_DRILLS } from './verbalHighFrequency.js';
 import { VERBAL_CORPUS_DRILLS } from './verbalPracticeExpansion.js';
 import type { ContentReview } from './contentReview.js';
 import { SAMPLE_CONTEXT_DRILLS } from './verbalSampleDrills.js';
+import { MAJOR_CONTEXT_DRILLS } from './majorContextData.js';
+import { LEGACY_CONTEXT_REVIEW } from './legacyContextReviewData.js';
 
 export type IdiomContextTag =
   | '安徽真题'
@@ -15,7 +17,8 @@ export type IdiomContextTag =
   | '双空综合'
   | '高频词辨析'
   | '十年高频专项'
-  | '首批精编';
+  | '首批精编'
+  | '公开题卷精选';
 
 export type IdiomContextSkill =
   | '语境照应'
@@ -26,9 +29,10 @@ export type IdiomContextSkill =
   | '程度轻重';
 
 export interface DrillSourceRef {
-  kind: 'verified_exam' | 'provided_handout' | 'curated';
+  kind: 'verified_exam' | 'provided_handout' | 'curated' | 'public_recollection';
   label: string;
   pages?: string;
+  location?: string;
   note?: string;
   url?: string;
 }
@@ -1551,6 +1555,7 @@ const ALL_CONTEXT_DRILLS: IdiomContextDrill[] = [
   ...VERBAL_HIGH_FREQUENCY_DRILLS,
   ...VERBAL_CORPUS_DRILLS,
   ...SAMPLE_CONTEXT_DRILLS,
+  ...MAJOR_CONTEXT_DRILLS,
 ];
 
 /** Public recalled answers still awaiting independent verification. */
@@ -1563,11 +1568,13 @@ export const PENDING_IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = ALL_CONTEXT_DRI
   }));
 
 /** Only active records are exposed to every normal practice entry point. */
-export const IDIOM_CONTEXT_DRILLS = ALL_CONTEXT_DRILLS.filter((drill) => !/^ah(?:25|26)_/.test(drill.id));
+export const IDIOM_CONTEXT_DRILLS = ALL_CONTEXT_DRILLS
+  .filter((drill) => !/^ah(?:25|26)_/.test(drill.id))
+  .map(drill => ({ ...drill, ...LEGACY_CONTEXT_REVIEW[drill.id] }));
 
 /**
  * Extract post-answer similar/confusable word comparison cards for ANY logic-fill drill.
- * Combines explicit drill.similarWords + automatic lookup into the 730-word IDIOM_LIBRARY & customIdioms
+ * Combines explicit drill.similarWords + automatic lookup into IDIOM_LIBRARY & customIdioms
  * for both the correct answer tokens and distractor idioms, and flags words not yet in library for 1-tap adding.
  */
 export function getSimilarWordsForDrill(
@@ -1722,6 +1729,24 @@ export function buildIdiomContextBatch(
   });
 }
 
+/** Fresh questions sharing an explicit skill or an option word with the seeds. */
+export function buildRelatedIdiomBatch(seedIds: string[], count = 5, excludedIds: string[] = []): IdiomContextDrill[] {
+  if (!Number.isInteger(count) || count < 0) throw new Error('count 必须是非负整数');
+  const seedSet = new Set(seedIds);
+  const excluded = new Set([...seedIds, ...excludedIds]);
+  const seeds = IDIOM_CONTEXT_DRILLS.filter(drill => seedSet.has(drill.id));
+  const skills = new Set(seeds.map(drill => drill.skill).filter(Boolean));
+  const words = new Set(seeds.flatMap(drill => drill.options.flatMap(option => option.split(/\s+/))));
+  return buildIdiomContextBatch('all', IDIOM_CONTEXT_DRILLS.length)
+    .filter(drill => !excluded.has(drill.id))
+    .map(drill => ({ drill, score: (drill.skill && skills.has(drill.skill) ? 2 : 0)
+      + drill.options.flatMap(option => option.split(/\s+/)).filter(word => words.has(word)).length * 3 }))
+    .filter(item => item.score > 0)
+    .sort((left, right) => right.score - left.score)
+    .slice(0, count)
+    .map(item => item.drill);
+}
+
 /**
  * 把逻辑填空题（`IdiomContextDrill`）转成错题重练可用的 `PracticeQuestion`（选择题）。
  *
@@ -1749,7 +1774,7 @@ export function idiomDrillToPracticeQuestion(drill: IdiomContextDrill): Practice
     ...(drill.contextClues ?? []).map((clue) => `语境线索　${clue}`),
     ...(drill.optionAudit ?? []).map((reason, index) => `${letters[index]} · ${drill.options[index]}　${reason}`),
     ...(drill.similarWords ?? []).map((word) => `${word.word}　${word.meaning}${word.diff ? `　${word.diff}` : ''}`),
-    ...(drill.sourceRef ? [`${drill.sourceRef.label}${drill.sourceRef.pages ? ` · ${drill.sourceRef.pages}` : ''}${drill.sourceRef.note ? `　${drill.sourceRef.note}` : ''}`] : []),
+    ...(drill.sourceRef ? [[drill.sourceRef.label, drill.sourceRef.pages, drill.sourceRef.location, drill.sourceRef.note, drill.sourceRef.url].filter(Boolean).join('\n')] : []),
     ...(drill.review ? [`内容复核　${drill.review.status === 'reviewed' ? '已复核' : '待核'} · ${drill.review.revision}`] : []),
   ].join('\n');
   return {

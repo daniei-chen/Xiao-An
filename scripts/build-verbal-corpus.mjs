@@ -150,9 +150,36 @@ export const VERBAL_WORD_FREQUENCIES: VerbalWordFrequency[] = rawRows.map((row) 
   })),
 }));
 `;
-if (process.argv.includes('--check')) {
-  if (fs.readFileSync(generatedPath, 'utf8') !== generated) throw new Error('Verbal corpus statistics are stale. Run node scripts/build-verbal-corpus.mjs');
-} else {
-  fs.writeFileSync(generatedPath, generated);
+const webData = path.join(repo, 'apps/web/src/data');
+const generatedFiles = new Map([[generatedPath, generated]]);
+generatedFiles.set(path.join(webData, 'verbalFrequencyIndex.ts'), `// Generated from verbal-corpus.json. Evidence is loaded only for an expanded word.
+import indexRows from './verbalFrequencyIndex.json';
+export const VERBAL_CORPUS_META = ${JSON.stringify(meta, null, 2)};
+export interface VerbalFrequencySummary { word: string; questionCount: number; answerCount: number; nationalCount: number; }
+const rows = indexRows as [string, number, number, number][];
+export const VERBAL_FREQUENCY_INDEX: VerbalFrequencySummary[] = rows.map(([word, questionCount, answerCount, nationalCount]) => ({ word, questionCount, answerCount, nationalCount }));
+`);
+generatedFiles.set(path.join(webData, 'verbalFrequencyIndex.json'), JSON.stringify(rows.map(row => [row.word, row.questionCount, row.answerCount, row.nationalCount])) + '\n');
+generatedFiles.set(path.join(webData, 'verbalFrequencyPapers.ts'), `// Generated source-paper titles for the evidence reader.
+export const VERBAL_SOURCE_PAPERS: Record<string, { year: number; title: string }> = ${JSON.stringify(sourceLookup)};
+`);
+const buckets = Array.from({ length: 8 }, () => ({}));
+for (const row of compactRows) {
+  buckets[row.word.codePointAt(0) % 8][row.word] = { byYear: row.byYear, examples: row.examples };
+}
+for (const [index, bucket] of buckets.entries()) {
+  generatedFiles.set(path.join(webData, `verbalFrequencyEvidence${index}.ts`), `// Generated evidence partition ${index}.
+import evidence from './verbalFrequencyEvidence${index}.json';
+export const VERBAL_EVIDENCE: Record<string, { byYear: Record<number, number>; examples: { paperId: string; order: number; qid: string }[] }> = evidence;
+`);
+  generatedFiles.set(path.join(webData, `verbalFrequencyEvidence${index}.json`), JSON.stringify(bucket) + '\n');
+}
+for (const [filename, text] of generatedFiles) {
+  if (process.argv.includes('--check')) {
+    if (!fs.existsSync(filename) || fs.readFileSync(filename, 'utf8') !== text) throw new Error(`Verbal corpus statistics are stale: ${path.relative(repo, filename)}. Run node scripts/build-verbal-corpus.mjs`);
+  } else {
+    fs.mkdirSync(path.dirname(filename), { recursive: true });
+    fs.writeFileSync(filename, text);
+  }
 }
 console.log(JSON.stringify(meta, null, 2));
