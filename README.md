@@ -32,19 +32,19 @@
 
 ---
 
-## v0.0.20 题库质量与多科扩充（发布前本地验收）
+## v0.0.20 题库质量与多科扩充（已发布与线上验收）
 
-本版扩充至 2500 个学习词条、1593 道正式逻辑填空、418 组辨析、400 道阅读、526 道类比、400 道定义、1000 道常识与 200 道政治组合。公开回忆资料、组合改编、词典引用与独立精编分别保留来源身份及审核范围，20 道待核资料保持隔离。数量、来源与限制见 [验收说明](docs/MAJOR-UPGRADE-20261208.md)。
+本版扩充至 2500 个学习词条、1593 道正式逻辑填空、418 组辨析、400 道阅读、526 道类比、400 道定义、1000 道常识与 200 道政治组合。公开回忆资料、组合改编、词典引用与独立精编分别保留来源身份及审核范围，20 道待核资料保持隔离。数量、来源与限制见 [验收说明](docs/MAJOR-UPGRADE-20261209-V0.0.20.md)。
 
 逻辑填空正式题继续保留四项判据和原句线索。练习逐题保存错题和部分成绩，刷新可恢复完整题文及选项顺序，支持各科错因、答对但不确定与同考点补练。词条可以进入相关语境题和辨析，来源详情按需加载。手机入口、分页和解析折叠沿用现有结构。
 
-`npm test` 为 247/247 通过，Node 22 服务端 31/31 通过，Web 构建通过，首屏 gzip 为 152,447 B，10 项真实文件变异均被拦截。Android 学习数据与练习存档增加原生同步保存，模拟器已通过 v0.0.18 覆盖升级、旧数据保留、强制结束后续做和完成后防重验证。v0.0.20 / versionCode 30 已完成版本源和发布清单预更新，待 Web、Node 22、APK、GitHub 与生产验收完成后补入最终回执。预览继续使用 5174 端口。
+`npm test` 为 247/247 通过，Node 22 服务端 31/31 通过，Web 构建通过，首屏 gzip 为 152,442 B，10 项真实文件变异均被拦截。Android 学习数据与练习存档增加原生同步保存，模拟器已通过 v0.0.18 覆盖升级、旧数据保留、强制结束后续做和完成后防重验证。v0.0.20 / versionCode 30 已完成版本源、发布清单、GitHub Release 与生产验收，预览继续使用 5174 端口。
 
-### v0.0.20 发布回执（待最终验收）
+### v0.0.20 发布回执
 
-发布源码提交为 `d761c18549c4cdd21dde5079f5a8892ee4b357b3`，GitHub Release 为 [v0.0.19](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.20)。生产 `https://kaogong.art/api/health` 已确认 v0.0.19 / versionCode 29、`apkReady=true`、`releaseMismatch=false`、`strictMode=true`、`storageEngine=sqlite`。官网首页、下载页与 `/app/` 返回 HTTP 200，完整下载包已与 GitHub 附件逐字节核对。
+发布源码提交为 `b1ed1428a0d9d92de65c03e47806df33a9a8ef27`，GitHub Release 为 [v0.0.20](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.20)。生产 `https://kaogong.art/api/health` 已确认 v0.0.20 / versionCode 30、`apkReady=true`、`releaseMismatch=false`、`strictMode=true`、`storageEngine=sqlite`。官网首页、下载页与 `/app/` 返回 HTTP 200，官网与 GitHub 完整下载包已逐字节核对。
 
-生产发布前回退包位于 `/opt/xiaoan/.release-backups/v0.0.19-pre-20261208-c72713e/pre-release.tar.gz`，不含 `server/data`。本地证据与恢复清单位于工作区 `历史归档/本地回退存档/20261208-v0.0.19-release/`。APK 需更新到 0.0.19 才能看到新题和原生存档修复，网页版随生产部署更新。
+APK 为 `9,057,875 B`，SHA-256 为 `c06574521f86157620d854c31f03ac57e5a3c3c2ac4ba81a3d730fc34f1bd0b2`，签名摘要沿用历史证书。生产发布前回退包位于 `/opt/xiaoan/.release-backups/v0.0.20-pre-20261209-b1ed142/pre-release.tar.gz`，不含 `server/data`。本地证据与恢复清单位于工作区 `历史归档/本地回退存档/20261209-v0.0.20-release/`。APK 需更新到 0.0.20 才能看到新题，网页版随生产部署更新。
 
 ## v0.0.18 首批内容验收
 

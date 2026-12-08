@@ -1,6 +1,8 @@
 # v0.0.20 · 24 小时成熟度升级计划与验收清单
 
-日期基线：2026-12-09\r\n目标版本：`v0.0.20` / `versionCode 30`\r\n本地预览：`http://127.0.0.1:5174/`
+日期基线：2026-12-09
+目标版本：`v0.0.20` / `versionCode 30`
+本地预览：`http://127.0.0.1:5174/`
 
 ## 目标口径
 
@@ -53,5 +55,13 @@ v0.0.20 的正式内容口径如下。
 
 - 已完成内容导入、标准化去重、用户类比题本 62 道净增、来源 ledger 和解析结构检查。
 - 已完成 `npm test`，当前 247/247 通过。
-- 已完成版本号、官网数字口径和发布清单的 v0.0.20 预更新。
-- 待完成 Web 构建、Node 22 门禁、Android APK、发布检查、回退存档、GitHub Release、生产部署和线上健康复核。
+- 已完成版本号、官网数字口径和发布清单的 v0.0.20 更新。
+- 已完成 Web 构建、Node 22 门禁、Android APK、发布检查、回退存档、GitHub Release、生产部署和线上健康复核。
+
+## 最终验收结果
+
+- `npm test` 247/247 通过，`npm run test:server:node22` 31/31 通过，`npm run build:web` 和 `node scripts/release-xiaoan.mjs --check-only` 通过。
+- 首屏 5 文件 gzip 为 `152,442 B`，低于 `252,036 B` 上限。APK 为 `9,057,875 B`，SHA-256 为 `c06574521f86157620d854c31f03ac57e5a3c3c2ac4ba81a3d730fc34f1bd0b2`，签名摘要沿用历史证书。
+- GitHub Release `v0.0.20` 已发布，`main` 与 Tag 指向 `b1ed1428a0d9d92de65c03e47806df33a9a8ef27`。生产已完成原子部署，回退包为 `/opt/xiaoan/.release-backups/v0.0.20-pre-20261209-b1ed142/pre-release.tar.gz`，不含 `server/data`。
+- `https://kaogong.art/api/health` 与 `/api/release` 已返回 v0.0.20 / versionCode 30，`apkReady=true`、`releaseMismatch=false`、`strictMode=true`、`storageEngine=sqlite`。官网与 GitHub APK 完整下载文件大小和摘要一致。
+- APK 需更新到 `0.0.20` 才能看到随包新题，网页版随生产部署更新。本轮没有连接物理真机，Android 覆盖升级与强制结束续做结论沿用此前 Android 15 模拟器验收。

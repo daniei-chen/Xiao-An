@@ -10,20 +10,28 @@
 | 维度 | 当前值 |
 |---|---|
 | 权威版本源 | 根目录 [`version.json`](../version.json)：**`v0.0.20`** / `versionCode: 30` |
-| 发布基线 | 线上仍为 `v0.0.19` / `d761c18`，当前工作分支为 `work/v0.0.20-mature`，目标 `v0.0.20` / `versionCode 30` |
+| 发布基线 | 线上为 `v0.0.20` / `b1ed142`，Tag 为 `v0.0.20`，当前工作分支为 `work/v0.0.20-mature` |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
 | 自动化门禁 | 本地 `npm test` 共 **247 项**，含来源、旧快照判分、续做、同步与原生存档回归 |
 | Node 22 服务端门禁 | `npm run test:server:node22` 共 **31 项** |
-| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，v0.0.20 构建后复测 |
+| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，v0.0.20 实测 `152,442 B` |
 | 当前本地分支 | `work/v0.0.20-mature`，已完成多科扩库和用户题本去重导入 |
 | 当前本地内容 | **144 组 2500 个**学习词条 + **1593 道**正式逻辑填空与 **20 道**待核资料 + **418 组**不重复辨析 + **400 道**片段阅读 + **526 道**类比 + **400 道**定义 + **1000 道**常识 + **200 道**政治组合判断 |
-| APK 构建核验 | v0.0.20 待构建，签名必须沿用原证书 |
+| APK 构建核验 | v0.0.20 / versionCode 30，`9,057,875 B`，SHA-256 `c06574521f86157620d854c31f03ac57e5a3c3c2ac4ba81a3d730fc34f1bd0b2`，签名沿用原证书 |
 
 ### v0.0.20 当前验收
 
-内容阶段已通过 247/247 项测试。剩余 Web 构建、Node v22.23.3 服务端、APK versionCode 30、签名、随包资源和线上健康接口将在发布前按 [v0.0.20 升级计划](MAJOR-UPGRADE-20261209-V0.0.20.md)逐项完成。
+内容、Web 构建、Node v22.23.3 服务端、APK versionCode 30、签名、随包资源和线上健康接口均已按 [v0.0.20 升级计划](MAJOR-UPGRADE-20261209-V0.0.20.md)完成并验收。生产接口返回 `releaseMismatch=false`、`strictMode=true`、`storageEngine=sqlite`，官网与 GitHub APK 下载摘要一致。
 
 Android 15 模拟器安装 v0.0.18，写入旧成绩、错题与个人词条后覆盖安装新包，原有数据保留。逻辑填空答错后强制结束应用，重开可恢复原题、选项顺序、错题及部分成绩。完成后再强制结束，存档保持清除且只保留一条 9/10 成绩。此次没有连接物理真机，模拟器记录随发布归档保存。
+
+### v0.0.20 发布回执
+
+GitHub Release [v0.0.20](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.20) 已发布，Tag 与 `main` 指向源码提交 `b1ed1428a0d9d92de65c03e47806df33a9a8ef27`。生产已完成原子部署，回退包位于 `/opt/xiaoan/.release-backups/v0.0.20-pre-20261209-b1ed142/pre-release.tar.gz`，不含 `server/data`。
+
+APK 为 `9,057,875 B`，SHA-256 为 `c06574521f86157620d854c31f03ac57e5a3c3c2ac4ba81a3d730fc34f1bd0b2`，签名沿用历史证书。线上 `/api/health` 与 `/api/release` 返回 v0.0.20 / versionCode 30、`apkReady=true`、`releaseMismatch=false`、`strictMode=true`、`storageEngine=sqlite`。官网与 GitHub APK 下载文件摘要一致，`/`、`/download`、`/app/` 均返回 HTTP 200。
+
+本轮 `npm test` 为 247/247，Node 22.23.3 服务端为 31/31，Web 首屏 gzip 为 `152,442 B`。APK 需更新到 0.0.20 才能看到随包新题，网页版随生产部署更新。此次没有连接物理真机，Android 覆盖升级和强制结束续做场景在 Android 15 模拟器完成。
 
 上述验证发现 WebView 的 `localStorage` 写入完成仍可能尚未落盘。`learningStorage.ts` 统一学习数据和练习存档，Android 通过白名单原生接口同步写入 `SharedPreferences.commit()`，保留 WebView 镜像以兼容既有数据。首次读取没有原生值时沿用旧数据，清除使用空值墓碑，防止进程重启后旧镜像复活。原生写入失败继续提示保存异常，网页和旧原生接口沿用现有本地存储。测试执行真实 TypeScript 实现，覆盖镜像失败、原生失败、墓碑及旧接口回落。
 
