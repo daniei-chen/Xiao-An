@@ -1433,7 +1433,10 @@ function buildPoliticalComboBatch(count = exports.POLITICAL_COMBO_DRILLS.length)
     }));
 }
 function politicalComboToPracticeQuestion(item) {
-    const additionalReasons = item.statements.filter(statement => !item.analysis.includes(statement.reason));
+    const additionalReasons = item.statements.filter(statement => {
+        const numberedReason = item.statements.reduce((reason, candidate) => reason.split(`「${candidate.text}」`).join(`「${candidate.num}」`), statement.reason);
+        return !item.analysis.includes(statement.reason) && !item.analysis.includes(numberedReason);
+    });
     const detail = additionalReasons.length
         ? `\n\n【逐项辨析】\n${additionalReasons.map(statement => `${statement.num} ${statement.isCorrect ? '✓' : '✗'} ${statement.reason}`).join('\n')}`
         : '';
