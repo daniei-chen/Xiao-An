@@ -6,6 +6,7 @@ exports.pickTodayTheoryCard = pickTodayTheoryCard;
 exports.buildPoliticalComboBatch = buildPoliticalComboBatch;
 exports.politicalComboToPracticeQuestion = politicalComboToPracticeQuestion;
 const theoryComboExpansion_js_1 = require("./theoryComboExpansion.js");
+const politicalContentSamples_js_1 = require("./politicalContentSamples.js");
 exports.THEORY_PACK_VERSION = '2026.12.w5';
 /**
  * Curated Political Theory pack (24 verified cards).
@@ -20,12 +21,12 @@ exports.POLITICAL_THEORY_CARDS = [
         dayTag: '第 1 篇 · 基础概念',
         scope: '基础概念',
         title: '新质生产力的基本内涵与核心标志',
-        sourceName: '中共中央政治局第十一次集体学习讲话摘编（共产党员网）',
+        sourceName: '习近平关于发展新质生产力的论述（国家发展改革委转载）',
         sourceDate: '2024-01-31',
         sourceLocation: '关于“加快发展新质生产力，扎实推进高质量发展”核心论述',
         auditStatus: '已核验',
-        updatedAt: '2026-12-03',
-        originalQuote: '新质生产力是创新起主导作用，摆脱传统经济增长方式、生产力发展路径，具有高科技、高效能、高质量特征，符合新发展理念的先进生产力质态。它以劳动者、劳动资料、劳动对象及其优化组合的跃升为基本内涵，以全要素生产率大幅提升为核心标志。',
+        updatedAt: '2026-12-08',
+        originalQuote: '新质生产力是创新起主导作用，摆脱传统经济增长方式、生产力发展路径，具有高科技、高效能、高质量特征，符合新发展理念的先进生产力质态。它由技术革命性突破、生产要素创新性配置、产业深度转型升级而催生，以劳动者、劳动资料、劳动对象及其优化组合的跃升为基本内涵，以全要素生产率大幅提升为核心标志，特点是创新，关键在质优，本质是先进生产力。',
         plainExplain: '理解这一概念抓住三层限定：① 主导驱动力是“创新”（不是单纯拼资源、拼要素投入）；② 三个显著特征是高科技、高效能、高质量；③ 衡量是否真正形成新质生产力，核心标尺是“全要素生产率大幅提升”，而非单一产值数字扩张。',
         keyDistinction: {
             title: '基本内涵 vs 核心标志（极易混题干设问）',
@@ -63,9 +64,9 @@ exports.POLITICAL_THEORY_CARDS = [
         sourceDate: '2022-10-16',
         sourceLocation: '第三部分《新时代新征程中国共产党的使命任务》',
         auditStatus: '已核验',
-        updatedAt: '2026-12-03',
-        originalQuote: '中国式现代化，是中国共产党领导的社会主义现代化，既有各国现代化的共同特征，更有基于自己国情的中国特色。中国式现代化是人口规模巨大的现代化，是全体人民共同富裕的现代化，是物质文明和精神文明相协调的现代化，是人与自然和谐共生的现代化，是走和平发展道路的现代化。',
-        plainExplain: '答题与阅读时注意“两句话都要留住”：既不能否认各国现代化存在工业化、法治化等共同规律，又要准确说出我国独有的五个特征——人口规模巨大、全体人民共同富裕、两个文明相协调、人与自然和谐共生、和平发展道路。',
+        updatedAt: '2026-12-08',
+        originalQuote: '中国式现代化，是中国共产党领导的社会主义现代化，既有各国现代化的共同特征，更有基于自己国情的中国特色。\n——中国式现代化是人口规模巨大的现代化。\n……\n——中国式现代化是全体人民共同富裕的现代化。\n……\n——中国式现代化是物质文明和精神文明相协调的现代化。\n……\n——中国式现代化是人与自然和谐共生的现代化。\n……\n——中国式现代化是走和平发展道路的现代化。',
+        plainExplain: '答题与阅读时同时把握各国现代化的共同特征与基于国情的中国特色。五个中国特色分别是人口规模巨大、全体人民共同富裕、物质文明和精神文明相协调、人与自然和谐共生、走和平发展道路。原文摘录中的省略号标明各项展开论述的删节。',
         keyDistinction: {
             title: '“五个中国特色” vs “首要任务”',
             leftLabel: '五个中国特色',
@@ -272,8 +273,8 @@ exports.POLITICAL_THEORY_CARDS = [
         sourceDate: '2022-10-16',
         sourceLocation: '第七部分《坚持全面依法治国，推进法治中国建设》',
         auditStatus: '已核验',
-        updatedAt: '2026-12-04',
-        originalQuote: '全面依法治国是国家治理的一场深刻革命，关系党执政兴国，关系人民幸福安康，关系党和国家长治久安。转变政府职能，优化政府职责体系和组织结构，推进机构、职能、权限、程序、责任法定化。法治政府建设是全面依法治国的重点任务和主体工程。',
+        updatedAt: '2026-12-08',
+        originalQuote: '法治政府建设是全面依法治国的重点任务和主体工程。',
         plainExplain: '考行政执法（C 卷）与政治理论时极易混淆四个定位：法治国家是“目标”，法治政府是“重点任务和主体工程”，法治社会是“基础”，公正司法是维护社会公平正义的“最后一道防线”。把这四个词对应死记，题干怎么换问法都不容易错。',
         keyDistinction: {
             title: '法治政府（主体工程） vs 法治社会（基础）',
@@ -920,6 +921,7 @@ function pickTodayTheoryCard(progress, cards = exports.POLITICAL_THEORY_CARDS, n
     return { card: oldest[0], mode: 'refresh' };
 }
 exports.POLITICAL_COMBO_DRILLS = [
+    ...politicalContentSamples_js_1.SAMPLE_POLITICAL_COMBOS,
     {
         id: 'pc_01',
         title: '新质生产力内涵与核心标志',

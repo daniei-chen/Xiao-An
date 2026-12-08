@@ -10,20 +10,20 @@
  */
 export const CONTENT_STATS = {
   /** Total logic-fill context drills (Anhui real exam + hand-crafted + expansion). */
-  logicFillDrills: 244,
+  logicFillDrills: 324,
   /** Subset of logicFillDrills tagged as Anhui real exam questions. */
-  anhuiDrills: 50,
+  anhuiDrills: 30,
   /**
-   * 2026 安徽卷片段阅读与语句表达（Q56–Q70）。
+   * 15 道 2026 安徽回忆卷片段阅读（Q56–Q70）及 4 道原创样板。
    *
    * 刻意与 `anhuiDrills` 分开：那一个保持「逻辑填空」语义，首页副标题的
    * 「逻辑填空 N 题」不能被片段阅读稀释成错误承诺。
    */
-  readingFragments: 15,
+  readingFragments: 19,
   /** Thematic groups in the idiom library. */
-  idiomGroups: 74,
+  idiomGroups: 84,
   /** Unique built-in idioms. */
-  idioms: 840,
+  idioms: 1040,
   /** Shenlun countermeasure templates. */
   shenlunCountermeasures: 20,
   /** Official document formats. */
@@ -35,5 +35,5 @@ export const CONTENT_STATS = {
   /** Curated political-theory cards. */
   theoryCards: 24,
   /** Built-in common-sense questions across all topics. */
-  commonSenseDrills: 80,
+  commonSenseDrills: 86,
 } as const;

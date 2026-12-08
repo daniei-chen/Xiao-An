@@ -4,6 +4,8 @@ import { IdiomEntry, PracticeQuestion } from './types.js';
 import { IDIOM_CONTEXT_DRILLS_MORE } from './idiomContextDrillsMore.js';
 import { VERBAL_HIGH_FREQUENCY_DRILLS } from './verbalHighFrequency.js';
 import { VERBAL_CORPUS_DRILLS } from './verbalPracticeExpansion.js';
+import type { ContentReview } from './contentReview.js';
+import { SAMPLE_CONTEXT_DRILLS } from './verbalSampleDrills.js';
 
 export type IdiomContextTag =
   | '安徽真题'
@@ -12,7 +14,8 @@ export type IdiomContextTag =
   | '感情色彩'
   | '双空综合'
   | '高频词辨析'
-  | '十年高频专项';
+  | '十年高频专项'
+  | '首批精编';
 
 export type IdiomContextSkill =
   | '语境照应'
@@ -56,6 +59,9 @@ export interface IdiomContextDrill {
   /** 用词统计的证据词条。练习本身为原创，不对应某年真题。 */
   evidenceWords?: string[];
   similarWords?: SimilarWordHint[];
+  /** Use only the question's reviewed comparisons instead of appending dictionary notes. */
+  comparisonMode?: 'curated';
+  review?: ContentReview;
 }
 
 /**
@@ -63,10 +69,9 @@ export interface IdiomContextDrill {
  * Tests real sentence-context reasoning, collocation/object boundaries, semantic weight,
  * emotional tone traps, and dual-blank combinations rather than simple definition recall.
  *
- * 来源核对：安徽真题 2022–2026 五套卷共 50 题（2022–2024 取 Q36–Q45，2025–2026 取 Q46–Q55）已逐题核对，
- * 题干、选项、答案均与卷面/公开答案一致。2022/2023/2024 依卷面（含 2023 参考答案）；2025/2026 的题干经
- * 卷面核对，答案与公开真题库参考答案（考情分析/ 下两份 .md）逐题比对一致，并在每题 analysis 末尾标注
- * 「（原卷参考答案 X）」以便追溯。
+ * 2022–2024 的 30 题保留原核对记录。2025–2026 的 20 题只有公开回忆资料参考答案，
+ * 答案尚待独立核验，单独进入 PENDING_IDIOM_CONTEXT_DRILLS，暂不参与正式组卷。
+ * 原解析末尾的字母只是转录的参考答案，不能作为核验已完成的证据。
  * 注意：这 20 题题库的选项顺序与原卷不同（正确答案统一排在 options[0] / A 位），
  * 只写原卷字母会与界面高亮位置冲突，故标注同时给出「原卷字母 + 题库位置」。
  *
@@ -74,7 +79,7 @@ export interface IdiomContextDrill {
  * 「本试卷由粉笔用户生成」可证），故统一写作 `YYYY 安徽省考（网友回忆版）QNN`。
  * 不写「真题」「官方」「已逐题核对」——核对过程记在本注释与每题 analysis 里，来源标注只讲来源本身。
  */
-export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
+const ALL_CONTEXT_DRILLS: IdiomContextDrill[] = [
   // ======================== 1. 语境逻辑 (12 题) ========================
   {
     id: 'ctx_01',
@@ -151,10 +156,26 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
     tag: '语境逻辑',
     difficulty: '进阶',
     sentence: '在企业资金链最紧绷的寒冬期，一笔及时到账的贴息贷款无疑是______，帮这家专精特新小厂稳住了核心研发团队。',
-    options: ['雪中送炭', '锦上添花', '济困扶危', '如虎添翼'],
+    options: [
+      "雪中送炭",
+      "锦上添花",
+      "隔岸观火",
+      "如虎添翼"
+    ],
     answerIndex: 0,
     keyPoint: '对应“寒冬期”“最紧绷”——雪中送炭（急需时给予帮助）与锦上添花（好上加好）构成对照',
-    analysis: '“雪中送炭”比喻在别人急需时给予物质或精神上的帮助，精准呼应“寒冬期、资金链紧绷”。“锦上添花”“如虎添翼”均用于原本已经很好的情况。',
+    analysis: "资金链最紧绷时，贷款及时提供维持研发所需的帮助，符合雪中送炭。锦上添花着重好上加好；隔岸观火是不介入他人危难，与贷款实际帮助相反；如虎添翼偏重能力或力量进一步增强，不能准确概括本题急需帮助的处境。",
+
+    review: {
+      "status": "reviewed",
+      "revision": "legacy-fix-20261208-r1",
+      "checkedAt": "2026-12-08",
+      "checks": [
+        "uniqueness",
+        "analysis",
+        "usage"
+      ]
+    },
   },
   {
     id: 'ctx_09',
@@ -203,10 +224,26 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
     tag: '对象与搭配',
     difficulty: '高频陷阱',
     sentence: '随着新能源车渗透率持续攀升，配套充电桩和储能电池赛道日益火爆，一些细分龙头企业的新品刚一发布，线下门店便出现______的盛况。',
-    options: ['门庭若市', '炙手可热', '万人空巷', '洛阳纸贵'],
+    options: [
+      "门庭若市",
+      "门可罗雀",
+      "人迹罕至",
+      "空无一人"
+    ],
     answerIndex: 0,
-    keyPoint: '避坑“炙手可热”（贬义，指权势极大、气焰很盛，不能形容商品/行业火爆！）',
-    analysis: '“炙手可热”原指权势大、气焰盛，使人不敢接近，是国省考头号对象误用陷阱！“门庭若市”形容来客多、门前像集市一样热闹，正好以“线下门店”为载体形容新品发布后顾客盈门的盛况。',
+    keyPoint: "门店顾客盈门、来客很多，用门庭若市。",
+    analysis: "新品发布后顾客不断涌入门店，门庭若市概括来客很多。门可罗雀表示来客稀少，人迹罕至表示很少有人到达，空无一人更与顾客盈门直接相反。炙手可热的古义与现代热门用法需结合语境理解，不以绝对褒贬规则作本题依据。",
+
+    review: {
+      "status": "reviewed",
+      "revision": "legacy-fix-20261208-r1",
+      "checkedAt": "2026-12-08",
+      "checks": [
+        "uniqueness",
+        "analysis",
+        "usage"
+      ]
+    },
   },
   {
     id: 'ctx_14',
@@ -272,11 +309,27 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
     id: 'ctx_20',
     tag: '对象与搭配',
     difficulty: '高频陷阱',
-    sentence: '随着直播带货门槛降低，个别领域出现了产品______的现象，既有潜心做品质的国货良心牌，也有靠话术割韭菜的劣质贴牌货。',
-      options: ['参差不齐', '鱼龙混杂', '良莠不齐', '泥沙俱下'],
+    sentence: "抽检显示，同一批产品的尺寸、耐久性和工艺水平高低不一，有些十分稳定，有些波动很大，整体质量呈现______的状况。",
+      options: [
+      "参差不齐",
+      "整齐划一",
+      "毫无二致",
+      "一模一样"
+    ],
       answerIndex: 0,
-    keyPoint: '“良莠不齐”“鱼龙混杂”传统多指“人”，形容“产品/水平”高低不一优先选“参差不齐”！',
-    analysis: '“参差不齐”既可形容物也可形容水平、质量高低不一致，搭配主语“产品”最严谨无争议。“良莠不齐”指好人坏人混杂，“鱼龙混杂”指坏人和好人混在一起，公考命题严卡适用对象为“人”！',
+    keyPoint: "质量和水平高低不一致，用参差不齐。",
+    analysis: "尺寸、耐久性和工艺水平各不一致，参差不齐概括高低差异。整齐划一强调一致，毫无二致和一模一样都强调没有差别，与题干高低不一相反。良莠不齐、鱼龙混杂可有扩展用法，不能仅靠只能用于人的规则排除。",
+
+    review: {
+      "status": "reviewed",
+      "revision": "legacy-fix-20261208-r1",
+      "checkedAt": "2026-12-08",
+      "checks": [
+        "uniqueness",
+        "analysis",
+        "usage"
+      ]
+    },
   },
   {
     id: 'ctx_21',
@@ -1442,14 +1495,25 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
     tag: '语境逻辑',
     difficulty: '高频陷阱',
     sourceTag: '国省考高频经典',
-    sentence: '科研评价如果过度依赖论文数量与头衔“帽子”，就容易诱发浮躁风气，让部分科研人员热衷于追热点、凑数量，而在需要十年磨一剑的基础研究领域却______。',
+    sentence: "科研评价如果过度依赖论文数量，就容易诱发浮躁风气，让部分人员追逐短期热点；面对周期漫长的基础研究，他们在立项前便因畏难打退堂鼓，始终没有启动研究，可谓______。",
     options: ['望而却步', '浅尝辄止', '半途而废', '无所适从'],
     answerIndex: 0,
-    keyPoint: '对应“十年磨一剑的基础研究”——因周期长、难度大而心生顾虑不敢进入',
-    analysis: '前文是“热衷于追热点”，转折后对周期漫长的基础研究不敢涉足——“望而却步”（因困难、风险或周期长而退缩不前）。“浅尝辄止”“半途而废”强调已经开始了但未深入或中途放弃，与“不敢进入”不符；“无所适从”指不知道该怎么办，不表示因畏惧而退缩。',
+    keyPoint: "立项前便退缩且始终未启动，说明尚未开始。",
+    analysis: "题干明确给出立项前退缩、始终没有启动两个阶段线索，望而却步最合适。浅尝辄止要求已经略作尝试，半途而废要求已经进行到中途，均与未启动不符；无所适从强调不知道听从或依照什么，并不概括畏难而退缩。",
     similarWords: [
       { word: '望而却步 vs 畏葸不前', meaning: '“望而却步”侧重因困难/顾虑止步；“畏葸不前”侧重胆小畏惧不敢前进' },
     ],
+
+    review: {
+      "status": "reviewed",
+      "revision": "legacy-fix-20261208-r1",
+      "checkedAt": "2026-12-08",
+      "checks": [
+        "uniqueness",
+        "analysis",
+        "usage"
+      ]
+    },
   },
   {
     id: 'ah_ext_09',
@@ -1457,20 +1521,49 @@ export const IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = [
     difficulty: '高频陷阱',
     sourceTag: '国省考高频经典',
     sentence: '人工智能生成的虚假影像真假难辨，不仅可能误导公众认知、______社会信任，还给信息安全带来严峻挑战，亟须通过技术溯源与法规约束______，筑牢防线。',
-    options: ['透支  双管齐下', '消耗  齐头并进', '削弱  并驾齐驱', '破坏  殊途同归'],
+    options: [
+      "透支  双管齐下",
+      "消耗  按兵不动",
+      "削弱  并驾齐驱",
+      "破坏  殊途同归"
+    ],
     answerIndex: 0,
     keyPoint: '第一空搭配“社会信任”；第二空紧扣“技术溯源与法规约束”两手同时发力',
-    analysis: '“透支社会信任”形象准确；“技术溯源与法规约束”属于两种不同治理手段同时推进——“双管齐下”。“并驾齐驱”强调实力相当不分先后；“殊途同归”强调路径不同结果相同。',
+    analysis: "虚假影像会消耗甚至透支社会信任；第二空明确要求技术溯源与法规约束两种手段共同发力，用双管齐下。按兵不动与亟须治理相反；并驾齐驱强调水平相当，不概括并用治理手段；殊途同归写不同途径达到同一目的，也未准确表示两种手段共同实施。",
     similarWords: [
       { word: '双管齐下 vs 齐头并进', meaning: '“双管齐下”指两种办法同时用；“齐头并进”指几方面同时向前推进' },
     ],
+
+    review: {
+      "status": "reviewed",
+      "revision": "legacy-fix-20261208-r1",
+      "checkedAt": "2026-12-08",
+      "checks": [
+        "uniqueness",
+        "analysis",
+        "usage"
+      ]
+    },
   },
   // 扩容题库（2026-12 追加：四类各 10 题）
   ...IDIOM_CONTEXT_DRILLS_MORE,
   // 高频词辨析（依据用户提供的言语理论课重新编排）
   ...VERBAL_HIGH_FREQUENCY_DRILLS,
   ...VERBAL_CORPUS_DRILLS,
+  ...SAMPLE_CONTEXT_DRILLS,
 ];
+
+/** Public recalled answers still awaiting independent verification. */
+export const PENDING_IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = ALL_CONTEXT_DRILLS
+  .filter((drill) => /^ah(?:25|26)_/.test(drill.id))
+  .map((drill) => ({
+    ...drill,
+    analysis: `公开回忆资料参考答案待核。${drill.analysis.replace(/原卷参考答案/g, '公开资料参考答案')}`,
+    review: { status: 'pending', revision: 'legacy-answer-review-20261208', checkedAt: '2026-12-08', checks: [], note: '题干已对照回忆资料，参考答案仍需独立核验。' },
+  }));
+
+/** Only active records are exposed to every normal practice entry point. */
+export const IDIOM_CONTEXT_DRILLS = ALL_CONTEXT_DRILLS.filter((drill) => !/^ah(?:25|26)_/.test(drill.id));
 
 /**
  * Extract post-answer similar/confusable word comparison cards for ANY logic-fill drill.
@@ -1503,6 +1596,13 @@ export function getSimilarWordsForDrill(
       inLibrary: dup.exists,
       groupTitle: dup.entry?.groupTitle,
     });
+  }
+
+  if (drill.comparisonMode === 'curated') {
+    return {
+      comparisons,
+      addableWords: comparisons.filter((hint) => !hint.inLibrary && /^[\u4e00-\u9fff]{4}$/.test(hint.word)).map((hint) => hint.word),
+    };
   }
 
   // 2. Parse 4-char idioms from the correct option and look up their confusable siblings in library
@@ -1650,6 +1750,7 @@ export function idiomDrillToPracticeQuestion(drill: IdiomContextDrill): Practice
     ...(drill.optionAudit ?? []).map((reason, index) => `${letters[index]} · ${drill.options[index]}　${reason}`),
     ...(drill.similarWords ?? []).map((word) => `${word.word}　${word.meaning}${word.diff ? `　${word.diff}` : ''}`),
     ...(drill.sourceRef ? [`${drill.sourceRef.label}${drill.sourceRef.pages ? ` · ${drill.sourceRef.pages}` : ''}${drill.sourceRef.note ? `　${drill.sourceRef.note}` : ''}`] : []),
+    ...(drill.review ? [`内容复核　${drill.review.status === 'reviewed' ? '已复核' : '待核'} · ${drill.review.revision}`] : []),
   ].join('\n');
   return {
     id: drill.id,

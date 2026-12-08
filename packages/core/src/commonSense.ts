@@ -1,12 +1,14 @@
 import { shuffleArray } from './cognitive.js';
 import { PracticeQuestion, QuestionOption } from './types.js';
 import { COMMON_SENSE_PHILOSOPHY_DRILLS } from './commonSensePhilosophy.js';
+import type { ReviewedContent } from './contentReview.js';
+import { SAMPLE_COMMON_SENSE_DRILLS } from './subjectContentSamples.js';
 
 export type CommonSenseTopic = '法律' | '历史人文' | '科技地理' | '哲学';
 
 export const COMMON_SENSE_TOPICS: CommonSenseTopic[] = ['法律', '历史人文', '科技地理', '哲学'];
 
-export interface CommonSenseDrill {
+export interface CommonSenseDrill extends ReviewedContent {
   id: string;
   topic: CommonSenseTopic;
   question: string;
@@ -17,6 +19,7 @@ export interface CommonSenseDrill {
 }
 
 export const COMMON_SENSE_DRILLS: CommonSenseDrill[] = [
+  ...SAMPLE_COMMON_SENSE_DRILLS,
   // ==================== 法律（20 题） ====================
   {
     id: 'cs_law_01',

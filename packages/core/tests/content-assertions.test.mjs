@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { IDIOM_CONTEXT_DRILLS, IDIOM_LIBRARY, HIGH_FREQ_TWO_CHAR_LEXICON, CONFUSABLE_WORD_PAIRS, CONTENT_STATS, VERBAL_CORPUS_META, VERBAL_WORD_FREQUENCIES, buildIdiomContextBatch, getSimilarWordsForDrill, getVerbalWordFrequency, gradeAnswer, idiomDrillToPracticeQuestion } from '../dist/esm/index.js';
 import { execFileSync } from 'node:child_process';
@@ -19,6 +20,105 @@ import { execFileSync } from 'node:child_process';
 
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_DIR = path.resolve(TESTS_DIR, '..', '..', '..');
+
+test('内容样板：200 个新词具有释义、搭配、辨析、例句和逐词来源', () => {
+  const samples = IDIOM_LIBRARY.filter((entry) => entry.id.startsWith('sample_word_'));
+  assert.equal(samples.length, 200);
+  const ledger = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/sample-word-sources.json'), 'utf8'));
+  assert.equal(ledger.length, 208, '200 个新词及 8 个辨析补充词目');
+  for (const source of ledger) {
+    assert.equal(source.sha256, createHash('sha256').update(source.definition).digest('hex'), source.word);
+  }
+  for (const entry of samples) {
+    assert.ok(entry.explanation.length >= 12, entry.word);
+    assert.ok(entry.collocation && entry.distinction && entry.exampleSentence, entry.word);
+    assert.ok(entry.exampleSentence.includes(entry.word), entry.word);
+    assert.equal(entry.review?.status, 'reviewed', entry.word);
+    assert.ok(entry.review.checks.includes('meaning') && entry.review.checks.includes('usage'), entry.word);
+    assert.ok(getVerbalWordFrequency(entry.word)?.questionCount >= 3, entry.word);
+    const source = ledger.find((row) => row.word === entry.word);
+    assert.ok(source && source.status === 200 && source.definition.trim().length > 0, entry.word);
+    assert.match(source.sha256, /^[a-f0-9]{64}$/);
+    assert.equal(source.sha256, createHash('sha256').update(source.definition).digest('hex'), entry.word);
+    assert.equal(entry.sourceRefs[0].url, source.url, entry.word);
+  }
+  assert.equal(new Set(IDIOM_LIBRARY.map((entry) => entry.id)).size, IDIOM_LIBRARY.length);
+  assert.equal(new Set(IDIOM_LIBRARY.map((entry) => entry.word)).size, IDIOM_LIBRARY.length);
+});
+
+test('内容样板：100 道逻辑填空的线索、四项判据、辨析和审核记录齐全', () => {
+  const samples = allDrills().filter((drill) => drill.id.startsWith('sample_ctx_'));
+  assert.equal(samples.length, 100);
+  for (const drill of samples) {
+    assert.equal(drill.tag, '首批精编');
+    assert.equal(drill.sourceRef?.kind, 'curated');
+    assert.equal(drill.review?.status, 'reviewed');
+    assert.ok(drill.review.checks.includes('uniqueness') && drill.review.checks.includes('analysis'));
+    assert.equal(drill.optionAudit?.length, 4);
+    assert.ok(drill.optionAudit.every((reason) => reason.length >= 15), drill.id);
+    assert.ok(drill.contextClues?.length >= 2, drill.id);
+    assert.ok(drill.contextClues.every((clue) => drill.sentence.includes(clue)), drill.id);
+    assert.ok(drill.similarWords?.length >= 2, drill.id);
+    for (const word of drill.similarWords) {
+      assert.ok(drill.similarWords.every((other) => word.diff.includes(other.word)), `${drill.id} 的辨析必须对应本题列出的两个词`);
+    }
+    assert.deepEqual(getSimilarWordsForDrill(drill).comparisons.map((word) => word.word), drill.similarWords.map((word) => word.word), `${drill.id} 不应自动追加比较对象不同的词典辨析`);
+    assert.ok(drill.analysis.length >= 60, drill.id);
+    assert.ok(drill.options.every((option) => option.split(/\s+/).length === drill.sentence.split('______').length - 1), drill.id);
+    const snapshot = idiomDrillToPracticeQuestion(drill);
+    assert.ok(snapshot.explanation.includes(drill.review.revision), drill.id);
+    assert.ok(drill.optionAudit.every((reason) => snapshot.explanation.includes(reason)), drill.id);
+  }
+  assert.equal(buildIdiomContextBatch('首批精编', 100).length, 100);
+});
+
+test('各科样板与20组辨析：来源、逐项依据和正常组卷可达', async () => {
+  const { READING_FRAGMENT_DRILLS, ANALOGY_DRILLS, DEFINITION_DRILLS, COMMON_SENSE_DRILLS, POLITICAL_COMBO_DRILLS, buildAnalogyBatch, buildDefinitionBatch, buildCommonSenseBatch } = await import('../dist/esm/index.js');
+  for (const [items, prefix, count] of [
+    [READING_FRAGMENT_DRILLS, 'sample_read_', 4], [ANALOGY_DRILLS, 'sample_analogy_', 4],
+    [DEFINITION_DRILLS, 'sample_definition_', 4], [COMMON_SENSE_DRILLS, 'sample_common_', 6],
+    [POLITICAL_COMBO_DRILLS, 'sample_political_', 4],
+  ]) {
+    const samples = items.filter((item) => item.id.startsWith(prefix));
+    assert.equal(samples.length, count, prefix);
+    for (const item of samples) {
+      assert.equal(item.review?.status, 'reviewed', item.id);
+      assert.ok(item.analysis.length >= 60, item.id);
+      assert.ok(item.sourceRefs?.length > 0 || item.sourceCardIds?.length > 0, item.id);
+    }
+  }
+  const pairs = CONFUSABLE_WORD_PAIRS.filter((pair) => pair.id.startsWith('sample_pair_'));
+  assert.match(COMMON_SENSE_DRILLS.find((item) => item.id === 'cs_phil_20').rule, /PDF第16页/, '适度原则在该版PDF第16页，书内页码为11');
+  for (const item of COMMON_SENSE_DRILLS.filter((item) => item.id.startsWith('sample_common_'))) {
+    assert.match(item.rule, /PDF第.+页（讲义第.+页）/, item.id);
+  }
+  assert.equal(new Set(CONFUSABLE_WORD_PAIRS.map((pair) => [pair.left, pair.right].sort().join('|'))).size, CONFUSABLE_WORD_PAIRS.length, '相同词对反转顺序也只计一组');
+  const sourceWords = new Set(JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/sample-word-sources.json'), 'utf8')).map((source) => source.word));
+  assert.equal(pairs.length, 20);
+  for (const pair of pairs) {
+    assert.equal(pair.review?.status, 'reviewed');
+    assert.ok(pair.leftNote && pair.rightNote && pair.quickTip);
+    assert.ok(sourceWords.has(pair.left) && sourceWords.has(pair.right), pair.id);
+    assert.equal(pair.quizEnabled, false, '新增辨析先按阅读验收，不因有例句便自动生成二选一');
+  }
+  assert.equal(buildAnalogyBatch(ANALOGY_DRILLS.length, 'all').length, ANALOGY_DRILLS.length);
+  assert.equal(buildDefinitionBatch(DEFINITION_DRILLS.length).length, DEFINITION_DRILLS.length);
+  assert.equal(buildCommonSenseBatch('all', COMMON_SENSE_DRILLS.length).length, COMMON_SENSE_DRILLS.length);
+});
+
+test('审核修订：交叠用法保留阅读，参考答案待核题不进入正式组卷', async () => {
+  const { PENDING_IDIOM_CONTEXT_DRILLS, summarizeContentReviews } = await import('../dist/esm/index.js');
+  for (const id of ['cf_10', 'cf_39', 'cf_43', 'cf_46']) {
+    assert.equal(CONFUSABLE_WORD_PAIRS.find((pair) => pair.id === id)?.quizEnabled, false, id);
+  }
+  assert.equal(PENDING_IDIOM_CONTEXT_DRILLS.length, 20);
+  assert.ok(PENDING_IDIOM_CONTEXT_DRILLS.every((drill) => drill.review.status === 'pending'));
+  const activeIds = new Set(buildIdiomContextBatch('all', 9999).map((drill) => drill.id));
+  assert.ok(PENDING_IDIOM_CONTEXT_DRILLS.every((drill) => !activeIds.has(drill.id)));
+  assert.deepEqual(summarizeContentReviews([
+    { review: { status: 'reviewed' } }, { review: { status: 'pending' } }, {},
+  ]), { total: 3, reviewed: 1, pending: 1, unreviewed: 1 });
+});
 
 test('十年言语语料：年份、题目去重、来源文件指纹与模块题序完整', () => {
   const corpus = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/verbal-corpus.json'), 'utf8'));
@@ -90,10 +190,10 @@ test('词频专项原创题：逐项判据随选项重排，线索与选词依�
 });
 
 test('高频词扩充：词形去重、释义搭配和易混比较完整，新成语能进入正常记忆词库', () => {
-  assert.equal(IDIOM_LIBRARY.length, 840);
+  assert.equal(IDIOM_LIBRARY.length, 1040);
   assert.equal(HIGH_FREQ_TWO_CHAR_LEXICON.length, 160);
   assert.equal(new Set(HIGH_FREQ_TWO_CHAR_LEXICON.map((entry) => entry.word)).size, 160);
-  assert.equal(CONFUSABLE_WORD_PAIRS.length, 60);
+  assert.equal(CONFUSABLE_WORD_PAIRS.length, 80);
   const additions = IDIOM_LIBRARY.filter((entry) => entry.groupIndex === 74);
   assert.equal(additions.length, 30);
   for (const entry of additions) {
@@ -275,7 +375,7 @@ test('内容断言 4：组卷后答案位置必须真的被打散（不能蒙 A 
   // 真正的风险在渲染层：buildIdiomContextBatch 必须打乱选项并重算 answerIndex。
   // 这条断言量的是「用户实际看到的分布」。
   const batch = buildIdiomContextBatch('安徽真题', 50);
-  assert.equal(batch.length, 50, '应取满 50 道安徽真题');
+  assert.equal(batch.length, 30, '应取满 30 道正式题，20 道待核参考题另存');
   const counts = [0, 0, 0, 0];
   for (const d of batch) {
     assert.ok(

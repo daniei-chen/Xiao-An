@@ -88,6 +88,18 @@ exports.IDIOM_SYNONYM_BLACKLIST = [
     ['门庭冷落', '门可罗雀'],
     ['蔚为大观', '洋洋大观'],
     ['持之以恒', '久久为功'],
+    ['寥寥无几', '屈指可数'],
+    ['全神贯注', '专心致志'],
+    ['全神贯注', '聚精会神'],
+    ['专心致志', '聚精会神'],
+    ['全力以赴', '不遗余力'],
+    ['放任自流', '听之任之'],
+    ['一应俱全', '应有尽有'],
+    ['尽善尽美', '完美无缺'],
+    ['兼容并蓄', '兼收并蓄'],
+    ['绵延不绝', '连绵不绝'],
+    ['独具匠心', '别出心裁'],
+    ['出神入化', '炉火纯青'],
 ];
 /** 释义里的辨析/用法括注：「（侧重…）」「（多含…）」「（多用于…）」「（一般不…）」等。 */
 const EXPLANATION_NOTE_REGEX = /[（(][^（）()]*[）)]/g;
@@ -191,6 +203,9 @@ function getSiblingIdioms(target, maxCount = 5, customIdioms) {
     if (target.isCustom) {
         const others = (customIdioms ?? []).filter((entry) => !blocked(entry));
         return dedupeIdiomsByWord(others).slice(0, limit);
+    }
+    if (target.relatedWords) {
+        return idiomData_js_1.IDIOM_LIBRARY.filter((entry) => target.relatedWords.includes(entry.word) && !blocked(entry)).slice(0, limit);
     }
     const sameSub = idiomData_js_1.IDIOM_LIBRARY.filter((e) => e.id !== target.id && e.groupIndex === target.groupIndex && e.subGroup === target.subGroup);
     const sameGroup = idiomData_js_1.IDIOM_LIBRARY.filter((e) => e.id !== target.id &&

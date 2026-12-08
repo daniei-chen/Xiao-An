@@ -55,6 +55,7 @@ const HIGH_FREQUENCY_COUNT = IDIOM_CONTEXT_DRILLS.filter((d) => d.tag === '高�
 
 const TAG_OPTIONS: { id: 'all' | IdiomContextTag; label: string }[] = [
   { id: 'all', label: `全部 (${IDIOM_CONTEXT_DRILLS.length})` },
+  { id: '首批精编', label: `首批精编 (${IDIOM_CONTEXT_DRILLS.filter((drill) => drill.tag === '首批精编').length})` },
   { id: '安徽真题', label: `安徽真题 (${ANHUI_REAL_COUNT})` },
   { id: '双空综合', label: '双空综合' },
   { id: '语境逻辑', label: '语境逻辑' },
@@ -584,9 +585,9 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
                 🎯 考点拆解：{current.keyPoint}
               </div>
 
-              <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
+              {!current.optionAudit ? <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
                 {current.analysis}
-              </div>
+              </div> : null}
               {current.contextClues ? <div style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
                 <strong style={{ color: 'var(--text)' }}>语境线索</strong>
                 {current.contextClues.map((clue) => <div key={clue}>{clue}</div>)}
@@ -597,6 +598,11 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
                   {current.sourceRef.note ? ` · ${current.sourceRef.note}` : ''}
                 </div>
               ) : null}
+              {current.review ? <details style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
+                <summary style={{ cursor: 'pointer' }}>查看复核记录</summary>
+                <p>复核日期 {current.review.checkedAt} · {current.review.revision}</p>
+                {current.review.note ? <p>{current.review.note}</p> : null}
+              </details> : null}
               {current.evidenceWords ? <Suspense fallback={<div style={{ fontSize: 12 }}>正在打开选词依据…</div>}>
                 <VerbalFrequencyEvidence words={current.evidenceWords} />
               </Suspense> : null}
@@ -652,7 +658,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
                             {sim.meaning}
                           </div>
                         ) : null}
-                        {sim.diff ? (
+                        {sim.diff && similarBundle.comparisons.findIndex((item) => item.diff === sim.diff) === sIdx ? (
                           <div style={{ color: 'var(--accent)', marginTop: 2, fontSize: 11.5, fontWeight: 600 }}>
                             辨析：{sim.diff}
                           </div>

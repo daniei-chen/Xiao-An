@@ -2,6 +2,8 @@ import { shuffleArray } from './cognitive.js';
 import { pickRandom, randInt, uid } from './math.js';
 import { PracticeQuestion, QuestionOption } from './types.js';
 import { ANALOGY_EXPANSION_DRILLS } from './judgmentExpansion.js';
+import type { ReviewedContent } from './contentReview.js';
+import { SAMPLE_ANALOGY_DRILLS, SAMPLE_DEFINITION_DRILLS } from './subjectContentSamples.js';
 
 /* ============================================================================
  * 判断推理引擎（图形推理 SVG 描述符 + 逻辑判断 + 类比推理 60 题 + 定义判断 20 题）
@@ -967,7 +969,7 @@ export const ANALOGY_TOPICS: AnalogyTopic[] = [
   '语义成语',
 ];
 
-export interface AnalogyDrill {
+export interface AnalogyDrill extends ReviewedContent {
   id: string;
   topic: AnalogyTopic;
   stem: string;
@@ -984,6 +986,7 @@ export interface AnalogyDrill {
 }
 
 export const ANALOGY_DRILLS: AnalogyDrill[] = [
+  ...SAMPLE_ANALOGY_DRILLS,
   // ---------- 并列反对（10 题） ----------
   {
     id: 'ana_01',
@@ -1577,7 +1580,7 @@ export function buildAnalogyBatch(
  * 定义判断（20 道经典要素拆解母题）
  * ========================================================================== */
 
-export interface DefinitionDrill {
+export interface DefinitionDrill extends ReviewedContent {
   id: string;
   term: string;
   definition: string;
@@ -1589,6 +1592,7 @@ export interface DefinitionDrill {
 }
 
 export const DEFINITION_DRILLS: DefinitionDrill[] = [
+  ...SAMPLE_DEFINITION_DRILLS,
   {
     id: 'def_01',
     term: '破窗效应',

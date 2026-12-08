@@ -2,6 +2,8 @@ import { shuffleArray } from './cognitive.js';
 import { PracticeQuestion } from './types.js';
 import { IdiomContextDrill } from './idiomContextDrills.js';
 import { CORPUS_CONFUSABLE_ADDITIONS } from './verbalVocabulary.js';
+import type { ReviewedContent } from './contentReview.js';
+import { SAMPLE_CONFUSABLE_PAIRS, SAMPLE_READING_DRILLS } from './verbalReadingSamples.js';
 
 /**
  * 2026 安徽省考《行测》言语理解与表达 · 片段阅读与语句表达（Q56–Q70，共 15 题）。
@@ -21,7 +23,7 @@ import { CORPUS_CONFUSABLE_ADDITIONS } from './verbalVocabulary.js';
  * 选项顺序：**与原卷一致**（不是把答案放在首项）。这是刻意的——片段阅读的选项是完整句子，
  * 打乱顺序没有任何追溯价值，反而会让「原卷字母」失去意义。答案位置由组卷函数运行时打乱。
  */
-export interface ReadingFragmentDrill {
+export interface ReadingFragmentDrill extends ReviewedContent {
   id: string;
   /** 题型：意在说明 / 可以推出 / 接下来最可能 / 语句排序 / 填入最恰当 等。 */
   questionType: string;
@@ -36,6 +38,7 @@ export interface ReadingFragmentDrill {
 }
 
 export const READING_FRAGMENT_DRILLS: ReadingFragmentDrill[] = [
+  ...SAMPLE_READING_DRILLS,
   {
     id: 'rf26_56',
     questionType: '这段文字意在说明',
@@ -313,7 +316,7 @@ export function readingFragmentToPracticeQuestion(drill: ReadingFragmentDrill): 
   };
 }
 
-export interface ConfusableWordPair {
+export interface ConfusableWordPair extends ReviewedContent {
   id: string;
   left: string;
   right: string;
@@ -327,6 +330,7 @@ export interface ConfusableWordPair {
 }
 
 export const CONFUSABLE_WORD_PAIRS: ConfusableWordPair[] = [
+  ...SAMPLE_CONFUSABLE_PAIRS,
   ...CORPUS_CONFUSABLE_ADDITIONS,
   {
     id: 'cf_01',
@@ -407,8 +411,8 @@ export const CONFUSABLE_WORD_PAIRS: ConfusableWordPair[] = [
     right: '战战兢兢',
     focus: '看强调侧重：做事高度谨慎 vs 心理极度恐惧/谨慎',
     leftNote: '形容行事极为小心谨慎，生怕出差错（常赞敬畏职责）。',
-    rightNote: '形容因害怕而发抖，或极其小心害怕受罚（情绪偏畏惧）。',
-    quickTip: '领导干部守底线用「如履薄冰」更显主动敬畏。',
+    rightNote: "形容因害怕而发抖，也形容十分小心谨慎。",
+    quickTip: "两词在戒惧谨慎的语境中有交叠，不能用主动敬畏和害怕受罚硬作分界。",
     miniExample: '关键岗位更须保持（如履薄冰）的谨慎，守牢安全红线。',
   },
   {
@@ -426,11 +430,13 @@ export const CONFUSABLE_WORD_PAIRS: ConfusableWordPair[] = [
     id: 'cf_10',
     left: '蔚然成风',
     right: '屡见不鲜',
-    focus: '看色彩倾向：良好风气蔓延 vs 常见到不稀奇（偏负面居多）',
+    focus: "良好风气形成与经常见到",
     leftNote: '形容一种美好风气盛行形成气候（明确褒义）。',
-    rightNote: '经常看见不觉新奇，多用于批评不良现象反复出现。',
-    quickTip: '阅读风尚、节约习惯用「蔚然成风」；造假、形式主义用「屡见不鲜」。',
+    rightNote: "经常见到，不觉得新奇，可用于不同性质的现象。",
+    quickTip: "蔚然成风强调良好风气形成，屡见不鲜强调常见程度，同一现象可能同时具备两种特点。",
     miniExample: '绿色低碳出行已在社区（蔚然成风）。',
+
+    quizEnabled: false,
   },
   {
     id: 'cf_11',
@@ -616,11 +622,11 @@ export const CONFUSABLE_WORD_PAIRS: ConfusableWordPair[] = [
     quizEnabled: false,
     left: '爆发',
     right: '暴发',
-    focus: '看诱因过程：火山/革命/情绪长期蓄积冲出 vs 山洪/疾病/财富突然猛发',
-    leftNote: '积蓄力量到极点突然释放（火山爆发、掌声爆发、战争或革命爆发）。',
-    rightNote: '来势凶猛且往往突如其来（山洪暴发、传染病暴发、暴发户）。',
-    quickTip: '山洪、疫情突袭用「暴发」；情绪、冲突、力量蓄积喷涌用「爆发」。',
-    miniExample: '连续特大暴雨诱发山区突发山洪（暴发），需提前转移群众。',
+    focus: "结合具体义项与常见搭配",
+    leftNote: "力量或情绪等突然释放，或事情突然发生，如火山、战争、掌声爆发。",
+    rightNote: "突然猛烈发生，也指突然发财，如山洪暴发、暴发户。",
+    quickTip: "两词均可涉及突然发生，不能按是否长期蓄积硬分，宜核对具体义项和搭配。",
+    miniExample: "连续特大暴雨导致山区山洪（暴发），需提前转移群众。",
   },
   {
     id: 'cf_29',
@@ -661,7 +667,7 @@ export const CONFUSABLE_WORD_PAIRS: ConfusableWordPair[] = [
     focus: '看时间与空间：既可指时间接近又可指空间靠近 vs 专指地理空间相邻',
     leftNote: '既能指时间快要到了（如“临近考期”），也可指地点靠近目标。',
     rightNote: '偏重地理位置上在附近挨着（作形容词或动词，如“邻近县区”）。',
-    quickTip: '时间上迫近（考期、春节）只能选「临近」；接地理区域用「邻近」。',
+    quickTip: "表示时间接近通常用临近；表示空间靠近时两词存在交叠，不能按地理对象硬判临近错误。",
     miniExample: '（临近）省考笔试日，保持平稳作息比盲目熬夜更重要。',
   },
   {
@@ -681,7 +687,7 @@ export const CONFUSABLE_WORD_PAIRS: ConfusableWordPair[] = [
     focus: '看抽象对象：指时间流逝（欢度节日） vs 指涉水或克服难关危机',
     leftNote: '用来指过完某一段时间（度过假期、度过童年、共度良宵）。',
     rightNote: '由这一岸到那一岸（渡过江河），引申为克服困难危机（渡过难关）。',
-    quickTip: '时间段（假期、岁月）用「度过」；水面与困难危机（难关、汛期）用「渡过」。',
+    quickTip: "度过用于一段时间，如度过汛期；渡过用于江河，也可比喻渡过难关。不能因汛期涉及水就判度过错误。",
     miniExample: '政银企携手联动，帮助小微企业平稳（渡过）转型难关。',
   },
   {
@@ -733,9 +739,11 @@ export const CONFUSABLE_WORD_PAIRS: ConfusableWordPair[] = [
     right: '繁重',
     focus: '看修饰对象：偏重心情忧虑或分量危机大 vs 偏重任务、劳动工作量多而重',
     leftNote: '分量大、程度深，常形容心情压抑、打击巨大、包袱/负担较重（抽象情感感强）。',
-    rightNote: '工作、学习、任务、体力劳动数量多、难度大且时间紧。',
-    quickTip: '修饰“心情、代价、教训”用「沉重」；修饰“工作任务、学业作业”用「繁重」。',
+    rightNote: "工作、任务等数量多、负担重。",
+    quickTip: "沉重可指分量或负担重，繁重常形容工作任务多而重；在任务语境中可能交叠。",
     miniExample: '智能化办公系统大幅减轻了基层网格员（繁重）的报表填报任务。',
+
+    quizEnabled: false,
   },
   {
     id: 'cf_40',

@@ -18,13 +18,13 @@ import {
 
 const FORBIDDEN_OPTION_LETTERS = /(?:[A-D]项|选[A-D]|^[A-D]\.)/m;
 
-test('题库规模与专题完整性：类比 78 题、定义 20 题、常识 80 题', () => {
-  assert.equal(ANALOGY_DRILLS.length, 78, '类比推理题库应为 78 题');
+test('题库规模与专题完整性：类比 82 题、定义 24 题、常识 86 题', () => {
+  assert.equal(ANALOGY_DRILLS.length, 82, '类比推理题库应为 82 题');
   const expectedAnalogyTopicCounts = {
-    并列反对: 14,
-    包容组成: 13,
-    因果条件: 12,
-    功能场所: 11,
+    并列反对: 15,
+    包容组成: 14,
+    因果条件: 13,
+    功能场所: 12,
     语法结构: 11,
     语义成语: 17,
   };
@@ -41,16 +41,16 @@ test('题库规模与专题完整性：类比 78 题、定义 20 题、常识 80
     assert.ok(!FORBIDDEN_OPTION_LETTERS.test(d.analysis), `${d.id} 解析不得依赖运行时选项字母`);
   }
 
-  assert.equal(DEFINITION_DRILLS.length, 20, '定义判断题库应为 20 题');
+  assert.equal(DEFINITION_DRILLS.length, 24, '定义判断题库应为 24 题');
 
-  assert.equal(COMMON_SENSE_DRILLS.length, 80, '常识判断题库应为 80 题');
+  assert.equal(COMMON_SENSE_DRILLS.length, 86, '常识判断题库应为 86 题');
   for (const topic of COMMON_SENSE_TOPICS) {
     const count = COMMON_SENSE_DRILLS.filter((d) => d.topic === topic).length;
-    assert.equal(count, 20, `常识专题「${topic}」应有 20 题`);
+    assert.equal(count, topic === '哲学' ? 26 : 20, `常识专题「${topic}」数量须与样板扩充一致`);
   }
 
   const philosophy = COMMON_SENSE_DRILLS.filter((d) => d.topic === '哲学');
-  assert.equal(philosophy.length, 20, '哲学专题首批应有 20 题');
+  assert.equal(philosophy.length, 26, '20 道讲义题和 6 道原创情境样板');
   assert.equal(new Set(philosophy.map((d) => d.id)).size, philosophy.length, '哲学题 id 不得重复');
   for (const d of philosophy) {
     assert.match(d.rule, /上册非法律部分/);

@@ -170,7 +170,7 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
           </button>
         </div>
         <section className="card subject-settings" aria-label="片段阅读练习设置">
-          <p className="subject-stats">2026 安徽回忆卷 · {READING_FRAGMENT_DRILLS.length} 题</p>
+          <p className="subject-stats">安徽回忆资料 {READING_FRAGMENT_DRILLS.filter((drill) => drill.sourceTag.includes('网友回忆版')).length} 题 · 原创 {READING_FRAGMENT_DRILLS.filter((drill) => drill.sourceTag.startsWith('小岸原创')).length} 题</p>
           <fieldset className="subject-fieldset">
             <legend>选择题量开始练习</legend>
             <div className="subject-options">

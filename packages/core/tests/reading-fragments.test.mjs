@@ -38,17 +38,19 @@ const OFFICIAL_ANSWERS = {
   rf26_69: '通过对损失函数进行微分，深度学习能实现误差最小化',
   rf26_70: '若资源材料供给不可持续，绿色供应链则难以实现',
 };
+const RECALLED_DRILLS = READING_FRAGMENT_DRILLS.filter((drill) => drill.id.startsWith('rf26_'));
 
 test('片段阅读：15 题齐全，id 与题号对应', () => {
-  assert.equal(READING_FRAGMENT_DRILLS.length, 15, '2026 卷言语板块片段阅读应为 Q56–Q70 共 15 题');
-  const ids = READING_FRAGMENT_DRILLS.map((d) => d.id).sort();
+  assert.equal(READING_FRAGMENT_DRILLS.length, 19, '15 道回忆资料题与 4 道原创样板');
+  assert.equal(RECALLED_DRILLS.length, 15, '2026 卷言语板块片段阅读应为 Q56–Q70 共 15 题');
+  const ids = RECALLED_DRILLS.map((d) => d.id).sort();
   const expected = Array.from({ length: 15 }, (_, i) => `rf26_${56 + i}`).sort();
   assert.deepEqual(ids, expected, 'id 必须覆盖 Q56–Q70 且不重复');
 });
 
 test('片段阅读：答案与官方答案页逐题一致（比原文不比字母）', () => {
   const bad = [];
-  for (const d of READING_FRAGMENT_DRILLS) {
+  for (const d of RECALLED_DRILLS) {
     const official = OFFICIAL_ANSWERS[d.id];
     if (!official) {
       bad.push(`${d.id}：官方答案表里没有`);
@@ -77,7 +79,7 @@ test('片段阅读：每题四选项非空互异，answerIndex 越界检查', ()
 
 test('片段阅读：sourceTag 口径统一为「YYYY 安徽省考（网友回忆版）QNN」', () => {
   const re = /^2026 安徽省考（网友回忆版）Q(\d+)$/;
-  for (const d of READING_FRAGMENT_DRILLS) {
+  for (const d of RECALLED_DRILLS) {
     assert.match(d.sourceTag, re, `${d.id} 的 sourceTag 格式不对：${d.sourceTag}`);
     const n = Number(d.sourceTag.match(re)[1]);
     assert.ok(n >= 56 && n <= 70, `${d.id} 题号 ${n} 不在 Q56–Q70 范围`);
@@ -247,7 +249,7 @@ test('反向夹具：组卷非法入参必须显式拒绝', () => {
   assert.throws(() => buildReadingFragmentBatch(NaN), /≥0 的整数/);
   // 0 与超量都要正常返回，不报错
   assert.equal(buildReadingFragmentBatch(0).length, 0);
-  assert.equal(buildReadingFragmentBatch(999).length, 15);
+  assert.equal(buildReadingFragmentBatch(999).length, 19);
 });
 
 test('片段阅读：题干唯一（不得与逻辑填空重复）', () => {

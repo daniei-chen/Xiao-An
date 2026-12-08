@@ -70,6 +70,7 @@ import {
 import { ShatterBurst } from './cognitive/CognitiveFx';
 
 const VerbalCorpusPage = lazy(() => import('./VerbalCorpusPage').then((module) => ({ default: module.VerbalCorpusPage })));
+const ContentAuditPage = lazy(() => import('./ContentAuditPage').then((module) => ({ default: module.ContentAuditPage })));
 
 interface IdiomStudyPageProps {
   progress: Record<string, IdiomMemoryState>;
@@ -153,7 +154,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   onAddMistakes,
   onBack,
 }) => {
-  const [view, setView] = useState<'hub' | 'memory' | 'library' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'sentence' | 'summary' | 'corpus'>(
+  const [view, setView] = useState<'hub' | 'memory' | 'library' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'sentence' | 'summary' | 'corpus' | 'audit'>(
     initialMode === 'context' || initialMode === 'reading' || initialMode === 'confusable' ? initialMode : 'hub'
   );
   const [confusableQuery, setConfusableQuery] = useState('');
@@ -1043,6 +1044,12 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   if (view === 'corpus') {
     return <Suspense fallback={<div className="app-shell" role="status">正在打开十年词频…</div>}>
       <VerbalCorpusPage onBack={() => { setView('hub'); scrollPageToTop(false); }} onPractice={() => { setContextInitialTag('十年高频专项'); setView('context'); scrollPageToTop(false); }} />
+    </Suspense>;
+  }
+
+  if (view === 'audit') {
+    return <Suspense fallback={<div className="app-shell" role="status">正在打开内容核验…</div>}>
+      <ContentAuditPage onBack={() => { setView('hub'); scrollPageToTop(false); }} onPractice={() => { setContextInitialTag('首批精编'); setView('context'); scrollPageToTop(false); }} />
     </Suspense>;
   }
 
@@ -2125,7 +2132,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
         <div className="ios-nav-bar subject-nav">
           <button type="button" className="ios-back-btn" onClick={onBack}><ChevronLeft size={20} /> 学习</button>
           <span className="subject-nav__title">言语理解与表达</span>
-          <span />
+          <button type="button" className="ios-back-btn" aria-label="查看内容核验" onClick={() => { setView('audit'); scrollPageToTop(false); }} style={{ fontSize: 12 }}>核验</button>
         </div>
         <div className="home-modules">
           {entries.map(({ title, meta, target, tint, Icon }) => (
@@ -2502,10 +2509,16 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
               </div>
             ) : null}
 
+            {inspectIdiom.sourceRefs?.length ? <details style={{ marginTop: 12, fontSize: 12, lineHeight: 1.7, color: 'var(--text-secondary)' }}>
+              <summary style={{ cursor: 'pointer', color: 'var(--accent)' }}>来源与复核</summary>
+              {inspectIdiom.sourceRefs.map((source) => <p key={source.label}>{source.label} · {source.location}</p>)}
+              {inspectIdiom.review ? <p>复核日期 {inspectIdiom.review.checkedAt} · {inspectIdiom.review.revision}</p> : null}
+            </details> : null}
+
             {getSiblingIdioms(inspectIdiom, 6, customIdioms).length > 0 ? (
               <div style={{ marginTop: 12 }}>
                 <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 6 }}>
-                  {inspectIdiom.isCustom ? '我的其他词条' : '同组近义易混词'}
+                  {inspectIdiom.isCustom ? '我的其他词条' : inspectIdiom.relatedWords ? '相关词语' : '同组近义易混词'}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   {getSiblingIdioms(inspectIdiom, 6, customIdioms).map((sib) => (

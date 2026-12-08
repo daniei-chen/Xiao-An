@@ -4,8 +4,10 @@ exports.COMMON_SENSE_DRILLS = exports.COMMON_SENSE_TOPICS = void 0;
 exports.buildCommonSenseBatch = buildCommonSenseBatch;
 const cognitive_js_1 = require("./cognitive.js");
 const commonSensePhilosophy_js_1 = require("./commonSensePhilosophy.js");
+const subjectContentSamples_js_1 = require("./subjectContentSamples.js");
 exports.COMMON_SENSE_TOPICS = ['法律', '历史人文', '科技地理', '哲学'];
 exports.COMMON_SENSE_DRILLS = [
+    ...subjectContentSamples_js_1.SAMPLE_COMMON_SENSE_DRILLS,
     // ==================== 法律（20 题） ====================
     {
         id: 'cs_law_01',

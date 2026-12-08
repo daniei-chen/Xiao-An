@@ -58,8 +58,8 @@ test('释义相似度：真同义高于阈值，可辨析近义落在带内，�
   assert.equal(self, 1);
 });
 
-test('同义黑名单：6 对审计确认的同义词互斥，且不误伤无关词', () => {
-  assert.equal(IDIOM_SYNONYM_BLACKLIST.length, 6, '审计确认 6 对');
+test('同义黑名单：18 对交叠用法不生成对立选项，且不误伤无关词', () => {
+  assert.equal(IDIOM_SYNONYM_BLACKLIST.length, 18, '原 6 对加存量复核补充 12 对');
   for (const [left, right] of IDIOM_SYNONYM_BLACKLIST) {
     assert.equal(isSynonymBlacklistedPair(left, right), true, `${left} / ${right} 必须互斥`);
     assert.equal(isSynonymBlacklistedPair(right, left), true, '必须对称');

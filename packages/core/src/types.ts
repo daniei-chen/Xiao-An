@@ -227,6 +227,10 @@ export interface IdiomEntry {
   collocation?: string;
   distinction?: string;
   exampleSentence?: string;
+  sourceRefs?: import('./contentReview.js').ContentSource[];
+  review?: import('./contentReview.js').ContentReview;
+  /** Explicit comparisons avoid treating an editorial batch as a synonym group. */
+  relatedWords?: string[];
   isCustom?: boolean;
   createdAt?: number;
 }

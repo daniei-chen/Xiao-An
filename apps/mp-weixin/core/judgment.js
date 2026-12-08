@@ -8,6 +8,7 @@ exports.buildDefinitionBatch = buildDefinitionBatch;
 const cognitive_js_1 = require("./cognitive.js");
 const math_js_1 = require("./math.js");
 const judgmentExpansion_js_1 = require("./judgmentExpansion.js");
+const subjectContentSamples_js_1 = require("./subjectContentSamples.js");
 exports.GRAPHIC_RULE_LABELS = {
     rotation: '位置旋转',
     count_prog: '数量递变',
@@ -804,6 +805,7 @@ exports.ANALOGY_TOPICS = [
     '语义成语',
 ];
 exports.ANALOGY_DRILLS = [
+    ...subjectContentSamples_js_1.SAMPLE_ANALOGY_DRILLS,
     // ---------- 并列反对（10 题） ----------
     {
         id: 'ana_01',
@@ -1382,6 +1384,7 @@ function buildAnalogyBatch(count = 15, topic = 'all') {
     });
 }
 exports.DEFINITION_DRILLS = [
+    ...subjectContentSamples_js_1.SAMPLE_DEFINITION_DRILLS,
     {
         id: 'def_01',
         term: '破窗效应',
