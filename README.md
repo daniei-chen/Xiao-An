@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.17"><img src="https://img.shields.io/badge/最新版本-v0.0.17-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.17" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.18"><img src="https://img.shields.io/badge/最新版本-v0.0.18-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.18" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -34,9 +34,9 @@
 
 ## 本地内容首批验收
 
-200 个新词已进入正常记忆词库，第 75—84 组可直接浏览。逻辑填空增加 100 道首批精编，每题提供语境线索、四项判据、当前词对辨析及复核修订号。言语右上角核验可按页查看本批内容，另新增 20 组辨析阅读卡与 22 道各科样板。来源清单与审核范围见 [本批审核记录](docs/CONTENT-REVIEW-20261208.md)。本地开发分支为 `work/content-samples-20261208`，发布版本标识为 v0.0.17。
+200 个新词已进入正常记忆词库，第 75—84 组可直接浏览。逻辑填空增加 100 道首批精编，每题提供语境线索、四项判据、当前词对辨析及复核修订号。言语右上角核验可按页查看本批内容，另新增 20 组辨析阅读卡与 22 道各科样板。来源清单与审核范围见 [本批审核记录](docs/CONTENT-REVIEW-20261208.md)。
 
-逻辑填空练习页按范围和题量开始组题。错题即时保存完整题目快照，退出当前轮次会记录已答题量与得分。逐项解析、易混词辨析和来源依据默认收起；旧题缺少结构化判据时仍可展开其完整文字解析。结果页默认优先显示错题，并按每页 5 条展开复盘。
+逻辑填空练习页按范围和题量开始组题。答错即保存完整题目快照，中途返回记录已答题量与得分，最后一题即时结算。逐项解析、易混词辨析和来源依据默认收起；旧题缺少结构化判据时仍可展开其完整文字解析。结果页优先显示错题，并按每页 5 条展开复盘。该版本另将待核答案资料与正式组卷分开。
 
 ## 界面实拍预览
 
@@ -176,8 +176,8 @@ Xiao-An/
 
 ### 直接使用（无需配置环境）
 - **访问官网与扫码下载**：[https://kaogong.art/download](https://kaogong.art/download)
-- **GitHub Releases 下载 APK**：[xiaoan-v0.0.17.apk](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.17)（内置真 IPv4 优先直连应用内更新弹窗 + SHA-256 强制校验，支持从 `v0.0.1`–`v0.0.16` 覆盖升级）
-- **v0.0.17 更新要求**：APK 需更新到 0.0.17 才能看到新题与本版排版。安装包为 5,770,096 B，SHA-256 为 `9060062736a3ec71a05a12d7d0c0a1db7690749e5403bf7d729185c70ad44ff1`。
+- **GitHub Releases 下载 APK**：[xiaoan-v0.0.18.apk](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.18)（内置真 IPv4 优先直连应用内更新弹窗 + SHA-256 强制校验，支持从 `v0.0.1`–`v0.0.17` 覆盖升级）
+- **v0.0.18 更新要求**：APK 需更新到 0.0.18 才能看到新题与本版练习复盘改进。APK 大小 `5,846,957 B`，SHA-256 `e5d81474d4e32ebe49f7aea3e777fead1e1b07bf7cec56ef1d529aab690b36a0`。
 - **浏览器 / iPad 免安装在线刷题**：[https://kaogong.art/app/](https://kaogong.art/app/)
 
 ### 本地开发与自行构建

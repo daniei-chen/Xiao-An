@@ -8,10 +8,10 @@
   ],
   "facts": {
     "logicFill": {
-      "total": 244,
-      "real": 50,
-      "selfMade": 194,
-      "realYears": "2022–2026"
+      "total": 324,
+      "real": 30,
+      "curated": 294,
+      "realYears": "2022–2024"
     },
     "realAnswers": {
       "verified": 30,
@@ -20,8 +20,8 @@
       "pendingYears": "2025/2026"
     },
     "idioms": {
-      "groups": 74,
-      "words": 840
+      "groups": 84,
+      "words": 1040
     },
     "calc": {
       "oneTableItems": 13,
@@ -112,7 +112,7 @@
       "scope": "meta",
       "anchor": "content=\"小岸 — 公考这一路",
       "match": "line",
-      "template": "content=\"小岸 — 公考这一路，小岸陪着你。{{logicFill.total}} 道逻辑填空（{{logicFill.real}} 道 {{logicFill.realYears}} 安徽省考可核真题 + {{logicFill.selfMade}} 道高频词辨析与自编进阶题，真题题干已逐题对过卷面）、{{idioms.words}} 词零重复高频成语、马克政治理论蓝字填空讲义（{{theory.topics}} 专题 {{theory.points}} 处考点，时政覆盖至 {{currentAffairs.until}}）、申论安徽 A/B/C 三套卷与跨设备云同步。\"",
+      "template": "content=\"小岸 — 公考这一路，小岸陪着你。{{logicFill.total}} 道正式逻辑填空（{{logicFill.real}} 道 {{logicFill.realYears}} 安徽省考可核真题 + {{logicFill.curated}} 道辨析整理与自编练习，另有 {{realAnswers.pending}} 道答案待核资料隔离）、{{idioms.words}} 词零重复高频成语、马克政治理论蓝字填空讲义（{{theory.topics}} 专题 {{theory.points}} 处考点，时政覆盖至 {{currentAffairs.until}}）、申论安徽 A/B/C 三套卷与跨设备云同步。\"",
       "signedBy": "陈陈",
       "since": "2026-12-05"
     },
@@ -122,7 +122,7 @@
       "scope": "meta",
       "anchor": "content=\"每天 ",
       "match": "line",
-      "template": "content=\"每天 {{minutes.plan}} 分钟的公考备考助手：行测资料速算、{{logicFill.total}} 道逻辑填空（{{logicFill.real}} 道安徽省考可核真题 + {{logicFill.selfMade}} 道高频词辨析与自编题；真题题干已逐题对过卷面，{{realAnswers.verifiedYears}} 的 {{realAnswers.verified}} 道答案已核对，{{realAnswers.pendingYears}} 的 {{realAnswers.pending}} 道答案待核）、{{idioms.words}} 词高频成语、马克政治理论蓝字填空讲义（时政覆盖至 {{currentAffairs.until}}）、申论安徽 A/B/C 三套卷。手机 / 平板双端，纯本地离线优先。\"",
+      "template": "content=\"每天 {{minutes.plan}} 分钟的公考备考助手：行测资料速算、{{logicFill.total}} 道正式逻辑填空（{{logicFill.real}} 道安徽省考可核真题 + {{logicFill.curated}} 道辨析整理与自编练习；真题题干已逐题对过卷面，{{realAnswers.verifiedYears}} 的 {{realAnswers.verified}} 道答案已核对，另有 {{realAnswers.pendingYears}} 的 {{realAnswers.pending}} 道答案待核资料隔离）、{{idioms.words}} 词高频成语、马克政治理论蓝字填空讲义（时政覆盖至 {{currentAffairs.until}}）、申论安徽 A/B/C 三套卷。手机 / 平板双端，纯本地离线优先。\"",
       "signedBy": "陈陈",
       "since": "2026-12-05"
     },
@@ -152,7 +152,7 @@
       "scope": "hero",
       "anchor": "<span>言语理解与表达 · ",
       "match": "text",
-      "template": "言语理解与表达 · {{logicFill.total}} 道逻辑填空（{{logicFill.real}} 可核真题 + {{logicFill.selfMade}} 高频词辨析与自编）",
+      "template": "言语理解与表达 · {{logicFill.total}} 道正式逻辑填空（{{logicFill.real}} 道可核真题）",
       "signedBy": "陈陈",
       "since": "2026-12-05"
     },
@@ -192,7 +192,7 @@
       "scope": "bento",
       "anchor": "bento-badge--gold\">言语理解与表达",
       "match": "text",
-      "template": "言语理解与表达 · {{logicFill.total}} 道逻辑填空（{{logicFill.real}} 可核真题 + {{logicFill.selfMade}} 高频词辨析与自编）",
+      "template": "言语理解与表达 · {{logicFill.total}} 道正式逻辑填空（{{logicFill.real}} 道可核真题）",
       "signedBy": "陈陈",
       "since": "2026-12-05"
     },
@@ -202,7 +202,7 @@
       "scope": "bento",
       "anchor": "零重复高频成语叠加实时全库查重",
       "match": "text",
-      "template": "收录 {{logicFill.total}} 道逻辑填空 = {{logicFill.real}} 道 {{logicFill.realYears}} 安徽省考可核真题 + {{logicFill.selfMade}} 道高频词辨析与自编进阶题：{{logicFill.real}} 道可核真题的题干已逐题与卷面核对，其中 {{realAnswers.verifiedYears}} 的 {{realAnswers.verified}} 道答案也已核对，{{realAnswers.pendingYears}} 的 {{realAnswers.pending}} 道答案待核。选完即展示「近似易混词辨析」与未收录新词一键补录；{{idioms.groups}} 组 {{idioms.words}} 个零重复高频成语叠加实时全库查重。",
+      "template": "收录 {{logicFill.total}} 道正式逻辑填空：{{logicFill.real}} 道 {{logicFill.realYears}} 安徽省考可核真题与 {{logicFill.curated}} 道辨析整理、自编练习。{{logicFill.real}} 道可核真题的题干已逐题与卷面核对，答案已核对；另有 {{realAnswers.pendingYears}} 年 {{realAnswers.pending}} 道答案待核资料单独隔离。练习后可查看「近似易混词辨析」与未收录新词一键补录；{{idioms.groups}} 组 {{idioms.words}} 个零重复高频成语叠加实时全库查重。",
       "signedBy": "陈陈",
       "since": "2026-12-05"
     },
@@ -232,7 +232,7 @@
       "scope": "release-subtitle",
       "anchor": "\"subtitle\"",
       "match": "json",
-      "template": "你的日常备考助手 · 马克蓝字填空讲义 · 可核真题与自编逻辑填空 · {{idioms.words}}高频成语防重 · 邀请码内测云同步",
+      "template": "你的日常备考助手 · {{logicFill.total}}道逻辑填空 · 可核真题与自编练习 · {{idioms.words}}高频成语防重 · 邀请码内测云同步",
       "signedBy": "陈陈",
       "since": "2026-12-05"
     }
