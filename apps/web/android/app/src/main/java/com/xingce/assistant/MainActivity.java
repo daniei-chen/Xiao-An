@@ -666,6 +666,34 @@ public class MainActivity extends BridgeActivity {
     }
 
     private class XingceNativeBridge {
+        private boolean isLearningStorageKey(String key) {
+            return key != null && (
+                "xingce_minimal_payload_v2".equals(key)
+                || key.startsWith("xiaoan_practice_draft_v1:")
+            );
+        }
+
+        @JavascriptInterface
+        public String readLearningStorage(String key) {
+            if (!isLearningStorageKey(key)) return null;
+            return getSharedPreferences("xiaoan_learning_storage_v1", Context.MODE_PRIVATE).getString(key, null);
+        }
+
+        @JavascriptInterface
+        public boolean writeLearningStorage(String key, String value) {
+            if (!isLearningStorageKey(key) || value == null) return false;
+            return getSharedPreferences("xiaoan_learning_storage_v1", Context.MODE_PRIVATE)
+                .edit().putString(key, value).commit();
+        }
+
+        @JavascriptInterface
+        public boolean removeLearningStorage(String key) {
+            if (!isLearningStorageKey(key)) return false;
+            // A cleared value must also override an older WebView copy after process death.
+            return getSharedPreferences("xiaoan_learning_storage_v1", Context.MODE_PRIVATE)
+                .edit().putString(key, "").commit();
+        }
+
         @JavascriptInterface
         public void setTheme(String theme) {
             final boolean isDark = "dark".equalsIgnoreCase(theme);

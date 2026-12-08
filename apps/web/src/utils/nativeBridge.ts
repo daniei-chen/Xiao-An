@@ -12,6 +12,9 @@ export interface ApkDownloadProgressEvent {
 }
 
 interface XingceNativeBridge {
+  readLearningStorage?: (key: string) => string | null;
+  writeLearningStorage?: (key: string, value: string) => boolean;
+  removeLearningStorage?: (key: string) => boolean;
   setTheme?: (theme: string) => void;
   haptic?: (kind: string) => void;
   exitApp?: () => void;

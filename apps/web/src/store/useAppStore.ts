@@ -28,6 +28,7 @@ import {
 } from '@xingce/core';
 import { getOfficialPortalOrigin, isRunningInCapacitor, syncNativeTheme } from '../utils/nativeBridge';
 import { APP_VERSION, APP_VERSION_CODE } from '../utils/version.generated';
+import { readLearningStorage, writeLearningStorage } from '../utils/learningStorage';
 
 const CLIENT_VERSION_HEADERS = {
   'X-App-Version': APP_VERSION,
@@ -184,7 +185,7 @@ function resolveEffectiveTheme(mode: UserPreferences['theme']): 'light' | 'dark'
 
 function loadInitialPayload(): SyncPayload {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = readLearningStorage(STORAGE_KEY);
     let base = raw ? hydratePayload(JSON.parse(raw) as Partial<SyncPayload>) : createEmptyPayload();
     if (!localStorage.getItem(THEME_AUTO_MIGRATED_FLAG)) {
       localStorage.setItem(THEME_AUTO_MIGRATED_FLAG, '1');
@@ -270,7 +271,7 @@ export function useAppStore() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      writeLearningStorage(STORAGE_KEY, JSON.stringify(payload));
       setStorageWarning(null);
     } catch {
       setStorageWarning('本机存储空间不足或处于无痕模式，建议尽快在「我的 → 本地备份」导出 JSON 备份以免进度丢失。');

@@ -8,10 +8,11 @@
   ],
   "facts": {
     "logicFill": {
-      "total": 324,
+      "total": 800,
       "real": 30,
       "curated": 294,
-      "realYears": "2022–2024"
+      "realYears": "2022–2024",
+      "public": 476
     },
     "realAnswers": {
       "verified": 30,
@@ -20,8 +21,8 @@
       "pendingYears": "2025/2026"
     },
     "idioms": {
-      "groups": 84,
-      "words": 1040
+      "groups": 144,
+      "words": 2500
     },
     "calc": {
       "oneTableItems": 13,
@@ -44,6 +45,14 @@
     },
     "currentAffairs": {
       "until": "2026 年 3 月"
+    },
+    "practice": {
+      "confusables": 250,
+      "reading": 120,
+      "analogy": 250,
+      "definition": 150,
+      "commonSense": 400,
+      "political": 180
     }
   },
   "trigger": {
@@ -112,9 +121,9 @@
       "scope": "meta",
       "anchor": "content=\"小岸 — 公考这一路",
       "match": "line",
-      "template": "content=\"小岸 — 公考这一路，小岸陪着你。{{logicFill.total}} 道正式逻辑填空（{{logicFill.real}} 道 {{logicFill.realYears}} 安徽省考可核真题 + {{logicFill.curated}} 道辨析整理与自编练习，另有 {{realAnswers.pending}} 道答案待核资料隔离）、{{idioms.words}} 词零重复高频成语、马克政治理论蓝字填空讲义（{{theory.topics}} 专题 {{theory.points}} 处考点，时政覆盖至 {{currentAffairs.until}}）、申论安徽 A/B/C 三套卷与跨设备云同步。\"",
-      "signedBy": "陈陈",
-      "since": "2026-12-05"
+      "template": "content=\"小岸 — 公考这一路，小岸陪着你。{{logicFill.total}} 道正式逻辑填空、{{idioms.words}} 个学习词条与 {{practice.confusables}} 组易混辨析，公开资料和原创练习保留来源身份，另有 {{realAnswers.pending}} 道答案待核资料隔离。马克政治理论讲义、申论安徽 A/B/C 三套卷与跨设备云同步。\"",
+      "signedBy": "主会话",
+      "since": "2026-12-08"
     },
     {
       "id": "og-description",
@@ -122,9 +131,9 @@
       "scope": "meta",
       "anchor": "content=\"每天 ",
       "match": "line",
-      "template": "content=\"每天 {{minutes.plan}} 分钟的公考备考助手：行测资料速算、{{logicFill.total}} 道正式逻辑填空（{{logicFill.real}} 道安徽省考可核真题 + {{logicFill.curated}} 道辨析整理与自编练习；真题题干已逐题对过卷面，{{realAnswers.verifiedYears}} 的 {{realAnswers.verified}} 道答案已核对，另有 {{realAnswers.pendingYears}} 的 {{realAnswers.pending}} 道答案待核资料隔离）、{{idioms.words}} 词高频成语、马克政治理论蓝字填空讲义（时政覆盖至 {{currentAffairs.until}}）、申论安徽 A/B/C 三套卷。手机 / 平板双端，纯本地离线优先。\"",
-      "signedBy": "陈陈",
-      "since": "2026-12-05"
+      "template": "content=\"每天 {{minutes.plan}} 分钟的公考备考助手。{{logicFill.total}} 道正式逻辑填空包括 {{logicFill.real}} 道安徽省考可核真题、{{logicFill.curated}} 道整理与自编练习和 {{logicFill.public}} 道公开资料精选，审核范围在应用内列明。{{idioms.words}} 个学习词条、{{practice.confusables}} 组辨析与逐题保存续做，手机和平板双端，纯本地离线优先。\"",
+      "signedBy": "主会话",
+      "since": "2026-12-08"
     },
     {
       "id": "hero-desc",
@@ -152,9 +161,9 @@
       "scope": "hero",
       "anchor": "<span>言语理解与表达 · ",
       "match": "text",
-      "template": "言语理解与表达 · {{logicFill.total}} 道正式逻辑填空（{{logicFill.real}} 道可核真题）",
-      "signedBy": "陈陈",
-      "since": "2026-12-05"
+      "template": "言语理解与表达 · {{logicFill.total}} 题 / {{idioms.words}} 词",
+      "signedBy": "主会话",
+      "since": "2026-12-08"
     },
     {
       "id": "hero-chip-theory",
@@ -192,19 +201,19 @@
       "scope": "bento",
       "anchor": "bento-badge--gold\">言语理解与表达",
       "match": "text",
-      "template": "言语理解与表达 · {{logicFill.total}} 道正式逻辑填空（{{logicFill.real}} 道可核真题）",
-      "signedBy": "陈陈",
-      "since": "2026-12-05"
+      "template": "言语理解与表达 · {{logicFill.total}} 题 / {{idioms.words}} 词",
+      "signedBy": "主会话",
+      "since": "2026-12-08"
     },
     {
       "id": "bento-idiom-body",
       "file": "server/portal/index.html",
       "scope": "bento",
-      "anchor": "零重复高频成语叠加实时全库查重",
+      "anchor": "道公开资料精选。可核真题题干与答案已核对",
       "match": "text",
-      "template": "收录 {{logicFill.total}} 道正式逻辑填空：{{logicFill.real}} 道 {{logicFill.realYears}} 安徽省考可核真题与 {{logicFill.curated}} 道辨析整理、自编练习。{{logicFill.real}} 道可核真题的题干已逐题与卷面核对，答案已核对；另有 {{realAnswers.pendingYears}} 年 {{realAnswers.pending}} 道答案待核资料单独隔离。练习后可查看「近似易混词辨析」与未收录新词一键补录；{{idioms.groups}} 组 {{idioms.words}} 个零重复高频成语叠加实时全库查重。",
-      "signedBy": "陈陈",
-      "since": "2026-12-05"
+      "template": "收录 {{logicFill.total}} 道正式逻辑填空，含 {{logicFill.real}} 道 {{logicFill.realYears}} 安徽省考可核真题、{{logicFill.curated}} 道整理与自编练习、{{logicFill.public}} 道公开资料精选。可核真题题干与答案已核对，新增公开资料保留源题参考答案和解析，独立复核范围在应用内列明。另有 {{realAnswers.pending}} 道答案待核资料隔离。{{idioms.groups}} 组 {{idioms.words}} 个学习词条与 {{practice.confusables}} 组辨析支持按需查阅。",
+      "signedBy": "主会话",
+      "since": "2026-12-08"
     },
     {
       "id": "bento-theory-title",
@@ -220,11 +229,11 @@
       "id": "bento-theory-body",
       "file": "server/portal/index.html",
       "scope": "bento",
-      "anchor": "完整收录马克",
+      "anchor": "大部分讲义，含《政治经济学》选学",
       "match": "text",
-      "template": "完整收录马克 {{theory.parts}} 大部分（含《政治经济学》选学 + {{theory.quizzes}} 题随堂测）、{{theory.topics}} 专题、{{theory.points}} 处考点——点一下翻出答案、再点隐藏；时政素材覆盖至 {{currentAffairs.until}}，搭配原文对照卡与跨设备账号云同步。",
-      "signedBy": "陈陈",
-      "since": "2026-12-05"
+      "template": "收录马克 {{theory.parts}} 大部分讲义，含《政治经济学》选学与 {{theory.quizzes}} 题随堂测，共 {{theory.topics}} 专题、{{theory.points}} 处考点，点一下翻出答案。讲义时政素材覆盖至 {{currentAffairs.until}}，另有 {{practice.political}} 道组合判断，保留公开资料与改编身份。原文对照卡和账号云同步支持日常复盘。",
+      "signedBy": "主会话",
+      "since": "2026-12-08"
     },
     {
       "id": "release-subtitle",
@@ -232,9 +241,9 @@
       "scope": "release-subtitle",
       "anchor": "\"subtitle\"",
       "match": "json",
-      "template": "你的日常备考助手 · {{logicFill.total}}道逻辑填空 · 可核真题与自编练习 · {{idioms.words}}高频成语防重 · 邀请码内测云同步",
-      "signedBy": "陈陈",
-      "since": "2026-12-05"
+      "template": "你的日常备考助手 · {{logicFill.total}}道逻辑填空 · {{idioms.words}}学习词条 · {{practice.confusables}}组辨析 · 逐题保存续做",
+      "signedBy": "主会话",
+      "since": "2026-12-08"
     }
   ]
 }

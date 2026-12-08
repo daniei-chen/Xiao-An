@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.18"><img src="https://img.shields.io/badge/最新版本-v0.0.18-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.18" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.19"><img src="https://img.shields.io/badge/最新版本-v0.0.19-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.19" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -32,13 +32,13 @@
 
 ---
 
-## 大版本本地验收
+## v0.0.19 多科扩库与逐题续做
 
-本地分支 `work/major-upgrade-20261208` 已扩充至 2500 个学习词条、800 道正式逻辑填空、250 组辨析、120 道阅读、250 道类比、150 道定义、400 道常识与 180 道政治组合。公开回忆资料、组合改编、词典引用与独立精编分别保留来源身份及审核范围，20 道待核资料保持隔离。数量、来源与限制见 [本地验收说明](docs/MAJOR-UPGRADE-20261208.md)。
+本版扩充至 2500 个学习词条、800 道正式逻辑填空、250 组辨析、120 道阅读、250 道类比、150 道定义、400 道常识与 180 道政治组合。公开回忆资料、组合改编、词典引用与独立精编分别保留来源身份及审核范围，20 道待核资料保持隔离。数量、来源与限制见 [验收说明](docs/MAJOR-UPGRADE-20261208.md)。
 
 逻辑填空的 800 道题均具备四项判据和原句线索。练习逐题保存错题和部分成绩，刷新可恢复完整题文及选项顺序，支持各科错因、答对但不确定与同考点补练。词条可以进入相关语境题和辨析，来源详情按需加载。手机入口、分页和解析折叠沿用现有结构。
 
-本地 `npm test` 为 245/245 通过，Web 构建通过，首屏 gzip 为 152,301 B，10 项真实文件变异均被拦截。预览使用 5174 端口。发布元数据记录 v0.0.18 / versionCode 28，本地内容待后续统一发版。
+`npm test` 为 247/247 通过，Node 22 服务端 31/31 通过，Web 构建通过，首屏 gzip 为 152,447 B，10 项真实文件变异均被拦截。Android 学习数据与练习存档增加原生同步保存，模拟器已通过 v0.0.18 覆盖升级、旧数据保留、强制结束后续做和完成后防重验证。预览使用 5174 端口，本轮准备发布 v0.0.19 / versionCode 29，线上回执随发布补充。
 
 ## v0.0.18 首批内容验收
 
@@ -184,8 +184,8 @@ Xiao-An/
 
 ### 直接使用（无需配置环境）
 - **访问官网与扫码下载**：[https://kaogong.art/download](https://kaogong.art/download)
-- **GitHub Releases 下载 APK**：[xiaoan-v0.0.18.apk](https://github.com/daniei-chen/Xiao-An/releases/download/v0.0.18/xiaoan-v0.0.18.apk)（内置真 IPv4 优先直连应用内更新弹窗 + SHA-256 强制校验，支持从 `v0.0.1`–`v0.0.17` 覆盖升级）
-- **v0.0.18 更新要求**：APK 需更新到 0.0.18 才能看到新题与本版练习复盘改进。APK 大小 `5,846,957 B`，SHA-256 `e5d81474d4e32ebe49f7aea3e777fead1e1b07bf7cec56ef1d529aab690b36a0`。
+- **GitHub Releases 下载 APK**：[xiaoan-v0.0.19.apk](https://github.com/daniei-chen/Xiao-An/releases/download/v0.0.19/xiaoan-v0.0.19.apk)（内置真 IPv4 优先直连应用内更新弹窗 + SHA-256 强制校验，支持从 `v0.0.1`–`v0.0.18` 覆盖升级）
+- **v0.0.19 更新要求**。APK 需更新到 0.0.19 才能看到新题与逐题续做体验。安装包沿用历史签名与 WebView 来源，大小和摘要在发布验收后补充。
 - **浏览器 / iPad 免安装在线刷题**：[https://kaogong.art/app/](https://kaogong.art/app/)
 
 ### 本地开发与自行构建
@@ -203,7 +203,7 @@ git clone https://github.com/daniei-chen/Xiao-An.git
 cd Xiao-An
 npm install
 
-# 2. 运行全量门禁（245 项测试，含 core、排版、对比度、服务端与版本校验）
+# 2. 运行全量门禁（247 项测试，含 core、排版、对比度、服务端与版本校验）
 npm test
 
 # 3. 构建 Web 生产包并启动本地全栈服务（官网 / + 在线版 /app/ + 发布接口）
@@ -242,7 +242,7 @@ node scripts/release-xiaoan.mjs --check-only
 
 ### 门禁与随仓文档
 
-`npm test`（**245 项**）必须全绿，且 `npm run build:web` 须通过文案白名单、板块命名守卫与首屏 gzip `≤ 252,036 B` 校验。新增测试文件要同时接进**两处**入口（根 `package.json` 与 `packages/core/package.json`），否则门禁自检会红。
+`npm test`（**247 项**）必须全绿，且 `npm run build:web` 须通过文案白名单、板块命名守卫与首屏 gzip `≤ 252,036 B` 校验。新增测试文件要同时接进**两处**入口（根 `package.json` 与 `packages/core/package.json`），否则门禁自检会红。
 
 完整多 Agent 协作边界、产品定位延续规则、发版 preflight 与踩坑清单见 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)。
 

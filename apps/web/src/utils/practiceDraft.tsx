@@ -1,5 +1,6 @@
 import { createContext, useContext, useState } from 'react';
 import { parsePracticeDraft } from '@xingce/core';
+import { readLearningStorage, removeLearningStorage, writeLearningStorage } from './learningStorage';
 
 export const PracticeDraftScope = createContext('local:0');
 
@@ -8,7 +9,7 @@ export function usePracticeDraft<T>(kind: string, validate: (state: unknown) => 
   const key = `xiaoan_practice_draft_v1:${kind}:${encodeURIComponent(scope)}`;
   const [saved, setSaved] = useState<T | null>(() => {
     try {
-      const envelope = parsePracticeDraft(localStorage.getItem(key), scope);
+      const envelope = parsePracticeDraft(readLearningStorage(key), scope);
       return envelope && validate(envelope.state) ? envelope.state : null;
     } catch {
       return null;
@@ -18,7 +19,7 @@ export function usePracticeDraft<T>(kind: string, validate: (state: unknown) => 
 
   const save = (state: T) => {
     try {
-      localStorage.setItem(key, JSON.stringify({ schema: 1, scope, updatedAt: Date.now(), state }));
+      writeLearningStorage(key, JSON.stringify({ schema: 1, scope, updatedAt: Date.now(), state }));
       setSaved(state);
       setWarning('');
     } catch {
@@ -27,7 +28,7 @@ export function usePracticeDraft<T>(kind: string, validate: (state: unknown) => 
   };
   const clear = () => {
     try {
-      localStorage.removeItem(key);
+      removeLearningStorage(key);
       setSaved(null);
       setWarning('');
     } catch {

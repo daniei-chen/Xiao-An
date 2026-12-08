@@ -1,6 +1,75 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
 import { parsePracticeDraft, getMistakeCauseTags, buildRelatedIdiomBatch, formatContentSources, IDIOM_CONTEXT_DRILLS, createEmptyPayload, mergeSyncPayloads, READING_FRAGMENT_DRILLS, POLITICAL_COMBO_DRILLS, readingFragmentToPracticeQuestion, politicalComboToPracticeQuestion, gradeAnswer } from '../dist/esm/index.js';
+
+const learningStorageSource = ts.transpileModule(
+  fs.readFileSync(new URL('../../../apps/web/src/utils/learningStorage.ts', import.meta.url), 'utf8'),
+  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
+).outputText;
+
+function loadLearningStorage(bridge, storage) {
+  const module = { exports: {} };
+  vm.runInNewContext(learningStorageSource, { exports: module.exports, module, window: { XingceNative: bridge }, localStorage: storage });
+  return module.exports;
+}
+
+test('原生学习存档：同步写入优先，镜像失败仍能恢复，清除后旧镜像不能复活', () => {
+  const key = 'xiaoan_practice_draft_v1:logic-fill:local%3A0';
+  const native = new Map();
+  const mirror = new Map([[key, '{"answers":[]}']]);
+  let mirrorUnavailable = false;
+  const storage = {
+    getItem: key => mirror.get(key) ?? null,
+    setItem: (key, value) => { if (mirrorUnavailable) throw new Error('quota'); mirror.set(key, value); },
+    removeItem: key => { if (mirrorUnavailable) throw new Error('unavailable'); mirror.delete(key); },
+  };
+  const bridge = {
+    readLearningStorage: key => native.get(key) ?? null,
+    writeLearningStorage: (key, value) => { native.set(key, value); return true; },
+    removeLearningStorage: key => { native.set(key, ''); return true; },
+  };
+  const api = loadLearningStorage(bridge, storage);
+  assert.equal(api.readLearningStorage(key), '{"answers":[]}');
+  api.writeLearningStorage(key, '{"answers":[2]}');
+  assert.equal(native.get(key), '{"answers":[2]}');
+  mirrorUnavailable = true;
+  api.writeLearningStorage(key, '{"answers":[2,1]}');
+  assert.equal(mirror.get(key), '{"answers":[2]}');
+  assert.equal(api.readLearningStorage(key), '{"answers":[2,1]}');
+  api.removeLearningStorage(key);
+  assert.equal(api.readLearningStorage(key), '');
+  assert.equal(mirror.get(key), '{"answers":[2]}');
+  bridge.writeLearningStorage = () => false;
+  bridge.removeLearningStorage = () => false;
+  assert.throws(() => api.writeLearningStorage(key, 'new'), /写入失败/);
+  assert.throws(() => api.removeLearningStorage(key), /清除失败/);
+  assert.equal(native.get(key), '');
+});
+
+test('学习存档兼容：网页与旧原生接口沿用本地存储，配额失败继续抛出供页面提示', () => {
+  const values = new Map([['payload', 'old']]);
+  const storage = {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key),
+  };
+  for (const bridge of [undefined, { haptic() {} }, { readLearningStorage() { throw new Error('bridge unavailable'); } }]) {
+    const api = loadLearningStorage(bridge, storage);
+    assert.equal(api.readLearningStorage('payload'), 'old');
+    api.writeLearningStorage('draft', 'saved');
+    assert.equal(values.get('draft'), 'saved');
+    api.removeLearningStorage('draft');
+    assert.equal(values.has('draft'), false);
+  }
+  storage.setItem = () => { throw new Error('quota'); };
+  storage.removeItem = () => { throw new Error('unavailable'); };
+  const api = loadLearningStorage(undefined, storage);
+  assert.throws(() => api.writeLearningStorage('draft', 'new'), /quota/);
+  assert.throws(() => api.removeLearningStorage('draft'), /unavailable/);
+});
 
 test('练习存档：用户和清空水位隔离，损坏、过期及未来时间安全回落', () => {
   const now = Date.UTC(2026, 11, 8);
