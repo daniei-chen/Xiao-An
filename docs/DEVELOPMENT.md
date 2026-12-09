@@ -9,8 +9,8 @@
 
 | 维度 | 当前值 |
 |---|---|
-| 权威版本源 | 根目录 [`version.json`](../version.json)：**`v0.0.21`** / `versionCode: 31`（本地候选） |
-| 发布基线 | 线上仍为 `v0.0.20` / `b1ed142`；本地候选分支为 `work/v0.0.21-mature` |
+| 权威版本源 | 根目录 [`version.json`](../version.json)：**`v0.0.21`** / `versionCode: 31`（正式发布） |
+| 发布基线 | GitHub Release Tag `v0.0.21` 与生产源码为 `56f85ff`；`main` 含发布回执更新；开发分支为 `work/v0.0.21-mature` |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
 | 自动化门禁 | 本地 `npm test` 共 **248 项**，含来源、旧快照判分、续做、同步与原生存档回归 |
 | Node 22 服务端门禁 | `npm run test:server:node22` 共 **31 项** |
@@ -19,13 +19,17 @@
 | 当前本地内容 | **144 组 2500 个**学习词条 + **1593 道**正式逻辑填空与 **20 道**待核资料 + **541 组**辨析 + **413 道**片段阅读 + **526 道**类比 + **600 道**定义 + **1075 道**常识 + **200 道**政治组合判断 |
 | APK 构建核验 | v0.0.21 / versionCode 31，`9,352,954 B`，SHA-256 `f32d91677ac0a043a003663c4eabebb1e89af39192451a82cd1588f2a633a69c`，签名沿用原证书 |
 
-### v0.0.21 本地候选验收
+### v0.0.21 发布验收
 
-v0.0.21 已在本地分支完成首轮内容、存档和构建验收。新增 13 道片段阅读、200 道定义、75 道常识和 123 组易混词。来源台账新增记录带 `reviewStatus: source-checked` 和复核日期，生成器基于 v0.0.20 实际数组做幂等合并，重复执行不会覆盖旧题。
+v0.0.21 已发布到 GitHub 与生产环境。新增 13 道片段阅读、200 道定义、75 道常识和 123 组易混词。来源台账新增记录带 `reviewStatus: source-checked` 和复核日期，生成器基于 v0.0.20 实际数组做幂等合并，重复执行不会覆盖旧题。
 
 当前公开题源经过标准化去重后没有新的逻辑填空和类比候选可安全入库，因此保留 1593 道逻辑填空和 526 道类比。候选说明明确记录了这个来源边界，后续需要新的逐题题本或可核资料再扩充。
 
-练习存档补充 `visibilitychange` 与 `pagehide` 直写路径。手机切后台、锁屏或 WebView 关闭前会把最新 payload 和逻辑填空轮次再写入学习存档，答错即时快照和中途成绩机制继续保持。当前 `npm test` 为 248/248，Web 首屏 gzip 为 `152,498 B`，APK 已通过 versionCode 31 与历史签名核验。生产仍停留在 v0.0.20，发布动作需要单独授权。
+练习存档补充 `visibilitychange` 与 `pagehide` 直写路径。手机切后台、锁屏或 WebView 关闭前会把最新 payload 和逻辑填空轮次再写入学习存档，答错即时快照和中途成绩机制继续保持。当前 `npm test` 为 248/248，Node 22 服务端测试为 31/31，Web 首屏 gzip 为 `152,498 B`，APK 已通过 versionCode 31 与历史签名核验。
+
+GitHub Release [v0.0.21](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.21) 已发布，Tag 固定在发布源码提交 `56f85ff`，`main` 后续追加发布回执。生产 `/api/health` 与 `/api/release` 已确认 v0.0.21 / versionCode 31、`apkReady=true`、`releaseMismatch=false`、`strictMode=true`、`storageEngine=sqlite`。官网首页、下载页与 `/app/` 返回 HTTP 200，官网 APK 下载和 GitHub APK 下载均为 `9,352,954 B`，SHA-256 为 `f32d91677ac0a043a003663c4eabebb1e89af39192451a82cd1588f2a633a69c`。
+
+生产数据库快照为 `/opt/xiaoan-backups/xingce-pre-v021-20261209-091215.sqlite`，整站回退包为 `/opt/xiaoan/.release-backups/v0.0.20-pre-20261209-v0.0.21/pre-release.tar.gz`，回退包明确不含 `server/data`。本轮没有连接物理 Android 真机，APK 仍需更新到 0.0.21 才能获得随包新题和移动存档补写，网页版随生产部署更新。
 
 ### v0.0.20 当前验收
 

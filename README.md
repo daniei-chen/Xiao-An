@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.21"><img src="https://img.shields.io/badge/最新候选-v0.0.21-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新候选 v0.0.21" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.21"><img src="https://img.shields.io/badge/最新版本-v0.0.21-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.21" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -32,13 +32,13 @@
 
 ---
 
-## v0.0.21 题库质量、存档稳定性与移动性能升级（本地候选）
+## v0.0.21 题库质量、存档稳定性与移动性能升级（已发布与线上验收）
 
-本地候选包已切到 `v0.0.21` / `versionCode 31`。当前正式随包内容为 2500 个学习词条、1593 道逻辑填空、541 组辨析、413 道阅读、526 道类比、600 道定义、1075 道常识与 200 道政治组合。新增题目继续按来源题号、参考答案、解析和复核状态入账，没有用无法确证的材料凑量。
+v0.0.21 / `versionCode 31` 已发布到 GitHub 与生产环境。当前正式随包内容为 2500 个学习词条、1593 道逻辑填空、541 组辨析、413 道阅读、526 道类比、600 道定义、1075 道常识与 200 道政治组合。新增题目继续按来源题号、参考答案、解析和复核状态入账，没有用无法确证的材料凑量。
 
 本轮新增 13 道片段阅读、200 道定义判断、75 道常识和 123 组易混词。逻辑填空保持原有高质量正式题与待核隔离，新增稳定性改为在移动端切后台、锁屏和 `pagehide` 时补写最新练习存档，答错即时错题快照和按需展开解析继续保留。
 
-当前本地门禁为 248 项核心测试，Web 构建通过，首屏 gzip 为 152,498 B。APK 已生成并通过 versionCode 31 与历史签名核验，大小为 9,352,954 B，SHA-256 为 `f32d91677ac0a043a003663c4eabebb1e89af39192451a82cd1588f2a633a69c`。本地预览继续使用 `http://127.0.0.1:5174/`，生产发布仍以单独授权为准。详细范围见 [v0.0.21 升级计划](docs/MAJOR-UPGRADE-20261209-V0.0.21.md)。
+本地核心测试为 248/248，Node 22 服务端测试为 31/31，Web 构建通过，首屏 gzip 为 152,498 B。APK 大小为 9,352,954 B，SHA-256 为 `f32d91677ac0a043a003663c4eabebb1e89af39192451a82cd1588f2a633a69c`，官网和 GitHub 下载摘要一致。线上 `/api/health` 与 `/api/release` 已确认 `apkReady=true`、`releaseMismatch=false`、`strictMode=true`、`storageEngine=sqlite`。详细范围见 [v0.0.21 升级计划](docs/MAJOR-UPGRADE-20261209-V0.0.21.md) 与 [v0.0.21 发布说明](releases/release-notes-v0.0.21.md)。
 
 ## v0.0.20 题库质量与多科扩充（已发布与线上验收）
 
