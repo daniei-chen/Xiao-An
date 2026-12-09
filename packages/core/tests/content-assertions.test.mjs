@@ -103,6 +103,40 @@ test('大版本来源：原题指纹、参考答案转录、组合判断与词�
   }
 });
 
+test('v0.0.21 内容门禁：新增题必须带复核状态且不得覆盖 v0.0.20 正式题', async () => {
+  const { READING_FRAGMENT_DRILLS, ANALOGY_DRILLS, DEFINITION_DRILLS, COMMON_SENSE_DRILLS, POLITICAL_COMBO_DRILLS } = await import('../dist/esm/index.js');
+  const ledger = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/major-question-sources.json'), 'utf8'));
+  const fresh = ledger.items.filter((row) => row.reviewStatus === 'source-checked' && row.reviewedAt === '2026-12-09');
+  assert.ok(fresh.length >= 400, `v0.0.21 本批来源记录不足 400 条，实际 ${fresh.length}`);
+  assert.equal(new Set(fresh.map((row) => row.id)).size, fresh.length, 'v0.0.21 新增来源 ID 重复');
+  assert.ok(fresh.every((row) => row.question?.qid && row.question?.analysis && row.question?.ans?.length === 1), '新题来源记录缺少原题答案或解析');
+
+  const byId = new Map([
+    ...IDIOM_CONTEXT_DRILLS,
+    ...READING_FRAGMENT_DRILLS,
+    ...ANALOGY_DRILLS,
+    ...DEFINITION_DRILLS,
+    ...COMMON_SENSE_DRILLS,
+    ...POLITICAL_COMBO_DRILLS,
+    ...CONFUSABLE_WORD_PAIRS,
+  ].map((item) => [item.id, item]));
+  for (const row of fresh) {
+    const item = byId.get(row.id);
+    assert.ok(item, `${row.id} 有来源记录但没有进入正式题库`);
+    assert.ok(item.analysis?.length >= 40 || item.quickTip?.length >= 12, `${row.id} 解析过短`);
+    if (item.options) {
+      assert.equal(item.options.length, 4, `${row.id} 选项数量不为 4`);
+      assert.equal(new Set(item.options).size, 4, `${row.id} 选项重复`);
+      assert.ok(Number.isInteger(item.answerIndex) && item.answerIndex >= 0 && item.answerIndex < 4, `${row.id} 答案位置非法`);
+    }
+  }
+  assert.ok(READING_FRAGMENT_DRILLS.length >= 413, `片段阅读扩充未落库：${READING_FRAGMENT_DRILLS.length}`);
+  assert.ok(DEFINITION_DRILLS.length >= 600, `定义判断扩充未落库：${DEFINITION_DRILLS.length}`);
+  assert.ok(COMMON_SENSE_DRILLS.length >= 1075, `常识判断扩充未落库：${COMMON_SENSE_DRILLS.length}`);
+  assert.ok(POLITICAL_COMBO_DRILLS.length >= 200, `政治组合判断存量被覆盖：${POLITICAL_COMBO_DRILLS.length}`);
+  assert.ok(CONFUSABLE_WORD_PAIRS.length >= 541, `易混词辨析扩充未落库：${CONFUSABLE_WORD_PAIRS.length}`);
+});
+
 test('内容样板：200 个新词具有释义、搭配、辨析、例句和逐词来源', () => {
   const samples = IDIOM_LIBRARY.filter((entry) => entry.id.startsWith('sample_word_'));
   assert.equal(samples.length, 200);
@@ -275,7 +309,7 @@ test('高频词扩充：词形去重、释义搭配和易混比较完整，新�
   assert.equal(IDIOM_LIBRARY.length, 2500);
   assert.equal(HIGH_FREQ_TWO_CHAR_LEXICON.length, 160);
   assert.equal(new Set(HIGH_FREQ_TWO_CHAR_LEXICON.map((entry) => entry.word)).size, 160);
-  assert.equal(CONFUSABLE_WORD_PAIRS.length, 418);
+  assert.equal(CONFUSABLE_WORD_PAIRS.length, 541);
   const additions = IDIOM_LIBRARY.filter((entry) => entry.groupIndex === 74);
   assert.equal(additions.length, 30);
   for (const entry of additions) {

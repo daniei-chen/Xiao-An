@@ -179,6 +179,33 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
       answers: nextLogs.map(log => log.pickedIndex) });
   };
 
+  // Android WebView 在切后台时可能直接暂停页面，补一次同步存档，确保最后一道
+  // 已答题和当前题序在锁屏、切应用或系统回收后仍能恢复。
+  useEffect(() => {
+    if (phase !== 'practice' || drills.length === 0) return;
+    const persistLatest = () => {
+      if (logsRef.current.length === 0) return;
+      draft.save({
+        roundId: roundIdRef.current,
+        startedAt: startedAtRef.current,
+        tag,
+        elapsedMs: Math.max(0, Date.now() - startedAtRef.current),
+        cursor,
+        items: drills,
+        answers: logsRef.current.map(log => log.pickedIndex),
+      });
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') persistLatest();
+    };
+    window.addEventListener('pagehide', persistLatest);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', persistLatest);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [phase, drills, cursor, tag]);
+
   const saveQuestion = (drill: IdiomContextDrill, optionIndex: number, uncertain = false, selectedCause?: MistakeCauseTag) => {
     const snapshot = idiomDrillToPracticeQuestion(drill);
     onAddMistakes?.([{

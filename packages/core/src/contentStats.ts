@@ -19,7 +19,7 @@ export const CONTENT_STATS = {
    * 刻意与 `anhuiDrills` 分开：那一个保持「逻辑填空」语义，首页副标题的
    * 「逻辑填空 N 题」不能被片段阅读稀释成错误承诺。
    */
-  readingFragments: 400,
+  readingFragments: 413,
   /** Thematic groups in the idiom library. */
   idiomGroups: 144,
   /** Unique learning entries, including idioms and two-character vocabulary. */
@@ -35,5 +35,5 @@ export const CONTENT_STATS = {
   /** Curated political-theory cards. */
   theoryCards: 24,
   /** Built-in common-sense questions across all topics. */
-  commonSenseDrills: 1000,
+  commonSenseDrills: 1075,
 } as const;

@@ -47,11 +47,11 @@
       "until": "2026 年 3 月"
     },
     "practice": {
-      "confusables": 418,
-      "reading": 400,
+      "confusables": 541,
+      "reading": 413,
       "analogy": 526,
-      "definition": 400,
-      "commonSense": 1000,
+      "definition": 600,
+      "commonSense": 1075,
       "political": 200
     }
   },

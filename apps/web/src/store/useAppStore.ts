@@ -278,6 +278,27 @@ export function useAppStore() {
     }
   }, [payload]);
 
+  // Mobile WebView 进入后台时可能来不及等待下一次 React effect。把当前 ref
+  // 再写一次，避免答题后立刻锁屏、切应用或系统回收页面造成最后一笔记录丢失。
+  useEffect(() => {
+    const persistLatest = () => {
+      try {
+        writeLearningStorage(STORAGE_KEY, JSON.stringify(payloadRef.current));
+      } catch {
+        // 下一次前台更新仍会重试，并由上面的 effect 展示存储提示。
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') persistLatest();
+    };
+    window.addEventListener('pagehide', persistLatest);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', persistLatest);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
   // Cross-tab storage synchronization: prevent stale tab overwrites when /app/ is open in multiple tabs
   useEffect(() => {
     const onStorage = (ev: StorageEvent) => {

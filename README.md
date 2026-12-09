@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.20"><img src="https://img.shields.io/badge/最新版本-v0.0.20-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.20" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.21"><img src="https://img.shields.io/badge/最新候选-v0.0.21-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新候选 v0.0.21" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -32,6 +32,14 @@
 
 ---
 
+## v0.0.21 题库质量、存档稳定性与移动性能升级（本地候选）
+
+本地候选包已切到 `v0.0.21` / `versionCode 31`。当前正式随包内容为 2500 个学习词条、1593 道逻辑填空、541 组辨析、413 道阅读、526 道类比、600 道定义、1075 道常识与 200 道政治组合。新增题目继续按来源题号、参考答案、解析和复核状态入账，没有用无法确证的材料凑量。
+
+本轮新增 13 道片段阅读、200 道定义判断、75 道常识和 123 组易混词。逻辑填空保持原有高质量正式题与待核隔离，新增稳定性改为在移动端切后台、锁屏和 `pagehide` 时补写最新练习存档，答错即时错题快照和按需展开解析继续保留。
+
+当前本地门禁为 248 项核心测试，Web 构建通过，首屏 gzip 为 152,498 B。APK 已生成并通过 versionCode 31 与历史签名核验，大小为 9,352,954 B，SHA-256 为 `f32d91677ac0a043a003663c4eabebb1e89af39192451a82cd1588f2a633a69c`。本地预览继续使用 `http://127.0.0.1:5174/`，生产发布仍以单独授权为准。详细范围见 [v0.0.21 升级计划](docs/MAJOR-UPGRADE-20261209-V0.0.21.md)。
+
 ## v0.0.20 题库质量与多科扩充（已发布与线上验收）
 
 本版扩充至 2500 个学习词条、1593 道正式逻辑填空、418 组辨析、400 道阅读、526 道类比、400 道定义、1000 道常识与 200 道政治组合。公开回忆资料、组合改编、词典引用与独立精编分别保留来源身份及审核范围，20 道待核资料保持隔离。数量、来源与限制见 [验收说明](docs/MAJOR-UPGRADE-20261209-V0.0.20.md)。
@@ -42,7 +50,7 @@
 
 ### v0.0.20 发布回执
 
-发布源码提交为 `b1ed1428a0d9d92de65c03e47806df33a9a8ef27`，GitHub Release 为 [v0.0.20](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.20)。生产 `https://kaogong.art/api/health` 已确认 v0.0.20 / versionCode 30、`apkReady=true`、`releaseMismatch=false`、`strictMode=true`、`storageEngine=sqlite`。官网首页、下载页与 `/app/` 返回 HTTP 200，官网与 GitHub 完整下载包已逐字节核对。
+发布源码提交为 `b1ed1428a0d9d92de65c03e47806df33a9a8ef27`，历史 GitHub Release v0.0.20。生产 `https://kaogong.art/api/health` 已确认 v0.0.20 / versionCode 30、`apkReady=true`、`releaseMismatch=false`、`strictMode=true`、`storageEngine=sqlite`。官网首页、下载页与 `/app/` 返回 HTTP 200，官网与 GitHub 完整下载包已逐字节核对。
 
 APK 为 `9,057,875 B`，SHA-256 为 `c06574521f86157620d854c31f03ac57e5a3c3c2ac4ba81a3d730fc34f1bd0b2`，签名摘要沿用历史证书。生产发布前回退包位于 `/opt/xiaoan/.release-backups/v0.0.20-pre-20261209-b1ed142/pre-release.tar.gz`，不含 `server/data`。本地证据与恢复清单位于工作区 `历史归档/本地回退存档/20261209-v0.0.20-release/`。APK 需更新到 0.0.20 才能看到新题，网页版随生产部署更新。
 
@@ -190,7 +198,7 @@ Xiao-An/
 
 ### 直接使用（无需配置环境）
 - **访问官网与扫码下载**：[https://kaogong.art/download](https://kaogong.art/download)
-- **GitHub Releases 下载 APK**：[xiaoan-v0.0.20.apk](https://github.com/daniei-chen/Xiao-An/releases/download/v0.0.20/xiaoan-v0.0.20.apk)（内置真 IPv4 优先直连应用内更新弹窗 + SHA-256 强制校验，支持从 `v0.0.1`–`v0.0.18` 覆盖升级）
+- **GitHub Releases 下载 APK**：[GitHub Releases 下载 APK](https://github.com/daniei-chen/Xiao-An/releases)（内置真 IPv4 优先直连应用内更新弹窗 + SHA-256 强制校验，支持从 `v0.0.1`–`v0.0.18` 覆盖升级）
 - **v0.0.19 更新要求**。APK 需更新到 0.0.19 才能看到新题与逐题续做体验。安装包沿用历史签名与 WebView 来源，大小和摘要在发布验收后补充。
 - **浏览器 / iPad 免安装在线刷题**：[https://kaogong.art/app/](https://kaogong.art/app/)
 

@@ -18,7 +18,7 @@ import {
 
 const FORBIDDEN_OPTION_LETTERS = /(?:[A-D]项|选[A-D]|^[A-D]\.)/m;
 
-test('题库规模与专题完整性：类比 526 题、定义 400 题、常识 1000 题', () => {
+test('题库规模与专题完整性：类比 526 题、定义 600 题、常识 1075 题', () => {
   assert.equal(ANALOGY_DRILLS.length, 526);
   const expectedAnalogyTopicCounts = {
     并列反对: 15,
@@ -43,9 +43,9 @@ test('题库规模与专题完整性：类比 526 题、定义 400 题、常识 
   assert.equal(ANALOGY_DRILLS.filter((d) => d.id.startsWith('provided_')).length, 62);
   assert.equal(ANALOGY_DRILLS.filter((d) => d.id.startsWith('provided_') && d.review?.status === 'pending').length, 62);
 
-  assert.equal(DEFINITION_DRILLS.length, 400);
+  assert.equal(DEFINITION_DRILLS.length, 600);
 
-  assert.equal(COMMON_SENSE_DRILLS.length, 1000);
+  assert.equal(COMMON_SENSE_DRILLS.length, 1075);
   for (const topic of COMMON_SENSE_TOPICS) {
     const count = COMMON_SENSE_DRILLS.filter((d) => d.topic === topic && !d.id.startsWith('major_')).length;
     assert.equal(count, topic === '哲学' ? 26 : 20, `常识专题「${topic}」数量须与样板扩充一致`);
