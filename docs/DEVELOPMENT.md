@@ -9,15 +9,23 @@
 
 | 维度 | 当前值 |
 |---|---|
-| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.0.25`** / `versionCode: 35` |
-| 发布基线 | 官网与 GitHub 已发布 v0.0.25，Tag 与生产源码提交为 `f6695d700957949cd1d9b6bd5ca4b435522cdf3c`，正式发布回执已随 `main` 同步 |
+| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.0.30`** / `versionCode: 36` |
+| 发布基线 | 官网与 GitHub 已发布 v0.0.30，发布源码提交为 `01dd402`（Tag `v0.0.30`），正式发布回执已随 `main` 同步 |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
-| 自动化门禁 | `npm test` 共 **263 项**，含来源、旧快照判分、续做、同步、快照精简与原生存档回归 |
+| 自动化门禁 | `npm test` 共 **267 项**，含来源、旧快照判分、续做、同步、快照精简、原生存档与 v0.30 离线索引/解耦守卫 |
 | Node 22 服务端门禁 | `npm run test:server:node22` 共 **31 项** |
-| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，v0.0.25 构建实测 `153,704 B` |
+| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，v0.0.30 构建实测 `152,439 B` |
 | 发布分支 | `main` |
 | 当前正式内容 | **4,040 个**学习词条、**1,837 道**正式逻辑填空、**633 组**辨析、**453 道**片段阅读、**523 道**可练类比、**640 道**定义、**1,193 道**常识、**229 道**政治组合判断、**35 道**固定材料资料题。另有 18 道类比与 20 道逻辑填空待核 |
-| APK 构建核验 | v0.0.25 / versionCode 35，`9,927,875 B`，SHA-256 `0d822cea1abeb22b4a7db90088be7e31757c803d22d181b3d770947c4b2155b2`，签名沿用原证书 |
+| APK 构建核验 | v0.0.30 / versionCode 36，`11,637,576 B`，SHA-256 `fdaa40ad94af9ca3119c3b97c605ef7af9373d1a8ea7a559988ac2fc2e9a2677`，签名沿用原证书 |
+
+### v0.0.30 Wave 1 架构基建、离线搜索索引、页面模块化与 PWA 离线缓存
+
+- **五里程碑演进路线**：详见 [`ROADMAP-V0.1.0.md`](./ROADMAP-V0.1.0.md)，v0.0.30 为第一波里程碑。
+- **离线预编译搜索索引（包 1.1）**：新增 `scripts/build-search-index.mjs`（可通过 `npm run build:search-index` 重建，`npm run check:search-index` 在 `build:web` 中自动校验），生成 `apps/web/src/data/searchIndex.generated.json`（9,768 条，含 55 个马克讲义专题与 15 题申论工坊）与 `verbalLinkIndex.generated.json`；`GlobalSearchModal.tsx` 彻底脱离 `@xingce/core` 运行时大题库数组静态 import，改为按需懒加载索引，同时打通 `initialLectureTopicId` 与 `initialWorkshopId` 跨科深链。
+- **巨型页面模块化与 CSS 拆分（包 1.2 / 1.3）**：新增 `apps/web/src/components/ui/`（`SubpageNav` / `PaginationBar` / `EmptyStateCard`）；拆出 `apps/web/src/pages/verbal/`、`profile/`、`review/` 子模块，使 `IdiomStudyPage` 主入口改读 `CONTENT_STATS` 与轻量关联词索引并懒加载练习器；将 `shenlun-grid.css`、`launch-screen.css`、`cognitive-fx.css`、`mascot-fx.css` 从 `theme.css` 抽离，由对应组件按需导入。
+- **Web / iPad PWA 全量离线缓存（包 1.4）**：`scripts/gen-version.mjs` 导出 `SW_CACHE_NAME` 与 `sw.js` `CACHE_NAME` 单源同步；`scripts/gen-offline-manifest.mjs` 在 `build:web` 中扫描产物生成 `dist/offline-manifest.json`（85 项 / 24.42 MB）；个人中心新增「离线题库缓存」子页支持按模块与全量离线预缓存。
+- **验收与发布回执**：`npm test` 267/267（含 `v030-architecture.test.mjs` 与真实文件变异验证）、`npm run release:check`、`test:server:node22` 31/31 与 `build-verbal-corpus.mjs --check` 全绿；GitHub Release [v0.0.30](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.30) 与生产均已上线，`/api/health`、`/api/release`、`/app/offline-manifest.json` 与双端 APK 下载字节及 SHA-256 全部一致。APK 需更新到 0.0.30 才能获得本版架构优化与离线索引升级，网页版打开即可使用；本次未连接物理真机或模拟器实测升级。
 
 ### v0.0.25 体验闭环、跨科直达与快照瘦身
 
