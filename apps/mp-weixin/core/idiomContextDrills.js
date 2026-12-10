@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.IDIOM_CONTEXT_DRILLS = exports.PENDING_IDIOM_CONTEXT_DRILLS = void 0;
+exports.buildIdiomTransferPlan = buildIdiomTransferPlan;
 exports.getSimilarWordsForDrill = getSimilarWordsForDrill;
 exports.buildIdiomContextBatch = buildIdiomContextBatch;
 exports.buildRelatedIdiomBatch = buildRelatedIdiomBatch;
@@ -16,6 +17,7 @@ const legacyContextReviewData_js_1 = require("./legacyContextReviewData.js");
 const verbalQuality_js_1 = require("./verbalQuality.js");
 const v023VerbalQuality_js_1 = require("./v023VerbalQuality.js");
 const v023VerbalSourceData_js_1 = require("./v023VerbalSourceData.js");
+const v024ContextData_js_1 = require("./v024ContextData.js");
 /**
  * Hand-crafted Civil Service Exam (国考 / 省考) Logic Fill-in-the-Blank drills.
  * Tests real sentence-context reasoning, collocation/object boundaries, semantic weight,
@@ -1498,6 +1500,7 @@ const ALL_CONTEXT_DRILLS = [
     ...verbalQuality_js_1.QUALITY_CONTEXT_DRILLS,
     ...v023VerbalQuality_js_1.V023_CONTEXT_DRILLS,
     ...v023VerbalSourceData_js_1.V023_SOURCED_CONTEXT_DRILLS,
+    ...v024ContextData_js_1.contextGroups.map(([practice]) => practice),
 ];
 /** Public recalled answers still awaiting independent verification. */
 exports.PENDING_IDIOM_CONTEXT_DRILLS = ALL_CONTEXT_DRILLS
@@ -1511,6 +1514,69 @@ exports.PENDING_IDIOM_CONTEXT_DRILLS = ALL_CONTEXT_DRILLS
 exports.IDIOM_CONTEXT_DRILLS = ALL_CONTEXT_DRILLS
     .filter((drill) => !/^ah(?:25|26)_/.test(drill.id))
     .map(drill => ({ ...drill, ...legacyContextReviewData_js_1.LEGACY_CONTEXT_REVIEW[drill.id] }));
+const transferGroups = new Map(v024ContextData_js_1.contextGroups.map(([practice, ...variants]) => [practice.id, variants]));
+const transferDelayMs = 86400000;
+function buildIdiomTransferPlan(mistakes, now) {
+    const groupedMistakes = new Map();
+    const statusByMistake = new Map();
+    const ready = [];
+    let nextDueAt;
+    for (const mistake of mistakes) {
+        const seedId = mistake.questionSnapshot?.id;
+        if (!seedId || !transferGroups.has(seedId) || !Number.isFinite(mistake.timestamp))
+            continue;
+        const group = groupedMistakes.get(seedId);
+        if (group)
+            group.push(mistake);
+        else
+            groupedMistakes.set(seedId, [mistake]);
+    }
+    for (const [seedId, group] of groupedMistakes) {
+        const variants = transferGroups.get(seedId);
+        const variantIds = new Set(variants.map(variant => variant.id));
+        const attempts = group.flatMap(item => Array.isArray(item.transferAttempts) ? item.transferAttempts : [])
+            .filter(attempt => attempt && variantIds.has(attempt.questionId) && Number.isFinite(attempt.answeredAt) && typeof attempt.correct === 'boolean')
+            .sort((a, b) => a.answeredAt - b.answeredAt || Number(a.correct) - Number(b.correct));
+        const used = new Set();
+        let passedAt = -Infinity;
+        let lastFailureAt = -Infinity;
+        for (const attempt of attempts) {
+            if (used.has(attempt.questionId))
+                continue;
+            used.add(attempt.questionId);
+            if (attempt.correct)
+                passedAt = attempt.answeredAt;
+            else
+                lastFailureAt = attempt.answeredAt;
+        }
+        const pending = group.filter(item => {
+            if (item.timestamp > passedAt)
+                return true;
+            statusByMistake.set(item.id, { state: 'passed' });
+            return false;
+        }).sort((a, b) => a.timestamp - b.timestamp || a.id.localeCompare(b.id));
+        if (!pending.length)
+            continue;
+        const variant = variants.find(drill => !used.has(drill.id));
+        if (!variant) {
+            for (const item of pending)
+                statusByMistake.set(item.id, { state: 'exhausted' });
+            continue;
+        }
+        const dueAt = Math.max(pending[0].timestamp, lastFailureAt) + transferDelayMs;
+        const state = now >= dueAt ? 'due' : 'waiting';
+        for (const item of pending)
+            statusByMistake.set(item.id, { state, dueAt });
+        if (state === 'due') {
+            ready.push({ mistakeId: pending[pending.length - 1].id, drill: variant, dueAt });
+        }
+        else {
+            nextDueAt = nextDueAt === undefined ? dueAt : Math.min(nextDueAt, dueAt);
+        }
+    }
+    ready.sort((a, b) => a.dueAt - b.dueAt);
+    return { queue: ready.map(({ mistakeId, drill }) => ({ mistakeId, drill })), statusByMistake, nextDueAt };
+}
 /**
  * Extract post-answer similar/confusable word comparison cards for ANY logic-fill drill.
  * Combines explicit drill.similarWords + automatic lookup into IDIOM_LIBRARY & customIdioms

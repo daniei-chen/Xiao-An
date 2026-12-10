@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.23"><img src="https://img.shields.io/badge/最新版本-v0.0.23-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.23" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.24"><img src="https://img.shields.io/badge/最新版本-v0.0.24-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.24" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -31,6 +31,10 @@
 </div>
 
 ---
+
+## v0.0.24 考点精练与隔天复测
+
+v0.0.24 发布内容含 4,040 个学习词条、1,837 道正式逻辑填空和 20 个可复测考点。进入「言语理解与表达 → 逻辑填空 → 考点精练」开练，从「复盘 → 错题本」查看到期状态。 APK 需更新到 0.0.24 才能看到随包新题与词条。 [迭代与验收记录](docs/MAJOR-UPGRADE-20261210-V0.0.24.md)
 
 ## v0.0.23 题库扩充与错题复盘
 
@@ -167,10 +171,10 @@ APK 为 `9,057,875 B`，SHA-256 为 `c06574521f86157620d854c31f03ac57e5a3c3c2ac4
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>⚔️ 本地 1817 道逻辑填空与 4000 个学习词条</h3>
+      <h3>⚔️ 本地 1837 道逻辑填空与 4040 个学习词条</h3>
       <ul>
-        <li><strong>1817 道正式逻辑填空</strong>，另有 20 道答案待核资料。作答后按需展开词义、语境线索与逐项判据，完整解析保留到错题快照和续做存档。</li>
-        <li>词库共 <strong>204 组 4000 个</strong>成语、四字表达与双字实词，另有 633 组易混词辨析，支持个人词条查重、间隔复习和相关题目跳转。</li>
+        <li><strong>1837 道正式逻辑填空</strong>，另有 20 道答案待核资料。作答后按需展开词义、语境线索与逐项判据，完整解析保留到错题快照和续做存档。</li>
+        <li>词库共 <strong>206 组 4040 个</strong>成语、四字表达与双字实词，另有 633 组易混词辨析，支持个人词条查重、间隔复习和相关题目跳转。</li>
         <li>十年词频检索覆盖 2017—2026 年 392 套国考、省考公开题卷样本，2,012 道去重题、7,492 个统计词形，附年度频次和来源。新增 40 道语料选词原创练习，原有 24 道讲义框架题同步重审。</li>
         <li>学习首页以 <strong>8 个核心入口</strong>直达六科、硬核小题实验室与 FSRS 抢救雷达，言语理解与表达入口显示逻辑填空题数与成语词量，常识入口显示实际题库题数。</li>
         <li>言语、常识、判断科目采用简洁专项入口，进入专项后选择题型与题量。词库和考点目录按 6～8 条分页，进入单条后阅读辨析或解析。行测速算移除高频专项直达卡片，下方速查与热身内容上移。</li>
@@ -233,7 +237,7 @@ git clone https://github.com/daniei-chen/Xiao-An.git
 cd Xiao-An
 npm install
 
-# 2. 运行全量门禁（258 项测试，含 core、排版、对比度、服务端与版本校验）
+# 2. 运行全量门禁（262 项测试，含 core、排版、对比度、服务端与版本校验）
 npm test
 
 # 3. 构建 Web 生产包并启动本地全栈服务（官网 / + 在线版 /app/ + 发布接口）
@@ -272,7 +276,7 @@ node scripts/release-xiaoan.mjs --check-only
 
 ### 门禁与随仓文档
 
-`npm test`（**258 项**）必须全绿，且 `npm run build:web` 须通过文案白名单、板块命名守卫与首屏 gzip `≤ 252,036 B` 校验。新增测试文件要同时接进**两处**入口（根 `package.json` 与 `packages/core/package.json`），否则门禁自检会红。
+`npm test`（**262 项**）必须全绿，且 `npm run build:web` 须通过文案白名单、板块命名守卫与首屏 gzip `≤ 252,036 B` 校验。新增测试文件要同时接进**两处**入口（根 `package.json` 与 `packages/core/package.json`），否则门禁自检会红。
 
 完整多 Agent 协作边界、产品定位延续规则、发版 preflight 与踩坑清单见 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)。
 

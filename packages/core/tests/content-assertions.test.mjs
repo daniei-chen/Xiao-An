@@ -21,10 +21,110 @@ import { execFileSync } from 'node:child_process';
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_DIR = path.resolve(TESTS_DIR, '..', '..', '..');
 
+test('考点精练有二十道正式练习和四十道独立复测题，选项、判据与语境逐项对应', async () => {
+  const { buildIdiomTransferPlan } = await import('../dist/esm/index.js');
+  const buildIdiomTransferQueue = (mistakes, now) => buildIdiomTransferPlan(mistakes, now).queue;
+  const drills = buildIdiomContextBatch('考点精练', 30);
+  assert.equal(drills.length, 20);
+  assert.equal(new Set(drills.map(drill => drill.transferSkill)).size, 20);
+  const practiceIds = new Set(IDIOM_CONTEXT_DRILLS.map(drill => drill.id));
+  const normalizeStem = sentence => sentence.normalize('NFKC').replace(/[^\p{Script=Han}\d]/gu, '');
+  const stems = new Set(IDIOM_CONTEXT_DRILLS.filter(drill => !drill.transferSkill).map(drill => normalizeStem(drill.sentence)));
+  const transferIds = new Set();
+  const day = 86_400_000;
+  const start = 1_800_000_000_000;
+  for (const drill of drills) {
+    const question = idiomDrillToPracticeQuestion(drill);
+    const original = { id: drill.id, timestamp: start, questionSnapshot: question };
+    assert.equal(buildIdiomTransferQueue([original], start + day - 1).length, 0);
+    const [first] = buildIdiomTransferQueue([original], start + day);
+    const failed = { ...original, transferAttempts: [{ questionId: first.drill.id, answeredAt: start + day, correct: false }] };
+    assert.equal(buildIdiomTransferQueue([failed], start + 2 * day - 1).length, 0);
+    const [second] = buildIdiomTransferQueue([failed], start + 2 * day);
+    assert.notEqual(first.drill.id, second.drill.id);
+    assert.equal(buildIdiomTransferQueue([{ ...failed, transferAttempts: [{ ...failed.transferAttempts[0], correct: true }] }], start + 3 * day).length, 0);
+    const exhausted = { ...failed, transferAttempts: [...failed.transferAttempts, { questionId: second.drill.id, answeredAt: start + 2 * day, correct: false }] };
+    assert.equal(buildIdiomTransferQueue([exhausted], start + 3 * day).length, 0);
+    for (const candidate of [drill, first.drill, second.drill]) {
+      const stem = normalizeStem(candidate.sentence);
+      assert.ok(!stems.has(stem), candidate.id);
+      stems.add(stem);
+      assert.equal(candidate.sourceRef?.kind, 'curated');
+      assert.equal(candidate.transferSkill, drill.transferSkill);
+      assert.equal(new Set(candidate.options).size, 4);
+      assert.equal(candidate.optionAudit.length, 4);
+      assert.ok(candidate.optionAudit.every(reason => reason.length >= 12), candidate.id);
+      assert.ok(candidate.contextClues.every(clue => candidate.sentence.includes(clue)), candidate.id);
+      const snapshot = idiomDrillToPracticeQuestion(candidate);
+      assert.equal(gradeAnswer(snapshot, snapshot.options[candidate.answerIndex].id).correct, true);
+    }
+    for (const { drill: variant } of [first, second]) {
+      assert.ok(!practiceIds.has(variant.id), variant.id);
+      assert.ok(!transferIds.has(variant.id), variant.id);
+      assert.notEqual(variant.options[variant.answerIndex], drill.options[drill.answerIndex]);
+      transferIds.add(variant.id);
+    }
+  }
+  assert.equal(transferIds.size, 40);
+});
+
+test('同一考点的重复错题沿用到期时间并共享复测状态', async () => {
+  const { buildIdiomTransferPlan } = await import('../dist/esm/index.js');
+  const [drill] = buildIdiomContextBatch('考点精练', 1);
+  const start = 1_800_000_000_000;
+  const day = 86_400_000;
+  const first = { id: 'first', timestamp: start, questionSnapshot: idiomDrillToPracticeQuestion(drill) };
+  const second = { ...first, id: 'second', timestamp: start + day / 2 };
+  const pending = buildIdiomTransferPlan([first, second], start);
+  assert.equal(pending.nextDueAt, start + day);
+  const due = buildIdiomTransferPlan([second, first], start + day);
+  assert.equal(due.queue.length, 1);
+  assert.equal(due.statusByMistake.get('first').state, 'due');
+  assert.equal(due.statusByMistake.get('second').state, 'due');
+  const attempt = { questionId: due.queue[0].drill.id, answeredAt: start + day, correct: true };
+  const passed = buildIdiomTransferPlan([first, { ...second, transferAttempts: [attempt] }], start + day);
+  assert.equal(passed.statusByMistake.get('first').state, 'passed');
+  assert.equal(passed.statusByMistake.get('second').state, 'passed');
+  assert.equal(passed.queue.length, 0);
+  const third = { ...first, id: 'third', timestamp: start + day + 1 };
+  const next = buildIdiomTransferPlan([third, { ...second, transferAttempts: [attempt] }, first], start + 2 * day + 1);
+  assert.equal(next.statusByMistake.get('third').state, 'due');
+  assert.notEqual(next.queue[0].drill.id, attempt.questionId);
+  assert.equal(next.statusByMistake.get('first').state, 'passed');
+});
+
+test('新编四十个词条保留可回查词目，例句及常见搭配单独编写', () => {
+  const corpus = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/verbal-corpus.json'), 'utf8'));
+  const words = new Set(corpus.questions.flatMap(question => question.words));
+  const batch = IDIOM_LIBRARY.filter(entry => entry.id.startsWith('v024_word_'));
+  assert.equal(batch.length, 40);
+  for (const entry of batch) {
+    assert.ok(words.has(entry.word), entry.id);
+    assert.ok(entry.collocation.includes(entry.word), entry.id);
+    assert.ok(entry.exampleSentence.includes(entry.word), entry.id);
+    assert.match(entry.sourceRefs[0].location, /^词目「.+」/);
+    assert.ok(entry.dictionaryExcerpts.length > 0, entry.id);
+  }
+});
+
+test('复测在多端同步时保留首答和其他复测题的作答', async () => {
+  const { createEmptyPayload, mergeSyncPayloads } = await import('../dist/esm/index.js');
+  const seed = { id: 'miss', timestamp: 1, mastered: false };
+  const first = { questionId: 'variant-a', answeredAt: 10, correct: false };
+  const retry = { questionId: 'variant-a', answeredAt: 20, correct: true };
+  const next = { questionId: 'variant-b', answeredAt: 30, correct: true };
+  const payload = transferAttempts => ({ ...createEmptyPayload(), mistakes: [{ ...seed, transferAttempts }] });
+  for (const [local, remote] of [[payload([first]), payload([retry, next])], [payload([retry, next]), payload([first])]]) {
+    const [merged] = mergeSyncPayloads(local, remote).mistakes;
+    assert.deepEqual(merged.transferAttempts, [first, next]);
+    assert.equal(merged.mastered, false);
+  }
+});
+
 test('大版本内容：目标规模、稳定标识、逐项解析和来源记录完整', async () => {
   const { READING_FRAGMENT_DRILLS, ANALOGY_DRILLS, DEFINITION_DRILLS, COMMON_SENSE_DRILLS, POLITICAL_COMBO_DRILLS } = await import('../dist/esm/index.js');
-  assert.equal(new Set([...IDIOM_LIBRARY, ...HIGH_FREQ_TWO_CHAR_LEXICON].map(entry => entry.word)).size, 4000);
-  assert.equal(IDIOM_LIBRARY.length, 4000, '全部学习词条都能进入记忆词库');
+  assert.equal(new Set([...IDIOM_LIBRARY, ...HIGH_FREQ_TWO_CHAR_LEXICON].map(entry => entry.word)).size, 4040);
+  assert.equal(IDIOM_LIBRARY.length, 4040, '全部学习词条都能进入记忆词库');
   for (const [items, minimum] of [[IDIOM_CONTEXT_DRILLS, 800], [READING_FRAGMENT_DRILLS, 120], [ANALOGY_DRILLS, 250], [DEFINITION_DRILLS, 150], [COMMON_SENSE_DRILLS, 400], [POLITICAL_COMBO_DRILLS, 180], [CONFUSABLE_WORD_PAIRS, 250]]) {
     assert.ok(items.length >= minimum, `正式内容不足 ${minimum}`);
     assert.equal(new Set(items.map(item => item.id)).size, items.length, 'ID 不可重复');
@@ -552,7 +652,7 @@ test('词频专项原创题：逐项判据随选项重排，线索与选词依�
 });
 
 test('高频词扩充：词形去重、释义搭配和易混比较完整，新成语能进入正常记忆词库', () => {
-  assert.equal(IDIOM_LIBRARY.length, 4000);
+  assert.equal(IDIOM_LIBRARY.length, 4040);
   assert.equal(HIGH_FREQ_TWO_CHAR_LEXICON.length, 160);
   assert.equal(new Set(HIGH_FREQ_TWO_CHAR_LEXICON.map((entry) => entry.word)).size, 160);
   assert.equal(CONFUSABLE_WORD_PAIRS.length, 633);
@@ -596,7 +696,7 @@ test('v0.0.23 词典扩展：1500 个可练词条有出处和逐条来源摘要'
 });
 
 test('v0.0.23 语境题：题干、逐项判据、词义证据与关联辨析一起入库', () => {
-  assert.equal(IDIOM_CONTEXT_DRILLS.length, 1817);
+  assert.equal(IDIOM_CONTEXT_DRILLS.length, 1837);
   const recalled = IDIOM_CONTEXT_DRILLS.filter(item => item.id.startsWith('major_v023_ctx_'));
   assert.equal(recalled.length, 170);
   assert.ok(recalled.every(item => item.sourceRef.kind === 'public_recollection' && item.contextClues.every(clue => item.sentence.includes(clue))));

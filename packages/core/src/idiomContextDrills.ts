@@ -1,6 +1,6 @@
 import { shuffleArray } from './cognitive.js';
 import { findDuplicateIdiom, findSimilarIdiomsForWord, lookupWordClarity } from './idioms.js';
-import { IdiomEntry, PracticeQuestion } from './types.js';
+import { IdiomEntry, MistakeItem, PracticeQuestion } from './types.js';
 import { IDIOM_CONTEXT_DRILLS_MORE } from './idiomContextDrillsMore.js';
 import { VERBAL_HIGH_FREQUENCY_DRILLS } from './verbalHighFrequency.js';
 import { VERBAL_CORPUS_DRILLS } from './verbalPracticeExpansion.js';
@@ -11,6 +11,7 @@ import { LEGACY_CONTEXT_REVIEW } from './legacyContextReviewData.js';
 import { QUALITY_CONTEXT_DRILLS } from './verbalQuality.js';
 import { V023_CONTEXT_DRILLS } from './v023VerbalQuality.js';
 import { V023_SOURCED_CONTEXT_DRILLS } from './v023VerbalSourceData.js';
+import { contextGroups } from './v024ContextData.js';
 
 export type IdiomContextTag =
   | '安徽真题'
@@ -22,6 +23,7 @@ export type IdiomContextTag =
   | '十年高频专项'
   | '首批精编'
   | '语境精练'
+  | '考点精练'
   | '公开题卷精选';
 
 export type IdiomContextSkill =
@@ -56,6 +58,7 @@ export interface IdiomContextDrill {
   sourceTag?: string;
   sourceRef?: DrillSourceRef;
   skill?: IdiomContextSkill;
+  transferSkill?: string;
   sentence: string;
   options: [string, string, string, string];
   answerIndex: number;
@@ -1563,6 +1566,7 @@ const ALL_CONTEXT_DRILLS: IdiomContextDrill[] = [
   ...QUALITY_CONTEXT_DRILLS,
   ...V023_CONTEXT_DRILLS,
   ...V023_SOURCED_CONTEXT_DRILLS,
+  ...contextGroups.map(([practice]) => practice),
 ];
 
 /** Public recalled answers still awaiting independent verification. */
@@ -1578,6 +1582,63 @@ export const PENDING_IDIOM_CONTEXT_DRILLS: IdiomContextDrill[] = ALL_CONTEXT_DRI
 export const IDIOM_CONTEXT_DRILLS = ALL_CONTEXT_DRILLS
   .filter((drill) => !/^ah(?:25|26)_/.test(drill.id))
   .map(drill => ({ ...drill, ...LEGACY_CONTEXT_REVIEW[drill.id] }));
+
+const transferGroups = new Map(contextGroups.map(([practice, ...variants]) => [practice.id, variants]));
+const transferDelayMs = 86_400_000;
+
+type TransferMistake = Pick<MistakeItem, 'id' | 'timestamp' | 'questionSnapshot' | 'transferAttempts'>;
+export type IdiomTransferStatus = { state: 'waiting' | 'due'; dueAt: number } | { state: 'passed' | 'exhausted' };
+
+export function buildIdiomTransferPlan(mistakes: TransferMistake[], now: number) {
+  const groupedMistakes = new Map<string, TransferMistake[]>();
+  const statusByMistake = new Map<string, IdiomTransferStatus>();
+  const ready: { mistakeId: string; drill: IdiomContextDrill; dueAt: number }[] = [];
+  let nextDueAt: number | undefined;
+  for (const mistake of mistakes) {
+    const seedId = mistake.questionSnapshot?.id;
+    if (!seedId || !transferGroups.has(seedId) || !Number.isFinite(mistake.timestamp)) continue;
+    const group = groupedMistakes.get(seedId);
+    if (group) group.push(mistake);
+    else groupedMistakes.set(seedId, [mistake]);
+  }
+  for (const [seedId, group] of groupedMistakes) {
+    const variants = transferGroups.get(seedId)!;
+    const variantIds = new Set(variants.map(variant => variant.id));
+    const attempts = group.flatMap(item => Array.isArray(item.transferAttempts) ? item.transferAttempts : [])
+      .filter(attempt => attempt && variantIds.has(attempt.questionId) && Number.isFinite(attempt.answeredAt) && typeof attempt.correct === 'boolean')
+      .sort((a, b) => a.answeredAt - b.answeredAt || Number(a.correct) - Number(b.correct));
+    const used = new Set<string>();
+    let passedAt = -Infinity;
+    let lastFailureAt = -Infinity;
+    for (const attempt of attempts) {
+      if (used.has(attempt.questionId)) continue;
+      used.add(attempt.questionId);
+      if (attempt.correct) passedAt = attempt.answeredAt;
+      else lastFailureAt = attempt.answeredAt;
+    }
+    const pending = group.filter(item => {
+      if (item.timestamp > passedAt) return true;
+      statusByMistake.set(item.id, { state: 'passed' });
+      return false;
+    }).sort((a, b) => a.timestamp - b.timestamp || a.id.localeCompare(b.id));
+    if (!pending.length) continue;
+    const variant = variants.find(drill => !used.has(drill.id));
+    if (!variant) {
+      for (const item of pending) statusByMistake.set(item.id, { state: 'exhausted' });
+      continue;
+    }
+    const dueAt = Math.max(pending[0].timestamp, lastFailureAt) + transferDelayMs;
+    const state = now >= dueAt ? 'due' : 'waiting';
+    for (const item of pending) statusByMistake.set(item.id, { state, dueAt });
+    if (state === 'due') {
+      ready.push({ mistakeId: pending[pending.length - 1].id, drill: variant, dueAt });
+    } else {
+      nextDueAt = nextDueAt === undefined ? dueAt : Math.min(nextDueAt, dueAt);
+    }
+  }
+  ready.sort((a, b) => a.dueAt - b.dueAt);
+  return { queue: ready.map(({ mistakeId, drill }) => ({ mistakeId, drill })), statusByMistake, nextDueAt };
+}
 
 /**
  * Extract post-answer similar/confusable word comparison cards for ANY logic-fill drill.

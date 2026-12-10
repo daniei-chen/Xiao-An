@@ -87,6 +87,7 @@ function isContextDraft(value: unknown): value is ContextDraft {
 
 const TAG_OPTIONS: { id: 'all' | IdiomContextTag; label: string }[] = [
   { id: 'all', label: '全部题目' },
+  { id: '考点精练', label: '考点精练' },
   { id: '语境精练', label: '语境精练' },
   { id: '首批精编', label: '首批精编' },
   { id: '公开题卷精选', label: '公开题卷精选' },

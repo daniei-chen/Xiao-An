@@ -34,6 +34,7 @@ import {
   buildCommonSenseBatch,
   buildAnalogyBatch,
   buildRelatedIdiomBatch,
+  buildIdiomTransferPlan,
   idiomDrillToPracticeQuestion,
   computeDailyTrends,
   computeDualSubjectTrends,
@@ -53,6 +54,7 @@ import { StudyPosterModal } from '../components/StudyPosterModal';
 import { TrendChart } from '../components/TrendChart';
 import { computeDaysUntil } from '../utils/examPresets';
 import { registerBackHandler } from '../utils/nativeBridge';
+import type { IdiomTransferStatus } from '@xingce/core';
 import { usePracticeDraft } from '../utils/practiceDraft';
 import { scrollPageToTop } from '../utils/scroll';
 
@@ -62,7 +64,7 @@ interface ReviewPageProps {
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onToggleMastered: (id: string) => void;
   onSetMistakeCauseTag?: (id: string, causeTag?: MistakeCauseTag) => void;
-  onRecordMistakeRetryOutcome?: (id: string, correct: boolean, retryId: string, createdAt: number) => void;
+  onRecordMistakeRetryOutcome?: (id: string, correct: boolean, retryId: string, createdAt: number, transferQuestionId?: string) => void;
   onDeleteMistake: (id: string) => void;
   onClearMastered: () => void;
   onAddMockExam: (entry: MockExamEntry) => void;
@@ -85,8 +87,9 @@ interface ReviewRound {
   title: string;
   questions: PracticeQuestion[];
   mistakeIds: string[];
-  results: GradeResult[];
+  results: (GradeResult & { answeredAt?: number })[];
   elapsedMs: number;
+  transfer?: boolean;
 }
 
 function isReviewRound(value: unknown): value is ReviewRound {
@@ -99,8 +102,11 @@ function isReviewRound(value: unknown): value is ReviewRound {
     && round.questions.every(question => question && typeof question.id === 'string' && typeof question.prompt === 'string')
     && Array.isArray(round.mistakeIds) && (round.mistakeIds.length === 0 || round.mistakeIds.length === round.questions.length)
     && round.mistakeIds.every(id => typeof id === 'string')
+    && (round.transfer === undefined || (round.transfer === true && round.mistakeIds.length === round.questions.length))
     && Array.isArray(round.results) && round.results.length <= round.questions.length
-    && round.results.every(result => result && typeof result.correct === 'boolean' && typeof result.expectedDisplay === 'string' && typeof result.userAnswer === 'string');
+    && round.results.every(result => result && typeof result.correct === 'boolean'
+      && typeof result.expectedDisplay === 'string' && typeof result.userAnswer === 'string'
+      && (result.answeredAt === undefined || Number.isFinite(result.answeredAt)));
 }
 
 function formatMistakeSrsBadge(m: MistakeItem, nowMs: number): { label: string; color: string; bg: string } {
@@ -113,6 +119,20 @@ function formatMistakeSrsBadge(m: MistakeItem, nowMs: number): { label: string; 
   }
   const days = Math.max(1, Math.ceil((m.nextReviewAt - nowMs) / 86400_000));
   return { label: `巩固 ${rc}/2 · ${days}天后`, color: 'var(--accent)', bg: 'var(--accent-soft)' };
+}
+
+function TransferStatusText({ status }: { status?: IdiomTransferStatus }) {
+  if (!status) return null;
+  const label = {
+    passed: '新题复测已通过',
+    exhausted: '本组复测题已答完',
+    due: '新题复测已到期',
+    waiting: '新题复测待到期',
+  }[status.state];
+  const due = status.state === 'waiting' ? new Date(status.dueAt) : undefined;
+  return <p style={{ fontSize: 12, marginTop: 8 }}>{label}{due
+    ? ` · ${new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(due)}`
+    : ''}</p>;
 }
 
 const CATEGORY_META: {
@@ -317,6 +337,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   }, [catScopedMistakes]);
 
   const nowMs = Date.now();
+  const [, setTransferClock] = useState(0);
   const causeOptions = useMemo(() => [...new Set(catScopedMistakes.flatMap(item => item.causeTag ? [item.causeTag] : []))], [catScopedMistakes]);
   const search = mistakeQuery.trim().toLowerCase();
   const filteredMistakes = catScopedMistakes.filter(item => {
@@ -418,6 +439,15 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         .slice(0, 15),
     [filteredMistakes]
   );
+  const transferPlan = section === 'mistakes' ? buildIdiomTransferPlan(payload.mistakes, nowMs) : undefined;
+  const dueTransfer = retryDraft.saved ? [] : transferPlan?.queue.slice(0, 5) ?? [];
+  const nextTransferDueAt = transferPlan?.nextDueAt;
+  useEffect(() => {
+    if (nextTransferDueAt === undefined) return;
+    const timer = window.setTimeout(() => setTransferClock(tick => tick + 1),
+      Math.max(0, nextTransferDueAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [nextTransferDueAt]);
 
   const launchRetryForMistakes = (items: MistakeItem[], title: string) => {
     const valid = items.filter((m) => m.questionSnapshot).slice(0, 15);
@@ -425,8 +455,8 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
     startRound(valid.map(item => item.questionSnapshot!), title, valid.map(item => item.id));
   };
 
-  const startRound = (questions: PracticeQuestion[], title: string, mistakeIds: string[] = []) => {
-    const round = { id: uid('retry'), createdAt: Date.now(), title, questions, mistakeIds, results: [], elapsedMs: 0 };
+  const startRound = (questions: PracticeQuestion[], title: string, mistakeIds: string[] = [], transfer?: true) => {
+    const round = { id: uid('retry'), createdAt: Date.now(), title, questions, mistakeIds, results: [], elapsedMs: 0, transfer };
     retryDraft.save(round);
     activeRetry.current = round;
     setRetryRound(round);
@@ -437,7 +467,9 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
     const result = round.results[index];
     const originalId = round.mistakeIds[index];
     if (originalId) {
-      onRecordMistakeRetryOutcome?.(originalId, result.correct, round.id, round.createdAt);
+      onRecordMistakeRetryOutcome?.(originalId, result.correct, round.id,
+        round.transfer ? result.answeredAt ?? round.createdAt : round.createdAt,
+        round.transfer ? round.questions[index].id : undefined);
       return;
     }
     if (result.correct) return;
@@ -549,7 +581,8 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         onAnswer={(index, result, elapsedMs) => {
           const active = activeRetry.current;
           if (!active || index !== active.results.length) return;
-          const next = { ...active, elapsedMs, results: [...active.results, result] };
+          const savedResult = active.transfer ? { ...result, answeredAt: Date.now() } : result;
+          const next = { ...active, elapsedMs, results: [...active.results, savedResult] };
           activeRetry.current = next;
           retryDraft.save(next);
           applyResult(next, index);
@@ -944,12 +977,20 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
             {retryDraft.saved ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <button type="button" className="btn btn-primary btn-pill" onClick={resumeRetry}>
-                  继续重练（{retryDraft.saved.results.length}/{retryDraft.saved.questions.length}）
+                  {retryDraft.saved.transfer ? '继续复测' : '继续重练'}（{retryDraft.saved.results.length}/{retryDraft.saved.questions.length}）
                 </button>
                 <button type="button" className="chip" onClick={retryDraft.clear}>结束该轮</button>
               </div>
             ) : null}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {dueTransfer.length > 0 ? (
+                <button type="button" className="btn btn-primary btn-pill"
+                  onClick={() => startRound(dueTransfer.map(item => idiomDrillToPracticeQuestion(item.drill)),
+                    '同考点新题复测', dueTransfer.map(item => item.mistakeId), true)}
+                >
+                  <Play size={13} /> 新题复测（{dueTransfer.length} 题）
+                </button>
+              ) : null}
               {dueRetryableMistakes.length > 0 ? (
                 <button
                   type="button"
@@ -1093,6 +1134,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                       <button type="button" className="chip" disabled={Boolean(retryDraft.saved)} onClick={() => launchRetryForMistakes([m], '原题重练')}>重练原题</button>
                       {related.length > 0 ? <button type="button" className="chip" disabled={Boolean(retryDraft.saved)} onClick={() => startRound(related, `同考点补练 · ${m.questionSnapshot?.formula || m.subTypeLabel}`)}>同考点补练（{related.length} 题）</button> : null}
                     </div> : null}
+                    <TransferStatusText status={transferPlan?.statusByMistake.get(m.id)} />
                     </> : null}
                   </div>
                   );

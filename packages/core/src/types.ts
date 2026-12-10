@@ -196,6 +196,7 @@ export interface MistakeItem {
   lastRetryAt?: number;
   reviewUpdatedAt?: number;
   nextReviewAt?: number;
+  transferAttempts?: { questionId: string; answeredAt: number; correct: boolean }[];
   /** A correct answer explicitly kept for a later confidence check. */
   uncertain?: boolean;
 }

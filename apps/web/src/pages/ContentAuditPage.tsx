@@ -35,7 +35,7 @@ interface AuditRow {
   sources?: ContentSource[];
 }
 
-const words: AuditRow[] = IDIOM_LIBRARY.filter((entry) => /^(sample|major|v023)_word_/.test(entry.id)).map((word) => ({
+const words: AuditRow[] = IDIOM_LIBRARY.filter((entry) => /^(sample|major|v023|v024)_word_/.test(entry.id)).map((word) => ({
   id: word.id, title: word.word,
   identity: word.id.startsWith('sample_') ? '用法精编样板' : '词典扩展词',
   notes: [word.explanation, word.collocation, word.distinction, word.exampleSentence].filter((text): text is string => Boolean(text)),
@@ -71,7 +71,7 @@ const politicalRows: AuditRow[] = POLITICAL_COMBO_DRILLS.filter((item) => item.i
   answer: item.options[item.answerIndex], options: item.options, analysis: item.analysis,
   review: item.review, sources: item.sourceRefs,
 }));
-const newContextRows = contextRows.filter(item => /^(v023_context|major_v023_ctx)_/.test(item.id));
+const newContextRows = contextRows.filter(item => /^(v024_context|v023_context|major_v023_ctx)_/.test(item.id));
 const newPairs = pairRows.filter(item => /^v023_(?:linked_)?pair_/.test(item.id));
 const previousRows = [...contextRows.filter(item => item.id.startsWith('quality_ctx_')), ...pairRows.filter(item => item.id.startsWith('quality_pair_')), ...commonRows, ...politicalRows];
 const freshRows = [...newContextRows, ...newPairs];

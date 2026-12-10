@@ -8,9 +8,9 @@
   ],
   "facts": {
     "logicFill": {
-      "total": 1817,
+      "total": 1837,
       "real": 30,
-      "curated": 348,
+      "curated": 368,
       "realYears": "2022–2024",
       "public": 1439
     },
@@ -21,8 +21,8 @@
       "pendingYears": "2025/2026"
     },
     "idioms": {
-      "groups": 204,
-      "words": 4000
+      "groups": 206,
+      "words": 4040
     },
     "calc": {
       "oneTableItems": 13,

@@ -605,9 +605,21 @@ function mergeMistakesWithDropped(a, b, maxItems) {
             const mergedReview = Math.max(prev.reviewCount ?? 0, m.reviewCount ?? 0);
             const mergedNext = Math.max(prev.nextReviewAt ?? 0, m.nextReviewAt ?? 0);
             const causeTag = m.causeTag ?? prev.causeTag;
+            const transferAttempts = new Map();
+            for (const item of [prev, m]) {
+                for (const attempt of Array.isArray(item.transferAttempts) ? item.transferAttempts : []) {
+                    if (!attempt || typeof attempt.questionId !== 'string' || !Number.isFinite(attempt.answeredAt) || typeof attempt.correct !== 'boolean')
+                        continue;
+                    const prior = transferAttempts.get(attempt.questionId);
+                    if (!prior || attempt.answeredAt < prior.answeredAt || (attempt.answeredAt === prior.answeredAt && !attempt.correct)) {
+                        transferAttempts.set(attempt.questionId, attempt);
+                    }
+                }
+            }
             map.set(m.id, {
                 ...prev,
                 ...m,
+                ...(transferAttempts.size > 0 ? { transferAttempts: [...transferAttempts.values()] } : {}),
                 mastered: Boolean(prev.mastered || m.mastered),
                 ...(prev.uncertain || m.uncertain ? { uncertain: true } : {}),
                 ...(causeTag ? { causeTag } : {}),

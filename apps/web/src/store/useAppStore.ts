@@ -452,13 +452,19 @@ export function useAppStore() {
     }));
   }, []);
 
-  const recordMistakeRetryOutcome = useCallback((id: string, correct: boolean, retryId?: string, retryAt?: number) => {
+  const recordMistakeRetryOutcome = useCallback((id: string, correct: boolean, retryId?: string, retryAt?: number, transferQuestionId?: string) => {
     const now = Date.now();
     setPayload((prev) => ({
       ...prev,
       updatedAt: now,
       mistakes: prev.mistakes.map((m) => {
-        if (m.id !== id || (retryId && m.lastRetryId === retryId) || (retryAt !== undefined && retryAt < (m.lastRetryAt ?? 0))) return m;
+        if (m.id !== id) return m;
+        if (transferQuestionId && retryAt !== undefined) {
+          const attempts = Array.isArray(m.transferAttempts) ? m.transferAttempts : [];
+          if (attempts.some(attempt => attempt?.questionId === transferQuestionId)) return m;
+          return { ...m, transferAttempts: [...attempts, { questionId: transferQuestionId, correct, answeredAt: retryAt }] };
+        }
+        if ((retryId && m.lastRetryId === retryId) || (retryAt !== undefined && retryAt < (m.lastRetryAt ?? 0))) return m;
         const reviewMeta = { reviewUpdatedAt: now, ...(retryId && retryAt !== undefined ? { lastRetryId: retryId, lastRetryAt: retryAt } : {}) };
         if (correct) {
           const nextCount = (m.reviewCount ?? 0) + 1;
