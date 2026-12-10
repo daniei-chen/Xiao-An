@@ -15,10 +15,18 @@ export default defineConfig({
           if (normId.includes('node_modules/lucide-react')) {
             return 'vendor-icons';
           }
-          if (normId.includes('/idiomData.') || (normId.includes('/packages/core/') && normId.includes('/idioms.'))) {
+          if (
+            normId.includes('/idiomData.') ||
+            normId.includes('/v060VocabularyData.') ||
+            (normId.includes('/packages/core/') && normId.includes('/idioms.'))
+          ) {
             return 'data-idioms';
           }
-          if (normId.includes('/idiomContextDrills.') || normId.includes('/v040VerbalTransferData.')) {
+          if (
+            normId.includes('/idiomContextDrills.') ||
+            normId.includes('/v040VerbalTransferData.') ||
+            normId.includes('/verbalXray.')
+          ) {
             return 'data-idiom-context';
           }
           if (normId.includes('/readingFragments.')) {
@@ -33,7 +41,10 @@ export default defineConfig({
           if (normId.includes('/markLecture.')) {
             return 'data-mark-lecture';
           }
-          if (normId.includes('/packages/core/') && normId.includes('/shenlun.')) {
+          if (
+            normId.includes('/packages/core/') &&
+            (normId.includes('/shenlun.') || normId.includes('/shenlunV060Data.'))
+          ) {
             return 'data-shenlun';
           }
           if (normId.includes('/packages/core/') && normId.includes('/theory.')) {
@@ -45,7 +56,10 @@ export default defineConfig({
           if (normId.includes('/packages/core/') && normId.includes('/transferEngine.')) {
             return 'data-transfer-engine';
           }
-          if (normId.includes('/packages/core/') && normId.includes('/commonSense.')) {
+          if (
+            normId.includes('/packages/core/') &&
+            (normId.includes('/commonSense.') || normId.includes('/commonSenseCards.'))
+          ) {
             return 'data-common-sense';
           }
           if (

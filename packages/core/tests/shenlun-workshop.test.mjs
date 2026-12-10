@@ -9,18 +9,18 @@ import {
   formatExamGridCells,
 } from '../dist/esm/index.js';
 
-test('申论工坊题库：15 道全题型完备（5 类各 3 题），字段结构合法', () => {
+test('申论工坊题库：35 道全题型完备（5 类各 7 题），字段结构合法', () => {
   assert.equal(SHENLUN_QUESTION_TYPES.length, 5);
-  assert.equal(SHENLUN_WORKSHOP_ITEMS.length, 15);
+  assert.equal(SHENLUN_WORKSHOP_ITEMS.length, 35);
   assert.equal(
     new Set(SHENLUN_WORKSHOP_ITEMS.map((i) => i.id)).size,
-    15,
+    35,
     '题号必须全局唯一',
   );
 
   for (const t of SHENLUN_QUESTION_TYPES) {
     const items = SHENLUN_WORKSHOP_ITEMS.filter((i) => i.type === t);
-    assert.equal(items.length, 3, `题型「${t}」应配备 3 道实战题`);
+    assert.equal(items.length, 7, `题型「${t}」应配备 7 道实战题`);
     for (const item of items) {
       assert.ok(item.maxChars >= item.targetChars && item.targetChars >= 150);
       assert.ok(item.material.length >= 60);
@@ -62,7 +62,7 @@ test('25×N 考场格子纸映射与超字数红线判定', () => {
   assert.equal(overflow.rows.length, 5);
 });
 
-test('申论作答综合自评：全部 15 道参考范文无口语词且全命中要点，尊重手动勾选', () => {
+test('申论作答综合自评：全部 35 道参考范文无口语词且全命中要点，尊重手动勾选', () => {
   for (const item of SHENLUN_WORKSHOP_ITEMS) {
     const evalRef = evaluateShenlunDraft(item, item.referenceAnswer);
     assert.equal(evalRef.overLimit, false, `${item.id} 范文不应超限字`);

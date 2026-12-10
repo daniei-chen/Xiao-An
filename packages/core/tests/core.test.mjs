@@ -593,7 +593,7 @@ test('shenlun library: countermeasures, 16 official formats, Anhui A/B/C materia
   const quiz = buildDocFormatQuizBatch(16);
   assert.equal(quiz.length, 16);
   assert.ok(DOC_FORMAT_QUIZ.length >= 16);
-  assert.equal(FORMAL_TERM_PAIRS.length, 70);
+  assert.equal(FORMAL_TERM_PAIRS.length, 200);
   assert.equal(SHENLUN_FORMAT_QUICK_RULES.length, 4);
   for (const q of quiz) {
     assert.ok(q.answerIndex >= 0 && q.answerIndex < q.options.length);

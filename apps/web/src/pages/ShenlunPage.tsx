@@ -33,13 +33,17 @@ import {
   OfficialDocFormat,
   PracticeRecord,
   SHENLUN_COUNTERMEASURES,
+  SHENLUN_ERROR_DIAGNOSIS_CASES,
   SHENLUN_EXAM_REDLINES,
   SHENLUN_FORMAT_QUICK_RULES,
+  SHENLUN_POINT_SPOT_DRILLS,
+  ShenlunErrorCase,
   ShenlunExamRedline,
   buildDocFormatQuizBatch,
 } from '@xingce/core';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { ShenlunGridWorkshop } from '../components/ShenlunGridWorkshop';
+import { PaginationBar } from '../components/ui/PaginationBar';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import { playRecordBreakSound, playStageChime, playTilePopSound, playWrongSound } from '../utils/sound';
@@ -175,9 +179,21 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
   // Copy toast
   const [copyToast, setCopyToast] = useState<string | null>(null);
 
-  // Redlines self-check state
+  // Redlines self-check & v0.0.60 error diagnosis / point-spot state
   const [redlineGroup, setRedlineGroup] = useState<'全部' | ShenlunExamRedline['group']>('全部');
   const [checkedRedlines, setCheckedRedlines] = useState<Set<string>>(() => new Set());
+  const [termPage, setTermPage] = useState(0);
+  const [redlineSubView, setRedlineSubView] = useState<'rules' | 'diagnosis' | 'spot'>('rules');
+  const [diagRootFilter, setDiagRootFilter] = useState<'全部' | ShenlunErrorCase['rootCause']>('全部');
+  const [diagPage, setDiagPage] = useState(0);
+  const [diagRevealed, setDiagRevealed] = useState<Set<string>>(() => new Set());
+  const [spotIdx, setSpotIdx] = useState(0);
+  const [spotPickedMap, setSpotPickedMap] = useState<Record<string, string[]>>({});
+  const [spotRevealedAll, setSpotRevealedAll] = useState(false);
+
+  useEffect(() => {
+    setTermPage(0);
+  }, [anhuiPaper]);
 
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
   const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
@@ -1092,10 +1108,10 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
             })}
           </div>
 
-          {/* Interactive Casual -> Formal Term Converter */}
-          <div className="section-label">大白话 → 申论规范词速记（共 {FORMAL_TERM_PAIRS.length} 组 · 本卷显示 {activeTerms.length} 组）</div>
+          {/* Interactive Casual -> Formal Term Converter (10 / page) */}
+          <div className="section-label">大白话 → 申论规范词速记（总库 {FORMAL_TERM_PAIRS.length} 组 · 本卷适配 {activeTerms.length} 组）</div>
           <div className="tablet-2col" style={{ gap: 9 }}>
-            {activeTerms.map((pair) => {
+            {activeTerms.slice(termPage * 10, termPage * 10 + 10).map((pair) => {
               const revealed = revealedTerms.has(pair.id);
               return (
                 <div
@@ -1136,14 +1152,46 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
               );
             })}
           </div>
+          <PaginationBar
+            page={Math.min(termPage, Math.max(0, Math.ceil(activeTerms.length / 10) - 1))}
+            pageCount={Math.max(1, Math.ceil(activeTerms.length / 10))}
+            totalItems={activeTerms.length}
+            unitLabel="组"
+            ariaLabel="申论规范词分页"
+            onChangePage={setTermPage}
+          />
         </>
       )}
 
       {/* =====================================================================
           TAB: 考场 10 条死规矩与改写对照
          ===================================================================== */}
-      {tab === 'redlines' && (
+      {tab === 'redlines' && (() => {
+        const diagFiltered = SHENLUN_ERROR_DIAGNOSIS_CASES.filter(
+          (c) => diagRootFilter === '全部' || c.rootCause === diagRootFilter
+        );
+        const diagPageCount = Math.max(1, Math.ceil(diagFiltered.length / 10));
+        const safeDiagPage = Math.min(diagPage, diagPageCount - 1);
+        const curSpot = SHENLUN_POINT_SPOT_DRILLS[Math.min(spotIdx, SHENLUN_POINT_SPOT_DRILLS.length - 1)];
+        const pickedSpanIds = curSpot ? (spotPickedMap[curSpot.id] ?? []) : [];
+        const pickedSet = new Set(pickedSpanIds);
+        const totalPointSpans = curSpot ? curSpot.spans.filter((s) => s.isPoint).length : 0;
+        const hitPointSpans = curSpot ? curSpot.spans.filter((s) => s.isPoint && pickedSet.has(s.id)).length : 0;
+
+        return (
         <>
+          <SegmentedControl
+            value={redlineSubView}
+            onChange={setRedlineSubView}
+            options={[
+              { id: 'rules', label: '10条死规矩' },
+              { id: 'diagnosis', label: `50例错因诊断` },
+              { id: 'spot', label: `20题材料划点` },
+            ]}
+          />
+
+          {redlineSubView === 'rules' && (
+          <>
           <div className="card card-blue" style={{ padding: 16, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <div>
@@ -1276,8 +1324,193 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
               );
             })}
           </div>
+          </>
+          )}
+
+          {redlineSubView === 'diagnosis' && (
+            <>
+              <div className="card card-blue" style={{ padding: 14, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>
+                  申论常见 50 例错因对比诊断
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  点击卡片先识别丢分病灶，再翻看高分改写对照
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {(['全部', '先细后粗', '缺上位词', '脱离材料', '格式串位', '立意跑偏'] as const).map((rc) => (
+                    <button
+                      key={rc}
+                      type="button"
+                      className={`chip ${diagRootFilter === rc ? 'active' : ''}`}
+                      style={{ padding: '5px 10px', fontSize: 12 }}
+                      onClick={() => {
+                        setDiagRootFilter(rc);
+                        setDiagPage(0);
+                      }}
+                    >
+                      {rc}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="tablet-2col" style={{ gap: 10 }}>
+                {diagFiltered.slice(safeDiagPage * 10, safeDiagPage * 10 + 10).map((item) => {
+                  const open = diagRevealed.has(item.id);
+                  return (
+                    <div
+                      key={item.id}
+                      className="card"
+                      style={{ padding: 14, borderRadius: 24, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 8 }}
+                      onClick={() => {
+                        triggerHaptic('light');
+                        setDiagRevealed((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(item.id)) next.delete(item.id);
+                          else next.add(item.id);
+                          return next;
+                        });
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '2px 8px', borderRadius: 999 }}>
+                          {item.rootCause} · {item.questionType}
+                        </span>
+                        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{item.paperRef}</span>
+                      </div>
+                      <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--bad)', background: 'rgba(255, 59, 48, 0.08)', padding: '8px 10px', borderRadius: 14 }}>
+                        <strong>失分作答：</strong>{item.flawedDraft}
+                      </div>
+                      {open ? (
+                        <>
+                          <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--text-secondary)', padding: '4px 6px' }}>
+                            <strong>错因诊断：</strong>{item.diagnosis}
+                          </div>
+                          <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--good)', background: 'rgba(52, 199, 89, 0.1)', padding: '8px 10px', borderRadius: 14 }}>
+                            <strong>高分改写：</strong>{item.upgradedDraft}
+                          </div>
+                        </>
+                      ) : (
+                        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)' }}>
+                          点击查看错因诊断与高分改写
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <PaginationBar
+                page={safeDiagPage}
+                pageCount={diagPageCount}
+                totalItems={diagFiltered.length}
+                unitLabel="例"
+                ariaLabel="错因诊断分页"
+                onChangePage={setDiagPage}
+              />
+            </>
+          )}
+
+          {redlineSubView === 'spot' && curSpot && (
+            <>
+              <div className="card card-blue" style={{ padding: 14, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
+                    {curSpot.sourceTag} · 第 {spotIdx + 1}/{SHENLUN_POINT_SPOT_DRILLS.length} 题
+                  </span>
+                  <span className="tabular" style={{ fontSize: 12, fontWeight: 700, color: 'var(--good)' }}>
+                    已划出得分点 {hitPointSpans} / {totalPointSpans}
+                  </span>
+                </div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>{curSpot.title}</div>
+                <div style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
+                  {curSpot.questionPrompt}
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 2 }}>
+                  <button
+                    type="button"
+                    className="chip"
+                    style={{ fontSize: 12, padding: '4px 10px' }}
+                    onClick={() => setSpotRevealedAll((v) => !v)}
+                  >
+                    {spotRevealedAll ? '收起解析答案' : '全部揭晓解析'}
+                  </button>
+                  <button
+                    type="button"
+                    className="chip"
+                    style={{ fontSize: 12, padding: '4px 10px' }}
+                    onClick={() => {
+                      setSpotRevealedAll(false);
+                      setSpotPickedMap((prev) => ({ ...prev, [curSpot.id]: [] }));
+                    }}
+                  >
+                    重置本题
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {curSpot.spans.map((sp) => {
+                  const chosen = pickedSet.has(sp.id) || spotRevealedAll;
+                  return (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      className="card"
+                      style={{
+                        textAlign: 'left',
+                        padding: '12px 14px',
+                        borderRadius: 18,
+                        border: chosen
+                          ? `1.5px solid ${sp.isPoint ? 'var(--good)' : 'var(--bad)'}`
+                          : '0.5px solid var(--border)',
+                        background: chosen
+                          ? sp.isPoint
+                            ? 'rgba(52, 199, 89, 0.1)'
+                            : 'rgba(255, 59, 48, 0.08)'
+                          : 'var(--surface-elevated)',
+                      }}
+                      onClick={() => {
+                        triggerHaptic('light');
+                        setSpotPickedMap((prev) => {
+                          const cur = prev[curSpot.id] ?? [];
+                          const next = cur.includes(sp.id) ? cur.filter((x) => x !== sp.id) : [...cur, sp.id];
+                          return { ...prev, [curSpot.id]: next };
+                        });
+                      }}
+                    >
+                      <div style={{ fontSize: 13, lineHeight: 1.7, color: 'var(--text)', fontWeight: 600 }}>
+                        {sp.text}
+                      </div>
+                      {chosen ? (
+                        <div style={{ fontSize: 12, lineHeight: 1.5, marginTop: 6, color: sp.isPoint ? 'var(--good)' : 'var(--bad)' }}>
+                          <strong>{sp.isPoint ? '✓ 得分点：' : '× 干扰/背景句：'}</strong>
+                          {sp.reason}
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: 11, color: 'var(--accent)', marginTop: 4 }}>
+                          点击判定是否为核心得分点
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <PaginationBar
+                page={spotIdx}
+                pageCount={SHENLUN_POINT_SPOT_DRILLS.length}
+                totalItems={SHENLUN_POINT_SPOT_DRILLS.length}
+                unitLabel="题"
+                ariaLabel="材料划点题目翻页"
+                onChangePage={(p) => {
+                  setSpotIdx(p);
+                  setSpotRevealedAll(false);
+                }}
+              />
+            </>
+          )}
         </>
-      )}
+        );
+      })()}
 
       {/* =====================================================================
           TAB 4: 我的考前收藏本

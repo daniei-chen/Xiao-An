@@ -123,8 +123,8 @@ test('复测在多端同步时保留首答和其他复测题的作答', async ()
 
 test('大版本内容：目标规模、稳定标识、逐项解析和来源记录完整', async () => {
   const { READING_FRAGMENT_DRILLS, ANALOGY_DRILLS, DEFINITION_DRILLS, COMMON_SENSE_DRILLS, POLITICAL_COMBO_DRILLS } = await import('../dist/esm/index.js');
-  assert.equal(new Set([...IDIOM_LIBRARY, ...HIGH_FREQ_TWO_CHAR_LEXICON].map(entry => entry.word)).size, 4040);
-  assert.equal(IDIOM_LIBRARY.length, 4040, '全部学习词条都能进入记忆词库');
+  assert.equal(new Set([...IDIOM_LIBRARY, ...HIGH_FREQ_TWO_CHAR_LEXICON].map(entry => entry.word)).size, 4410);
+  assert.equal(IDIOM_LIBRARY.length, 4410, '全部学习词条都能进入记忆词库');
   for (const [items, minimum] of [[IDIOM_CONTEXT_DRILLS, 800], [READING_FRAGMENT_DRILLS, 120], [ANALOGY_DRILLS, 250], [DEFINITION_DRILLS, 150], [COMMON_SENSE_DRILLS, 400], [POLITICAL_COMBO_DRILLS, 180], [CONFUSABLE_WORD_PAIRS, 250]]) {
     assert.ok(items.length >= minimum, `正式内容不足 ${minimum}`);
     assert.equal(new Set(items.map(item => item.id)).size, items.length, 'ID 不可重复');
@@ -652,7 +652,7 @@ test('词频专项原创题：逐项判据随选项重排，线索与选词依�
 });
 
 test('高频词扩充：词形去重、释义搭配和易混比较完整，新成语能进入正常记忆词库', () => {
-  assert.equal(IDIOM_LIBRARY.length, 4040);
+  assert.equal(IDIOM_LIBRARY.length, 4410);
   assert.equal(HIGH_FREQ_TWO_CHAR_LEXICON.length, 160);
   assert.equal(new Set(HIGH_FREQ_TWO_CHAR_LEXICON.map((entry) => entry.word)).size, 160);
   assert.equal(CONFUSABLE_WORD_PAIRS.length, 633);

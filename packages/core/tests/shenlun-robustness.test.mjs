@@ -95,7 +95,7 @@ test('反向夹具：16 道小测的答案位置分布与选项完整性', () =>
   );
 });
 
-test('申论红线 10 条（小题 6 条 + 大作文 4 条）与 70 组规范词对照表完整性', () => {
+test('申论红线 10 条（小题 6 条 + 大作文 4 条）与 200 组规范词对照表完整性', () => {
   assert.equal(SHENLUN_EXAM_REDLINES.length, 10, '必须收齐 10 条考场红线');
   assert.equal(SHENLUN_EXAM_REDLINES.filter((r) => r.group === '小题六条').length, 6);
   assert.equal(SHENLUN_EXAM_REDLINES.filter((r) => r.group === '大作文四条').length, 4);
@@ -104,8 +104,8 @@ test('申论红线 10 条（小题 6 条 + 大作文 4 条）与 70 组规范词
     assert.ok(r.rule.trim().length > 10 && r.badSample.trim().length > 5 && r.goodSample.trim().length > 5);
   }
 
-  assert.equal(FORMAL_TERM_PAIRS.length, 70, '规范词替换表应扩充至 70 组');
-  assert.equal(new Set(FORMAL_TERM_PAIRS.map((p) => p.id)).size, 70);
+  assert.equal(FORMAL_TERM_PAIRS.length, 200, '规范词替换表应扩充至 200 组');
+  assert.equal(new Set(FORMAL_TERM_PAIRS.map((p) => p.id)).size, 200);
   for (const pair of FORMAL_TERM_PAIRS) {
     assert.ok(pair.casual.trim().length > 0 && pair.formal.trim().length > 0);
   }

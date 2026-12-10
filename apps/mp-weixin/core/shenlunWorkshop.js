@@ -1,12 +1,13 @@
 "use strict";
-/* ============================================================================
- * 申论考场格子纸工坊引擎（15 道全题型实战 + 25×N 方格映射 + 口语体检 + 自评踩分）
- * ========================================================================== */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SHENLUN_WORKSHOP_ITEMS = exports.SHENLUN_COLLOQUIAL_RULES = exports.SHENLUN_QUESTION_TYPES = void 0;
 exports.detectShenlunColloquialisms = detectShenlunColloquialisms;
 exports.formatExamGridCells = formatExamGridCells;
 exports.evaluateShenlunDraft = evaluateShenlunDraft;
+/* ============================================================================
+ * 申论考场格子纸工坊引擎（35 道全题型实战 + 25×N 方格映射 + 口语体检 + 自评踩分）
+ * ========================================================================== */
+const shenlunV060Data_js_1 = require("./shenlunV060Data.js");
 exports.SHENLUN_QUESTION_TYPES = [
     '归纳概括',
     '提出对策',
@@ -320,6 +321,7 @@ exports.SHENLUN_WORKSHOP_ITEMS = [
         referenceAnswer: '【标题】立足禀赋谋新质 因地制宜促跃升\n【总论点】新质生产力是推动高质量发展的内在要求，但绝非“一把钥匙开百把锁”。唯有坚持实事求是、因地制宜、先立后破，方能走出各具特色的现代化产业新路。\n【分论点一】把准地域“坐标”，立足资源禀赋戒盲目跟风，拒绝一哄而上泡沫化。（反面警示：个别地方脱离基础盲建空壳算力中心，造成资源闲置。）\n【分论点二】握紧科创“引擎”，坚持先立后破，同步壮大新兴赛道与焕新传统产业。（正面例证：合肥依托科创平台集聚集成电路与新能源汽车集群；传统制造借数智绿色实现跃迁。）\n【分论点三】厚植生态“沃土”，深化要素市场改革与人才引育，打通成果转化链条。\n【结尾】唯实惟先，善作善成。让每片土地找准专属发力点，新质生产力必将竞相奔涌、百花齐放。',
         redlineTip: '写经济类大作文必须体现辩证严谨性：既讲新兴科创，也要讲“不放弃传统产业、先立后破”，精准呼应中央口径。',
     },
+    ...shenlunV060Data_js_1.V060_WORKSHOP_ITEMS,
 ];
 function detectShenlunColloquialisms(text) {
     if (!text)

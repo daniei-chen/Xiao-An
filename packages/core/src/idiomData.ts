@@ -5,6 +5,7 @@ import { SAMPLE_VOCABULARY } from './verbalSampleVocabulary.js';
 import { MAJOR_VOCABULARY } from './majorVocabularyData.js';
 import { V023_VOCABULARY } from './v023VocabularyData.js';
 import { V024_VOCABULARY } from './v024VocabularyData.js';
+import { V060_VOCABULARY } from './v060VocabularyData.js';
 import {
   EXTRA_HIGH_FREQ_IDIOMS,
   EXTRA_IDIOM_GROUPS,
@@ -6443,7 +6444,7 @@ const MERGED_RES = (() => {
     ...entry, id: `lexicon_${entry.word}`, groupIndex: 137 + Math.floor(index / 20),
     groupTitle: `高频实词 · ${Math.floor(index / 20) + 1}`, subGroup: '实词辨析', relatedWords: [],
   }));
-  const sourcedVocabulary = [...V023_VOCABULARY, ...V024_VOCABULARY];
+  const sourcedVocabulary = [...V023_VOCABULARY, ...V024_VOCABULARY, ...V060_VOCABULARY];
   for (const extra of [...EXTRA_HIGH_FREQ_IDIOMS, ...CORPUS_IDIOM_ADDITIONS, ...SAMPLE_VOCABULARY, ...MAJOR_VOCABULARY, ...legacyLexicon, ...sourcedVocabulary]) {
     const key = normClarityKey(extra.word);
     if (!key || seen.has(key)) continue;

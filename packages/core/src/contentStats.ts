@@ -21,9 +21,9 @@ export const CONTENT_STATS = {
    */
   readingFragments: 453,
   /** Thematic groups in the idiom library. */
-  idiomGroups: 206,
+  idiomGroups: 221,
   /** Unique learning entries, including idioms and two-character vocabulary. */
-  idioms: 4040,
+  idioms: 4410,
   /** Curated confusable word-pair groups. */
   confusablePairs: 633,
   /** Verbal sentence drills (grammar error & ordering). */
@@ -35,7 +35,7 @@ export const CONTENT_STATS = {
   /** Anhui A/B/C case materials. */
   anhuiCaseMaterials: 15,
   /** Formal-term (colloquial -> official wording) pairs. */
-  formalTermPairs: 70,
+  formalTermPairs: 200,
   /** Curated political-theory cards. */
   theoryCards: 24,
   /** Built-in common-sense questions across all topics. */

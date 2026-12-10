@@ -8,6 +8,7 @@ import {
   IDIOM_LIBRARY,
   PENDING_ANALOGY_DRILLS,
   PENDING_IDIOM_CONTEXT_DRILLS,
+  PENDING_POOL_AUDIT_SUMMARY,
   POLITICAL_COMBO_DRILLS,
   summarizeContentReviews,
   type ContentReview,
@@ -114,6 +115,8 @@ export function ContentAuditPage({ onBack, onPractice }: ContentAuditPageProps) 
         <summary style={{ cursor: 'pointer', color: 'var(--accent)' }}>查看来源与审核范围</summary>
         <p>本轮增加 {newContextRows.filter(item => item.id.startsWith('v023_context_')).length} 道原创语境题、{newContextRows.filter(item => item.id.startsWith('major_v023_ctx_')).length} 道公开回忆资料题和 {newPairs.length} 组辨析。公开资料题保留参考答案，逐项判据可以回查原解析。</p>
         <p>两份类比题本的 {analogyRows.length} 道去重新题已逐题复核，{analogyReviewed} 道完成本批复核，{PENDING_ANALOGY_DRILLS.length} 道因分类口径、词义或答案竞争留待核实。待核类比及 {PENDING_IDIOM_CONTEXT_DRILLS.length} 道待核逻辑填空均已隔离，常规练习使用可练题库。</p>
+        <p>{PENDING_POOL_AUDIT_SUMMARY.logicFillEvidence}</p>
+        <p>{PENDING_POOL_AUDIT_SUMMARY.analogyEvidence}</p>
         <p>本轮增加 {words.filter(item => item.id.startsWith('v023_word_')).length} 个词典词条，部分词条附公开题卷语境。辨析共 {pairRows.length} 组，逐条可查看对照例句与来源。</p>
         <p>词库及逻辑填空中，{reviewTotals.reviewed} 条附独立复核记录，{reviewTotals.pending} 道参考答案待核，{reviewTotals.unreviewed} 条尚未附独立复核记录。该统计仅覆盖词库与逻辑填空。其他科目的本批记录可在下方查看。</p>
       </details>

@@ -23,8 +23,10 @@ import {
   getMistakeCauseTags,
   MistakeCauseTag,
   getSimilarWordsForDrill,
+  getWordCooccurrencePeers,
   idiomDrillToPracticeQuestion,
   lookupWordClarity,
+  segmentVerbalXray,
   uid,
 } from '@xingce/core';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
@@ -101,9 +103,47 @@ const TAG_OPTIONS: { id: 'all' | IdiomContextTag; label: string }[] = [
 ];
 const RESULT_PAGE_SIZE = 5;
 
-function renderSentenceWithBlanks(sentence: string, filledText?: string) {
-  const parts = sentence.split('______');
+function renderSentenceWithBlanks(
+  sentence: string,
+  filledText?: string,
+  xrayEnabled = false,
+  clues: string[] = []
+) {
   const filledTokens = filledText?.trim().split(/\s+/) ?? [];
+  if (xrayEnabled) {
+    let blankIdx = 0;
+    return segmentVerbalXray(sentence, clues).map((seg, idx) => {
+      if (seg.type === 'blank') {
+        const val = filledTokens[blankIdx++] ?? '　　';
+        return <span key={idx} className="context-blank">{val}</span>;
+      }
+      if (seg.type === 'clue') {
+        return (
+          <mark
+            key={idx}
+            style={{
+              background: 'var(--accent-soft)',
+              color: 'var(--accent)',
+              padding: '0 3px',
+              borderRadius: 6,
+              fontWeight: 700,
+            }}
+          >
+            {seg.text}
+          </mark>
+        );
+      }
+      if (seg.type === 'signal') {
+        return (
+          <strong key={idx} style={{ color: '#D97706', textDecoration: 'underline' }}>
+            {seg.text}
+          </strong>
+        );
+      }
+      return <React.Fragment key={idx}>{seg.text}</React.Fragment>;
+    });
+  }
+  const parts = sentence.split('______');
   return parts.map((part, index) => (
     <React.Fragment key={index}>
       {part}
@@ -141,6 +181,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
   const [expandedResult, setExpandedResult] = useState<string | null>(null);
   const [causeTag, setCauseTag] = useState<MistakeCauseTag | undefined>();
   const [keptUncertain, setKeptUncertain] = useState(false);
+  const [xrayOn, setXrayOn] = useState(false);
   const draft = usePracticeDraft<ContextDraft>('logic-fill', isContextDraft);
   const roundIdRef = useRef(uid('context'));
   const startedAtRef = useRef(0);
@@ -490,13 +531,30 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
           {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
         </button>
       </div>
-      <div className="context-progress subject-stats tabular">
+      <div className="context-progress subject-stats tabular" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
         <span>{cursor + 1} / {drills.length} · {current.tag}</span>
-        {streak >= 2 ? <span className="context-streak"><Flame size={14} /> 连对 {streak}</span> : null}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {streak >= 2 ? <span className="context-streak"><Flame size={14} /> 连对 {streak}</span> : null}
+          <button
+            type="button"
+            className={`chip ${xrayOn ? 'chip--active' : ''}`}
+            style={{ fontSize: 11, padding: '3px 8px' }}
+            onClick={() => setXrayOn((v) => !v)}
+          >
+            {xrayOn ? 'X-Ray 线索开' : 'X-Ray 线索'}
+          </button>
+        </div>
       </div>
       <section className="card context-question" aria-label="题干">
         <p className="subject-stats">填入横线处最恰当的一项</p>
-        <p className="context-sentence">{renderSentenceWithBlanks(current.sentence, answered ? current.options[current.answerIndex] : undefined)}</p>
+        <p className="context-sentence">
+          {renderSentenceWithBlanks(
+            current.sentence,
+            answered ? current.options[current.answerIndex] : undefined,
+            xrayOn,
+            current.contextClues ?? []
+          )}
+        </p>
         {current.sourceTag ? <p className="subject-stats">{current.sourceTag}</p> : null}
       </section>
       <div className="context-options" role="group" aria-label="选项">
@@ -571,6 +629,15 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
                     {similarBundle.addableWords.map((word) => <button key={word} type="button" className="btn btn-tonal btn-pill" onClick={() => onQuickAddWord(word, current.sentence)}><Plus size={14} /> 补录「{word}」</button>)}
                   </div>
                 ) : null}
+                {(() => {
+                  const ansWord = current.options[current.answerIndex].split(/[\s、/／]+/)[0];
+                  const peers = ansWord ? getWordCooccurrencePeers(ansWord, 4) : [];
+                  return peers.length > 0 ? (
+                    <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                      十年考频共现强干扰词：{peers.map((p) => `${p.word}(${p.count}次)`).join(' · ')}
+                    </p>
+                  ) : null;
+                })()}
               </div>
             </details>
           ) : null}

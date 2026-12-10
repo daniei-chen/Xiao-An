@@ -2,12 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BookOpen,
+  Bookmark,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
   Filter,
+  Flag,
   RotateCcw,
   Search,
   Sparkles,
@@ -73,6 +75,28 @@ function parseClozeSegments(block: string, blockIdx: number): {
   return { segments, blankKeys };
 }
 
+const LECTURE_BOOKMARK_KEY = 'xiaoan_lecture_bookmarks_v1';
+const LECTURE_WEAK_KEY = 'xiaoan_lecture_weak_v1';
+
+function loadStoredIdList(key: string): string[] {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveStoredIdList(key: string, ids: string[]): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(ids));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
   lectureProgress,
   soundEnabled,
@@ -82,10 +106,39 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
 }) => {
   const [selectedPartId, setSelectedPartId] = useState<string>(MARK_LECTURE_PARTS[0]?.id ?? 'part_01');
   const [searchQuery, setSearchQuery] = useState('');
+  const [catalogFilter, setCatalogFilter] = useState<'all' | 'bookmarked' | 'weak'>('all');
+  const [bookmarkIds, setBookmarkIds] = useState<string[]>(() => loadStoredIdList(LECTURE_BOOKMARK_KEY));
+  const [weakIds, setWeakIds] = useState<string[]>(() => loadStoredIdList(LECTURE_WEAK_KEY));
+  const [blockSearchQuery, setBlockSearchQuery] = useState('');
   const [activeTopicId, setActiveTopicId] = useState<string | null>(null);
   const [readMode, setReadMode] = useState<'cloze' | 'highlight'>('cloze');
   const [onlyKeyBlocks, setOnlyKeyBlocks] = useState(false);
   const [revealedKeys, setRevealedKeys] = useState<Set<string>>(() => new Set());
+
+  const bookmarkSet = useMemo(() => new Set(bookmarkIds), [bookmarkIds]);
+  const weakSet = useMemo(() => new Set(weakIds), [weakIds]);
+
+  const toggleBookmark = (topicId: string) => {
+    triggerHaptic('light');
+    setBookmarkIds((prev) => {
+      const next = prev.includes(topicId) ? prev.filter((id) => id !== topicId) : [topicId, ...prev];
+      saveStoredIdList(LECTURE_BOOKMARK_KEY, next);
+      return next;
+    });
+  };
+
+  const toggleWeak = (topicId: string, revealedCount: number, totalBlanks: number) => {
+    triggerHaptic('light');
+    const willBeWeak = !weakSet.has(topicId);
+    setWeakIds((prev) => {
+      const next = willBeWeak ? (prev.includes(topicId) ? prev : [topicId, ...prev]) : prev.filter((id) => id !== topicId);
+      saveStoredIdList(LECTURE_WEAK_KEY, next);
+      return next;
+    });
+    if (willBeWeak) {
+      onUpdateLectureProgress(topicId, revealedCount, totalBlanks, false);
+    }
+  };
 
   // Political Economy 15-question quiz sub-view
   const [quizOpen, setQuizOpen] = useState(false);
@@ -180,6 +233,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
     setActiveTopicId(topic.id);
     setRevealedKeys(new Set());
     setOnlyKeyBlocks(false);
+    setBlockSearchQuery('');
     scrollPageToTop(false);
   };
 
@@ -399,9 +453,14 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
     const revealedNow = revealedKeys.size;
     const prevEntry = activeIdx > 0 ? allTopics[activeIdx - 1] : null;
     const nextEntry = activeIdx >= 0 && activeIdx + 1 < allTopics.length ? allTopics[activeIdx + 1] : null;
-    const visibleBlocks = onlyKeyBlocks
-      ? parsedActiveBlocks.items.filter((b) => b.kind !== 'p' || b.hasBlanks)
-      : parsedActiveBlocks.items;
+    const isBookmarked = bookmarkSet.has(topic.id);
+    const isWeak = weakSet.has(topic.id);
+    const trimmedBlockQ = blockSearchQuery.trim();
+    const visibleBlocks = parsedActiveBlocks.items.filter((b) => {
+      if (onlyKeyBlocks && b.kind === 'p' && !b.hasBlanks) return false;
+      if (trimmedBlockQ && !b.raw.replace(/\{\{([^}]+)\}\}/g, '$1').includes(trimmedBlockQ)) return false;
+      return true;
+    });
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
@@ -419,10 +478,35 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
             >
               <ChevronLeft size={14} /> 讲义目录
             </button>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <span className="tabular" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent)', background: 'var(--surface-elevated)', padding: '4px 10px', borderRadius: 999 }}>
                 P.{topic.page} · {totalBlanks} 处考点
               </span>
+              <button
+                type="button"
+                className={`chip ${isBookmarked ? 'active' : ''}`}
+                style={{ padding: '4px 10px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                onClick={() => toggleBookmark(topic.id)}
+              >
+                <Bookmark size={12} fill={isBookmarked ? 'currentColor' : 'none'} />
+                {isBookmarked ? '已书签' : '加书签'}
+              </button>
+              <button
+                type="button"
+                className={`chip ${isWeak ? 'active' : ''}`}
+                style={{
+                  padding: '4px 10px',
+                  fontSize: 12,
+                  background: isWeak ? 'var(--bad)' : undefined,
+                  color: isWeak ? '#fff' : undefined,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+                onClick={() => toggleWeak(topic.id, Math.max(revealedNow, savedState?.revealedCount ?? 0), totalBlanks)}
+              >
+                <Flag size={12} /> {isWeak ? '薄弱待复背' : '标为薄弱'}
+              </button>
               <button
                 type="button"
                 className={`chip ${isMastered ? 'active' : ''}`}
@@ -437,6 +521,9 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
                 }}
                 onClick={() => {
                   triggerHaptic('success');
+                  if (!isMastered && weakSet.has(topic.id)) {
+                    toggleWeak(topic.id, Math.max(revealedNow, savedState?.revealedCount ?? 0), totalBlanks);
+                  }
                   onUpdateLectureProgress(topic.id, Math.max(revealedNow, savedState?.revealedCount ?? 0), totalBlanks, !isMastered);
                 }}
               >
@@ -482,6 +569,22 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
                 </button>
               </div>
             ) : null}
+          </div>
+
+          <div style={{ position: 'relative' }}>
+            <Search
+              size={14}
+              color="var(--text-muted)"
+              style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+            />
+            <input
+              type="search"
+              className="input-field"
+              style={{ paddingLeft: 32, paddingTop: 6, paddingBottom: 6, fontSize: 12 }}
+              placeholder="在本专题段落内检索关键词…"
+              value={blockSearchQuery}
+              onChange={(e) => setBlockSearchQuery(e.target.value)}
+            />
           </div>
 
           {readMode === 'cloze' && totalBlanks > 0 ? (
@@ -634,15 +737,23 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
   // =========================================================================
   const q = searchQuery.trim();
   const activePart = MARK_LECTURE_PARTS.find((p) => p.id === selectedPartId) ?? MARK_LECTURE_PARTS[0];
-  const visibleEntries = q
+  const baseEntries = q
     ? allTopics.filter(
         ({ part, topic }) =>
           topic.title.includes(q) ||
           topic.topicLabel.includes(q) ||
           part.partTitle.includes(q) ||
-          topic.blocks.some((b) => b.includes(q))
+          topic.blocks.some((b) => b.replace(/\{\{([^}]+)\}\}/g, '$1').includes(q))
       )
-    : activePart.topics.map((topic) => ({ part: activePart, topic }));
+    : catalogFilter !== 'all'
+      ? allTopics
+      : activePart.topics.map((topic) => ({ part: activePart, topic }));
+
+  const visibleEntries = baseEntries.filter(({ topic }) => {
+    if (catalogFilter === 'bookmarked') return bookmarkSet.has(topic.id);
+    if (catalogFilter === 'weak') return weakSet.has(topic.id);
+    return true;
+  });
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
@@ -690,7 +801,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
         </div>
       </div>
 
-      {/* Search Box */}
+      {/* Search Box + Bookmark / Weak Filter */}
       <div style={{ position: 'relative' }}>
         <Search
           size={15}
@@ -700,14 +811,41 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
         <input
           className="input-field"
           style={{ paddingLeft: 36, paddingTop: 9, paddingBottom: 9, fontSize: 13.5 }}
-          placeholder="搜索专题或考点（如：新质生产力、十五五、剩余价值、中央经济工作会议）"
+          placeholder="搜索专题或正文段落（如：新质生产力、十五五、剩余价值、中央经济工作会议）"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
       </div>
 
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          className={`chip ${catalogFilter === 'all' ? 'active' : ''}`}
+          style={{ padding: '5px 11px', fontSize: 12 }}
+          onClick={() => setCatalogFilter('all')}
+        >
+          全部专题
+        </button>
+        <button
+          type="button"
+          className={`chip ${catalogFilter === 'bookmarked' ? 'active' : ''}`}
+          style={{ padding: '5px 11px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+          onClick={() => setCatalogFilter('bookmarked')}
+        >
+          <Bookmark size={12} /> 我的书签 ({bookmarkIds.length})
+        </button>
+        <button
+          type="button"
+          className={`chip ${catalogFilter === 'weak' ? 'active' : ''}`}
+          style={{ padding: '5px 11px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+          onClick={() => setCatalogFilter('weak')}
+        >
+          <Flag size={12} /> 薄弱待复背 ({weakIds.length})
+        </button>
+      </div>
+
       {/* 14-Part Horizontal Selector */}
-      {!q ? (
+      {!q && catalogFilter === 'all' ? (
         <div className="pill-scroll">
           {MARK_LECTURE_PARTS.map((p) => (
             <button
@@ -738,6 +876,14 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
             const st = lectureProgress[topic.id];
             const revealed = st ? Math.min(st.revealedCount, topic.blankCount) : 0;
             const pct = topic.blankCount > 0 ? Math.round((revealed / topic.blankCount) * 100) : 0;
+            const isBookmarked = bookmarkSet.has(topic.id);
+            const isWeak = weakSet.has(topic.id);
+            const matchedBlockRaw = q
+              ? topic.blocks.find((b) => b.replace(/\{\{([^}]+)\}\}/g, '$1').includes(q))
+              : undefined;
+            const matchedSnippet = matchedBlockRaw
+              ? matchedBlockRaw.replace(/\{\{([^}]+)\}\}/g, '$1').replace(/^#{1,4}\s*/, '').slice(0, 72)
+              : null;
             return (
               <div
                 key={topic.id}
@@ -749,7 +895,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 8,
-                  borderColor: st?.mastered ? 'rgba(52, 199, 89, 0.35)' : undefined,
+                  borderColor: st?.mastered ? 'rgba(52, 199, 89, 0.35)' : isWeak ? 'rgba(255, 59, 48, 0.35)' : undefined,
                 }}
                 onClick={() => openTopic(topic)}
               >
@@ -764,18 +910,36 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
                       borderRadius: 999,
                     }}
                   >
-                    {q ? `${part.partLabel} · ` : ''}{topic.topicLabel}
+                    {q || catalogFilter !== 'all' ? `${part.partLabel} · ` : ''}{topic.topicLabel}
                   </span>
                   <div className="tabular" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5 }}>
                     <span style={{ color: '#0055EE', fontWeight: 700 }}>{topic.blankCount} 处考点</span>
+                    {isWeak ? <span style={{ color: 'var(--bad)', fontWeight: 700 }}>薄弱</span> : null}
                     {st?.mastered ? (
                       <span style={{ color: 'var(--good)', fontWeight: 700 }}>✓ 已掌握</span>
                     ) : null}
+                    <button
+                      type="button"
+                      className="btn btn-icon"
+                      aria-label={isBookmarked ? '取消书签' : '添加书签'}
+                      style={{ width: 24, height: 24, color: isBookmarked ? 'var(--accent)' : 'var(--text-muted)' }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleBookmark(topic.id);
+                      }}
+                    >
+                      <Bookmark size={13} fill={isBookmarked ? 'currentColor' : 'none'} />
+                    </button>
                   </div>
                 </div>
                 <div style={{ fontSize: 16.5, fontWeight: 800, lineHeight: 1.4, color: 'var(--text)' }}>
                   {topic.title}
                 </div>
+                {matchedSnippet ? (
+                  <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--text-secondary)', background: 'var(--surface-alt)', padding: '6px 8px', borderRadius: 10 }}>
+                    命中正文：{matchedSnippet}…
+                  </div>
+                ) : null}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <div style={{ flex: 1, height: 4, borderRadius: 99, background: 'var(--surface-alt)', overflow: 'hidden' }}>
                     <div style={{ height: '100%', width: `${pct}%`, background: st?.mastered ? 'var(--good)' : 'var(--accent)', borderRadius: 99 }} />

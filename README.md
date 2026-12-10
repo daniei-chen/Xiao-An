@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.50"><img src="https://img.shields.io/badge/最新版本-v0.0.50-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.50" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.60"><img src="https://img.shields.io/badge/最新版本-v0.0.60-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.60" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -32,9 +32,13 @@
 
 ---
 
+## v0.0.60 语料与文科深度扩容
+
+v0.0.60 / `versionCode 39` 为 v0.1.0 五里程碑规划的 Wave 4 语料与文科深度扩容，APK 大小为 `11,877,955 B`，SHA-256 为 `eed16fbc4f9b13b470714af1d5455a49a4ae94178a2931c1a947133932dfecf3`（沿用原签名）：新增 370 条 CSLD 词典实证词条使记忆词库增至 **4,410 词 / 221 组**，逻辑填空接入 `X-Ray 线索` 逻辑信号词透视与十年高频共现易混词图谱；稽核页公开 2025/2026 安徽省考 20 道逻辑填空与 18 道类比待核池隔离台账；申论大白话→规范词扩至 **200 组**（分页）、红线页新增 **50 例五大失分错因对照诊断**与 **20 题材料划点速练**、25×N 格子纸工坊扩至 **35 题**（5 类各 7 题）并支持 A4 纸一键打印；马克政治讲义新增正文段落检索、永久书签与薄弱待复背联动；常识判断新增 **60 张历史时间轴卡**与 **48 张高频对比卡**；离线全站搜索索引扩至 **10,328 条**。APK 需更新到 0.0.60 才能获得 4,410 词库扩容、言语 X-Ray 与共现图谱、申论 200 规范词/50 错因对比/35 格子纸工坊题、马克讲义全文检索书签与常识 108 张时间轴对比卡。网页版打开即可使用。[完整发布说明](releases/release-notes-v0.0.60.md)
+
 ## v0.0.50 理科极速提分引擎
 
-v0.0.50 / `versionCode 38` 为 v0.1.0 五里程碑规划的 Wave 3 理科专项全面升级，APK 大小为 `11,745,278 B`，SHA-256 为 `9d4ab7842e3c284efb6953842b16df5de139e9a77296fc87d01d1775c577a9be`（沿用原签名）：新增速算三维诊断（准确率 / 单题均速 / 误差容限）与一键「自适应配速练 (10题)」；资料分析固定短材料扩至 **20 组共 100 题**、8 主题套组接入分项对比柱状图，并新增 5 类「10 秒找数与陷阱特训」；数量关系母题翻倍至 **16 大高频母题**并配齐三步递进引导脚手架；图形推理 SVG 程序化引擎由 6 条扩至 **16 条考场规律**，全科防背答案迁移考点同步扩展至 **148 项**。APK 需更新到 0.0.50 才能获得理科极速提分引擎（速算三维诊断、20 组固定资料材料、10 秒找数陷阱特训、16 大数量母题与 16 条图推 SVG 规律），网页版打开即可使用。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.50) · [完整发布说明](releases/release-notes-v0.0.50.md)
+v0.0.50 / `versionCode 38` 为 v0.1.0 五里程碑规划的 Wave 3 理科专项全面升级，APK 大小为 `11,745,278 B`，SHA-256 为 `9d4ab7842e3c284efb6953842b16df5de139e9a77296fc87d01d1775c577a9be`（沿用原签名）：新增速算三维诊断（准确率 / 单题均速 / 误差容限）与一键「自适应配速练 (10题)」；资料分析固定短材料扩至 **20 组共 100 题**、8 主题套组接入分项对比柱状图，并新增 5 类「10 秒找数与陷阱特训」；数量关系母题翻倍至 **16 大高频母题**并配齐三步递进引导脚手架；图形推理 SVG 程序化引擎由 6 条扩至 **16 条考场规律**，全科防背答案迁移考点同步扩展至 **148 项**。APK 需更新到 0.0.50 才能获得理科极速提分引擎（速算三维诊断、20 组固定资料材料、10 秒找数陷阱特训、16 大数量母题与 16 条图推 SVG 规律），网页版打开即可使用。[完整发布说明](releases/release-notes-v0.0.50.md)
 
 ## v0.0.40 全科反背答案隔天迁移复测引擎 TransferEngine v2
 

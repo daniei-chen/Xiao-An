@@ -50,7 +50,7 @@ export function findForbiddenCoreImports(source, forbiddenSymbols, { forbidAllRu
   return hits;
 }
 
-test('v0.30 包1.1：离线预编译搜索索引新鲜、格式正确且覆盖 55 专题讲义与 15 题申论工坊', () => {
+test('v0.30 包1.1：离线预编译搜索索引新鲜、格式正确且覆盖 55 专题讲义与 35 题申论工坊', () => {
   assert.ok(fs.existsSync(SEARCH_INDEX_PATH), '缺少 searchIndex.generated.json');
   assert.ok(fs.existsSync(VERBAL_LINK_PATH), '缺少 verbalLinkIndex.generated.json');
 

@@ -1,4 +1,5 @@
 import { shuffleArray } from './cognitive.js';
+import { V060_FORMAL_TERM_PAIRS } from './shenlunV060Data.js';
 
 export interface CountermeasureItem {
   id: string;
@@ -1221,6 +1222,7 @@ export const FORMAL_TERM_PAIRS: FormalTermPair[] = [
   { id: 'ft_68', paper: 'ALL', casual: '光上面喊号子、下面资源和人员配置没跟上', formal: '顶层设计与基层承接能力脱节、人财物配套资源下沉不精准，造成“小马拉大车”', scene: '通用 · 资源下沉' },
   { id: 'ft_69', paper: 'ALL', casual: '平时不管平时不测、隐患积累成大事故', formal: '风险防范“防胜于救”理念树得不牢、关口前移不足，隐患排查整治闭环未真正形成', scene: '通用 · 底线安全' },
   { id: 'ft_70', paper: 'ALL', casual: '城市发展光要经济增长、把环境污染了也没事', formal: '协同处理发展与保护的关系、坚持生态优先绿色发展，守牢高质量发展生态红线', scene: '通用 · 辩证思维' },
+  ...V060_FORMAL_TERM_PAIRS,
 ];
 
 export interface ShenlunExamRedline {

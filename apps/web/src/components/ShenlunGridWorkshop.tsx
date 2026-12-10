@@ -9,6 +9,7 @@ import {
   Copy,
   FileSpreadsheet,
   PenTool,
+  Printer,
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
@@ -107,7 +108,7 @@ export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div className="card card-blue" style={{ padding: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
-            <FileSpreadsheet size={14} /> 考场真格子纸工坊 · 15 道全题型
+            <FileSpreadsheet size={14} /> 考场真格子纸工坊 · {SHENLUN_WORKSHOP_ITEMS.length} 道全题型
           </div>
           <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>25×N 实景方格 · 口语体检 · 踩分对照</div>
           <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
@@ -121,7 +122,7 @@ export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
               style={{ fontSize: 12, padding: '5px 10px' }}
               onClick={() => setTypeFilter('all')}
             >
-              全部 15 题
+              全部 {SHENLUN_WORKSHOP_ITEMS.length} 题
             </button>
             {SHENLUN_QUESTION_TYPES.map((tp) => (
               <button
@@ -131,7 +132,7 @@ export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
                 style={{ fontSize: 12, padding: '5px 10px' }}
                 onClick={() => setTypeFilter(tp)}
               >
-                {tp} 3 题
+                {tp} {SHENLUN_WORKSHOP_ITEMS.filter((i) => i.type === tp).length} 题
               </button>
             ))}
           </div>
@@ -180,6 +181,41 @@ export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
 
   const setDraftText = (next: string) => {
     setDrafts((prev) => ({ ...prev, [activeItem.id]: next }));
+  };
+
+  const escapePrintHtml = (s: string) =>
+    s
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  const handlePrintGrid = () => {
+    triggerHaptic('light');
+    const win = window.open('', '_blank', 'width=880,height=1040');
+    if (!win) {
+      window.print();
+      return;
+    }
+    const rowsHtml = grid.rows
+      .map((row, ri) => {
+        const startSlot = ri * grid.colsPerRow;
+        const endCharCount = startSlot + grid.colsPerRow;
+        const cells = row
+          .map((ch, ci) => {
+            const globalPos = startSlot + ci + 1;
+            const over = ch !== '' && globalPos > activeItem.maxChars;
+            return `<div class="cell${over ? ' over' : ''}">${escapePrintHtml(ch)}</div>`;
+          })
+          .join('');
+        const mark = endCharCount % 100 === 0 ? `<div class="mark">${endCharCount} 字</div>` : '';
+        return `<div class="row-wrap"><div class="row">${cells}</div>${mark}</div>`;
+      })
+      .join('');
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapePrintHtml(activeItem.title)} - 申论A4格子纸</title><style>@page{size:A4 portrait;margin:12mm;}body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:#111;margin:0;}h1{font-size:16px;margin:0 0 4px;}p.meta{font-size:11px;color:#555;margin:0 0 10px;}.row-wrap{margin-bottom:4px;break-inside:avoid;}.row{display:grid;grid-template-columns:repeat(25,1fr);border:1px solid #333;}.cell{aspect-ratio:1;border-right:1px solid #888;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;}.cell:last-child{border-right:none;}.cell.over{background:#ffe5e5;color:#b00020;}.mark{font-size:10px;color:#666;text-align:right;margin-top:1px;}</style></head><body><h1>${escapePrintHtml(activeItem.title)}（${escapePrintHtml(activeItem.type)}）</h1><p class="meta">限 ${activeItem.maxChars} 字 · 实写 ${grid.usedChars} 格 · 25×N 标准考场格子纸</p>${rowsHtml}<script>window.onload=function(){window.focus();window.print();};</script></body></html>`;
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
   };
 
   const handleReplaceColloquial = (term: string, suggestion: string) => {
@@ -279,6 +315,14 @@ export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
               onClick={() => setPaperMode('grid')}
             >
               <FileSpreadsheet size={12} /> 25×N 格子纸预览
+            </button>
+            <button
+              type="button"
+              className="chip"
+              style={{ fontSize: 12, padding: '5px 10px' }}
+              onClick={handlePrintGrid}
+            >
+              <Printer size={12} /> 打印 A4 格子纸
             </button>
           </div>
           <span

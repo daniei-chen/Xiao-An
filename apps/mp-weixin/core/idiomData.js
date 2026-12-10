@@ -6,6 +6,7 @@ const verbalSampleVocabulary_js_1 = require("./verbalSampleVocabulary.js");
 const majorVocabularyData_js_1 = require("./majorVocabularyData.js");
 const v023VocabularyData_js_1 = require("./v023VocabularyData.js");
 const v024VocabularyData_js_1 = require("./v024VocabularyData.js");
+const v060VocabularyData_js_1 = require("./v060VocabularyData.js");
 const idiomEnrichment_js_1 = require("./idiomEnrichment.js");
 const RAW_IDIOM_GROUPS = [
     {
@@ -6426,7 +6427,7 @@ const MERGED_RES = (() => {
         ...entry, id: `lexicon_${entry.word}`, groupIndex: 137 + Math.floor(index / 20),
         groupTitle: `高频实词 · ${Math.floor(index / 20) + 1}`, subGroup: '实词辨析', relatedWords: [],
     }));
-    const sourcedVocabulary = [...v023VocabularyData_js_1.V023_VOCABULARY, ...v024VocabularyData_js_1.V024_VOCABULARY];
+    const sourcedVocabulary = [...v023VocabularyData_js_1.V023_VOCABULARY, ...v024VocabularyData_js_1.V024_VOCABULARY, ...v060VocabularyData_js_1.V060_VOCABULARY];
     for (const extra of [...idiomEnrichment_js_1.EXTRA_HIGH_FREQ_IDIOMS, ...verbalVocabulary_js_1.CORPUS_IDIOM_ADDITIONS, ...verbalSampleVocabulary_js_1.SAMPLE_VOCABULARY, ...majorVocabularyData_js_1.MAJOR_VOCABULARY, ...legacyLexicon, ...sourcedVocabulary]) {
         const key = normClarityKey(extra.word);
         if (!key || seen.has(key))

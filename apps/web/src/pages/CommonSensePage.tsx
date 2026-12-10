@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Globe2,
+  Layers,
   PenTool,
   RotateCcw,
   Volume2,
@@ -12,12 +13,16 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  COMMON_SENSE_COMPARE_CARDS,
   COMMON_SENSE_DRILLS,
+  COMMON_SENSE_TIMELINE_CARDS,
   COMMON_SENSE_TOPICS,
   CommonSenseTopic,
+  CompareDomain,
   MistakeItem,
   PracticeQuestion,
   PracticeRecord,
+  TimelineEra,
   UserPreferences,
   buildCommonSenseBatch,
   evaluatePace,
@@ -29,6 +34,8 @@ import { scrollPageToTop } from '../utils/scroll';
 import { useChoiceProgress } from '../utils/choiceProgress';
 import { PracticeResumeCard } from '../components/PracticeResumeCard';
 import { AnswerReview } from '../components/AnswerReview';
+import { SegmentedControl } from '../components/SegmentedControl';
+import { PaginationBar } from '../components/ui/PaginationBar';
 
 interface CommonSensePageProps {
   preferences: UserPreferences;
@@ -58,11 +65,16 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
   const [topic, setTopic] = useState<CommonSenseTopic | 'all'>(initialTopic);
   const [batchSize, setBatchSize] = useState<number>(15);
   const [browseQuery, setBrowseQuery] = useState('');
-  const [view, setView] = useState<'hub' | 'practice' | 'browse'>(
+  const [view, setView] = useState<'hub' | 'practice' | 'browse' | 'cards'>(
     initialDetailId ? 'browse' : initialTopic === 'all' ? 'hub' : 'practice'
   );
   const [browsePage, setBrowsePage] = useState(0);
   const [detailId, setDetailId] = useState<string | null>(initialDetailId ?? null);
+  const [cardKind, setCardKind] = useState<'timeline' | 'compare'>('timeline');
+  const [cardEraFilter, setCardEraFilter] = useState<'全部' | TimelineEra>('全部');
+  const [cardDomainFilter, setCardDomainFilter] = useState<'全部' | CompareDomain>('全部');
+  const [cardQuery, setCardQuery] = useState('');
+  const [cardPage, setCardPage] = useState(0);
 
   useEffect(() => {
     if (!initialDetailId) return;
@@ -390,7 +402,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
         }}>
           <ChevronLeft size={20} /> {detailId ? '考点' : view === 'hub' ? '学习' : '常识'}
         </button>
-        <span className="subject-nav__title">{detailCard ? '考点详解' : view === 'practice' ? (topic === 'all' ? '常识综合练习' : `${topic}专项`) : view === 'browse' ? '常识考点' : '常识判断'}</span>
+        <span className="subject-nav__title">{detailCard ? '考点详解' : view === 'practice' ? (topic === 'all' ? '常识综合练习' : `${topic}专项`) : view === 'cards' ? '时间轴与对比卡' : view === 'browse' ? '常识考点' : '常识判断'}</span>
         <button type="button" className="btn btn-icon" onClick={onOpenCheatsheet} aria-label="速查">
           <BookOpen size={16} />
         </button>
@@ -430,9 +442,155 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
               </span>
               <span className="home-module__right"><span className="home-module__meta">{COMMON_SENSE_DRILLS.length} 条</span><ChevronRight size={16} aria-hidden="true" /></span>
             </button>
+            <button type="button" className="home-module" onClick={() => { setCardPage(0); setCardQuery(''); setView('cards'); }}>
+              <span className="home-module__left">
+                <span className="home-module__icon" style={{ background: '#5856D6' }} aria-hidden="true"><Layers size={16} /></span>
+                <span className="home-module__title">时间轴与对比卡</span>
+              </span>
+              <span className="home-module__right">
+                <span className="home-module__meta tabular">{COMMON_SENSE_TIMELINE_CARDS.length + COMMON_SENSE_COMPARE_CARDS.length} 张</span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </span>
+            </button>
           </div>
         </>
-      ) : view === 'practice' ? (
+      ) : view === 'cards' ? (() => {
+        const cq = cardQuery.trim().toLowerCase();
+        const filteredTimeline = COMMON_SENSE_TIMELINE_CARDS.filter((c) => {
+          if (cardEraFilter !== '全部' && c.era !== cardEraFilter) return false;
+          if (!cq) return true;
+          return `${c.era} ${c.year} ${c.event} ${c.significance} ${c.examPoint}`.toLowerCase().includes(cq);
+        });
+        const filteredCompare = COMMON_SENSE_COMPARE_CARDS.filter((c) => {
+          if (cardDomainFilter !== '全部' && c.domain !== cardDomainFilter) return false;
+          if (!cq) return true;
+          return `${c.domain} ${c.title} ${c.leftLabel} ${c.leftDetail} ${c.rightLabel} ${c.rightDetail} ${c.distinctionTip}`.toLowerCase().includes(cq);
+        });
+        const activeListLen = cardKind === 'timeline' ? filteredTimeline.length : filteredCompare.length;
+        const cardsPageCount = Math.max(1, Math.ceil(activeListLen / 10));
+        const safeCardPage = Math.min(cardPage, cardsPageCount - 1);
+
+        return (
+          <>
+            <SegmentedControl
+              value={cardKind}
+              onChange={(v) => {
+                setCardKind(v);
+                setCardPage(0);
+              }}
+              options={[
+                { id: 'timeline', label: `历史时间轴 (${COMMON_SENSE_TIMELINE_CARDS.length})` },
+                { id: 'compare', label: `高频对比卡 (${COMMON_SENSE_COMPARE_CARDS.length})` },
+              ]}
+            />
+            <input
+              type="search"
+              className="input-field"
+              aria-label="检索时间轴或对比卡"
+              placeholder={cardKind === 'timeline' ? '搜索年份、历史事件、科技突破、修宪要点…' : '搜索对比概念（如：行政拘留、抵押、GDP、诗经）…'}
+              value={cardQuery}
+              onChange={(e) => {
+                setCardQuery(e.target.value);
+                setCardPage(0);
+              }}
+            />
+            {cardKind === 'timeline' ? (
+              <>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {(['全部', '古代史', '近现代史', '科技史', '法治进程'] as const).map((era) => (
+                    <button
+                      key={era}
+                      type="button"
+                      className={`chip ${cardEraFilter === era ? 'active' : ''}`}
+                      style={{ fontSize: 12, padding: '5px 10px' }}
+                      onClick={() => {
+                        setCardEraFilter(era);
+                        setCardPage(0);
+                      }}
+                    >
+                      {era}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {filteredTimeline.slice(safeCardPage * 10, safeCardPage * 10 + 10).map((c) => (
+                    <article key={c.id} className="card" style={{ padding: 14, borderRadius: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '2px 8px', borderRadius: 999 }}>
+                          {c.era}
+                        </span>
+                        <span className="tabular" style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>
+                          {c.year}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', lineHeight: 1.4 }}>{c.event}</div>
+                      <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{c.significance}</div>
+                      <div style={{ fontSize: 12, color: 'var(--good)', background: 'rgba(52, 199, 89, 0.1)', padding: '6px 10px', borderRadius: 14, lineHeight: 1.5 }}>
+                        <strong>考点速记：</strong>{c.examPoint}
+                      </div>
+                    </article>
+                  ))}
+                  {filteredTimeline.length === 0 ? <p className="subject-stats">没有匹配的时间轴词条，试试其他关键词。</p> : null}
+                </div>
+              </>
+            ) : (
+              <>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {(['全部', '法律', '历史', '地理', '科技', '经济', '文史'] as const).map((dom) => (
+                    <button
+                      key={dom}
+                      type="button"
+                      className={`chip ${cardDomainFilter === dom ? 'active' : ''}`}
+                      style={{ fontSize: 12, padding: '5px 10px' }}
+                      onClick={() => {
+                        setCardDomainFilter(dom);
+                        setCardPage(0);
+                      }}
+                    >
+                      {dom}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {filteredCompare.slice(safeCardPage * 10, safeCardPage * 10 + 10).map((c) => (
+                    <article key={c.id} className="card" style={{ padding: 14, borderRadius: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '2px 8px', borderRadius: 999 }}>
+                          {c.domain}
+                        </span>
+                        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>易混对比</span>
+                      </div>
+                      <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', lineHeight: 1.4 }}>{c.title}</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                        <div style={{ background: 'var(--surface-alt)', padding: 10, borderRadius: 14 }}>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', marginBottom: 4 }}>{c.leftLabel}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{c.leftDetail}</div>
+                        </div>
+                        <div style={{ background: 'var(--surface-alt)', padding: 10, borderRadius: 14 }}>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>{c.rightLabel}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{c.rightDetail}</div>
+                        </div>
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--good)', background: 'rgba(52, 199, 89, 0.1)', padding: '6px 10px', borderRadius: 14, lineHeight: 1.5 }}>
+                        <strong>秒杀辨析：</strong>{c.distinctionTip}
+                      </div>
+                    </article>
+                  ))}
+                  {filteredCompare.length === 0 ? <p className="subject-stats">没有匹配的对比卡，试试其他关键词。</p> : null}
+                </div>
+              </>
+            )}
+            <PaginationBar
+              page={safeCardPage}
+              pageCount={cardsPageCount}
+              totalItems={activeListLen}
+              unitLabel="张"
+              ariaLabel="常识时间轴与对比卡分页"
+              onChangePage={setCardPage}
+            />
+          </>
+        );
+      })() : view === 'practice' ? (
         <section className="card subject-settings" aria-label="常识练习设置">
           <h2>{topic === 'all' ? '综合练习' : topic}</h2>
           <p className="subject-stats">{topic === 'all' ? COMMON_SENSE_DRILLS.length : COMMON_SENSE_DRILLS.filter((drill) => drill.topic === topic).length} 道题可练</p>

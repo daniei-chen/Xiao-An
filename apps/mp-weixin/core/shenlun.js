@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.SHENLUN_FORMAT_QUICK_RULES = exports.SHENLUN_EXAM_REDLINES = exports.FORMAL_TERM_PAIRS = exports.ANHUI_CASE_MATERIALS = exports.ANHUI_PAPER_PROFILES = exports.DOC_FORMAT_QUIZ = exports.OFFICIAL_DOC_FORMATS = exports.SHENLUN_COUNTERMEASURES = exports.COUNTERMEASURE_CATEGORIES = exports.COUNTERMEASURE_FRAMEWORK = void 0;
 exports.buildDocFormatQuizBatch = buildDocFormatQuizBatch;
 const cognitive_js_1 = require("./cognitive.js");
+const shenlunV060Data_js_1 = require("./shenlunV060Data.js");
 exports.COUNTERMEASURE_FRAMEWORK = [
     {
         step: '01 审清身份与问数',
@@ -1073,6 +1074,7 @@ exports.FORMAL_TERM_PAIRS = [
     { id: 'ft_68', paper: 'ALL', casual: '光上面喊号子、下面资源和人员配置没跟上', formal: '顶层设计与基层承接能力脱节、人财物配套资源下沉不精准，造成“小马拉大车”', scene: '通用 · 资源下沉' },
     { id: 'ft_69', paper: 'ALL', casual: '平时不管平时不测、隐患积累成大事故', formal: '风险防范“防胜于救”理念树得不牢、关口前移不足，隐患排查整治闭环未真正形成', scene: '通用 · 底线安全' },
     { id: 'ft_70', paper: 'ALL', casual: '城市发展光要经济增长、把环境污染了也没事', formal: '协同处理发展与保护的关系、坚持生态优先绿色发展，守牢高质量发展生态红线', scene: '通用 · 辩证思维' },
+    ...shenlunV060Data_js_1.V060_FORMAL_TERM_PAIRS,
 ];
 /**
  * 考场 10 条死规矩（源自 16 套申论作答共性失分复盘）
