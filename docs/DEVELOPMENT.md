@@ -5,19 +5,28 @@
 
 ---
 
-## 1. 当前版本基线（2026-12-10）
+## 1. 当前版本基线（2026-12-11）
 
 | 维度 | 当前值 |
 |---|---|
-| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.0.60`** / `versionCode: 39` |
-| 发布基线 | 官网与 GitHub 已发布 v0.0.60，发布源码提交为 `5f07871`（Tag `v0.0.60`），正式发布回执已随 `main` 同步 |
+| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.1.0`** / `versionCode: 40` |
+| 发布基线 | 官网与 GitHub 已发布 v0.1.0，发布源码提交为 `4ed85b7`（Tag `v0.1.0`），正式发布回执已随 `main` 同步 |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
-| 自动化门禁 | `npm test` 共 **280 项**，含来源、旧快照判分、续做、同步、快照精简、原生存档、v0.30/v0.40/v0.50 与 v0.60 语料文科扩容守卫 |
-| Node 22 服务端门禁 | `npm run test:server:node22` 共 **31 项** |
-| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，v0.0.60 构建实测 `152,642 B` |
+| 自动化门禁 | `npm test` 共 **285 项**，含来源、旧快照判分、续做、同步、快照精简、原生存档、v0.30/v0.40/v0.50/v0.60 守卫与 v0.1.0 10,000 次 Fuzz + 5,000 条高压压测 |
+| Node 22 服务端门禁 | `npm run test:server:node22` 共 **33 项**（含 `sqlite`/`json` 双引擎云同步 v2 gzip 与 5 快照上限测试） |
+| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，v0.1.0 构建实测 `154,665 B` |
 | 发布分支 | `main` |
 | 当前正式内容 | **4,410 个**学习词条（221 组）、**1,877 道**正式逻辑填空（含 **60 组**共 **120 道**言语迁移变式）、**633 组**辨析、**453 道**片段阅读、**523 道**可练类比、**640 道**定义、**1,193 道**常识（含 **60 张**时间轴 + **48 张**对比卡）、**229 道**政治组合判断、**200 组**申论规范词 + **50 例**错因诊断 + **20 题**材料划点 + **35 题**格子纸工坊、**20 组 100 道**固定材料资料题 + **16 大**数量母题 + **16 条**图推规律（全科迁移考点 **148 项**）。另有 18 道类比与 20 道逻辑填空待核 |
-| APK 构建核验 | v0.0.60 / versionCode 39，`11,877,955 B`，SHA-256 `eed16fbc4f9b13b470714af1d5455a49a4ae94178a2931c1a947133932dfecf3`，签名沿用原证书 |
+| APK 构建核验 | v0.1.0 / versionCode 40，`11,894,690 B`，SHA-256 `200a8b382b669fc804efdf13ae722c11fcd08bc3218d7e15ff1fbca408abff89`，签名沿用原证书 |
+
+### v0.1.0 Wave 5–6 Android 原生深耕、云同步 v2 与五里程碑正式收官
+
+- **Android 原生静默专注计时与音频焦点（包 5.1）**：新增 `FocusTimerService.java` 静默前台服务，并在 `MainActivity.java`、`nativeBridge.ts` 与 `useFocusTimer.ts` 接入 `requestNativeAudioFocus` / `abandonNativeAudioFocus` 与专注倒计时通知联动。
+- **双尺寸桌面小组件与系统分享导入（包 5.2）**：新增 `XiaoAnCompactWidgetProvider.java`（2×1 考期与今日计数）与 `XiaoAnRescueWidgetProvider.java`（4×2 考期 + Top 3 FSRS 抢救清单），由 `useAppStore.ts` 自动推送快照更新；`AndroidManifest.xml` 与 `MainActivity.java` 支持接收 `ACTION_SEND` `text/plain` 文本并在 `App.tsx` 一键导入自定义词条或申论工坊。
+- **Android 原生 WAL 模式 SQLite 存档（包 5.3）**：新增 `LearningStorageDbHelper.java`（`xiaoan_learning_v1.db` + WAL 模式），`MainActivity.java` 优先读取 SQLite 并自动迁入旧 SharedPreferences、保留 ≤ 1.5 MB 镜像与双端空值墓碑；保持 `androidScheme: 'http'` 与原签名指纹。
+- **云同步 v2 gzip 压缩与 5 份时光机快照（包 5.4）**：`server/index.mjs` 基于内置 `node:zlib` 接入 gzip 请求解压（上限 8 MB）与响应压缩，幂等建表 `sync_snapshots`（JSON 引擎同步持久化 `sync_snapshots.json`），提供 `POST /api/account/sync/v2`（9 分桶 SHA-256 增量）、`GET /api/account/snapshots` 与 `POST /api/account/snapshots/restore`（保留最近 5 份并在回滚前自动拍保护快照，兼容 v1 接口）；`BackupSection.tsx` 接入云端时光机操作面板。
+- **平板双栏快捷键、全维度 QA 与覆盖安装验收（包 6.1–6.4）**：新增懒加载 `ShortcutHelpModal.tsx`（`?` / `Ctrl+K` / `Alt+1~5` / `Alt+S` / `Esc`）、`v010-release-qa.test.mjs`（10,000 次随机生成器 Fuzz + 5,000 错题压测）与零依赖 `scripts/e2e-headless.mjs`（CDP E2E 0 异常 0 报错）；`server.test.mjs` 补齐 `sqlite`/`json` 双引擎云同步 v2 测试并通过 `listSyncSnapshots` 真实文件变异验证（`5 -> 6` 双引擎判红并还原）。
+- **验收与发布回执**：`npm test` 285/285、`npm run release:check`、`test:server:node22` 33/33、`e2e-headless.mjs`、`build-verbal-corpus.mjs --check` 与 `check-copy`（13/13）全部通过；Android 15 模拟器（未连接物理真机）完成 `v0.0.60 → v0.1.0` 不卸载覆盖升级与 `ACTION_SEND` 实测；GitHub Release [v0.1.0](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.1.0) 与生产均已上线，`/api/health`、`/api/release`、`/app/offline-manifest.json`（88 项 / `25.16 MB`）、`/app/sw.js`（`xiaoan-web-assets-v0.1.0-40`）及双源 APK 下载字节与 SHA-256 全部一致。APK 需更新到 0.1.0 才能获得 Android 原生 WAL SQLite 存档、前台专注计时通知、桌面 2×1/4×2 小组件、系统文本分享导入、云同步 v2 时光机快照与平板快捷键支持，网页版打开即可使用。
 
 ### v0.0.60 Wave 4 语料与文科深度扩容（词库 / X-Ray / 申论 / 讲义 / 常识）
 
