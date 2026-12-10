@@ -9,15 +9,22 @@
 
 | 维度 | 当前值 |
 |---|---|
-| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.1.0`** / `versionCode: 40` |
-| 发布基线 | 官网与 GitHub 已发布 v0.1.0，发布源码提交为 `4ed85b7`（Tag `v0.1.0`），正式发布回执已随 `main` 同步 |
+| 权威版本源 | 根目录 [`version.json`](../version.json) 本地已升级至 **`v0.2.0`** / `versionCode: 41` |
+| 发布基线 | 官网与 GitHub 当前线上仍为 `v0.1.0`（`4ed85b7`）；**`v0.2.0` 已在本地完成全部构建、全门禁与模拟器覆盖升级验收，待用户授权后推送 GitHub Release 与部署生产** |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
-| 自动化门禁 | `npm test` 共 **285 项**，含来源、旧快照判分、续做、同步、快照精简、原生存档、v0.30/v0.40/v0.50/v0.60 守卫与 v0.1.0 10,000 次 Fuzz + 5,000 条高压压测 |
-| Node 22 服务端门禁 | `npm run test:server:node22` 共 **33 项**（含 `sqlite`/`json` 双引擎云同步 v2 gzip 与 5 快照上限测试） |
-| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，v0.1.0 构建实测 `154,665 B` |
+| 自动化门禁 | `npm test` 共 **306 项**，含来源、旧快照判分、续做、同步、快照精简、原生存档、v0.30–v0.1.0 守卫与 v0.2.0 20,000 次 Fuzz + 10,000 条记录压测 |
+| Node 22 服务端门禁 | `npm run test:server:node22` 共 **33 项**（含 `sqlite`/`json` 双引擎云同步 v2 gzip、5 快照上限、快照备注与空间统计） |
+| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，v0.2.0 构建实测 `156,551 B`（离线清单 92 项 / `27.64 MB`，搜索索引 12,556 条） |
 | 发布分支 | `main` |
-| 当前正式内容 | **4,410 个**学习词条（221 组）、**1,877 道**正式逻辑填空（含 **60 组**共 **120 道**言语迁移变式）、**633 组**辨析、**453 道**片段阅读、**523 道**可练类比、**640 道**定义、**1,193 道**常识（含 **60 张**时间轴 + **48 张**对比卡）、**229 道**政治组合判断、**200 组**申论规范词 + **50 例**错因诊断 + **20 题**材料划点 + **35 题**格子纸工坊、**20 组 100 道**固定材料资料题 + **16 大**数量母题 + **16 条**图推规律（全科迁移考点 **148 项**）。另有 18 道类比与 20 道逻辑填空待核 |
-| APK 构建核验 | v0.1.0 / versionCode 40，`11,894,690 B`，SHA-256 `200a8b382b669fc804efdf13ae722c11fcd08bc3218d7e15ff1fbca408abff89`，签名沿用原证书 |
+| 当前正式内容 | **4,410 个**学习词条（221 组）、**1,877 道**正式逻辑填空、**633 组**辨析、**453 道**片段阅读 + **60 道**阅读微技、**523 道**可练类比、**640 道**定义、**1,193 道**常识（含 **160 张**历史时间轴/对比/速记卡）、**229 道**政治组合 + **80 组**红蓝易混辨析、**200 组**申论规范词 + **50 例**错因 + **60 道**上位词概括 + **50 题**格子纸工坊、**36 组 180 道**固定材料资料题 + **24 大**数量母题 + **24 条**图推规律 + **3D 空间 / 6 类逻辑 Pro**（全科迁移考点 **209 项**）。另有 18 道类比与 20 道逻辑填空待核 |
+| APK 构建核验 | v0.2.0 / versionCode 41，`12,401,206 B`，SHA-256 `0aa38cf64eeaf2bd71c07ea078eeb70ff4dc21a4d7bed2fd278ac36a80d985f3`，签名沿用原证书 |
+
+### v0.2.0 Wave 1–8 全科深度升级、Android 原生快捷入口与质量收官（本地待授权发版）
+
+- **FSRS-5 Pro 与迁移引擎 v3（Wave 1–2）**：`fsrsPro.ts` 实现目标留存率（85% / 90% / 95%）幂律求解、7 类学习资产统一抢救、14 天遗忘负荷预测、错题四象限诊断聚类与 90s 冲刺；`spatialEngine.ts`（6 种六面体真 3D 折叠 + 三视图）、`logicProEngine.ts`（6 类逻辑推理）、24 条图推规律联动 `TransferEngine v3` 扩至 **209 个可迁移考点**。
+- **理科 Pro 与申论深度（Wave 3–4）**：资料分析扩至 **36 组 180 题**并新增 4 策略 `estimationCoach.ts`，数量关系扩至 **24 大母题**（`quantV020Templates.ts`）并支持速算闪记；申论接入 `shenlunV020Coach.ts`（14 例 16 套真题病历、60 上位词概括、篇幅预算、20 项公文清单、`SHENLUN_WORKSHOP_ITEMS` 扩至 **50 题** 与 Pro 审校）。
+- **文科与工作流 Pro（Wave 5–6）**：言语十年语料多维统计（`verbalAnalytics.ts`）、5 类阅读微技与 60 微练（`verbalReadingV020.ts`）、80 组政治红蓝易混辨析（`theoryV020Data.ts`）、常识 160 卡（`commonSenseV020Cards.ts`）、24 节点 32 边知识图谱、**12,556 条**全站拼音/历史索引与搜索 v2；`weeklyReport.ts` 支持 Markdown 周报与 UTF-8 BOM CSV 导出、多选批量管理、专注 25/5 番茄循环与双轨混音、`uncertain` FSRS `Hard` 动态挂载与离线缓存核验。
+- **Android 原生与服务端同步 v2 扩展（Wave 7–8）**：`shortcuts.xml` + `AndroidManifest.xml` 注册 4 项桌面长按快捷入口，`FocusTimerService.java` 新增通知直达与停止按钮，`LearningStorageDbHelper.java` 与 `MainActivity.java` 接入 `onPause`/`onStop` WAL 被动 Checkpoint 与存储状态监控；`server/index.mjs` 幂等迁移 `sync_snapshots.note` 并新增 `/api/account/snapshots/note`、`/api/account/sync/stats` 与 `/api/admin/overview` `syncV2` KPI（含 SQLite/JSON 双引擎变异验证）。`v020-release-qa.test.mjs` 通过 **20,000 次生成器 Fuzz** 与 **10,000 条记录压测**，`e2e-headless.mjs` 扩展至 **12 条路径** 0 报错，Android 15 模拟器（非真机）通过 `v0.1.0 → v0.2.0` 不卸载覆盖安装及快捷入口/系统分享 Intent 实测。APK 需更新到 0.2.0 才能获得上述原生快捷入口与新增特性，网页版打开即可使用；**本地已完成全部构建与验收，待用户授权后推送 GitHub 与部署生产**。
 
 ### v0.1.0 Wave 5–6 Android 原生深耕、云同步 v2 与五里程碑正式收官
 

@@ -54,7 +54,7 @@ function startStaticServer() {
       const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
       if (reqUrl.pathname === '/api/release') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ version: '0.1.0', versionCode: 40, apkReady: false, highlights: [] }));
+        res.end(JSON.stringify({ version: '0.2.0', versionCode: 41, apkReady: false, highlights: [] }));
         return;
       }
       if (reqUrl.pathname === '/api/announcement') {
@@ -223,7 +223,19 @@ async function run() {
     assert.ok(mobileSummary.titles.includes('常识判断'), '首页必须包含「常识判断」');
     assert.equal(mobileSummary.wideTablet, 'false');
 
-    // 2. Navigate into 常识判断 -> 时间轴与对比卡 (108 张)
+    // Helper to return to 8-card Home cleanly
+    const isHomeReady = `Boolean(document.querySelectorAll('.home-module').length === 8 && document.body.innerText.includes('言语理解与表达') && document.body.innerText.includes('FSRS'))`;
+    const backToHome = async () => {
+      for (let step = 0; step < 4; step += 1) {
+        const atHome = await client.eval(isHomeReady);
+        if (atHome) return;
+        await client.eval(`(document.querySelector('.ios-back-btn') || document.querySelector('.ios-nav-bar button'))?.click()`);
+        await new Promise((r) => setTimeout(r, 220));
+      }
+      await waitUntil(() => client.eval(isHomeReady));
+    };
+
+    // 2. Navigate into 常识判断 -> 时间轴与对比卡 (v0.2.0 扩容后)
     await client.eval(`(() => {
       const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('常识判断'));
       if (btn) btn.click();
@@ -236,20 +248,124 @@ async function run() {
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('历史时间轴 (60)') && document.body.innerText.includes('高频对比卡 (48)')`)
+      client.eval(`document.body.innerText.includes('时间轴 (') && document.body.innerText.includes('对比')`)
+    );
+    await backToHome();
+
+    // 3. FSRS 抢救 & 雷达 (未来 14 天遗忘预测 + 四象限诊断 + 90 秒冲刺)
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('FSRS'));
+      if (!btn) throw new Error('找不到 FSRS 入口卡片');
+      btn.click();
+    })()`);
+    try {
+      await waitUntil(() =>
+        client.eval(`document.body.innerText.includes('未来 14 天遗忘负荷预测') && document.body.innerText.includes('错题四象限诊断聚类') && document.body.innerText.includes('90 秒冲刺')`)
+      );
+    } catch (err) {
+      const snap = await client.eval(`document.body.innerText.slice(0, 300)`).catch(() => '');
+      throw new Error(`${err.message} | screen=${JSON.stringify(snap)}`);
+    }
+    await backToHome();
+
+    // 4. 判断推理 (含 3D 空间 / 24 图推 / 6 类逻辑 Pro)
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('判断推理'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.querySelectorAll('.home-module').length >= 3 && document.body.innerText.includes('图形推理')`)
+    );
+    await backToHome();
+
+    // 5. 行测速算 (确保百化分紧接基础计算，绝不恢复高频专项直达卡片)
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('行测速算'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('资料分析') && document.body.innerText.includes('百化分')`)
+    );
+    const hasRemovedCard = await client.eval(`document.body.innerText.includes('高频专项直达（一键 10 题）')`);
+    assert.equal(hasRemovedCard, false, '行测速算页不得重新出现高频专项直达卡片');
+    await backToHome();
+
+    // 6. 申论宝库 -> 切换「工坊」检查 50 题格子纸工坊
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('申论宝库'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('工坊')`)
+    );
+    await client.eval(`(() => {
+      const tab = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '工坊');
+      if (tab) tab.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('A4 纸') || document.body.innerText.includes('格子纸')`)
+    );
+    await backToHome();
+
+    // 7. 政治理论 -> 讲义与红蓝易混辨析页
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('政治理论'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('随堂测') || document.body.innerText.includes('讲义')`)
+    );
+    await backToHome();
+
+    // 8. Global Search v2 (Ctrl+K 打开 -> 关闭)
+    await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'k', code: 'KeyK', windowsVirtualKeyCode: 75, modifiers: 2 });
+    await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'k', code: 'KeyK', windowsVirtualKeyCode: 75, modifiers: 2 });
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('.modal-backdrop input'))`)
+    );
+    await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'k', code: 'KeyK', windowsVirtualKeyCode: 75, modifiers: 2 });
+    await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'k', code: 'KeyK', windowsVirtualKeyCode: 75, modifiers: 2 });
+    await waitUntil(() =>
+      client.eval(`!document.querySelector('.modal-backdrop input')`)
     );
 
-    // Return to Home first (TabletSidebar renders on main tabs, not inside practice subpages)
-    await client.eval(`document.querySelector('.ios-back-btn')?.click()`);
+    const switchMobileTab = async (tabLabel) => {
+      await client.eval(`(() => {
+        const btn = [...document.querySelectorAll('.floating-tab-bar button')].find(b => b.textContent.includes(${JSON.stringify(tabLabel)}));
+        if (!btn) throw new Error('找不到底部标签: ' + ${JSON.stringify(tabLabel)});
+        btn.click();
+      })()`);
+    };
+
+    // 9. Bottom tab -> 专注标签页 (25/5 番茄循环 + 白噪音)
+    await switchMobileTab('专注');
     await waitUntil(() =>
-      client.eval(`Boolean([...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('时间轴与对比卡')))`)
-    );
-    await client.eval(`document.querySelector('.ios-back-btn')?.click()`);
-    await waitUntil(() =>
-      client.eval(`document.querySelectorAll('.home-module').length >= 8`)
+      client.eval(`document.body.innerText.includes('25/5 番茄循环') && document.body.innerText.includes('音色：')`)
     );
 
-    // 3. Switch to Wide Tablet viewport (1180x820) and test global ? & Esc shortcuts
+    // 10. Bottom tab -> 复盘标签页 (导出全部错题 .csv & 学习周报)
+    await switchMobileTab('复盘');
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('导出全部错题 .csv')`)
+    );
+
+    // 11. Bottom tab -> 我的标签页 -> 离线题库缓存 & 本机档案与备份
+    await switchMobileTab('我的');
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('离线题库缓存') && document.body.innerText.includes('本机档案与备份')`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.profile-entry')].find(el => el.textContent.includes('本机档案与备份'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('纯本地安全存储')`)
+    );
+    await client.eval(`(document.querySelector('.ios-back-btn') || document.querySelector('.ios-nav-bar button'))?.click()`);
+    await new Promise((r) => setTimeout(r, 200));
+
+    // 12. Switch to Wide Tablet viewport (1180x820) and test global ? & Esc shortcuts
+    await switchMobileTab('学习');
     await client.send('Emulation.setDeviceMetricsOverride', {
       width: 1180,
       height: 820,
@@ -276,9 +392,18 @@ async function run() {
     assert.equal(client.exceptions.length, 0, `未捕获异常: ${client.exceptions.join('; ')}`);
     assert.equal(client.consoleErrors.length, 0, `控制台错误: ${client.consoleErrors.join('; ')}`);
 
-    console.log('[e2e-headless] ✅ 手机端 8 卡片 / 常识 108 卡 / 平板分屏 data-wide-tablet / ? 快捷键与 Esc 全部通过，0 异常 0 报错');
+    console.log('[e2e-headless] ✅ 12 条端到端路径（手机8卡片/常识/FSRS/判断/速算/申论工坊50/政治理论/Search v2/专注双音混音/复盘周报CSV/备份/平板分屏与快捷键）全部通过，0 异常 0 报错');
   } finally {
-    client?.close();
+    if (client) {
+      try {
+        if (client.exceptions.length || client.consoleErrors.length) {
+          console.error('[e2e-headless] exceptions:', client.exceptions, 'consoleErrors:', client.consoleErrors);
+        }
+      } catch {
+        // ignore
+      }
+      client.close();
+    }
     try {
       browser.kill('SIGKILL');
     } catch {

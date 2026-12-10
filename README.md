@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/最新版本-v0.1.0-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.1.0" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.2.0"><img src="https://img.shields.io/badge/最新版本-v0.2.0-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.2.0" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -31,6 +31,10 @@
 </div>
 
 ---
+
+## v0.2.0 八波次全科与原生深耕升级（本地已验收，待授权发版）
+
+v0.2.0 / `versionCode 41` 已在本地完成 8 波次 / 40 工作包开发、全部门禁与 Android 15 模拟器覆盖升级验收（尚未推送 GitHub Release 或部署生产，待用户授权后上线），APK 大小为 `12,401,206 B`，SHA-256 为 `0aa38cf64eeaf2bd71c07ea078eeb70ff4dc21a4d7bed2fd278ac36a80d985f3`（沿用原签名）：新增跨科 FSRS-5 Pro（目标留存率幂律求解、7 类统一抢救、14 天遗忘预测、错题四象限与 90s 冲刺）、`TransferEngine v3`（209 项考点）、3D 六面体真折叠与三视图 / 24 条图推 / 6 类逻辑 Pro、理科 36 组 180 题资料分析 + 4 策略估算法教练 + 24 数量母题 + 速算闪记、申论 16 套真题病历与 50 题格子纸工坊、十年语料多维统计与 60 阅读微技、80 组政治红蓝辨析与 160 张常识卡、12,556 条支持拼音首字母与历史记录的全局搜索 v2、复盘周报 Markdown/UTF-8 BOM CSV 导出、25/5 番茄循环与双轨混音、Android 4 项桌面长按快捷方式、通知停止按钮、前后台 WAL 被动 Checkpoint 与存储监控、服务端云同步快照备注编辑与空间统计。全量单测 **306/306**（含 20,000 次生成器 Fuzz 与 10,000 条记录/错题压测）、Node 22 服务端 **33/33**、12 路径无头 Chrome E2E 零报错通过。APK 需更新到 0.2.0 才能获得上述原生快捷入口与客户端新增能力，网页版打开即可使用。[完整发布说明](releases/release-notes-v0.2.0.md)
 
 ## v0.1.0 五里程碑收官版（原生深耕 · 云同步 v2 · 全维度 QA）
 
