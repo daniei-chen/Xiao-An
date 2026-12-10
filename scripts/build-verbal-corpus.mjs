@@ -81,7 +81,9 @@ if (sourceIndex >= 0) {
   fs.writeFileSync(corpusPath, `${JSON.stringify(corpus)}\n`);
 }
 
-const corpus = JSON.parse(fs.readFileSync(corpusPath, 'utf8'));
+// Fingerprint the Git LF representation consistently across platforms.
+const corpusText = fs.readFileSync(corpusPath, 'utf8').replace(/\r\n/g, '\n');
+const corpus = JSON.parse(corpusText);
 if (corpus.format !== 3) throw new Error('Regenerate source-level answers with --source-dir');
 const papers = new Map(corpus.papers.map((paper) => [paper.id, paper]));
 const frequencies = new Map();
@@ -131,7 +133,7 @@ const meta = {
   papersByYear: Object.fromEntries(years.map((year) => [year, corpus.papers.filter((paper) => paper.year === year).length])),
   sourceUrl: corpus.source.repository,
   sourceRevision: corpus.source.treeSha,
-  corpusSha256: hash(fs.readFileSync(corpusPath)),
+  corpusSha256: hash(corpusText),
   note: '2017—2026 年国考及各地省考公开回忆资料样本，覆盖 31 个省级地区。题干去标点、选项排序后去重，同词同题只计一次。词频指选项出现题数，参考答案词频另计。词形不合并，含多字短语。题序为言语模块内题序。样本并非全国历年全部试卷，未收录题目和文字变体可能影响统计。',
 };
 const sourceLookup = Object.fromEntries(corpus.papers.map((paper) => [paper.id, { year: paper.year, title: paper.title }]));
