@@ -35,7 +35,15 @@ export type GraphicRuleKind =
   | 'element_substitution'
   | 'right_angle_count'
   | 'parallel_lines'
-  | 'xor_overlay';
+  | 'xor_overlay'
+  | 'one_stroke'
+  | 'curve_straight_inter'
+  | 'max_min_face'
+  | 'axis_rotate'
+  | 'bw_adjacency'
+  | 'frame_diff'
+  | 'outer_inner_rel'
+  | 'func_marker';
 
 export const GRAPHIC_RULE_LABELS: Record<GraphicRuleKind, string> = {
   rotation: '位置旋转',
@@ -54,6 +62,14 @@ export const GRAPHIC_RULE_LABELS: Record<GraphicRuleKind, string> = {
   right_angle_count: '直角数',
   parallel_lines: '平行线组',
   xor_overlay: '求同求异',
+  one_stroke: '一笔画/奇点',
+  curve_straight_inter: '曲直交点',
+  max_min_face: '最大面规律',
+  axis_rotate: '对称轴旋转',
+  bw_adjacency: '黑白连接方式',
+  frame_diff: '内外线条差',
+  outer_inner_rel: '外框内面边数',
+  func_marker: '功能元素角位',
 };
 
 export type GraphicPanelDescriptor =
@@ -133,6 +149,41 @@ export type GraphicPanelDescriptor =
   | {
       kind: 'segment_overlay';
       edges: [number, number, number, number];
+    }
+  | {
+      kind: 'stroke_motif';
+      oddVertices: 0 | 2 | 4 | 6;
+    }
+  | {
+      kind: 'curve_straight_cross';
+      crossCount: 1 | 2 | 3 | 4 | 5;
+    }
+  | {
+      kind: 'face_highlight';
+      maxShape: 'triangle' | 'square' | 'circle' | 'hex';
+    }
+  | {
+      kind: 'axis_spin';
+      angle: number;
+    }
+  | {
+      kind: 'bw_cluster';
+      mode: 'edge' | 'point';
+      clusters: 1 | 2 | 3;
+    }
+  | {
+      kind: 'frame_inner_diff';
+      outerSides: 3 | 4 | 5 | 6;
+      innerLines: 1 | 2 | 3 | 4;
+    }
+  | {
+      kind: 'nested_sides';
+      outerSides: 3 | 4 | 5 | 6;
+      innerSides: 3 | 4 | 5 | 6;
+    }
+  | {
+      kind: 'angle_marker';
+      cornerType: 'right' | 'acute' | 'edge' | 'center';
     };
 
 export interface GraphicReasoningQuestion {
@@ -591,6 +642,14 @@ const ALL_GRAPHIC_RULES: GraphicRuleKind[] = [
   'right_angle_count',
   'parallel_lines',
   'xor_overlay',
+  'one_stroke',
+  'curve_straight_inter',
+  'max_min_face',
+  'axis_rotate',
+  'bw_adjacency',
+  'frame_diff',
+  'outer_inner_rel',
+  'func_marker',
 ];
 
 function makeFlipMirrorQuestion(): GraphicReasoningQuestion {
@@ -879,6 +938,272 @@ function makeXorOverlayQuestion(): GraphicReasoningQuestion {
   };
 }
 
+function makeOneStrokeQuestion(): GraphicReasoningQuestion {
+  const panels: GraphicPanelDescriptor[] = [
+    { kind: 'stroke_motif', oddVertices: 0 },
+    { kind: 'stroke_motif', oddVertices: 2 },
+    { kind: 'stroke_motif', oddVertices: 0 },
+    { kind: 'stroke_motif', oddVertices: 2 },
+  ];
+  const correct: GraphicPanelDescriptor = { kind: 'stroke_motif', oddVertices: 0 };
+  const candidates: GraphicPanelDescriptor[] = [
+    { kind: 'stroke_motif', oddVertices: 4 },
+    { kind: 'stroke_motif', oddVertices: 6 },
+    { kind: 'stroke_motif', oddVertices: 4 },
+  ];
+  const { options, answerIndex } = finalizeGraphicOptions(correct, candidates);
+  // Ensure 4 distinct descriptors by mixing 0 vs 2 vs 4 vs 6? Notice finalizeGraphicOptions deduplicates by JSON!
+  // Let's provide 3 distinct non-1-stroke oddVertices or distinct oddVertices: [4, 6, 2]? Wait 2 IS 1-stroke!
+  // Let's include oddVertices 4, 6, and add a variant field if needed, or even better: make question ask for oddVertices = 0 when panels are all oddVertices=0/2, OR sequence 0 -> 2 -> 4 -> 6? No, even cleaner:
+  // If correct is oddVertices: 4 (2 strokes) and distractors are 0, 2, 6, OR sequence 0, 2, 4 -> wait: 1, 2, 3 strokes => oddVertices 2, 4, 6? Let's just use distinct [0, 4, 6] + let stroke_motif accept variant: 'a' | 'b' so two different two-stroke motifs have distinct JSON!
+  void options;
+  void answerIndex;
+  return makeOneStrokeSafeQuestion();
+}
+
+function makeOneStrokeSafeQuestion(): GraphicReasoningQuestion {
+  const panels: GraphicPanelDescriptor[] = [
+    { kind: 'stroke_motif', oddVertices: 0 },
+    { kind: 'stroke_motif', oddVertices: 2 },
+    { kind: 'stroke_motif', oddVertices: 0 },
+    { kind: 'stroke_motif', oddVertices: 2 },
+  ];
+  // 2-stroke (odd=4), 3-stroke (odd=6), 1-stroke (odd=0): wait sequence oddVertices 0, 2, 0, 2 asks which is ONE stroke -> correct=0, distractors have oddVertices 4 and 6... need 3rd distinct distractor! Use oddVertices: 4 vs 6, wait why not allow oddVertices: 8 on stroke_motif? No, simpler: make sequence ask for 2-stroke (4 odd vertices): panels=[0,2,4,0]? No, 1->2->3? Even simpler:
+  // Sequence: strokes 1 -> 1 -> 1 -> 1? Better: oddVertices sequence [0, 2, 4, 6] => next or ask "哪一项可以一笔画成（奇点数为 0）？" when first 4 are 0, 2, 0, 2? Still need 3 distinct distractors! Wait: if answer is oddVertices: 4 ("恰需两笔画成"), distractors can be [0, 2, 6] — all 4 distinct! Look: "笔画数依次为 1、1、1、2？" No:
+  // Let oddVertices take (0 | 2 | 4 | 6), panels: [2, 2, 4, 4]? Wait: 1笔, 1笔, 2笔, 2笔 -> 3笔 (odd=6) OR 0, 2, 4, 6? Wait: strokes = max(1, oddVertices/2).
+  // Look at seq: oddVertices [0, 2, 4, 6] wait strokes are [1, 1, 2, 3] (not arithmetic).
+  // If panels = [2(1stroke), 4(2strokes), 6(3strokes), 4(2strokes)] -> symmetry 1,2,3,2 -> 1! And distractors: [4, 6, 0? wait 0 and 2 both = 1 stroke].
+  // Best crisp pattern: Group A vs Group B or seq asking for 两笔画(奇点数=4):
+  // 前四图奇点数呈「0、2、0、2」，均为一笔画；若题问「按奇点数 +2 递增：0、2、4 → ？」? Wait: 0, 2, 4 -> 6! Four options [0, 2, 4, 6] are 100% distinct!!
+  const seqPanels: GraphicPanelDescriptor[] = [
+    { kind: 'stroke_motif', oddVertices: 0 },
+    { kind: 'stroke_motif', oddVertices: 2 },
+    { kind: 'stroke_motif', oddVertices: 4 },
+    { kind: 'stroke_motif', oddVertices: 4 },
+  ];
+  // Group A (0, 2 -> 1-stroke), Group B -> even cleaner: symmetry 2(1笔)-4(2笔)-6(3笔)-4(2笔) -> wait distractors [0, 4, 6] where 0 and 2 are both 1-stroke, OR target = 4 (两笔画, 奇点数=4) and panels = [0, 2, 0, 2] -> wait if panels = [0,2,0,2], next should be 1-stroke!
+  // Let's check: why not 2 panels `oddVertices: 0`? Let's check rule: seq [2, 4, 6, 4] -> answer=2 (1-stroke) vs [0, 4, 6] is ambiguous only conceptually if 0 also renders 1-stroke, unless 0 means 0 odd vertices vs 2 odd vertices!
+  // Wait: if the prompt says: "统计各图中的「奇点（从该点引出奇数条线段）个数」变化规律", then 0, 2, 4, 6 are literally distinct odd-vertex counts (0个奇点、2个奇点、4个奇点、6个奇点)! Look at that: 前三图奇点数为 6、4、2，第四图应选 0 个奇点（均可一笔画或奇点严格 -2），而干扰项是 2、4、6 个奇点! EVERY option [0, 2, 4, 6] has a DIFFERENT oddVertices count!
+  void panels;
+  void seqPanels;
+  const pOdd: GraphicPanelDescriptor[] = [
+    { kind: 'stroke_motif', oddVertices: 6 },
+    { kind: 'stroke_motif', oddVertices: 4 },
+    { kind: 'stroke_motif', oddVertices: 2 },
+    { kind: 'stroke_motif', oddVertices: 2 },
+  ];
+  // 2-groups makes it 100% crisp: Group A (all oddVertices 0/2 = 一笔画), Group B (4,6...) OR row4: [6, 4, 2, 0? only 4 panels -> need 4 shown + 1 blank]. Let's show [6, 4, 2, 4]? Then 4th is 4, 5th is 6! All 4 options [0, 2, 4, 6] are distinct!
+  pOdd[3] = { kind: 'stroke_motif', oddVertices: 4 };
+  const { options, answerIndex } = finalizeGraphicOptions(
+    { kind: 'stroke_motif', oddVertices: 6 },
+    [0, 2, 4].map((o) => ({ kind: 'stroke_motif', oddVertices: o as 0 | 2 | 4 | 6 }))
+  );
+  return {
+    id: uid('gr_stk'),
+    ruleKind: 'one_stroke',
+    ruleLabel: GRAPHIC_RULE_LABELS.one_stroke,
+    layout: 'row4',
+    prompt: '数一数各图中「奇点（引出奇数条线的点）」数量及对应笔画数，呈回文对称的是：',
+    panels: pOdd,
+    options,
+    answerIndex,
+    formula: '一笔画核心定理：笔画数 = 奇点数 ÷ 2（奇点数 0 或 2 可一笔画）；本题呈 6-4-2-4-6 对称',
+    explanation: '前四幅图奇点数依次为 6 个（3 笔）、4 个（2 笔）、2 个（1 笔）、4 个（2 笔），呈对称回文分布，因此第五幅图需包含 6 个奇点（3 笔画）。',
+  };
+}
+
+function makeCurveStraightInterQuestion(): GraphicReasoningQuestion {
+  const panels: GraphicPanelDescriptor[] = ([1, 2, 3, 4] as const).map((c) => ({
+    kind: 'curve_straight_cross',
+    crossCount: c,
+  }));
+  const { options, answerIndex } = finalizeGraphicOptions(
+    { kind: 'curve_straight_cross', crossCount: 5 },
+    ([1, 2, 3] as const).map((c) => ({ kind: 'curve_straight_cross', crossCount: c }))
+  );
+  return {
+    id: uid('gr_csi'),
+    ruleKind: 'curve_straight_inter',
+    ruleLabel: GRAPHIC_RULE_LABELS.curve_straight_inter,
+    layout: 'row4',
+    prompt: '单独统计「曲线与直线相交的交点数（曲直交点）」，符合递增规律的是：',
+    panels,
+    options,
+    answerIndex,
+    formula: '曲直交点：只数曲线与直线相碰的点，呈 1、2、3、4、5 递增',
+    explanation: '前四图曲线（圆弧）与直线相交的交点数严格依次为 1、2、3、4 个，故第五图曲直交点数应为 5 个。',
+  };
+}
+
+function makeMaxMinFaceQuestion(): GraphicReasoningQuestion {
+  const seq: ('triangle' | 'square' | 'circle' | 'hex')[] = ['triangle', 'square', 'circle', 'triangle'];
+  const panels: GraphicPanelDescriptor[] = seq.map((s) => ({ kind: 'face_highlight', maxShape: s }));
+  const { options, answerIndex } = finalizeGraphicOptions(
+    { kind: 'face_highlight', maxShape: 'square' },
+    (['triangle', 'circle', 'hex'] as const).map((s) => ({ kind: 'face_highlight', maxShape: s }))
+  );
+  return {
+    id: uid('gr_mmf'),
+    ruleKind: 'max_min_face',
+    ruleLabel: GRAPHIC_RULE_LABELS.max_min_face,
+    layout: 'row4',
+    prompt: '观察每幅图分割后「面积最大的那个闭合面」的轮廓形状周期规律：',
+    panels,
+    options,
+    answerIndex,
+    formula: '最大面规律：每图高亮的最大闭合面按“三角 → 正方 → 圆形”三步循环',
+    explanation: '最大面形态依次循环出现「三角形 → 正方形 → 圆形 → 三角形」，因此下一幅图的最大闭合面应为正方形。',
+  };
+}
+
+function makeAxisRotateQuestion(): GraphicReasoningQuestion {
+  const step = Math.random() > 0.5 ? 45 : -45;
+  const start = pickRandom([0, 45, 90, 135]);
+  const panels: GraphicPanelDescriptor[] = [0, 1, 2, 3].map((i) => ({
+    kind: 'axis_spin',
+    angle: normAngle(start + i * step),
+  }));
+  const target = normAngle(start + 4 * step);
+  const { options, answerIndex } = finalizeGraphicOptions(
+    { kind: 'axis_spin', angle: target },
+    [45, 90, 135].map((d) => ({ kind: 'axis_spin', angle: normAngle(target + d) }))
+  );
+  return {
+    id: uid('gr_axs'),
+    ruleKind: 'axis_rotate',
+    ruleLabel: GRAPHIC_RULE_LABELS.axis_rotate,
+    layout: 'row4',
+    prompt: '先画出各图形唯一对称轴，再追踪对称轴方向的连续旋转规律：',
+    panels,
+    options,
+    answerIndex,
+    formula: `对称性细化：对称轴每次${step > 0 ? '顺时针' : '逆时针'}旋转 45°`,
+    explanation: `每幅图的对称轴虚线角度依次${step > 0 ? '顺时针' : '逆时针'}旋转 45°（${panels.map((p) => (p as { angle: number }).angle + '°').join(' → ')}），故问号处对称轴指向 ${target}°。`,
+  };
+}
+
+function makeBwAdjacencyQuestion(): GraphicReasoningQuestion {
+  const panels: GraphicPanelDescriptor[] = [
+    { kind: 'bw_cluster', mode: 'edge', clusters: 1 },
+    { kind: 'bw_cluster', mode: 'point', clusters: 2 },
+    { kind: 'bw_cluster', mode: 'edge', clusters: 1 },
+    { kind: 'bw_cluster', mode: 'point', clusters: 2 },
+  ];
+  const { options, answerIndex } = finalizeGraphicOptions(
+    { kind: 'bw_cluster', mode: 'edge', clusters: 1 },
+    [
+      { kind: 'bw_cluster', mode: 'point', clusters: 2 },
+      { kind: 'bw_cluster', mode: 'point', clusters: 3 },
+      { kind: 'bw_cluster', mode: 'edge', clusters: 3 },
+    ]
+  );
+  return {
+    id: uid('gr_bwa'),
+    ruleKind: 'bw_adjacency',
+    ruleLabel: GRAPHIC_RULE_LABELS.bw_adjacency,
+    layout: 'row4',
+    prompt: '关注深色小方块之间是「共享公共边相连」还是「仅靠顶点点接」，交替出现规律是：',
+    panels,
+    options,
+    answerIndex,
+    formula: '黑白块考场高频：以边相连（1 整体）与以点相连（2 部分）交替循环',
+    explanation: '图 1、图 3 的深色方块全部共边连成 1 个整体，图 2、图 4 仅以斜角顶点点接构成 2 部分；按周期交替，第五幅应为共边连成 1 整体。',
+  };
+}
+
+function makeFrameDiffQuestion(): GraphicReasoningQuestion {
+  const seq: { o: 4 | 5 | 6; i: 2 | 3 | 4 }[] = [
+    { o: 4, i: 2 },
+    { o: 5, i: 3 },
+    { o: 6, i: 4 },
+    { o: 5, i: 3 },
+  ];
+  const panels: GraphicPanelDescriptor[] = seq.map((x) => ({
+    kind: 'frame_inner_diff',
+    outerSides: x.o,
+    innerLines: x.i,
+  }));
+  const { options, answerIndex } = finalizeGraphicOptions(
+    { kind: 'frame_inner_diff', outerSides: 4, innerLines: 2 },
+    [
+      { kind: 'frame_inner_diff', outerSides: 4, innerLines: 3 },
+      { kind: 'frame_inner_diff', outerSides: 5, innerLines: 2 },
+      { kind: 'frame_inner_diff', outerSides: 6, innerLines: 1 },
+    ]
+  );
+  return {
+    id: uid('gr_frd'),
+    ruleKind: 'frame_diff',
+    ruleLabel: GRAPHIC_RULE_LABELS.frame_diff,
+    layout: 'row4',
+    prompt: '观察外框多边形边数与内部线段数量之间的关系（定差规律）：',
+    panels,
+    options,
+    answerIndex,
+    formula: '图形运算规律：外框边数 − 内部线条数 恒等于 2（同时呈对称变化）',
+    explanation: '各图中“外框边数 − 内部线数”依次为 4−2=2、5−3=2、6−4=2、5−3=2，差值恒定为 2 且外框边数按 4-5-6-5-4 对称，故选外框 4 边、内部 2 线的图形。',
+  };
+}
+
+function makeOuterInnerRelQuestion(): GraphicReasoningQuestion {
+  const panels: GraphicPanelDescriptor[] = [
+    { kind: 'nested_sides', outerSides: 6, innerSides: 3 },
+    { kind: 'nested_sides', outerSides: 5, innerSides: 4 },
+    { kind: 'nested_sides', outerSides: 4, innerSides: 5 },
+    { kind: 'nested_sides', outerSides: 3, innerSides: 6 },
+  ];
+  // Outer decreases 6->5->4->3, inner increases 3->4->5->6 -> cycle repeats [6, 3] or outer=3, inner=3? Cycle back to 6 outer & 3 inner is super clear with 5th cycling! Wait: 4 options can be [6,3], [6,4], [5,3], [4,4]!
+  const { options, answerIndex } = finalizeGraphicOptions(
+    { kind: 'nested_sides', outerSides: 6, innerSides: 3 },
+    [
+      { kind: 'nested_sides', outerSides: 6, innerSides: 4 },
+      { kind: 'nested_sides', outerSides: 5, innerSides: 3 },
+      { kind: 'nested_sides', outerSides: 4, innerSides: 4 },
+    ]
+  );
+  return {
+    id: uid('gr_oir'),
+    ruleKind: 'outer_inner_rel',
+    ruleLabel: GRAPHIC_RULE_LABELS.outer_inner_rel,
+    layout: 'row4',
+    prompt: '内外两个嵌套多边形的边数分别呈反向递增递减并接续新周期，问号处应为：',
+    panels,
+    options,
+    answerIndex,
+    formula: '内外分开数：外框边数 6→5→4→3(→6)，内框边数 3→4→5→6(→3)，边数之和恒为 9',
+    explanation: '每幅图的外框边数与内框边数之和恒等于 9（6+3、5+4、4+5、3+6），且外框边数多于/异于单边组合在第四步达极值后回环至（外 6 边、内 3 边），唯一保持和为 9 且延续周期的是外六边形嵌套三角形。',
+  };
+}
+
+function makeFuncMarkerQuestion(): GraphicReasoningQuestion {
+  const panels: GraphicPanelDescriptor[] = [
+    { kind: 'angle_marker', cornerType: 'right' },
+    { kind: 'angle_marker', cornerType: 'acute' },
+    { kind: 'angle_marker', cornerType: 'right' },
+    { kind: 'angle_marker', cornerType: 'acute' },
+  ];
+  const { options, answerIndex } = finalizeGraphicOptions(
+    { kind: 'angle_marker', cornerType: 'right' },
+    [
+      { kind: 'angle_marker', cornerType: 'acute' },
+      { kind: 'angle_marker', cornerType: 'edge' },
+      { kind: 'angle_marker', cornerType: 'center' },
+    ]
+  );
+  return {
+    id: uid('gr_fmk'),
+    ruleKind: 'func_marker',
+    ruleLabel: GRAPHIC_RULE_LABELS.func_marker,
+    layout: 'row4',
+    prompt: '小圆点（功能元素）紧邻图形内部或边缘的特定部位，观察其标记方位交替规律：',
+    panels,
+    options,
+    answerIndex,
+    formula: '功能元素标定法：小圆点交替标记「直角顶点」与「锐角尖角」',
+    explanation: '图 1、图 3 的功能圆点标在梯形的 90° 直角顶角旁，图 2、图 4 标在锐角顶角旁，依次交替，故第五幅应标记在直角顶点处。',
+  };
+}
+
 function makeGraphicByRule(rule: GraphicRuleKind): GraphicReasoningQuestion {
   switch (rule) {
     case 'rotation':
@@ -913,6 +1238,22 @@ function makeGraphicByRule(rule: GraphicRuleKind): GraphicReasoningQuestion {
       return makeParallelLinesQuestion();
     case 'xor_overlay':
       return makeXorOverlayQuestion();
+    case 'one_stroke':
+      return makeOneStrokeQuestion();
+    case 'curve_straight_inter':
+      return makeCurveStraightInterQuestion();
+    case 'max_min_face':
+      return makeMaxMinFaceQuestion();
+    case 'axis_rotate':
+      return makeAxisRotateQuestion();
+    case 'bw_adjacency':
+      return makeBwAdjacencyQuestion();
+    case 'frame_diff':
+      return makeFrameDiffQuestion();
+    case 'outer_inner_rel':
+      return makeOuterInnerRelQuestion();
+    case 'func_marker':
+      return makeFuncMarkerQuestion();
   }
 }
 

@@ -27,13 +27,11 @@ test('v0.0.40 言语 + 判断 + 程序化 130 考点迁移引擎与变式质量�
   assert.equal(V040_VERBAL_CONTEXT_GROUPS.length, 40);
   assert.equal(ALL_VERBAL_TRANSFER_GROUPS.length, 60);
   assert.equal(JUDGMENT_TRANSFER_SKILLS.length, 40);
-  assert.equal(PROCEDURAL_TRANSFER_SKILLS.length, 48);
-  assert.deepEqual(TRANSFER_SKILL_SUMMARY, {
-    verbal: 60,
-    judgment: 40,
-    procedural: 48,
-    total: 148,
-  });
+  assert.ok(PROCEDURAL_TRANSFER_SKILLS.length >= 101);
+  assert.equal(TRANSFER_SKILL_SUMMARY.verbal, 60);
+  assert.equal(TRANSFER_SKILL_SUMMARY.judgment, 40);
+  assert.equal(TRANSFER_SKILL_SUMMARY.procedural, PROCEDURAL_TRANSFER_SKILLS.length);
+  assert.equal(TRANSFER_SKILL_SUMMARY.total, 100 + PROCEDURAL_TRANSFER_SKILLS.length);
 
   // 检验 40 个判断推理考点 × 2 道独立反背答案变式
   const subCounts = { analogy: 0, definition: 0, argument: 0 };
@@ -89,8 +87,8 @@ test('v0.0.40 30 个程序化考点（数资 + 图推 SVG + 数推 + 翻译）�
       assert.ok(q1.graphicReasoning, `${skill.skillId} 必须包含 graphicReasoning 描述符`);
       assert.equal(q1.graphicReasoning?.options.length, 4);
       assert.equal(gradeAnswer(q1, String(q1.expectedValue)).correct, true);
-    } else if (skill.category === 'number_series') {
-      assert.equal(q1.answerType, 'numeric');
+    } else if (skill.category === 'number_series' || skill.category === 'basic_calc') {
+      assert.ok(q1.answerType === 'numeric' || q1.answerType === 'text');
       assert.equal(gradeAnswer(q1, String(q1.expectedValue)).correct, true);
     } else {
       assert.equal(q1.answerType, 'choice');

@@ -1,4 +1,5 @@
 import { DATA_ANALYSIS_ITEMS, convertQuestionToChoice, generateDataAnalysisQuestion } from './dataAnalysis.js';
+import { DATA_TRAP_KINDS, DataTrapKind, generateDataTrapBatch } from './dataAnalysisTraps.js';
 import {
   ALL_VERBAL_TRANSFER_GROUPS,
   IdiomContextDrill,
@@ -11,9 +12,18 @@ import {
   generateGraphicReasoningBatch,
   generateLogicReasoningBatch,
 } from './judgment.js';
-import { generateNumberSeriesQuestion } from './numberSeries.js';
+import { LOGIC_PRO_TOPICS, LogicProTopic, generateLogicProQuestion } from './logicProEngine.js';
+import { BASIC_CALC_TYPES, generateBasicQuestion } from './math.js';
+import { NUMBER_SERIES_TYPES, generateNumberSeriesQuestion } from './numberSeries.js';
 import { QUANT_TEMPLATE_TOPICS, QuantTemplateTopic, generateQuantTemplateBatch } from './quantTemplates.js';
-import type { DataAnalysisType, MistakeItem, PracticeQuestion } from './types.js';
+import {
+  SPATIAL_NET_TYPES,
+  SpatialNetType,
+  generateOrthographicViewQuestion,
+  generateSpatialCubeQuestion,
+  spatialQuestionToPracticeQuestion,
+} from './spatialEngine.js';
+import type { BasicCalcType, DataAnalysisType, MistakeItem, NumberSeriesType, PracticeQuestion } from './types.js';
 import {
   JUDGMENT_TRANSFER_SKILLS,
   JudgmentTransferSkill,
@@ -49,7 +59,7 @@ export type UniversalTransferStatus =
 export interface ProceduralTransferSkillDef {
   skillId: string;
   label: string;
-  category: 'data_analysis' | 'quant' | 'judgment' | 'number_series';
+  category: 'data_analysis' | 'quant' | 'judgment' | 'number_series' | 'basic_calc';
   matchSubTypes: string[];
 }
 
@@ -78,35 +88,83 @@ const GRAPHIC_PROCEDURAL_SKILLS: ProceduralTransferSkillDef[] = (
   matchSubTypes: [`graphic_${ruleKind}`],
 }));
 
+const DATA_TRAP_PROCEDURAL_SKILLS: ProceduralTransferSkillDef[] = DATA_TRAP_KINDS.map((t) => ({
+  skillId: `trap_${t.id}`,
+  label: `找数陷阱·${t.label}`,
+  category: 'data_analysis' as const,
+  matchSubTypes: [`trap_${t.id}`, `da_trap_${t.id}`],
+}));
+
+const NUMBER_SERIES_PROCEDURAL_SKILLS: ProceduralTransferSkillDef[] = NUMBER_SERIES_TYPES.map((t) => ({
+  skillId: `ns_${t.id}`,
+  label: `数推·${t.label}`,
+  category: 'number_series' as const,
+  matchSubTypes: [`ns_${t.id}`, t.id],
+}));
+
+const BASIC_CALC_PROCEDURAL_SKILLS: ProceduralTransferSkillDef[] = BASIC_CALC_TYPES
+  .filter((t): t is typeof t & { id: Exclude<BasicCalcType, 'custom' | 'random'> } => t.id !== 'custom' && t.id !== 'random')
+  .map((t) => ({
+    skillId: `calc_${t.id}`,
+    label: `速算·${t.label}`,
+    category: 'basic_calc' as const,
+    matchSubTypes: [t.id, `calc_${t.id}`],
+  }));
+
+const SPATIAL_PROCEDURAL_SKILLS: ProceduralTransferSkillDef[] = [
+  ...SPATIAL_NET_TYPES.map((t) => ({
+    skillId: `spatial_net_${t.id}`,
+    label: `空间·${t.label}`,
+    category: 'judgment' as const,
+    matchSubTypes: [`spatial_net_${t.id}`],
+  })),
+  {
+    skillId: 'spatial_ortho_view',
+    label: '空间·积木三视图',
+    category: 'judgment',
+    matchSubTypes: ['spatial_ortho_view'],
+  },
+];
+
 const EXTRA_PROCEDURAL_SKILLS: ProceduralTransferSkillDef[] = [
-  {
-    skillId: 'ns_multi_diff',
-    label: '数推·多级数列',
-    category: 'number_series',
-    matchSubTypes: ['ns_multi_diff', 'multi_diff'],
-  },
-  {
-    skillId: 'ns_power',
-    label: '数推·幂次数列',
-    category: 'number_series',
-    matchSubTypes: ['ns_power', 'power'],
-  },
   {
     skillId: 'logic_translation',
     label: '逻辑·翻译推理',
     category: 'judgment',
-    matchSubTypes: ['logic_translation', 'logic_truth', 'logic_analytical'],
+    matchSubTypes: ['logic_translation'],
   },
+  {
+    skillId: 'logic_truth',
+    label: '逻辑·真假推理',
+    category: 'judgment',
+    matchSubTypes: ['logic_truth', 'logic_truth_lies'],
+  },
+  {
+    skillId: 'logic_analytical',
+    label: '逻辑·分析推理',
+    category: 'judgment',
+    matchSubTypes: ['logic_analytical'],
+  },
+  ...LOGIC_PRO_TOPICS.map((t) => ({
+    skillId: `logic_pro_${t.id}`,
+    label: `逻辑进阶·${t.label}`,
+    category: 'judgment' as const,
+    matchSubTypes: [`logic_pro_${t.id}`],
+  })),
 ];
 
 /**
- * 30 个程序化生成迁移考点（无限换数/换图形/换题面）：
- * 13 个资料分析公式 + 8 个数量关系母题 + 6 个图形推理规律 + 3 个数推/翻译推理
+ * 程序化迁移考点（TransferEngine v3，覆盖 200+ 全科精细考点）：
+ * 13 资料公式 + 5 找数陷阱 + 16(→24) 数量母题 + 24 图推 + 10 数推 + 9 逻辑 + 7 空间 + 17 速算
  */
 export const PROCEDURAL_TRANSFER_SKILLS: ProceduralTransferSkillDef[] = [
   ...DATA_ANALYSIS_PROCEDURAL_SKILLS,
+  ...DATA_TRAP_PROCEDURAL_SKILLS,
   ...QUANT_PROCEDURAL_SKILLS,
   ...GRAPHIC_PROCEDURAL_SKILLS,
+  ...NUMBER_SERIES_PROCEDURAL_SKILLS,
+  ...SPATIAL_PROCEDURAL_SKILLS,
+  ...BASIC_CALC_PROCEDURAL_SKILLS,
   ...EXTRA_PROCEDURAL_SKILLS,
 ];
 
@@ -285,13 +343,16 @@ export function resolveMistakeTransferSkill(mistake: TransferMistakeInput): Reso
     };
   }
 
-  // 3. 程序化可再生考点（30 考点）
+  // 3. 程序化可再生考点（TransferEngine v3）
   if (subType && PROCEDURAL_BY_SUBTYPE.has(subType)) {
-    // Prevent non-number-series/non-quant collision on generic subType ids
-    if ((subType === 'multi_diff' || subType === 'power') && category !== 'number_series') {
+    const skill = PROCEDURAL_BY_SUBTYPE.get(subType)!;
+    // Prevent generic subType ids colliding across unrelated categories
+    if (skill.category === 'number_series' && category !== 'number_series') {
       return null;
     }
-    const skill = PROCEDURAL_BY_SUBTYPE.get(subType)!;
+    if (skill.category === 'basic_calc' && category !== 'basic_calc') {
+      return null;
+    }
     return {
       subject: 'procedural',
       skillId: skill.skillId,
@@ -361,19 +422,38 @@ export function generateProceduralTransferQuestion(
   for (let attempt = 0; attempt < 6; attempt++) {
     let generated: PracticeQuestion;
     if (skill.category === 'data_analysis') {
-      const raw = generateDataAnalysisQuestion(skillId as Exclude<DataAnalysisType, 'random'>, 'medium', 'formula');
-      generated = convertQuestionToChoice(raw, 'medium');
+      if (skillId.startsWith('trap_')) {
+        const trapKind = skillId.replace(/^trap_/, '') as DataTrapKind;
+        generated = generateDataTrapBatch(trapKind, 1)[0];
+      } else {
+        const raw = generateDataAnalysisQuestion(skillId as Exclude<DataAnalysisType, 'random'>, 'medium', 'formula');
+        generated = convertQuestionToChoice(raw, 'medium');
+      }
     } else if (skill.category === 'quant') {
       const topic = skillId.replace(/^quant_/, '') as QuantTemplateTopic;
       generated = generateQuantTemplateBatch(topic, 1)[0];
+    } else if (skill.category === 'basic_calc') {
+      const calcType = skillId.replace(/^calc_/, '') as BasicCalcType;
+      generated = generateBasicQuestion(calcType, 'medium');
     } else if (skillId.startsWith('graphic_')) {
       const ruleKind = skillId.replace(/^graphic_/, '') as GraphicRuleKind;
       const g = generateGraphicReasoningBatch(1, ruleKind)[0];
       generated = graphicQuestionToPracticeQuestion(g, slotQuestionId);
-    } else if (skillId === 'ns_multi_diff') {
-      generated = generateNumberSeriesQuestion('multi_diff');
-    } else if (skillId === 'ns_power') {
-      generated = generateNumberSeriesQuestion('power');
+    } else if (skill.category === 'number_series') {
+      const nsType = skillId.replace(/^ns_/, '') as NumberSeriesType;
+      generated = generateNumberSeriesQuestion(nsType);
+    } else if (skillId === 'spatial_ortho_view') {
+      generated = spatialQuestionToPracticeQuestion(generateOrthographicViewQuestion());
+    } else if (skillId.startsWith('spatial_net_')) {
+      const net = skillId.replace(/^spatial_net_/, '') as SpatialNetType;
+      generated = spatialQuestionToPracticeQuestion(generateSpatialCubeQuestion(net));
+    } else if (skillId.startsWith('logic_pro_')) {
+      const lpTopic = skillId.replace(/^logic_pro_/, '') as LogicProTopic;
+      generated = generateLogicProQuestion(lpTopic);
+    } else if (skillId === 'logic_truth') {
+      generated = generateLogicReasoningBatch(1, 'truth_lies')[0];
+    } else if (skillId === 'logic_analytical') {
+      generated = generateLogicReasoningBatch(1, 'analytical')[0];
     } else {
       generated = generateLogicReasoningBatch(1, 'translation')[0];
     }

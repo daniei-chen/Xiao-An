@@ -50,7 +50,13 @@ export default defineConfig({
           if (normId.includes('/packages/core/') && normId.includes('/theory.')) {
             return 'data-theory';
           }
-          if (normId.includes('/packages/core/') && (normId.includes('/judgment.') || normId.includes('/v040JudgmentTransferData.'))) {
+          if (
+            normId.includes('/packages/core/') &&
+            (normId.includes('/judgment.') ||
+              normId.includes('/v040JudgmentTransferData.') ||
+              normId.includes('/logicProEngine.') ||
+              normId.includes('/spatialEngine.'))
+          ) {
             return 'data-judgment';
           }
           if (normId.includes('/packages/core/') && normId.includes('/transferEngine.')) {

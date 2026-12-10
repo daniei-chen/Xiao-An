@@ -43,3 +43,5 @@ export * from './knowledgeGraph.js';
 export * from './shenlunGenesis.js';
 export * from './idiomEnrichment.js';
 export * from './fsrsPro.js';
+export * from './logicProEngine.js';
+export * from './spatialEngine.js';

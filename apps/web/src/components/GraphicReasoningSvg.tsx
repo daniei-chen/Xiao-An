@@ -414,6 +414,141 @@ export const GraphicReasoningSvg: React.FC<GraphicReasoningSvgProps> = ({ descri
           {descriptor.edges[3] === 1 && <line x1="24" y1="24" x2="24" y2="76" stroke="var(--text)" strokeWidth="3.8" strokeLinecap="round" />}
         </g>
       )}
+
+      {descriptor.kind === 'stroke_motif' && (
+        <g>
+          {descriptor.oddVertices === 0 && (
+            <>
+              <circle cx="50" cy="50" r="28" fill="none" stroke="var(--text)" strokeWidth="3" />
+              <line x1="50" y1="22" x2="78" y2="50" stroke="var(--text)" strokeWidth="2.4" />
+              <line x1="78" y1="50" x2="50" y2="78" stroke="var(--text)" strokeWidth="2.4" />
+              <line x1="50" y1="78" x2="22" y2="50" stroke="var(--text)" strokeWidth="2.4" />
+              <line x1="22" y1="50" x2="50" y2="22" stroke="var(--text)" strokeWidth="2.4" />
+            </>
+          )}
+          {descriptor.oddVertices === 2 && (
+            <>
+              <circle cx="50" cy="50" r="26" fill="none" stroke="var(--text)" strokeWidth="3" />
+              <line x1="24" y1="50" x2="76" y2="50" stroke="var(--text)" strokeWidth="3" />
+            </>
+          )}
+          {descriptor.oddVertices === 4 && (
+            <>
+              <circle cx="50" cy="50" r="26" fill="none" stroke="var(--text)" strokeWidth="3" />
+              <line x1="24" y1="50" x2="76" y2="50" stroke="var(--text)" strokeWidth="2.8" />
+              <line x1="50" y1="24" x2="50" y2="76" stroke="var(--text)" strokeWidth="2.8" />
+            </>
+          )}
+          {descriptor.oddVertices === 6 && (
+            <>
+              <circle cx="50" cy="50" r="26" fill="none" stroke="var(--text)" strokeWidth="3" />
+              <line x1="24" y1="50" x2="76" y2="50" stroke="var(--text)" strokeWidth="2.6" />
+              <line x1="50" y1="24" x2="50" y2="76" stroke="var(--text)" strokeWidth="2.6" />
+              <line x1="16" y1="22" x2="84" y2="78" stroke="var(--text)" strokeWidth="2.4" />
+            </>
+          )}
+        </g>
+      )}
+
+      {descriptor.kind === 'curve_straight_cross' && (
+        <g>
+          <circle cx="50" cy="50" r="26" fill="none" stroke="var(--accent)" strokeWidth="3" />
+          {descriptor.crossCount >= 1 && <line x1="50" y1="18" x2="50" y2="50" stroke="var(--text)" strokeWidth="2.8" />}
+          {descriptor.crossCount >= 2 && <line x1="50" y1="50" x2="82" y2="50" stroke="var(--text)" strokeWidth="2.8" />}
+          {descriptor.crossCount >= 3 && <line x1="50" y1="50" x2="50" y2="82" stroke="var(--text)" strokeWidth="2.8" />}
+          {descriptor.crossCount >= 4 && <line x1="18" y1="50" x2="50" y2="50" stroke="var(--text)" strokeWidth="2.8" />}
+          {descriptor.crossCount >= 5 && <line x1="22" y1="22" x2="50" y2="50" stroke="var(--text)" strokeWidth="2.6" />}
+        </g>
+      )}
+
+      {descriptor.kind === 'face_highlight' && (
+        <g>
+          <rect x="18" y="20" width="64" height="60" fill="none" stroke="var(--border-strong)" strokeWidth="2" />
+          {descriptor.maxShape === 'triangle' && (
+            <polygon points="22,76 78,76 50,24" fill="var(--accent-soft-strong)" stroke="var(--text)" strokeWidth="2.8" />
+          )}
+          {descriptor.maxShape === 'square' && (
+            <rect x="24" y="26" width="52" height="48" fill="var(--accent-soft-strong)" stroke="var(--text)" strokeWidth="2.8" />
+          )}
+          {descriptor.maxShape === 'circle' && (
+            <circle cx="50" cy="50" r="24" fill="var(--accent-soft-strong)" stroke="var(--text)" strokeWidth="2.8" />
+          )}
+          {descriptor.maxShape === 'hex' && (
+            <polygon points={regularPolygonPoints(50, 50, 26, 6, 0)} fill="var(--accent-soft-strong)" stroke="var(--text)" strokeWidth="2.8" />
+          )}
+        </g>
+      )}
+
+      {descriptor.kind === 'axis_spin' && (
+        <g transform={`rotate(${descriptor.angle} 50 50)`}>
+          <path d="M50 18 L68 48 L56 48 L56 80 L44 80 L44 48 L32 48 Z" fill="var(--surface-alt)" stroke="var(--text)" strokeWidth="2.8" />
+          <line x1="50" y1="8" x2="50" y2="92" stroke="var(--accent)" strokeWidth="2" strokeDasharray="4 3" />
+        </g>
+      )}
+
+      {descriptor.kind === 'bw_cluster' && (
+        <g>
+          {descriptor.mode === 'edge' ? (
+            <>
+              <rect x="26" y="34" width="22" height="22" fill="var(--text)" stroke="var(--surface)" strokeWidth="1.5" />
+              <rect x="48" y="34" width="22" height="22" fill="var(--text)" stroke="var(--surface)" strokeWidth="1.5" />
+              {descriptor.clusters > 1 && <rect x="18" y="62" width="18" height="18" fill="var(--text)" />}
+              {descriptor.clusters > 2 && <rect x="64" y="62" width="18" height="18" fill="var(--text)" />}
+            </>
+          ) : (
+            <>
+              <rect x="22" y="26" width="22" height="22" fill="var(--text)" />
+              <rect x="44" y="48" width="22" height="22" fill="var(--text)" />
+              {descriptor.clusters >= 3 && <rect x="66" y="26" width="16" height="16" fill="var(--text)" />}
+            </>
+          )}
+        </g>
+      )}
+
+      {descriptor.kind === 'frame_inner_diff' && (
+        <g>
+          <polygon points={regularPolygonPoints(50, 50, 34, descriptor.outerSides)} fill="none" stroke="var(--text)" strokeWidth="3" />
+          {Array.from({ length: descriptor.innerLines }).map((_, i) => {
+            const y = 38 + i * 8;
+            return <line key={i} x1="36" y1={y} x2="64" y2={y} stroke="var(--accent)" strokeWidth="2.6" strokeLinecap="round" />;
+          })}
+        </g>
+      )}
+
+      {descriptor.kind === 'nested_sides' && (
+        <g>
+          <polygon points={regularPolygonPoints(50, 50, 36, descriptor.outerSides)} fill="none" stroke="var(--text)" strokeWidth="3" />
+          <polygon points={regularPolygonPoints(50, 50, 18, descriptor.innerSides)} fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth="2.5" />
+        </g>
+      )}
+
+      {descriptor.kind === 'angle_marker' && (
+        <g>
+          <polygon points="22,74 22,26 52,26 78,74" fill="none" stroke="var(--text)" strokeWidth="3" strokeLinejoin="round" />
+          <circle
+            cx={
+              descriptor.cornerType === 'right'
+                ? 29
+                : descriptor.cornerType === 'acute'
+                  ? 65
+                  : descriptor.cornerType === 'edge'
+                    ? 38
+                    : 44
+            }
+            cy={
+              descriptor.cornerType === 'right'
+                ? 33
+                : descriptor.cornerType === 'acute'
+                  ? 67
+                  : descriptor.cornerType === 'edge'
+                    ? 20
+                    : 54
+            }
+            r="5.5"
+            fill="var(--accent)"
+          />
+        </g>
+      )}
     </svg>
   );
 };

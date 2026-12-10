@@ -129,9 +129,9 @@ test('v0.0.50 包3.3：16 大数量母题全部配齐三步脚手架且可判分
   }
 });
 
-test('v0.0.50 包3.4：16 条图推规律全部可生成互异选项且 GraphicReasoningSvg 完整渲染对应分支', () => {
+test('v0.0.50 包3.4：24 条图推规律全部可生成互异选项且 GraphicReasoningSvg 完整渲染对应分支', () => {
   const rules = Object.keys(GRAPHIC_RULE_LABELS);
-  assert.equal(rules.length, 16);
+  assert.equal(rules.length, 24);
 
   const svgSource = fs.readFileSync(
     path.join(REPO_DIR, 'apps', 'web', 'src', 'components', 'GraphicReasoningSvg.tsx'),

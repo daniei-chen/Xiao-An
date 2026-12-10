@@ -29,6 +29,12 @@ import { GraphicReasoningSvg } from './GraphicReasoningSvg';
 import { GraphicSeriesSvg } from './GraphicSeriesSvg';
 import { InlineScratchpad } from './InlineScratchpad';
 import {
+  SpatialCubeCornerSvg,
+  SpatialNetSvg,
+  SpatialOrthoBarsSvg,
+  SpatialOrthoGridSvg,
+} from './SpatialCubeSvg';
+import {
   XiaoAnMascotFx,
   pickXiaoAnReactionLine,
   pickXiaoAnSettlementLine,
@@ -1000,6 +1006,16 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
           </div>
         ) : null}
 
+        {displayQuestion?.spatialQuestion ? (
+          <div style={{ marginTop: 12 }}>
+            {displayQuestion.spatialQuestion.mode === 'cube_net' && displayQuestion.spatialQuestion.netCells ? (
+              <SpatialNetSvg cells={displayQuestion.spatialQuestion.netCells} size={200} />
+            ) : displayQuestion.spatialQuestion.orthoData ? (
+              <SpatialOrthoGridSvg orthoData={displayQuestion.spatialQuestion.orthoData} size={172} />
+            ) : null}
+          </div>
+        ) : null}
+
         {displayQuestion?.subPrompt ? (
           <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 10 }}>
             {displayQuestion.subPrompt}
@@ -1051,13 +1067,15 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
               const prefix = `${opt.id}. `;
               const cleanVal = opt.label.startsWith(prefix) ? opt.label.slice(prefix.length) : opt.label;
               const graphicOpt = answerTarget.graphicReasoning?.options?.[optIdx];
+              const cubeOpt = answerTarget.spatialQuestion?.cubeOptions?.[optIdx];
+              const orthoOpt = answerTarget.spatialQuestion?.orthoData?.optionViews?.[optIdx];
               return (
                 <button
                   key={opt.id}
                   type="button"
                   className="btn"
                   style={{
-                    justifyContent: graphicOpt ? 'space-between' : isFour ? 'flex-start' : 'space-between',
+                    justifyContent: graphicOpt || cubeOpt || orthoOpt ? 'space-between' : isFour ? 'flex-start' : 'space-between',
                     padding: isFour ? '13px 13px' : '14px 16px',
                     borderRadius: 18,
                     fontSize: 16,
@@ -1086,6 +1104,10 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
                       </span>
                       {graphicOpt ? (
                         <GraphicReasoningSvg descriptor={graphicOpt} size={56} />
+                      ) : cubeOpt ? (
+                        <SpatialCubeCornerSvg faces={cubeOpt.faces} size={58} />
+                      ) : orthoOpt ? (
+                        <SpatialOrthoBarsSvg bars={orthoOpt} size={58} />
                       ) : (
                         <span style={{ fontWeight: 700, fontSize: 16.5, color: 'var(--text)' }}>
                           {cleanVal}

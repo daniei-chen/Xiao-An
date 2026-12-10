@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  Box,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -20,21 +21,34 @@ import {
   GRAPHIC_RULE_LABELS,
   GraphicReasoningQuestion,
   GraphicRuleKind,
+  LOGIC_PRO_TOPICS,
   LOGIC_SUBTOPICS,
+  LogicProTopic,
   LogicSubTopic,
   MistakeItem,
   PracticeQuestion,
   PracticeRecord,
   PRACTICE_ANALOGY_DRILLS,
+  SPATIAL_NET_TYPES,
+  SpatialNetType,
   UserPreferences,
   buildAnalogyBatch,
   buildDefinitionBatch,
   evaluatePace,
   generateGraphicReasoningBatch,
+  generateLogicProBatch,
   generateLogicReasoningBatch,
+  generateSpatialBatch,
   gradeAnswer,
+  spatialQuestionToPracticeQuestion,
 } from '@xingce/core';
 import { GraphicReasoningSvg } from '../components/GraphicReasoningSvg';
+import {
+  SpatialCubeCornerSvg,
+  SpatialNetSvg,
+  SpatialOrthoBarsSvg,
+  SpatialOrthoGridSvg,
+} from '../components/SpatialCubeSvg';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
@@ -42,7 +56,7 @@ import { useChoiceProgress } from '../utils/choiceProgress';
 import { PracticeResumeCard } from '../components/PracticeResumeCard';
 import { AnswerReview } from '../components/AnswerReview';
 
-type JudgmentMode = 'hub' | 'graphic' | 'logic' | 'analogy' | 'definition';
+type JudgmentMode = 'hub' | 'graphic' | 'spatial' | 'logic' | 'analogy' | 'definition';
 
 interface JudgmentPageProps {
   preferences: UserPreferences;
@@ -71,7 +85,8 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
 }) => {
   const [mode, setMode] = useState<JudgmentMode>(initialMode);
   const [graphicRule, setGraphicRule] = useState<GraphicRuleKind | 'all'>('all');
-  const [logicTopic, setLogicTopic] = useState<LogicSubTopic | 'all'>('all');
+  const [spatialMode, setSpatialMode] = useState<SpatialNetType | 'ortho_view' | 'all'>('all');
+  const [logicTopic, setLogicTopic] = useState<LogicSubTopic | LogicProTopic | 'all'>('all');
   const [analogyTopic, setAnalogyTopic] = useState<AnalogyTopic | 'all'>('all');
   const [batchSize, setBatchSize] = useState<number>(10);
 
@@ -150,20 +165,36 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
     })), title, 'graphic_reasoning', { graphics: batch });
   };
 
-  const startChoiceSession = (kind: 'logic' | 'analogy' | 'definition', count = batchSize) => {
+  const startChoiceSession = (kind: 'logic' | 'spatial' | 'analogy' | 'definition', count = batchSize) => {
     triggerHaptic('light');
     resetRunnerState();
     setGraphicQuestions(null);
     if (kind === 'logic') {
-      const qs = generateLogicReasoningBatch(count, logicTopic);
-      const topicLabel =
-        logicTopic === 'all'
-          ? '综合'
-          : LOGIC_SUBTOPICS.find((t) => t.id === logicTopic)?.label ?? '专项';
+      const isPro = LOGIC_PRO_TOPICS.some((t) => t.id === logicTopic);
+      const qs = isPro
+        ? generateLogicProBatch(logicTopic as LogicProTopic, count)
+        : logicTopic === 'all'
+          ? [...generateLogicReasoningBatch(Math.ceil(count / 2), 'all'), ...generateLogicProBatch('all', Math.floor(count / 2))]
+          : generateLogicReasoningBatch(count, logicTopic as LogicSubTopic);
+      const proLabel = LOGIC_PRO_TOPICS.find((t) => t.id === logicTopic)?.label;
+      const classicLabel = LOGIC_SUBTOPICS.find((t) => t.id === logicTopic)?.label;
+      const topicLabel = logicTopic === 'all' ? '综合' : proLabel ?? classicLabel ?? '专项';
       setChoiceQuestions(qs);
       setActiveSubTitle(`逻辑判断·${topicLabel}`);
       setActiveSubTypeKey(`logic_${logicTopic}`);
       progress.begin(qs, `逻辑判断·${topicLabel}`, `logic_${logicTopic}`);
+    } else if (kind === 'spatial') {
+      const qs = generateSpatialBatch(spatialMode, count).map(spatialQuestionToPracticeQuestion);
+      const label =
+        spatialMode === 'all'
+          ? '综合'
+          : spatialMode === 'ortho_view'
+            ? '积木三视图'
+            : SPATIAL_NET_TYPES.find((t) => t.id === spatialMode)?.label ?? '折叠';
+      setChoiceQuestions(qs);
+      setActiveSubTitle(`空间重构·${label}`);
+      setActiveSubTypeKey(`spatial_${spatialMode}`);
+      progress.begin(qs, `空间重构·${label}`, `spatial_${spatialMode}`);
     } else if (kind === 'analogy') {
       const qs = buildAnalogyBatch(count, analogyTopic);
       setChoiceQuestions(qs);
@@ -243,6 +274,8 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
                   startGraphicSession();
                 } else if (activeSubTypeKey.startsWith('logic_')) {
                   startChoiceSession('logic');
+                } else if (activeSubTypeKey.startsWith('spatial_')) {
+                  startChoiceSession('spatial');
                 } else if (activeSubTypeKey.startsWith('analogy_')) {
                   startChoiceSession('analogy');
                 } else {
@@ -555,8 +588,20 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
             {q.prompt}
           </div>
 
+          {q.spatialQuestion ? (
+            <div style={{ marginTop: 12 }}>
+              {q.spatialQuestion.mode === 'cube_net' && q.spatialQuestion.netCells ? (
+                <SpatialNetSvg cells={q.spatialQuestion.netCells} size={204} />
+              ) : q.spatialQuestion.orthoData ? (
+                <SpatialOrthoGridSvg orthoData={q.spatialQuestion.orthoData} size={172} />
+              ) : null}
+            </div>
+          ) : null}
+
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
-            {(q.options ?? []).map((opt) => {
+            {(q.options ?? []).map((opt, optIdx) => {
+              const cubeOpt = q.spatialQuestion?.cubeOptions?.[optIdx];
+              const orthoOpt = q.spatialQuestion?.orthoData?.optionViews?.[optIdx];
               const isPicked = selectedChoiceId === opt.id;
               const isAns = opt.id === String(q.expectedValue);
               let border = '1px solid var(--border-strong)';
@@ -582,7 +627,8 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
                     borderRadius: 14,
                     padding: '12px 14px',
                     display: 'flex',
-                    alignItems: 'flex-start',
+                    alignItems: cubeOpt || orthoOpt ? 'center' : 'flex-start',
+                    justifyContent: cubeOpt || orthoOpt ? 'space-between' : 'flex-start',
                     gap: 10,
                     textAlign: 'left',
                     cursor: answered ? 'default' : 'pointer',
@@ -605,9 +651,15 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
                   >
                     {opt.id}
                   </span>
-                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', lineHeight: 1.5 }}>
-                    {opt.label}
-                  </span>
+                  {cubeOpt ? (
+                    <SpatialCubeCornerSvg faces={cubeOpt.faces} size={60} />
+                  ) : orthoOpt ? (
+                    <SpatialOrthoBarsSvg bars={orthoOpt} size={60} />
+                  ) : (
+                    <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', lineHeight: 1.5 }}>
+                      {opt.label}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -649,7 +701,8 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
 
   const modes = [
     { id: 'graphic' as const, title: '图形推理', meta: `${Object.keys(GRAPHIC_RULE_LABELS).length} 类规律`, tint: '#007AFF', Icon: Shapes },
-    { id: 'logic' as const, title: '逻辑判断', meta: `${LOGIC_SUBTOPICS.length} 类题型`, tint: '#5856D6', Icon: Compass },
+    { id: 'spatial' as const, title: '空间重构', meta: `${SPATIAL_NET_TYPES.length + 1} 类展开/三视图`, tint: '#AF52DE', Icon: Box },
+    { id: 'logic' as const, title: '逻辑判断', meta: `${LOGIC_SUBTOPICS.length + LOGIC_PRO_TOPICS.length} 类题型`, tint: '#5856D6', Icon: Compass },
     { id: 'analogy' as const, title: '类比推理', meta: `${PRACTICE_ANALOGY_DRILLS.length} 题`, tint: '#FF9500', Icon: Sparkles },
     { id: 'definition' as const, title: '定义判断', meta: `${DEFINITION_DRILLS.length} 题`, tint: '#34C759', Icon: BookOpen },
   ];
@@ -704,12 +757,22 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
                 {(Object.keys(GRAPHIC_RULE_LABELS) as GraphicRuleKind[]).map((rule) => <button key={rule} type="button" className={`chip ${graphicRule === rule ? 'active' : ''}`} aria-pressed={graphicRule === rule} onClick={() => setGraphicRule(rule)}>{GRAPHIC_RULE_LABELS[rule]}</button>)}
               </div>
             </fieldset>
+          ) : mode === 'spatial' ? (
+            <fieldset className="subject-fieldset">
+              <legend>选择展开图 / 视图类型</legend>
+              <div className="subject-options">
+                <button type="button" className={`chip ${spatialMode === 'all' ? 'active' : ''}`} aria-pressed={spatialMode === 'all'} onClick={() => setSpatialMode('all')}>综合混合</button>
+                {SPATIAL_NET_TYPES.map((item) => <button key={item.id} type="button" className={`chip ${spatialMode === item.id ? 'active' : ''}`} aria-pressed={spatialMode === item.id} onClick={() => setSpatialMode(item.id)}>{item.label}</button>)}
+                <button type="button" className={`chip ${spatialMode === 'ortho_view' ? 'active' : ''}`} aria-pressed={spatialMode === 'ortho_view'} onClick={() => setSpatialMode('ortho_view')}>积木三视图</button>
+              </div>
+            </fieldset>
           ) : mode === 'logic' ? (
             <fieldset className="subject-fieldset">
               <legend>选择题型</legend>
               <div className="subject-options">
                 <button type="button" className={`chip ${logicTopic === 'all' ? 'active' : ''}`} aria-pressed={logicTopic === 'all'} onClick={() => setLogicTopic('all')}>全题型综合</button>
                 {LOGIC_SUBTOPICS.map((item) => <button key={item.id} type="button" className={`chip ${logicTopic === item.id ? 'active' : ''}`} aria-pressed={logicTopic === item.id} onClick={() => setLogicTopic(item.id)}>{item.label}</button>)}
+                {LOGIC_PRO_TOPICS.map((item) => <button key={item.id} type="button" className={`chip ${logicTopic === item.id ? 'active' : ''}`} aria-pressed={logicTopic === item.id} onClick={() => setLogicTopic(item.id)}>{item.label}</button>)}
               </div>
             </fieldset>
           ) : mode === 'analogy' ? (

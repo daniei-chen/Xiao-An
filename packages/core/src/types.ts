@@ -135,6 +135,7 @@ export interface PracticeQuestion {
   materialTable?: MaterialTable;
   graphic?: GraphicDiagram;
   graphicReasoning?: import('./judgment.js').GraphicReasoningQuestion;
+  spatialQuestion?: import('./spatialEngine.js').SpatialQuestion;
   answerType: 'numeric' | 'text' | 'choice';
   expectedValue: number | string;
   unit?: string;
