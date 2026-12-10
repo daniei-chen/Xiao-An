@@ -56,6 +56,9 @@ export default defineConfig({
           if (normId.includes('/packages/core/') && normId.includes('/transferEngine.')) {
             return 'data-transfer-engine';
           }
+          if (normId.includes('/packages/core/') && normId.includes('/fsrsPro.')) {
+            return 'data-v020-engines';
+          }
           if (
             normId.includes('/packages/core/') &&
             (normId.includes('/commonSense.') || normId.includes('/commonSenseCards.'))

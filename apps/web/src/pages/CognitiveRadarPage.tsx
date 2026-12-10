@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ChevronLeft,
@@ -8,22 +8,30 @@ import {
   Flame,
   Sparkles,
   TrendingUp,
+  Zap,
 } from 'lucide-react';
 import {
+  DesiredRetention,
   FsrsRating,
   PracticeRecord,
   SyncPayload,
-  buildIdiomTransferPlan,
+  UniversalRescueKind,
+  UserPreferences,
+  buildUniversalTransferPlan,
   computeCircadianRhythm,
+  computeForgettingForecast,
+  computeMistakeQuadrants,
   computeScorePrediction,
-  computeUrgentRescueQueue,
-  scheduleFsrsCard,
+  computeUniversalRescueQueue,
+  normalizeDesiredRetention,
+  scheduleFsrsCardPro,
 } from '@xingce/core';
 import { triggerHaptic, registerBackHandler } from '../utils/nativeBridge';
 
 interface CognitiveRadarPageProps {
   payload: SyncPayload;
-  onSaveFsrsState: (state: ReturnType<typeof scheduleFsrsCard>) => void;
+  onSaveFsrsState: (state: ReturnType<typeof scheduleFsrsCardPro>) => void;
+  onUpdatePrefs?: (patch: Partial<UserPreferences>) => void;
   onOpenMistakes?: () => void;
   onOpenFirstAid?: () => void;
   onBack: () => void;
@@ -39,6 +47,34 @@ const CIRCADIAN_SLOTS = [
   { label: '晚间', hoursHint: '18–22时', test: (h: number) => h >= 18 && h < 22 },
   { label: '深夜', hoursHint: '22–05时', test: (h: number) => h >= 22 || h < 5 },
 ];
+
+const KIND_FILTERS: { id: UniversalRescueKind | 'all'; label: string }[] = [
+  { id: 'all', label: '全科' },
+  { id: 'mistake', label: '错题' },
+  { id: 'idiom', label: '高频词' },
+  { id: 'custom_idiom', label: '个人词' },
+  { id: 'theory', label: '政治' },
+  { id: 'common_sense_card', label: '常识' },
+  { id: 'shenlun_term', label: '申论' },
+  { id: 'lecture_weak', label: '讲义' },
+];
+
+const RETENTION_OPTIONS: { value: DesiredRetention; label: string }[] = [
+  { value: 0.85, label: '85% 省力' },
+  { value: 0.9, label: '90% 标准' },
+  { value: 0.95, label: '95% 高强' },
+];
+
+function readWeakLectureIds(): string[] {
+  try {
+    const raw = localStorage.getItem('xiaoan_lecture_weak_v1');
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 function findBestSlotLabel(records: PracticeRecord[], cats: Set<string>): string {
   const scored = CIRCADIAN_SLOTS.map((slot) => {
@@ -62,12 +98,24 @@ function findBestSlotLabel(records: PracticeRecord[], cats: Set<string>): string
 export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   payload,
   onSaveFsrsState,
+  onUpdatePrefs,
   onOpenMistakes,
   onOpenFirstAid,
   onBack,
 }) => {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [revealed, setRevealed] = useState(false);
+  const [filterKind, setFilterKind] = useState<UniversalRescueKind | 'all'>('all');
+  const [sprintActive, setSprintActive] = useState(false);
+  const [sprintRemain, setSprintRemain] = useState(90);
+  const [sprintDone, setSprintDone] = useState(0);
+  const [extraAssets, setExtraAssets] = useState<{
+    commonSenseCards: { id: string; category: string; title: string; subtitle: string; keyPoint: string }[];
+    shenlunTerms: { id: string; spoken: string; formal: string; domain?: string }[];
+    lectureWeakTopics: { id: string; title: string; partTitle?: string; summary?: string }[];
+  }>({ commonSenseCards: [], shenlunTerms: [], lectureWeakTopics: [] });
+
+  const desiredRetention = normalizeDesiredRetention(payload.preferences?.fsrsDesiredRetention ?? 0.9);
 
   useEffect(() => {
     return registerBackHandler(() => {
@@ -76,17 +124,92 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
     });
   }, [onBack]);
 
+  useEffect(() => {
+    const needExtra =
+      filterKind === 'common_sense_card' ||
+      filterKind === 'shenlun_term' ||
+      filterKind === 'lecture_weak' ||
+      (payload.shenlunSavedIds?.length ?? 0) > 0 ||
+      readWeakLectureIds().length > 0;
+    if (!needExtra) return;
+    if (extraAssets.commonSenseCards.length > 0 && extraAssets.shenlunTerms.length > 0) return;
+
+    let cancelled = false;
+    import('@xingce/core').then((mod) => {
+      if (cancelled) return;
+      const weakSet = new Set(readWeakLectureIds());
+      const csCards = [
+        ...(mod.COMMON_SENSE_TIMELINE_CARDS ?? []).slice(0, 20).map((c) => ({
+          id: c.id,
+          category: c.era,
+          title: `${c.year} · ${c.event}`,
+          subtitle: c.significance,
+          keyPoint: `${c.significance}｜考点：${c.examPoint}`,
+        })),
+        ...(mod.COMMON_SENSE_COMPARE_CARDS ?? []).slice(0, 20).map((c) => ({
+          id: c.id,
+          category: c.domain,
+          title: c.title,
+          subtitle: `${c.leftLabel} vs ${c.rightLabel}`,
+          keyPoint: `${c.leftLabel}：${c.leftDetail}｜${c.rightLabel}：${c.rightDetail}｜辨析：${c.distinctionTip}`,
+        })),
+      ];
+      const shenlunTerms = (mod.FORMAL_TERM_PAIRS ?? []).map((t) => ({
+        id: t.id,
+        spoken: t.casual,
+        formal: t.formal,
+        domain: t.scene,
+      }));
+      const weakTopics: { id: string; title: string; partTitle?: string; summary?: string }[] = [];
+      for (const part of mod.MARK_LECTURE_PARTS ?? []) {
+        for (const topic of part.topics ?? []) {
+          if (weakSet.has(topic.id)) {
+            weakTopics.push({
+              id: topic.id,
+              title: topic.title,
+              partTitle: part.partTitle,
+              summary: `${part.partLabel}·${topic.topicLabel}（第${topic.page}页 · ${topic.blankCount}处关键点）`,
+            });
+          }
+        }
+      }
+      setExtraAssets({
+        commonSenseCards: csCards,
+        shenlunTerms,
+        lectureWeakTopics: weakTopics,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [filterKind, payload.shenlunSavedIds?.length, extraAssets.commonSenseCards.length, extraAssets.shenlunTerms.length]);
+
   const rescueQueue = useMemo(
     () =>
-      computeUrgentRescueQueue(
-        payload.idiomProgress,
-        payload.mistakes,
-        payload.theoryProgress,
-        payload.fsrsStates,
-        nowMs,
-        8
-      ),
-    [payload.idiomProgress, payload.mistakes, payload.theoryProgress, payload.fsrsStates, nowMs]
+      computeUniversalRescueQueue(payload, nowMs, {
+        filterKind,
+        limit: 16,
+        desiredRetention,
+        commonSenseCards: extraAssets.commonSenseCards,
+        shenlunTerms: extraAssets.shenlunTerms,
+        lectureWeakTopics: extraAssets.lectureWeakTopics,
+      }),
+    [payload, nowMs, filterKind, desiredRetention, extraAssets]
+  );
+
+  const forecast = useMemo(
+    () =>
+      computeForgettingForecast(payload, nowMs, 14, {
+        commonSenseCards: extraAssets.commonSenseCards,
+        shenlunTerms: extraAssets.shenlunTerms,
+        lectureWeakTopics: extraAssets.lectureWeakTopics,
+      }),
+    [payload, nowMs, extraAssets]
+  );
+
+  const quadrants = useMemo(
+    () => computeMistakeQuadrants(payload.mistakes, payload.fsrsStates, nowMs),
+    [payload.mistakes, payload.fsrsStates, nowMs]
   );
 
   const prediction = useMemo(
@@ -105,7 +228,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   );
 
   const dueTransferCount = useMemo(
-    () => buildIdiomTransferPlan(payload.mistakes, nowMs).queue.length,
+    () => buildUniversalTransferPlan(payload.mistakes, nowMs).queue.length,
     [payload.mistakes, nowMs]
   );
 
@@ -114,15 +237,48 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
 
   const topCard = rescueQueue[0];
 
-  const handleRateCard = (rating: FsrsRating) => {
-    if (!topCard) return;
-    triggerHaptic('light');
-    const prev = payload.fsrsStates?.[topCard.id];
-    const next = scheduleFsrsCard(prev, rating, Date.now(), topCard.id);
-    onSaveFsrsState(next);
-    setRevealed(false);
-    setNowMs(Date.now());
-  };
+  const handleRateCard = useCallback(
+    (rating: FsrsRating) => {
+      if (!topCard) return;
+      triggerHaptic('light');
+      const prev = payload.fsrsStates?.[topCard.id];
+      const next = scheduleFsrsCardPro(prev, rating, Date.now(), topCard.id, desiredRetention);
+      onSaveFsrsState(next);
+      setRevealed(false);
+      setNowMs(Date.now());
+      if (sprintActive) setSprintDone((c) => c + 1);
+    },
+    [topCard, payload.fsrsStates, desiredRetention, onSaveFsrsState, sprintActive]
+  );
+
+  useEffect(() => {
+    if (!sprintActive) return;
+    if (sprintRemain <= 0) {
+      setSprintActive(false);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setSprintRemain((s) => (s <= 1 ? 0 : s - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [sprintActive, sprintRemain]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      if (!topCard) return;
+      if (e.code === 'Space' && !revealed) {
+        e.preventDefault();
+        setRevealed(true);
+      } else if (revealed && (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4')) {
+        e.preventDefault();
+        handleRateCard(Number(e.key) as FsrsRating);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [topCard, revealed, handleRateCard]);
 
   // Build SVG 6-axis radar coordinates
   const radarPoints = useMemo(() => {
@@ -147,6 +303,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   }, [prediction]);
 
   const polygonStr = radarPoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const maxDailyDue = Math.max(1, ...forecast.dailyForecast.map((d) => d.dueCount));
 
   return (
     <div className="app-shell app-shell--no-tab">
@@ -160,7 +317,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
           <ChevronLeft size={18} /> 返回
         </button>
         <span style={{ fontSize: 16, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <Activity size={16} color="var(--accent)" /> FSRS-5 抢救 &amp; 分数预测
+          <Activity size={16} color="var(--accent)" /> FSRS-5 Pro &amp; 分数预测
         </span>
         {onOpenFirstAid ? (
           <button
@@ -179,16 +336,73 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
         )}
       </div>
 
-      {/* 1. FSRS-5 90-Second Rescue Card */}
+      {/* 1. FSRS-5 Pro Universal Rescue + 90s Sprint */}
       <div className="card card-blue" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <strong style={{ fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <Flame size={15} color="var(--warn)" /> 90 秒临界遗忘抢救队列
+            <Flame size={15} color="var(--warn)" /> 全域遗忘抢救队列
           </strong>
-          <span className="chip active tabular" style={{ fontSize: 11, padding: '4px 10px' }}>
-            待抢救 {rescueQueue.length} 项
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <button
+              type="button"
+              className={`chip ${sprintActive ? 'active' : ''}`}
+              style={{ fontSize: 11, padding: '4px 10px' }}
+              onClick={() => {
+                triggerHaptic('light');
+                if (sprintActive) {
+                  setSprintActive(false);
+                } else {
+                  setSprintRemain(90);
+                  setSprintDone(0);
+                  setSprintActive(true);
+                }
+              }}
+            >
+              <Zap size={12} /> {sprintActive ? `${sprintRemain}s · 已刷 ${sprintDone}` : '90 秒冲刺'}
+            </button>
+            <span className="chip active tabular" style={{ fontSize: 11, padding: '4px 10px' }}>
+              待抢救 {rescueQueue.length} 项
+            </span>
+          </div>
         </div>
+
+        {/* 7-Kind Filter Chips */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {KIND_FILTERS.map((k) => (
+            <button
+              key={k.id}
+              type="button"
+              className={`chip ${filterKind === k.id ? 'active' : ''}`}
+              style={{ fontSize: 11, padding: '4px 10px' }}
+              onClick={() => {
+                setFilterKind(k.id);
+                setRevealed(false);
+              }}
+            >
+              {k.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Target Retention Selector */}
+        {onUpdatePrefs ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>目标记忆留存率</span>
+            <div style={{ display: 'flex', gap: 6 }}>
+              {RETENTION_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`chip ${desiredRetention === opt.value ? 'active' : ''}`}
+                  style={{ fontSize: 11, padding: '3px 8px' }}
+                  onClick={() => onUpdatePrefs({ fsrsDesiredRetention: opt.value })}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         {topCard ? (
           <>
@@ -208,16 +422,16 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
 
             {!revealed ? (
               <button type="button" className="btn btn-primary btn-pill" style={{ width: '100%', padding: 11, fontSize: 14 }} onClick={() => setRevealed(true)}>
-                <Eye size={15} /> 回忆并翻开答案
+                <Eye size={15} /> 回忆并翻开答案（Space）
               </button>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
                 {(
                   [
-                    { r: 1 as FsrsRating, label: '重来', color: 'var(--bad)' },
-                    { r: 2 as FsrsRating, label: '困难', color: 'var(--warn)' },
-                    { r: 3 as FsrsRating, label: '良好', color: 'var(--accent)' },
-                    { r: 4 as FsrsRating, label: '秒记', color: 'var(--good)' },
+                    { r: 1 as FsrsRating, label: '1 重来', color: 'var(--bad)' },
+                    { r: 2 as FsrsRating, label: '2 困难', color: 'var(--warn)' },
+                    { r: 3 as FsrsRating, label: '3 良好', color: 'var(--accent)' },
+                    { r: 4 as FsrsRating, label: '4 秒记', color: 'var(--good)' },
                   ]
                 ).map((btn) => (
                   <button
@@ -235,9 +449,9 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
           </>
         ) : (
           <div style={{ background: 'var(--surface-elevated)', padding: 14, borderRadius: 14, border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ fontSize: 13, fontWeight: 700 }}>当前没有到达遗忘临界线的卡片</div>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>当前筛选下暂无到达临界线的卡片</div>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              保持当前节奏即可；新的练习记录和错题会自动进入 FSRS 记忆调度。
+              保持当前节奏即可；新的练习记录、错题、收藏词条与讲义薄弱专题会自动进入 FSRS 调度。
             </div>
             {onOpenMistakes ? (
               <button
@@ -266,7 +480,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
             }}
           >
             <span className="tabular" style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 600 }}>
-              复盘联动：到期错题 {dueMistakesCount} · 新题复测 {dueTransferCount}
+              全科复盘联动：到期错题 {dueMistakesCount} · 隔天迁移 {dueTransferCount}
             </span>
             <button
               type="button"
@@ -278,6 +492,72 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
             </button>
           </div>
         ) : null}
+      </div>
+
+      {/* 1b. 14-Day Forgetting Forecast + 4-Quadrant Mistake Clustering */}
+      <div className="tablet-2col" style={{ gap: 12 }}>
+        <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+            <strong style={{ fontSize: 14 }}>未来 14 天遗忘负荷预测</strong>
+            <span className="tabular" style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 700 }}>
+              均留存 {forecast.averageRetrievability}% · 日配额 {forecast.suggestedDailyQuota}
+            </span>
+          </div>
+          <svg viewBox="0 0 280 86" style={{ width: '100%', height: 86 }}>
+            {forecast.dailyForecast.map((pt, idx) => {
+              const barW = 14;
+              const gap = 5.5;
+              const x = 6 + idx * (barW + gap);
+              const totalH = Math.max(3, Math.round((pt.dueCount / maxDailyDue) * 52));
+              const highH = Math.round((pt.highRiskCount / maxDailyDue) * 52);
+              return (
+                <g key={pt.dayOffset}>
+                  <rect x={x} y={62 - totalH} width={barW} height={totalH} rx={3} fill="var(--accent-soft-strong)" />
+                  {highH > 0 ? (
+                    <rect x={x} y={62 - highH} width={barW} height={highH} rx={3} fill="var(--warn)" />
+                  ) : null}
+                  {idx % 3 === 0 ? (
+                    <text x={x + barW / 2} y={78} textAnchor="middle" fontSize="10" fill="var(--text-muted)">
+                      {pt.dateLabel}
+                    </text>
+                  ) : null}
+                </g>
+              );
+            })}
+          </svg>
+          <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+            在管 {forecast.totalTracked} 项资产，其中 {forecast.urgentCount} 项提取率低于 72% 或已到期（橙色高危柱）。
+          </div>
+        </div>
+
+        <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <strong style={{ fontSize: 14 }}>错题四象限诊断聚类</strong>
+            {onOpenMistakes ? (
+              <button
+                type="button"
+                className="btn btn-tonal btn-pill"
+                style={{ fontSize: 11, padding: '4px 10px' }}
+                onClick={onOpenMistakes}
+              >
+                去专项处理
+              </button>
+            ) : null}
+          </div>
+          <div className="tabular" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            {quadrants.map((q) => (
+              <div key={q.id} className="surface-pill" style={{ padding: '10px 12px', borderRadius: 14 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: 12, fontWeight: 700 }}>{q.label}</span>
+                  <span style={{ fontSize: 14, fontWeight: 800, color: q.id === 'urgent_rescue' && q.count > 0 ? 'var(--bad)' : 'var(--accent)' }}>
+                    {q.count}
+                  </span>
+                </div>
+                <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 4, lineHeight: 1.4 }}>{q.desc}</div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* 2. 6-Subject Radar + Score Predictor + ROI Prescription */}
@@ -308,7 +588,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
 
         <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <strong style={{ fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <Sparkles size={15} color="var(--accent)" /> AI 每周提分处方（ROI Top 3）
+            <Sparkles size={15} color="var(--accent)" /> 每周提分处方（ROI Top 3）
           </strong>
           {prediction.topRoiTargets.map((t) => (
             <div key={t.axisId} className="surface-pill" style={{ padding: '10px 12px', borderRadius: 14 }}>

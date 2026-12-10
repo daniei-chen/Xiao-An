@@ -788,6 +788,7 @@ export const App: React.FC = () => {
             <CognitiveRadarPage
               payload={store.payload}
               onSaveFsrsState={store.saveFsrsState}
+              onUpdatePrefs={store.updatePreferences}
               onOpenMistakes={() => {
                 setReviewInitialSection('mistakes');
                 setActiveTab('review');

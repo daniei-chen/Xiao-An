@@ -374,6 +374,7 @@ export interface UserPreferences {
   lastActivity?: LastActivityHint;
   accentColor?: AccentColorId;
   fontScale?: FontScaleMode;
+  fsrsDesiredRetention?: 0.85 | 0.9 | 0.95;
 }
 
 export interface UserProfile {
