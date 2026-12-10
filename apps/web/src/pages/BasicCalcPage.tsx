@@ -24,6 +24,8 @@ import {
   diagnoseSpeedCalc,
   formatQuestionsForExport,
   generateBasicBatch,
+  generateFractionFlashBatch,
+  generatePowerFlashBatch,
 } from '@xingce/core';
 import { PracticeRunner } from '../components/PracticeRunner';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -140,6 +142,16 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
     setQuestions(plan.questions);
   };
 
+  const startFractionFlash = () => {
+    setActiveTitleOverride('百化分双向闪测');
+    setQuestions(generateFractionFlashBatch('mixed', 10));
+  };
+
+  const startPowerFlash = () => {
+    setActiveTitleOverride('平方与立方闪算');
+    setQuestions(generatePowerFlashBatch(10));
+  };
+
   const handleExport = () => {
     const meta = BASIC_CALC_TYPES.find((t) => t.id === selectedType);
     const batch = generateBasicBatch(selectedType, difficulty, count, customConfig);
@@ -193,13 +205,21 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
         preferences={preferences}
         previousRecords={records}
         difficulty={difficulty}
-        answerMode="fill"
+        answerMode={questions[0]?.answerType === 'choice' ? 'choice' : 'fill'}
         showPaceBenchmark
         nBack={nBack}
         onUpdatePrefs={onUpdatePrefs}
         onOpenScratchpad={onOpenScratchpad}
         onOpenCheatsheet={onOpenCheatsheet}
-        onRestart={activeTitleOverride ? startAdaptivePractice : startPractice}
+        onRestart={
+          activeTitleOverride === '百化分双向闪测'
+            ? startFractionFlash
+            : activeTitleOverride === '平方与立方闪算'
+              ? startPowerFlash
+              : activeTitleOverride
+                ? startAdaptivePractice
+                : startPractice
+        }
         onComplete={onCompleteSession}
         onMistake={onMistake}
         onExit={() => {
@@ -357,16 +377,34 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
 
       {/* 速算三维诊断与自适应配速 */}
       <div className="card" style={{ padding: 14, borderRadius: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
           <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>速算三维诊断</span>
-          <button
-            type="button"
-            className="btn btn-soft btn-pill"
-            style={{ padding: '6px 12px', fontSize: 12 }}
-            onClick={startAdaptivePractice}
-          >
-            自适应配速练 (10题)
-          </button>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-tonal btn-pill"
+              style={{ padding: '6px 10px', fontSize: 11 }}
+              onClick={startFractionFlash}
+            >
+              百化分闪测
+            </button>
+            <button
+              type="button"
+              className="btn btn-tonal btn-pill"
+              style={{ padding: '6px 10px', fontSize: 11 }}
+              onClick={startPowerFlash}
+            >
+              平方立方闪算
+            </button>
+            <button
+              type="button"
+              className="btn btn-soft btn-pill"
+              style={{ padding: '6px 12px', fontSize: 12 }}
+              onClick={startAdaptivePractice}
+            >
+              自适应配速练 (10题)
+            </button>
+          </div>
         </div>
         <div className="tabular" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
           <div className="surface-pill" style={{ padding: '8px 10px', borderRadius: 14, textAlign: 'center' }}>

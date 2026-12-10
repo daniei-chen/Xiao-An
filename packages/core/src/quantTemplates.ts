@@ -1,9 +1,14 @@
 import { shuffleArray } from './cognitive.js';
 import { pickRandom, randInt, uid } from './math.js';
+import {
+  QUANT_V020_TOPICS,
+  QuantV020Topic,
+  buildQuantV020Question,
+} from './quantV020Templates.js';
 import { PracticeQuestion, QuestionOption } from './types.js';
 
 /* ============================================================================
- * 数量关系「16 大高频母题」参数随机 + 三步递进脚手架生成器
+ * 数量关系「24 大高频母题」参数随机 + 三步递进脚手架生成器
  * ========================================================================== */
 
 export type QuantTemplateTopic =
@@ -22,7 +27,8 @@ export type QuantTemplateTopic =
   | 'ox_grass'
   | 'chicken_rabbit'
   | 'probability'
-  | 'ratio_mixture';
+  | 'ratio_mixture'
+  | QuantV020Topic;
 
 export interface QuantTemplateMeta {
   id: QuantTemplateTopic;
@@ -128,6 +134,7 @@ export const QUANT_TEMPLATE_TOPICS: QuantTemplateMeta[] = [
     formula: '两组加权均值混合，交叉差之比等于对应基数（分母）之比',
     trick: '平均分/增速/男女比均直接写上下两位与总均值求差反比',
   },
+  ...QUANT_V020_TOPICS,
 ];
 
 function buildQuantChoice(params: {
@@ -713,6 +720,14 @@ const QUANT_GENERATORS: Record<QuantTemplateTopic, () => PracticeQuestion> = {
   chicken_rabbit: makeChickenRabbitQuestion,
   probability: makeProbabilityQuestion,
   ratio_mixture: makeRatioMixtureQuestion,
+  age_multi: () => buildQuantV020Question('age_multi', (p) => buildQuantChoice({ ...p })),
+  clock_degree: () => buildQuantV020Question('clock_degree', (p) => buildQuantChoice({ ...p })),
+  cube_paint_cut: () => buildQuantV020Question('cube_paint_cut', (p) => buildQuantChoice({ ...p })),
+  solution_evaporate: () => buildQuantV020Question('solution_evaporate', (p) => buildQuantChoice({ ...p })),
+  train_stream: () => buildQuantV020Question('train_stream', (p) => buildQuantChoice({ ...p })),
+  empty_bottle: () => buildQuantV020Question('empty_bottle', (p) => buildQuantChoice({ ...p })),
+  tournament_draw: () => buildQuantV020Question('tournament_draw', (p) => buildQuantChoice({ ...p })),
+  sequence_construct: () => buildQuantV020Question('sequence_construct', (p) => buildQuantChoice({ ...p })),
 };
 
 export function generateQuantTemplateBatch(

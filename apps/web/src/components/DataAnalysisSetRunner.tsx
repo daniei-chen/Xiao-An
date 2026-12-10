@@ -16,6 +16,7 @@ import {
   MistakeItem,
   PracticeRecord,
   UserPreferences,
+  buildEstimationStrategies,
   evaluatePace,
   generateDataAnalysisSet,
   gradeAnswer,
@@ -51,6 +52,7 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
   const [qIdx, setQIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [materialCollapsed, setMaterialCollapsed] = useState(false);
+  const [showCoach, setShowCoach] = useState(false);
   const [finishedRecord, setFinishedRecord] = useState<PracticeRecord | null>(null);
   const startMsRef = useRef<number>(Date.now());
   const recordedMistakesRef = useRef<MistakeItem[]>([]);
@@ -399,6 +401,34 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
           </div>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7, marginTop: 4 }}>
             {q.explanation}
+          </div>
+          <div style={{ marginTop: 8 }}>
+            <button
+              type="button"
+              className="chip"
+              style={{ fontSize: 11, padding: '4px 10px' }}
+              onClick={() => setShowCoach((v) => !v)}
+            >
+              {showCoach ? '收起估算法教练' : '估算法教练 (4 招对比)'}
+            </button>
+            {showCoach && (() => {
+              const coach = buildEstimationStrategies(q.subType, q.prompt, q.formula);
+              return (
+                <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {coach.strategies.map((st) => (
+                    <div key={st.id} className="surface-pill" style={{ padding: '8px 10px', borderRadius: 14 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 700, color: st.recommended ? 'var(--accent)' : 'var(--text)' }}>
+                        <span>{st.name}{st.recommended ? ' · 推荐' : ''}</span>
+                        <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{st.errorBound}</span>
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.5, marginTop: 3 }}>
+                        {st.stepsSummary}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
           <button
             type="button"

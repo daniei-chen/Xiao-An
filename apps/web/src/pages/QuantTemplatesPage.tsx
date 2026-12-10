@@ -49,6 +49,7 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
   onBack,
 }) => {
   const [topic, setTopic] = useState<QuantTemplateTopic | 'all'>(initialTopic);
+  const [topicQuery, setTopicQuery] = useState('');
   const [batchSize, setBatchSize] = useState(8);
   const [questions, setQuestions] = useState<PracticeQuestion[] | null>(null);
   const [index, setIndex] = useState(0);
@@ -410,8 +411,26 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
         </button>
       </div>
 
+      <div style={{ marginTop: 2 }}>
+        <input
+          type="text"
+          className="input-field"
+          placeholder={`筛选 ${QUANT_TEMPLATE_TOPICS.length} 大母题 / 口诀关键词…`}
+          value={topicQuery}
+          onChange={(e) => setTopicQuery(e.target.value)}
+        />
+      </div>
+
       <div className="tablet-2col" style={{ gap: 10 }}>
-        {QUANT_TEMPLATE_TOPICS.map((meta) => (
+        {QUANT_TEMPLATE_TOPICS.filter((meta) => {
+          const qText = topicQuery.trim().toLowerCase();
+          if (!qText) return true;
+          return (
+            meta.label.toLowerCase().includes(qText) ||
+            meta.formula.toLowerCase().includes(qText) ||
+            meta.trick.toLowerCase().includes(qText)
+          );
+        }).map((meta) => (
           <div key={meta.id} className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <strong style={{ fontSize: 16 }}>{meta.label}</strong>

@@ -1,13 +1,17 @@
+import { shuffleArray } from './cognitive.js';
 import {
   BASIC_CALC_TYPES,
   generateBasicQuestion,
   getPaceThresholds,
+  randInt,
+  uid,
 } from './math.js';
 import type {
   BasicCalcType,
   Difficulty,
   PracticeQuestion,
   PracticeRecord,
+  QuestionOption,
 } from './types.js';
 
 export type ToleranceScale = 'strict' | 'standard' | 'relaxed';
@@ -233,4 +237,112 @@ export function buildAdaptiveSpeedBatch(
     difficulty: report.recommendedDifficulty,
     questions,
   };
+}
+
+const FLASH_FRACTIONS: { frac: string; pct: number }[] = [
+  { frac: '1/2', pct: 50 },
+  { frac: '1/3', pct: 33.3 },
+  { frac: '1/4', pct: 25 },
+  { frac: '1/5', pct: 20 },
+  { frac: '1/6', pct: 16.7 },
+  { frac: '1/7', pct: 14.3 },
+  { frac: '1/8', pct: 12.5 },
+  { frac: '1/9', pct: 11.1 },
+  { frac: '1/10', pct: 10 },
+  { frac: '1/11', pct: 9.1 },
+  { frac: '1/12', pct: 8.3 },
+  { frac: '1/13', pct: 7.7 },
+  { frac: '1/14', pct: 7.1 },
+  { frac: '1/15', pct: 6.7 },
+  { frac: '1/16', pct: 6.25 },
+  { frac: '1/17', pct: 5.9 },
+  { frac: '1/18', pct: 5.6 },
+  { frac: '1/19', pct: 5.3 },
+  { frac: '1/20', pct: 5 },
+];
+
+export function generateFractionFlashBatch(
+  direction: 'pct_to_frac' | 'frac_to_pct' | 'mixed' = 'mixed',
+  count = 10
+): PracticeQuestion[] {
+  if (!Number.isInteger(count) || count < 0) {
+    throw new Error(`count 必须是 ≥0 的整数，实际收到 ${count}`);
+  }
+  if (count === 0) return [];
+
+  const letters = ['A', 'B', 'C', 'D'] as const;
+  let bag = shuffleArray([...FLASH_FRACTIONS]);
+  const out: PracticeQuestion[] = [];
+  for (let i = 0; i < count; i++) {
+    if (bag.length === 0) bag = shuffleArray([...FLASH_FRACTIONS]);
+    const item = bag.pop()!;
+    const askFrac = direction === 'pct_to_frac' ? true : direction === 'frac_to_pct' ? false : i % 2 === 0;
+    const peers = shuffleArray(FLASH_FRACTIONS.filter((x) => x.frac !== item.frac)).slice(0, 3);
+    const rawOptions = askFrac
+      ? [item.frac, ...peers.map((p) => p.frac)]
+      : [`${item.pct}%`, ...peers.map((p) => `${p.pct}%`)];
+    const correctLabel = rawOptions[0];
+    const shuffled = shuffleArray(rawOptions);
+    const ansIdx = shuffled.indexOf(correctLabel);
+    const options: QuestionOption[] = shuffled.map((label, idx) => ({ id: letters[idx], label }));
+    out.push({
+      id: uid('ffr'),
+      category: 'basic_calc',
+      subType: 'fraction_flash',
+      subTypeLabel: '百化分瞬时闪测',
+      prompt: askFrac
+        ? `百分数 ${item.pct}% 对应的最接近核心分数是哪一项？`
+        : `常见分数 ${item.frac} 对应的百分数是多少？`,
+      answerType: 'choice',
+      expectedValue: letters[ansIdx >= 0 ? ansIdx : 0],
+      options,
+      formula: '高频百化分口诀：1/6≈16.7%，1/7≈14.3%，1/8=12.5%，1/11≈9.1%，1/14≈7.1%',
+      explanation: `牢记 ${item.frac} ≈ ${item.pct}% 即可在求增长量 A×r/(1+r) 时一秒化为 A ÷ (分母 + 1)。`,
+    });
+  }
+  return out;
+}
+
+export function generatePowerFlashBatch(count = 10): PracticeQuestion[] {
+  if (!Number.isInteger(count) || count < 0) {
+    throw new Error(`count 必须是 ≥0 的整数，实际收到 ${count}`);
+  }
+  if (count === 0) return [];
+
+  const out: PracticeQuestion[] = [];
+  for (let i = 0; i < count; i++) {
+    const isCube = i % 4 === 3;
+    if (isCube) {
+      const base = randInt(2, 10);
+      const ans = base * base * base;
+      out.push({
+        id: uid('pwr'),
+        category: 'basic_calc',
+        subType: 'power_flash',
+        subTypeLabel: '立方数闪算',
+        prompt: `${base}³ =`,
+        answerType: 'numeric',
+        expectedValue: ans,
+        tolerancePercent: 0,
+        formula: '熟记 1³~10³ 高频立方表，数字推理幂次数列秒破',
+        explanation: `${base} × ${base} × ${base} = ${ans}`,
+      });
+    } else {
+      const base = randInt(11, 29);
+      const ans = base * base;
+      out.push({
+        id: uid('pwr'),
+        category: 'basic_calc',
+        subType: 'power_flash',
+        subTypeLabel: '平方数闪算',
+        prompt: `${base}² =`,
+        answerType: 'numeric',
+        expectedValue: ans,
+        tolerancePercent: 0,
+        formula: '平方尾数与邻近规律：(20±k)² 或 11²~29² 条件反射记忆',
+        explanation: `${base} × ${base} = ${ans}`,
+      });
+    }
+  }
+  return out;
 }

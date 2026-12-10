@@ -45,3 +45,6 @@ export * from './idiomEnrichment.js';
 export * from './fsrsPro.js';
 export * from './logicProEngine.js';
 export * from './spatialEngine.js';
+export * from './dataAnalysisV020Sets.js';
+export * from './estimationCoach.js';
+export * from './quantV020Templates.js';

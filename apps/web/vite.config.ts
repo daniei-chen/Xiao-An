@@ -74,12 +74,17 @@ export default defineConfig({
           if (
             normId.includes('/packages/core/') &&
             (normId.includes('/dataAnalysisSets.') ||
+              normId.includes('/dataAnalysisV020Sets.') ||
+              normId.includes('/estimationCoach.') ||
               normId.includes('/dataAnalysisTraps.') ||
               normId.includes('/speedDiagnosis.'))
           ) {
             return 'data-da-sets';
           }
-          if (normId.includes('/packages/core/') && normId.includes('/quantTemplates.')) {
+          if (
+            normId.includes('/packages/core/') &&
+            (normId.includes('/quantTemplates.') || normId.includes('/quantV020Templates.'))
+          ) {
             return 'data-quant-templates';
           }
           if (normId.includes('/packages/core/') && normId.includes('/verbalExtra.')) {

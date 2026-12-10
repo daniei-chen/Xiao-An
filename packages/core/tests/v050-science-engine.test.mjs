@@ -75,8 +75,8 @@ test('v0.0.50 包3.1：速算三维诊断与自适应配速（含入参守卫与
   }
 });
 
-test('v0.0.50 包3.2：20 组固定资料材料 + 8 主题图表套组 + 10 秒找数陷阱特训', () => {
-  assert.equal(FIXED_DATA_ANALYSIS_MATERIALS.length, 20);
+test('v0.0.50 包3.2：36 组固定资料材料 + 8 主题图表套组 + 10 秒找数陷阱特训', () => {
+  assert.equal(FIXED_DATA_ANALYSIS_MATERIALS.length, 36);
   assert.equal(DATA_ANALYSIS_SET_THEMES.length, 8);
   assert.equal(DATA_TRAP_KINDS.length, 5);
 
@@ -110,8 +110,8 @@ test('v0.0.50 包3.2：20 组固定资料材料 + 8 主题图表套组 + 10 秒�
   }
 });
 
-test('v0.0.50 包3.3：16 大数量母题全部配齐三步脚手架且可判分无泄题', () => {
-  assert.equal(QUANT_TEMPLATE_TOPICS.length, 16);
+test('v0.0.50 包3.3：24 大数量母题全部配齐三步脚手架且可判分无泄题', () => {
+  assert.equal(QUANT_TEMPLATE_TOPICS.length, 24);
   for (const topic of QUANT_TEMPLATE_TOPICS) {
     const batch = generateQuantTemplateBatch(topic.id, 2);
     assert.equal(batch.length, 2);
