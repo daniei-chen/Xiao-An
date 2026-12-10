@@ -9,15 +9,23 @@
 
 | 维度 | 当前值 |
 |---|---|
-| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.0.40`** / `versionCode: 37` |
-| 发布基线 | 官网与 GitHub 已发布 v0.0.40，发布源码提交为 `263163d`（Tag `v0.0.40`），正式发布回执已随 `main` 同步 |
+| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.0.50`** / `versionCode: 38` |
+| 发布基线 | 官网与 GitHub 已发布 v0.0.50，发布源码提交为 `6b33d22`（Tag `v0.0.50`），正式发布回执已随 `main` 同步 |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
-| 自动化门禁 | `npm test` 共 **271 项**，含来源、旧快照判分、续做、同步、快照精简、原生存档、v0.30 离线索引解耦守卫与 v0.40 全科 130 考点迁移引擎守卫 |
+| 自动化门禁 | `npm test` 共 **275 项**，含来源、旧快照判分、续做、同步、快照精简、原生存档、v0.30/v0.40 守卫与 v0.50 理科提分引擎守卫 |
 | Node 22 服务端门禁 | `npm run test:server:node22` 共 **31 项** |
-| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，v0.0.40 构建实测 `152,512 B` |
+| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，v0.0.50 构建实测 `152,542 B` |
 | 发布分支 | `main` |
-| 当前正式内容 | **4,040 个**学习词条、**1,877 道**正式逻辑填空（含 **60 组**共 **120 道**言语迁移变式）、**633 组**辨析、**453 道**片段阅读、**523 道**可练类比、**640 道**定义、**1,193 道**常识、**229 道**政治组合判断、**35 道**固定材料资料题，以及判断 **40 考点 80 变式** + **30 类**程序化换数/图推 SVG 迁移考点。另有 18 道类比与 20 道逻辑填空待核 |
-| APK 构建核验 | v0.0.40 / versionCode 37，`11,728,176 B`，SHA-256 `3e9b9c34ecd1c05a98d1075f774247999ecd1cf4286e218be6b4dd6451e9c27b`，签名沿用原证书 |
+| 当前正式内容 | **4,040 个**学习词条、**1,877 道**正式逻辑填空（含 **60 组**共 **120 道**言语迁移变式）、**633 组**辨析、**453 道**片段阅读、**523 道**可练类比、**640 道**定义、**1,193 道**常识、**229 道**政治组合判断、**20 组 100 道**固定材料资料题 + 5 类 10 秒找数陷阱特训、**16 大**数量母题、**16 条**图推规律（全科迁移考点 **148 项**）。另有 18 道类比与 20 道逻辑填空待核 |
+| APK 构建核验 | v0.0.50 / versionCode 38，`11,745,278 B`，SHA-256 `9d4ab7842e3c284efb6953842b16df5de139e9a77296fc87d01d1775c577a9be`，签名沿用原证书 |
+
+### v0.0.50 Wave 3 理科极速提分引擎（速算 / 资料 / 数量 / 图推）
+
+- **速算三维诊断与自适应配速（包 3.1）**：在 `packages/core/src/speedDiagnosis.ts` 实现 `diagnoseSpeedCalc` 与 `buildAdaptiveSpeedBatch`，在 `BasicCalcPage.tsx` 接入准确率 / 单题均速 / 误差容限三维诊断与一键「自适应配速练 (10题)」。
+- **资料分析 20 组固定材料与陷阱特训（包 3.2）**：`dataAnalysisSets.ts` 扩充 `FIXED_DATA_ANALYSIS_MATERIALS` 至 **20 组（100 题）**、8 大套组主题并附加 `chartBars` 分项对比柱状图；新增 `dataAnalysisTraps.ts`（`generateDataTrapBatch`）覆盖 10 秒找数与时间/单位/范围/概念陷阱；`DataAnalysisPage.tsx` 接入固定材料分页与陷阱特训入口。
+- **数量关系 16 大母题与三步脚手架（包 3.3）**：`quantTemplates.ts` 扩至 **16 大母题**，全部提供 3 步递进引导 `hints`（无选项字母泄露）并在 `QuantTemplatesPage.tsx` 逐题按步展开。
+- **图形推理 16 条 SVG 规律（包 3.4）**：`judgment.ts` 与 `GraphicReasoningSvg.tsx` 扩至 **16 条考场规律**，全科迁移引擎自动同步覆盖至 **148 个精细考点**。
+- **验收与发布回执**：`npm test` 275/275（含 `v050-science-engine.test.mjs` 与 `hints.slice(0, 2)` 真实文件变异验证）、`npm run release:check`、`test:server:node22` 31/31 与 `build-verbal-corpus.mjs --check` 全部通过；GitHub Release [v0.0.50](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.50) 与生产均已上线，`/api/health`、`/api/release`、`/app/offline-manifest.json`（88 项 / 24.65 MB）及双端 APK 下载字节与 SHA-256 全部一致。APK 需更新到 0.0.50 才能获得理科极速提分引擎，网页版打开即可使用；本次未连接物理真机或模拟器实测升级。
 
 ### v0.0.40 Wave 2 全科「反背答案」隔天迁移复测引擎 `TransferEngine v2`
 
