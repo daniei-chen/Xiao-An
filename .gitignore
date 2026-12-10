@@ -12,6 +12,9 @@ apps/web/android/app/build/
 apps/web/android/local.properties
 apps/web/android/capacitor-cordova-android-plugins/
 
+# Local research and QA evidence stays outside Git history
+/tmp/
+
 # Server runtime data & databases
 server/data/
 *.sqlite
