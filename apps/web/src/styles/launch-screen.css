@@ -1,0 +1,95 @@
+/* v0.0.9: calm launch sequence */
+.launch-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #ffffff;
+  opacity: 1;
+  transition: opacity 0.32s ease;
+}
+
+.launch-screen--leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.launch-screen__content {
+  position: relative;
+  text-align: center;
+}
+
+.launch-screen__mark {
+  position: relative;
+  width: 110px;
+  height: 110px;
+  margin: 0 auto 16px;
+  display: grid;
+  place-items: center;
+}
+
+.launch-screen__mark img {
+  width: 88px;
+  height: 88px;
+  border-radius: 24px;
+  box-shadow: 0 16px 40px rgba(0, 112, 224, 0.24);
+  animation: iosPop 0.6s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+.launch-screen__ripple {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(0, 112, 224, 0.2);
+  border-radius: 32px;
+  animation: launchRipple 1.4s ease-out both;
+}
+
+.launch-screen h1 {
+  margin: 0;
+  font-size: 28px;
+  letter-spacing: 0.12em;
+  text-indent: 0.12em;
+}
+
+.launch-screen p {
+  margin: 9px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+
+.launch-screen__progress {
+  width: 88px;
+  height: 3px;
+  margin: 24px auto 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--accent-soft);
+}
+
+.launch-screen__progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left;
+  animation: launchProgress 1.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-theme='dark'] .launch-screen {
+  background: #000000;
+}
+
+@keyframes launchRipple {
+  from { opacity: 0; transform: scale(0.72) rotate(-8deg); }
+  45% { opacity: 1; }
+  to { opacity: 0; transform: scale(1.28) rotate(0); }
+}
+
+@keyframes launchProgress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}

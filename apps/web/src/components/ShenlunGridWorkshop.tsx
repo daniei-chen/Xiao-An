@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import '../styles/shenlun-grid.css';
 import {
   AlertTriangle,
   BookOpen,
@@ -27,6 +28,7 @@ import { playStageChime } from '../utils/sound';
 
 interface ShenlunGridWorkshopProps {
   soundEnabled: boolean;
+  initialItemId?: string;
   onSavePracticeRecord?: (record: PracticeRecord) => void;
 }
 
@@ -45,12 +47,13 @@ function loadDraftMap(): Record<string, string> {
 
 export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
   soundEnabled,
+  initialItemId,
   onSavePracticeRecord,
 }) => {
   const { isTablet } = useViewport();
   const [typeFilter, setTypeFilter] = useState<ShenlunQuestionType | 'all'>('all');
   const [drafts, setDrafts] = useState<Record<string, string>>(() => loadDraftMap());
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(initialItemId ?? null);
   const [paperMode, setPaperMode] = useState<'edit' | 'grid'>('edit');
   const [showReview, setShowReview] = useState(false);
   const [manualChecked, setManualChecked] = useState<string[] | undefined>(undefined);
@@ -62,6 +65,16 @@ export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
     () => (activeId ? SHENLUN_WORKSHOP_ITEMS.find((i) => i.id === activeId) ?? null : null),
     [activeId],
   );
+
+  useEffect(() => {
+    if (!initialItemId) return;
+    setActiveId(initialItemId);
+    setPaperMode('edit');
+    setShowReview(false);
+    setManualChecked(undefined);
+    setSavedNotice(false);
+    startMsRef.current = Date.now();
+  }, [initialItemId]);
 
   useEffect(() => {
     try {

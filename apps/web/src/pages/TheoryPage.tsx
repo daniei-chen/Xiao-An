@@ -52,6 +52,7 @@ interface TheoryPageProps {
   soundEnabled: boolean;
   initialCardId?: string;
   initialSection?: 'lecture' | 'combo' | 'cards';
+  initialLectureTopicId?: string;
   onMarkRead: (cardId: string, quizPassed?: boolean) => void;
   onToggleSaved: (cardId: string) => void;
   onUpdateLectureProgress?: (
@@ -73,6 +74,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
   soundEnabled,
   initialCardId,
   initialSection,
+  initialLectureTopicId,
   onMarkRead,
   onToggleSaved,
   onUpdateLectureProgress,
@@ -81,7 +83,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
   onBack,
 }) => {
   const [section, setSection] = useState<'lecture' | 'combo' | 'cards'>(
-    initialCardId ? 'cards' : initialSection ?? 'lecture'
+    initialLectureTopicId ? 'lecture' : initialCardId ? 'cards' : initialSection ?? 'lecture'
   );
   const [cards, setCards] = useState<PoliticalTheoryCard[]>(POLITICAL_THEORY_CARDS);
   const [packVersion, setPackVersion] = useState<string>(THEORY_PACK_VERSION);
@@ -634,6 +636,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
           <MarkLectureReader
             lectureProgress={lectureProgress}
             soundEnabled={soundEnabled}
+            initialTopicId={initialLectureTopicId}
             onUpdateLectureProgress={(topicId, revealedCount, totalBlanks, mastered) =>
               onUpdateLectureProgress?.(topicId, revealedCount, totalBlanks, mastered)
             }

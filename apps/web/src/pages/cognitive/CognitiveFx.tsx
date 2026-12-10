@@ -1,4 +1,5 @@
 import React from 'react';
+import '../../styles/cognitive-fx.css';
 import { Award, LogOut, RotateCcw, SlidersHorizontal, Sparkles, Trophy } from 'lucide-react';
 import { CognitiveScore } from '@xingce/core';
 

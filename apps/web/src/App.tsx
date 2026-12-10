@@ -541,6 +541,7 @@ export const App: React.FC = () => {
               soundEnabled={store.payload.preferences.soundEnabled}
               initialCardId={practiceRoute.initialCardId}
               initialSection={practiceRoute.initialSection}
+              initialLectureTopicId={practiceRoute.initialLectureTopicId}
               onMarkRead={store.markTheoryRead}
               onToggleSaved={store.toggleTheorySaved}
               onUpdateLectureProgress={store.updateLectureProgress}
@@ -553,6 +554,7 @@ export const App: React.FC = () => {
             <ShenlunPage
               initialTab={practiceRoute.initialTab}
               initialPaper={practiceRoute.initialPaper}
+              initialWorkshopId={practiceRoute.initialWorkshopId}
               savedIds={store.payload.shenlunSavedIds ?? []}
               masteredIds={store.payload.shenlunMasteredIds ?? []}
               soundEnabled={store.payload.preferences.soundEnabled}

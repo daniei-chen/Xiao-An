@@ -1,4 +1,5 @@
 import React from 'react';
+import '../styles/mascot-fx.css';
 
 export type XiaoAnMood = 'happy' | 'streak' | 'oops' | 'celebrate' | 'encourage';
 

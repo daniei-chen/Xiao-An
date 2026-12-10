@@ -1,0 +1,151 @@
+/* Cognitive Shatter Particle Micro-FX & Idiom Flashcard FX */
+@keyframes tileShatterPop {
+  0% { transform: scale(1.12); background: rgba(0, 122, 255, 0.24); }
+  45% { transform: scale(0.88); }
+  100% { transform: scale(1); }
+}
+
+.tile-shattered-pop {
+  animation: tileShatterPop 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.shatter-burst-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 12;
+}
+
+@keyframes shatterRingOut {
+  0% {
+    transform: translate(-50%, -50%) scale(0.35);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.85);
+    opacity: 0;
+  }
+}
+
+.shatter-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2.5px solid var(--accent);
+  animation: shatterRingOut 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes shatterShardFly {
+  0% {
+    transform: translate(-50%, -50%) translate(0, 0) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.15);
+    opacity: 0;
+  }
+}
+
+.shatter-shard {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 2.5px;
+  animation: shatterShardFly 0.44s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* Sword-Slash FX */
+@keyframes idiomSlashBeam {
+  0% {
+    transform: translate(-120%, -120%) rotate(-32deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(120%, 120%) rotate(-32deg);
+    opacity: 0;
+  }
+}
+
+.idiom-slash-beam {
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(52, 199, 89, 0) 42%,
+    rgba(52, 199, 89, 0.85) 50%,
+    rgba(255, 255, 255, 0.95) 52%,
+    rgba(52, 199, 89, 0) 60%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 20;
+  animation: idiomSlashBeam 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.idiom-card-slashing {
+  transform: scale(0.96);
+  opacity: 0.72;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+/* 3D Idiom Memory Flashcard */
+.idiom-flip-scene {
+  perspective: 1200px;
+  width: 100%;
+  min-height: 340px;
+  cursor: pointer;
+}
+
+.idiom-flip-card {
+  position: relative;
+  width: 100%;
+  min-height: 340px;
+  transform-style: preserve-3d;
+  transition: transform 0.5s cubic-bezier(0.26, 1.15, 0.42, 1);
+}
+
+.idiom-flip-card.flipped {
+  transform: rotateY(180deg);
+}
+
+.idiom-flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 24px;
+  border: 0.5px solid var(--border);
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  overflow-y: auto;
+}
+
+.idiom-flip-face--front {
+  background: var(--surface);
+  box-shadow: var(--shadow-elevated);
+}
+
+.idiom-flip-face--back {
+  background: linear-gradient(155deg, #eef6ff 0%, #f6faff 55%, #f6f6f8 100%);
+  border-color: rgba(0, 122, 255, 0.14);
+  transform: rotateY(180deg);
+  justify-content: flex-start;
+}
+
+[data-theme='dark'] .idiom-flip-face--back {
+  background: linear-gradient(155deg, #0d1f3a 0%, #131b2b 58%, #1c1c1e 100%);
+  border-color: rgba(10, 132, 255, 0.24);
+}

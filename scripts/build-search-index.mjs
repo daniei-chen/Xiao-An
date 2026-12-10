@@ -1,0 +1,339 @@
+#!/usr/bin/env node
+// 编译生成离线全站搜索索引与言语跳转轻索引。
+// 用法：node scripts/build-search-index.mjs [--check]
+//   --check  仅校验生成的 JSON 是否与 @xingce/core 产物一致，不写入；不一致时退出码 1。
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  ANALOGY_DRILLS,
+  COMMON_SENSE_DRILLS,
+  CONFUSABLE_WORD_PAIRS,
+  CORE_FORMULAS,
+  DEFINITION_DRILLS,
+  EXAM_TRAPS,
+  FORMAL_TERM_PAIRS,
+  IDIOM_CONTEXT_DRILLS,
+  IDIOM_LIBRARY,
+  MARK_LECTURE_PARTS,
+  POLITICAL_COMBO_DRILLS,
+  POLITICAL_THEORY_CARDS,
+  READING_FRAGMENT_DRILLS,
+  SHENLUN_EXAM_REDLINES,
+  SHENLUN_WORKSHOP_ITEMS,
+} from '../packages/core/dist/esm/index.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+const DATA_DIR = path.join(ROOT, 'apps', 'web', 'src', 'data');
+const SEARCH_INDEX_PATH = path.join(DATA_DIR, 'searchIndex.generated.json');
+const VERBAL_LINK_PATH = path.join(DATA_DIR, 'verbalLinkIndex.generated.json');
+
+function normSpace(value) {
+  return String(value ?? '').replace(/\s+/g, ' ').trim();
+}
+
+function clip(value, maxLen) {
+  const s = normSpace(value);
+  return s.length > maxLen ? `${s.slice(0, maxLen - 1)}…` : s;
+}
+
+function stripClozeMarks(value) {
+  return String(value ?? '').replace(/\{\{([^}]+)\}\}/g, '$1').replace(/^#{1,4}\s*/gm, '');
+}
+
+export function buildSearchIndexPayload() {
+  const entries = [];
+
+  for (const c of POLITICAL_THEORY_CARDS) {
+    entries.push({
+      k: `tc_${c.id}`,
+      s: 'theory',
+      b: `政治原文 · ${c.scope}`,
+      t: c.title,
+      n: clip(c.plainExplain, 96),
+      h: clip(c.originalQuote, 140).toLowerCase(),
+      a: { kind: 'route', route: { view: 'theory', initialCardId: c.id } },
+    });
+  }
+
+  for (const q of POLITICAL_COMBO_DRILLS) {
+    entries.push({
+      k: `tq_${q.id}`,
+      s: 'theory',
+      b: `组合判断 · ${q.topicTag}`,
+      t: q.title,
+      n: clip(q.analysis, 96),
+      h: clip(`${q.stem} ${q.statements.map((st) => st.text).join(' ')}`, 140).toLowerCase(),
+      a: { kind: 'route', route: { view: 'theory', initialSection: 'combo' } },
+    });
+  }
+
+  for (const part of MARK_LECTURE_PARTS) {
+    for (const topic of part.topics) {
+      const plainBlocks = topic.blocks.map(stripClozeMarks);
+      const snippetSource =
+        plainBlocks.find((b) => normSpace(b).length > 10 && !b.includes('：')) ||
+        plainBlocks[0] ||
+        topic.title;
+      entries.push({
+        k: `ml_${topic.id}`,
+        s: 'theory',
+        b: `政治讲义 · ${part.title}`,
+        t: topic.title,
+        n: clip(snippetSource, 90),
+        h: clip(plainBlocks.join(' '), 220).toLowerCase(),
+        a: { kind: 'route', route: { view: 'theory', initialLectureTopicId: topic.id } },
+      });
+    }
+  }
+
+  for (const p of CONFUSABLE_WORD_PAIRS) {
+    entries.push({
+      k: `cf_${p.id}`,
+      s: 'verbal',
+      b: '易混双胞胎',
+      t: `${p.left} vs ${p.right}`,
+      n: clip(`${p.focus} · ${p.quickTip}`, 96),
+      h: clip(p.miniExample, 90).toLowerCase(),
+      a: {
+        kind: 'route',
+        route: { view: 'idioms', initialMode: 'confusable', initialConfusableQuery: p.left },
+      },
+    });
+  }
+
+  for (const w of IDIOM_LIBRARY) {
+    entries.push({
+      k: `id_${w.id}`,
+      s: 'verbal',
+      b: `成语 · ${w.groupTitle}`,
+      t: w.word,
+      n: clip(`${w.explanation}${w.collocation ? ` · 搭配：${w.collocation}` : ''}`, 96),
+      h: clip(w.distinction ?? '', 70).toLowerCase(),
+      a: { kind: 'route', route: { view: 'idioms', initialMode: 'library', initialWordId: w.id } },
+    });
+  }
+
+  for (const d of IDIOM_CONTEXT_DRILLS) {
+    const answerText = d.options[d.answerIndex] ?? '';
+    const words = answerText.split(/\s+/).filter(Boolean);
+    entries.push({
+      k: `ctx_${d.id}`,
+      s: 'verbal',
+      b: `逻辑填空 · ${d.tag}`,
+      t: answerText || d.tag,
+      n: clip(d.sentence, 96),
+      h: clip(`${d.options.join(' ')} ${d.sentence.slice(95)}`, 140).toLowerCase(),
+      a: {
+        kind: 'route',
+        route: { view: 'idioms', initialMode: 'context', initialContextWords: words },
+      },
+    });
+  }
+
+  for (const r of READING_FRAGMENT_DRILLS) {
+    const title = r.passage.slice(0, 28) + (r.passage.length > 28 ? '…' : '');
+    entries.push({
+      k: `rd_${r.id}`,
+      s: 'verbal',
+      b: `片段阅读 · ${r.questionType}`,
+      t: title,
+      n: clip(r.analysis, 96),
+      h: clip(`${r.passage.slice(28, 160)} ${r.options.join(' ')}`, 160).toLowerCase(),
+      a: { kind: 'route', route: { view: 'idioms', initialMode: 'reading' } },
+    });
+  }
+
+  for (const r of SHENLUN_EXAM_REDLINES) {
+    entries.push({
+      k: `rl_${r.id}`,
+      s: 'shenlun',
+      b: `申论红线 · ${r.code}`,
+      t: r.title,
+      n: clip(r.rule, 96),
+      h: clip(`${r.badSample} ${r.goodSample}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'shenlun', initialTab: 'redlines' } },
+    });
+  }
+
+  for (const ft of FORMAL_TERM_PAIRS) {
+    entries.push({
+      k: `ft_${ft.id}`,
+      s: 'shenlun',
+      b: `规范词 · ${ft.scene}`,
+      t: `${ft.casual} → ${ft.formal}`,
+      n: clip(ft.formal, 96),
+      h: '',
+      a: { kind: 'route', route: { view: 'shenlun', initialTab: 'anhui' } },
+    });
+  }
+
+  for (const item of SHENLUN_WORKSHOP_ITEMS) {
+    entries.push({
+      k: `slw_${item.id}`,
+      s: 'shenlun',
+      b: `申论工坊 · ${item.type}`,
+      t: item.title,
+      n: clip(item.requirement, 96),
+      h: clip(
+        `${item.sourceTag} ${item.rubricPoints.map((p) => `${p.keyword} ${p.summary}`).join(' ')}`,
+        160
+      ).toLowerCase(),
+      a: {
+        kind: 'route',
+        route: { view: 'shenlun', initialTab: 'workshop', initialWorkshopId: item.id },
+      },
+    });
+  }
+
+  for (const f of CORE_FORMULAS) {
+    entries.push({
+      k: `fm_${f.id}`,
+      s: 'formula',
+      b: `公式 · ${f.group}`,
+      t: f.name,
+      n: clip(`${f.formula} · ${f.trick}`, 96),
+      h: '',
+      a: { kind: 'cheatsheet' },
+    });
+  }
+
+  for (const t of EXAM_TRAPS) {
+    entries.push({
+      k: `tr_${t.id}`,
+      s: 'formula',
+      b: `考场陷阱 · ${t.tag}`,
+      t: t.title,
+      n: clip(t.detail, 96),
+      h: '',
+      a: { kind: 'cheatsheet' },
+    });
+  }
+
+  for (const a of ANALOGY_DRILLS) {
+    entries.push({
+      k: `ana_${a.id}`,
+      s: 'judgment',
+      b: `类比 · ${a.topic}`,
+      t: a.stem,
+      n: clip(`${a.rule} · ${a.options[a.answerIndex] ?? ''}`, 96),
+      h: clip(a.analysis, 90).toLowerCase(),
+      a: { kind: 'route', route: { view: 'judgment', initialMode: 'analogy' } },
+    });
+  }
+
+  for (const d of DEFINITION_DRILLS) {
+    entries.push({
+      k: `def_${d.id}`,
+      s: 'judgment',
+      b: '定义判断',
+      t: d.term,
+      n: clip(d.keyElements, 96),
+      h: clip(`${d.definition} ${d.analysis}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'judgment', initialMode: 'definition' } },
+    });
+  }
+
+  for (const cs of COMMON_SENSE_DRILLS) {
+    entries.push({
+      k: `cs_${cs.id}`,
+      s: 'common_sense',
+      b: `常识 · ${cs.topic}`,
+      t: cs.question,
+      n: clip(`${cs.rule} · ${cs.options[cs.answerIndex] ?? ''}`, 96),
+      h: clip(cs.analysis, 90).toLowerCase(),
+      a: {
+        kind: 'route',
+        route: { view: 'common_sense', initialTopic: cs.topic, initialDetailId: cs.id },
+      },
+    });
+  }
+
+  return {
+    version: 1,
+    total: entries.length,
+    entries,
+  };
+}
+
+export function buildVerbalLinkIndexPayload() {
+  const contextWordsSet = new Set();
+  for (const drill of IDIOM_CONTEXT_DRILLS) {
+    for (const opt of drill.options) {
+      for (const word of String(opt).split(/\s+/)) {
+        const w = word.trim();
+        if (w) contextWordsSet.add(w);
+      }
+    }
+  }
+  const confusableWordsSet = new Set();
+  for (const pair of CONFUSABLE_WORD_PAIRS) {
+    if (pair.left?.trim()) confusableWordsSet.add(pair.left.trim());
+    if (pair.right?.trim()) confusableWordsSet.add(pair.right.trim());
+  }
+  return {
+    version: 1,
+    contextWords: [...contextWordsSet].sort(),
+    confusableWords: [...confusableWordsSet].sort(),
+  };
+}
+
+function readNorm(filePath) {
+  return fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n') : null;
+}
+
+function main() {
+  const checkOnly = process.argv.includes('--check');
+  const searchPayload = buildSearchIndexPayload();
+  const verbalLinkPayload = buildVerbalLinkIndexPayload();
+
+  const nextSearchJson = `${JSON.stringify(searchPayload)}\n`;
+  const nextVerbalLinkJson = `${JSON.stringify(verbalLinkPayload)}\n`;
+
+  const curSearch = readNorm(SEARCH_INDEX_PATH);
+  const curVerbalLink = readNorm(VERBAL_LINK_PATH);
+
+  if (checkOnly) {
+    if (curSearch !== nextSearchJson) {
+      console.error(
+        `[build-search-index] ❌ ${path.relative(ROOT, SEARCH_INDEX_PATH)} 已过期，请运行 npm run build:search-index`
+      );
+      process.exit(1);
+    }
+    if (curVerbalLink !== nextVerbalLinkJson) {
+      console.error(
+        `[build-search-index] ❌ ${path.relative(ROOT, VERBAL_LINK_PATH)} 已过期，请运行 npm run build:search-index`
+      );
+      process.exit(1);
+    }
+    console.log(
+      `[build-search-index] ✅ 索引一致（${searchPayload.total} 条全站索引，${verbalLinkPayload.contextWords.length} 语境关联词，${verbalLinkPayload.confusableWords.length} 易混词）`
+    );
+    process.exit(0);
+  }
+
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  let updated = 0;
+  if (curSearch !== nextSearchJson) {
+    fs.writeFileSync(SEARCH_INDEX_PATH, nextSearchJson, 'utf8');
+    updated += 1;
+  }
+  if (curVerbalLink !== nextVerbalLinkJson) {
+    fs.writeFileSync(VERBAL_LINK_PATH, nextVerbalLinkJson, 'utf8');
+    updated += 1;
+  }
+  const searchBytes = Buffer.byteLength(nextSearchJson, 'utf8');
+  const linkBytes = Buffer.byteLength(nextVerbalLinkJson, 'utf8');
+  console.log(
+    `[build-search-index] ✅ 完成（${updated > 0 ? '已更新' : '无变化'}）：${searchPayload.total} 条（${(
+      searchBytes / 1024
+    ).toFixed(1)} KB），关联词索引 ${(linkBytes / 1024).toFixed(1)} KB`
+  );
+}
+
+const isEntry =
+  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+if (isEntry) {
+  main();
+}

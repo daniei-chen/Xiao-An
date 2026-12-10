@@ -7,6 +7,7 @@ import {
   BASIC_CALC_TYPES,
   COGNITIVE_GAMES,
   COMMON_SENSE_DRILLS,
+  CONFUSABLE_WORD_PAIRS,
   CONTENT_STATS,
   CORE_FORMULAS,
   DATA_ANALYSIS_ITEMS,
@@ -32,6 +33,7 @@ import {
   SHENLUN_COUNTERMEASURES,
   SHENLUN_FORMAT_QUICK_RULES,
   THEORY_PACK_VERSION,
+  VERBAL_SENTENCE_DRILLS,
   buildDocFormatQuizBatch,
   buildExamTimeline,
   buildFocusPresets,
@@ -643,6 +645,8 @@ test('content stats mirror the real built-in libraries (first-screen bundle guar
   );
   assert.equal(CONTENT_STATS.idiomGroups, IDIOM_GROUPS.length);
   assert.equal(CONTENT_STATS.idioms, IDIOM_LIBRARY.length);
+  assert.equal(CONTENT_STATS.confusablePairs, CONFUSABLE_WORD_PAIRS.length);
+  assert.equal(CONTENT_STATS.verbalSentenceDrills, VERBAL_SENTENCE_DRILLS.length);
   assert.equal(CONTENT_STATS.commonSenseDrills, COMMON_SENSE_DRILLS.length);
   assert.equal(CONTENT_STATS.shenlunCountermeasures, SHENLUN_COUNTERMEASURES.length);
   assert.equal(CONTENT_STATS.officialDocFormats, OFFICIAL_DOC_FORMATS.length);

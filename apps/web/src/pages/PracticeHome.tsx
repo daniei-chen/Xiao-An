@@ -47,8 +47,8 @@ export type PracticeRoute =
       initialConfusableQuery?: string;
       initialContextWords?: string[];
     }
-  | { view: 'theory'; initialCardId?: string; initialSection?: 'lecture' | 'combo' | 'cards' }
-  | { view: 'shenlun'; initialTab?: ShenlunTab; initialPaper?: AnhuiPaperId }
+  | { view: 'theory'; initialCardId?: string; initialSection?: 'lecture' | 'combo' | 'cards'; initialLectureTopicId?: string }
+  | { view: 'shenlun'; initialTab?: ShenlunTab; initialPaper?: AnhuiPaperId; initialWorkshopId?: string }
   | { view: 'judgment'; initialMode?: 'hub' | 'graphic' | 'logic' | 'analogy' | 'definition' }
   | { view: 'common_sense'; initialTopic?: CommonSenseTopic | 'all'; initialDetailId?: string }
   | { view: 'micro_mock' }

@@ -32,6 +32,7 @@ import { playCorrectSound, playKeyTapSound, playStageChime, playWrongSound } fro
 interface MarkLectureReaderProps {
   lectureProgress: Record<string, LectureTopicProgress>;
   soundEnabled: boolean;
+  initialTopicId?: string;
   onUpdateLectureProgress: (
     topicId: string,
     revealedCount: number,
@@ -75,6 +76,7 @@ function parseClozeSegments(block: string, blockIdx: number): {
 export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
   lectureProgress,
   soundEnabled,
+  initialTopicId,
   onUpdateLectureProgress,
   onSavePracticeRecord,
 }) => {
@@ -111,6 +113,18 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
     () => (activeTopicId ? allTopics.findIndex((item) => item.topic.id === activeTopicId) : -1),
     [activeTopicId, allTopics]
   );
+
+  useEffect(() => {
+    if (!initialTopicId) return;
+    const match = allTopics.find((item) => item.topic.id === initialTopicId);
+    if (!match) return;
+    setSelectedPartId(match.part.id);
+    setActiveTopicId(match.topic.id);
+    setQuizOpen(false);
+    setRevealedKeys(new Set());
+    setOnlyKeyBlocks(false);
+    scrollPageToTop(false);
+  }, [initialTopicId, allTopics]);
 
   useEffect(() => {
     if (!activeTopicId && !quizOpen) return;

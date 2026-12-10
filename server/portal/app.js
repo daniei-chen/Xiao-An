@@ -683,7 +683,7 @@
       const data = await res.json();
       if (!data) return;
 
-      const ver = data.version ? `v${data.version}` : 'v0.0.25';
+      const ver = data.version ? `v${data.version}` : 'v0.0.30';
       const sizeText = data.sizeText || '';
       const navVer = document.getElementById('nav-version');
       const heroBadge = document.getElementById('hero-apk-badge');

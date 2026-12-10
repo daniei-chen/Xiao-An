@@ -50,6 +50,7 @@ export type ShenlunTab = 'workshop' | 'countermeasures' | 'formats' | 'redlines'
 interface ShenlunPageProps {
   initialTab?: ShenlunTab;
   initialPaper?: AnhuiPaperId;
+  initialWorkshopId?: string;
   savedIds: string[];
   masteredIds: string[];
   soundEnabled: boolean;
@@ -140,6 +141,7 @@ function elementBadge(val: boolean | 'optional', label: string) {
 export const ShenlunPage: React.FC<ShenlunPageProps> = ({
   initialTab = 'countermeasures',
   initialPaper = 'A',
+  initialWorkshopId,
   savedIds,
   masteredIds,
   soundEnabled,
@@ -149,7 +151,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
   onSavePracticeRecord,
   onBack,
 }) => {
-  const [tab, setTab] = useState<ShenlunTab>(initialTab);
+  const [tab, setTab] = useState<ShenlunTab>(initialWorkshopId ? 'workshop' : initialTab);
   const [cmCat, setCmCat] = useState<'全部' | CountermeasureItem['category']>('全部');
   const [cmSearch, setCmSearch] = useState('');
   const [clozeMode, setClozeMode] = useState(false);
@@ -462,6 +464,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
       {tab === 'workshop' && (
         <ShenlunGridWorkshop
           soundEnabled={soundEnabled}
+          initialItemId={initialWorkshopId}
           onSavePracticeRecord={onSavePracticeRecord}
         />
       )}

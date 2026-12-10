@@ -24,6 +24,10 @@ export const CONTENT_STATS = {
   idiomGroups: 206,
   /** Unique learning entries, including idioms and two-character vocabulary. */
   idioms: 4040,
+  /** Curated confusable word-pair groups. */
+  confusablePairs: 633,
+  /** Verbal sentence drills (grammar error & ordering). */
+  verbalSentenceDrills: 20,
   /** Shenlun countermeasure templates. */
   shenlunCountermeasures: 20,
   /** Official document formats. */

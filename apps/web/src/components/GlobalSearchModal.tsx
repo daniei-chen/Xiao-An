@@ -1,22 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronRight, Search, Sparkles, X } from 'lucide-react';
-import {
-  ANALOGY_DRILLS,
-  COMMON_SENSE_DRILLS,
-  CONFUSABLE_WORD_PAIRS,
-  CORE_FORMULAS,
-  DEFINITION_DRILLS,
-  EXAM_TRAPS,
-  FORMAL_TERM_PAIRS,
-  IDIOM_CONTEXT_DRILLS,
-  IdiomEntry,
-  MistakeItem,
-  POLITICAL_COMBO_DRILLS,
-  POLITICAL_THEORY_CARDS,
-  READING_FRAGMENT_DRILLS,
-  SHENLUN_EXAM_REDLINES,
-  getAllIdioms,
-} from '@xingce/core';
+import type { IdiomEntry, MistakeItem } from '@xingce/core';
 import type { PracticeRoute } from '../pages/PracticeHome';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 
@@ -34,6 +18,21 @@ interface GlobalSearchModalProps {
 
 type SearchScope = 'all' | 'verbal' | 'judgment' | 'common_sense' | 'theory' | 'shenlun' | 'formula' | 'mistake';
 
+type SearchActionSpec =
+  | { kind: 'cheatsheet' }
+  | { kind: 'route'; route: PracticeRoute }
+  | { kind: 'mistake'; mistakeId: string; query: string };
+
+interface CompiledRawEntry {
+  k: string;
+  s: Exclude<SearchScope, 'all' | 'mistake'>;
+  b: string;
+  t: string;
+  n: string;
+  h: string;
+  a: { kind: 'cheatsheet' } | { kind: 'route'; route: PracticeRoute };
+}
+
 interface SearchIndexEntry {
   key: string;
   scope: Exclude<SearchScope, 'all'>;
@@ -41,10 +40,37 @@ interface SearchIndexEntry {
   title: string;
   snippet: string;
   haystack: string;
-  action: () => void;
+  actionSpec: SearchActionSpec;
 }
 
 const HOT_KEYWORDS = ['新质生产力', '容斥', '不以为然', '综合查一次', '十五五', '红线'];
+
+let cachedCompiledIndex: SearchIndexEntry[] | null = null;
+let loadingIndexPromise: Promise<SearchIndexEntry[]> | null = null;
+
+function hydrateCompiled(rawEntries: CompiledRawEntry[]): SearchIndexEntry[] {
+  return rawEntries.map((e) => ({
+    key: e.k,
+    scope: e.s,
+    badge: e.b,
+    title: e.t,
+    snippet: e.n,
+    haystack: `${e.b} ${e.t} ${e.n} ${e.h}`.toLowerCase(),
+    actionSpec: e.a,
+  }));
+}
+
+function loadCompiledSearchIndex(): Promise<SearchIndexEntry[]> {
+  if (cachedCompiledIndex) return Promise.resolve(cachedCompiledIndex);
+  if (!loadingIndexPromise) {
+    loadingIndexPromise = import('../data/searchIndex.generated.json').then((mod) => {
+      const payload = (mod.default ?? mod) as { entries: CompiledRawEntry[] };
+      cachedCompiledIndex = hydrateCompiled(payload.entries);
+      return cachedCompiledIndex;
+    });
+  }
+  return loadingIndexPromise;
+}
 
 export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   open,
@@ -60,9 +86,26 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<SearchScope>('all');
   const [activeIdx, setActiveIdx] = useState(0);
+  const [compiledEntries, setCompiledEntries] = useState<SearchIndexEntry[]>(() => cachedCompiledIndex ?? []);
+  const [indexLoading, setIndexLoading] = useState<boolean>(() => !cachedCompiledIndex);
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<SearchIndexEntry[]>([]);
   const activeIdxRef = useRef(0);
+
+  const runAction = (spec: SearchActionSpec) => {
+    onClose();
+    if (spec.kind === 'cheatsheet') {
+      onOpenCheatsheet();
+      return;
+    }
+    if (spec.kind === 'mistake') {
+      onJumpMistakes({ mistakeId: spec.mistakeId, query: spec.query });
+      return;
+    }
+    onNavigatePractice(spec.route);
+  };
+  const runActionRef = useRef(runAction);
+  runActionRef.current = runAction;
 
   useEffect(() => {
     setActiveIdx(0);
@@ -71,6 +114,16 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
+    if (!cachedCompiledIndex) {
+      setIndexLoading(true);
+      void loadCompiledSearchIndex().then((entries) => {
+        setCompiledEntries(entries);
+        setIndexLoading(false);
+      });
+    } else if (compiledEntries.length === 0) {
+      setCompiledEntries(cachedCompiledIndex);
+      setIndexLoading(false);
+    }
     const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
     return () => window.clearTimeout(timer);
   }, [open]);
@@ -99,7 +152,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         if (picked) {
           e.preventDefault();
           triggerHaptic('light');
-          picked.action();
+          runActionRef.current(picked.actionSpec);
         }
       }
     };
@@ -114,209 +167,22 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     };
   }, [open, onClose]);
 
-  const staticEntries = useMemo<SearchIndexEntry[]>(() => {
-    const out: SearchIndexEntry[] = [];
-
-    for (const c of POLITICAL_THEORY_CARDS) {
-      out.push({
-        key: `tc_${c.id}`,
-        scope: 'theory',
-        badge: `政治原文 · ${c.scope}`,
-        title: c.title,
-        snippet: c.plainExplain,
-        haystack: `${c.title} ${c.scope} ${c.originalQuote} ${c.plainExplain}`.toLowerCase(),
-        action: () => {
-          onClose();
-          onNavigatePractice({ view: 'theory', initialCardId: c.id });
-        },
-      });
-    }
-
-    for (const q of POLITICAL_COMBO_DRILLS) {
-      out.push({
-        key: `tq_${q.id}`,
-        scope: 'theory',
-        badge: `组合判断 · ${q.topicTag}`,
-        title: q.title,
-        snippet: q.analysis,
-        haystack: `${q.title} ${q.topicTag} ${q.stem} ${q.statements.map((s) => s.text).join(' ')} ${q.analysis}`.toLowerCase(),
-        action: () => {
-          onClose();
-          onNavigatePractice({ view: 'theory', initialSection: 'combo' });
-        },
-      });
-    }
-
-    for (const p of CONFUSABLE_WORD_PAIRS) {
-      out.push({
-        key: `cf_${p.id}`,
-        scope: 'verbal',
-        badge: '易混双胞胎',
-        title: `${p.left} vs ${p.right}`,
-        snippet: `${p.focus} · ${p.quickTip}`,
-        haystack: `${p.left} ${p.right} ${p.focus} ${p.quickTip} ${p.miniExample}`.toLowerCase(),
-        action: () => {
-          onClose();
-          onNavigatePractice({ view: 'idioms', initialMode: 'confusable', initialConfusableQuery: p.left });
-        },
-      });
-    }
-
-    for (const w of getAllIdioms(customIdioms)) {
-      out.push({
-        key: `id_${w.id}`,
-        scope: 'verbal',
-        badge: w.isCustom ? '个人词条' : `成语 · ${w.groupTitle}`,
+  const customIdiomEntries = useMemo<SearchIndexEntry[]>(
+    () =>
+      customIdioms.map((w) => ({
+        key: `cid_${w.id}`,
+        scope: 'verbal' as const,
+        badge: '个人词条',
         title: w.word,
         snippet: `${w.explanation}${w.collocation ? ` · 搭配：${w.collocation}` : ''}`,
         haystack: `${w.word} ${w.explanation} ${w.collocation ?? ''} ${w.distinction ?? ''}`.toLowerCase(),
-        action: () => {
-          onClose();
-          onNavigatePractice({ view: 'idioms', initialMode: 'library', initialWordId: w.id });
+        actionSpec: {
+          kind: 'route',
+          route: { view: 'idioms', initialMode: 'library', initialWordId: w.id },
         },
-      });
-    }
-
-    for (const d of IDIOM_CONTEXT_DRILLS) {
-      const answerText = d.options[d.answerIndex] ?? '';
-      const words = answerText.split(/\s+/).filter(Boolean);
-      out.push({
-        key: `ctx_${d.id}`,
-        scope: 'verbal',
-        badge: `逻辑填空 · ${d.tag}`,
-        title: answerText || d.tag,
-        snippet: d.sentence,
-        haystack: `${d.sentence} ${d.options.join(' ')} ${d.tag} ${d.analysis}`.toLowerCase(),
-        action: () => {
-          onClose();
-          onNavigatePractice({ view: 'idioms', initialMode: 'context', initialContextWords: words });
-        },
-      });
-    }
-
-    for (const r of READING_FRAGMENT_DRILLS) {
-      const title = r.passage.slice(0, 28) + (r.passage.length > 28 ? '…' : '');
-      out.push({
-        key: `rd_${r.id}`,
-        scope: 'verbal',
-        badge: `片段阅读 · ${r.questionType}`,
-        title,
-        snippet: r.analysis,
-        haystack: `${r.questionType} ${r.passage} ${r.options.join(' ')} ${r.analysis}`.toLowerCase(),
-        action: () => {
-          onClose();
-          onNavigatePractice({ view: 'idioms', initialMode: 'reading' });
-        },
-      });
-    }
-
-    for (const r of SHENLUN_EXAM_REDLINES) {
-      out.push({
-        key: `rl_${r.id}`,
-        scope: 'shenlun',
-        badge: `申论红线 · ${r.code}`,
-        title: r.title,
-        snippet: r.rule,
-        haystack: `${r.code} ${r.title} ${r.rule} ${r.badSample} ${r.goodSample}`.toLowerCase(),
-        action: () => {
-          onClose();
-          onNavigatePractice({ view: 'shenlun', initialTab: 'redlines' });
-        },
-      });
-    }
-
-    for (const ft of FORMAL_TERM_PAIRS) {
-      out.push({
-        key: `ft_${ft.id}`,
-        scope: 'shenlun',
-        badge: `规范词 · ${ft.scene}`,
-        title: `${ft.casual} → ${ft.formal}`,
-        snippet: ft.formal,
-        haystack: `${ft.casual} ${ft.formal} ${ft.scene}`.toLowerCase(),
-        action: () => {
-          onClose();
-          onNavigatePractice({ view: 'shenlun', initialTab: 'anhui' });
-        },
-      });
-    }
-
-    for (const f of CORE_FORMULAS) {
-      out.push({
-        key: `fm_${f.id}`,
-        scope: 'formula',
-        badge: `公式 · ${f.group}`,
-        title: f.name,
-        snippet: `${f.formula} · ${f.trick}`,
-        haystack: `${f.name} ${f.group} ${f.formula} ${f.trick}`.toLowerCase(),
-        action: () => {
-          onClose();
-          onOpenCheatsheet();
-        },
-      });
-    }
-
-    for (const t of EXAM_TRAPS) {
-      out.push({
-        key: `tr_${t.id}`,
-        scope: 'formula',
-        badge: `考场陷阱 · ${t.tag}`,
-        title: t.title,
-        snippet: t.detail,
-        haystack: `${t.title} ${t.tag} ${t.detail}`.toLowerCase(),
-        action: () => {
-          onClose();
-          onOpenCheatsheet();
-        },
-      });
-    }
-
-    for (const a of ANALOGY_DRILLS) {
-      out.push({
-        key: `ana_${a.id}`,
-        scope: 'judgment',
-        badge: `类比 · ${a.topic}`,
-        title: a.stem,
-        snippet: `${a.rule} · ${a.options[a.answerIndex]}`,
-        haystack: `${a.stem} ${a.topic} ${a.rule} ${a.analysis} ${a.options[a.answerIndex]}`.toLowerCase(),
-        action: () => {
-          onClose();
-          onNavigatePractice({ view: 'judgment', initialMode: 'analogy' });
-        },
-      });
-    }
-
-    for (const d of DEFINITION_DRILLS) {
-      out.push({
-        key: `def_${d.id}`,
-        scope: 'judgment',
-        badge: '定义判断',
-        title: d.term,
-        snippet: d.keyElements,
-        haystack: `${d.term} ${d.definition} ${d.keyElements} ${d.analysis}`.toLowerCase(),
-        action: () => {
-          onClose();
-          onNavigatePractice({ view: 'judgment', initialMode: 'definition' });
-        },
-      });
-    }
-
-    for (const cs of COMMON_SENSE_DRILLS) {
-      out.push({
-        key: `cs_${cs.id}`,
-        scope: 'common_sense',
-        badge: `常识 · ${cs.topic}`,
-        title: cs.question,
-        snippet: `${cs.rule} · ${cs.options[cs.answerIndex]}`,
-        haystack: `${cs.topic} ${cs.question} ${cs.rule} ${cs.analysis} ${cs.options[cs.answerIndex]}`.toLowerCase(),
-        action: () => {
-          onClose();
-          onNavigatePractice({ view: 'common_sense', initialTopic: cs.topic, initialDetailId: cs.id });
-        },
-      });
-    }
-
-    return out;
-  }, [customIdioms, onClose, onNavigatePractice, onOpenCheatsheet]);
+      })),
+    [customIdioms]
+  );
 
   const mistakeEntries = useMemo<SearchIndexEntry[]>(
     () =>
@@ -327,18 +193,19 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         title: m.prompt,
         snippet: `参考：${m.expectedAnswer}${m.causeTag ? ` · 错因：${m.causeTag}` : ''}`,
         haystack: `${m.subTypeLabel} ${m.prompt} ${m.expectedAnswer} ${m.causeTag ?? ''} ${m.formula}`.toLowerCase(),
-        action: () => {
-          onClose();
-          onJumpMistakes({ mistakeId: m.id, query: m.prompt.slice(0, 16) });
+        actionSpec: {
+          kind: 'mistake',
+          mistakeId: m.id,
+          query: m.prompt.slice(0, 16),
         },
       })),
-    [mistakes, onClose, onJumpMistakes]
+    [mistakes]
   );
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    const pool = [...mistakeEntries, ...staticEntries];
+    const pool = [...mistakeEntries, ...customIdiomEntries, ...compiledEntries];
     const scored: { entry: SearchIndexEntry; rank: number }[] = [];
     for (const entry of pool) {
       if (scope !== 'all' && entry.scope !== scope) continue;
@@ -349,7 +216,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     }
     scored.sort((a, b) => a.rank - b.rank);
     return scored.slice(0, 30).map((s) => s.entry);
-  }, [query, scope, mistakeEntries, staticEntries]);
+  }, [query, scope, mistakeEntries, customIdiomEntries, compiledEntries]);
 
   resultsRef.current = results;
   const clampedActiveIdx = results.length > 0 ? Math.min(activeIdx, results.length - 1) : 0;
@@ -367,6 +234,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     { id: 'formula', label: '公式/陷阱' },
     { id: 'mistake', label: '错题本' },
   ];
+
+  const totalReadyCount = compiledEntries.length + customIdiomEntries.length + mistakeEntries.length;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -409,7 +278,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜成语、政治原文、申论红线、数学母题、错题…"
+            placeholder="搜成语、政治原文/讲义、申论工坊/红线、公式、错题…"
             style={{
               flex: 1,
               border: 'none',
@@ -495,8 +364,14 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                 ))}
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                已就绪 {staticEntries.length + mistakeEntries.length} 条可检索知识（全离线毫秒响应）
+                {indexLoading
+                  ? '离线索引加载中…'
+                  : `已就绪 ${totalReadyCount} 条可检索知识（预编译离线索引 · 毫秒响应）`}
               </div>
+            </div>
+          ) : indexLoading && compiledEntries.length === 0 ? (
+            <div style={{ padding: '28px 12px', textAlign: 'center', fontSize: 13, color: 'var(--text-muted)' }}>
+              正在载入离线索引…
             </div>
           ) : results.length === 0 ? (
             <div style={{ padding: '28px 12px', textAlign: 'center', fontSize: 13, color: 'var(--text-muted)' }}>
@@ -513,7 +388,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                 }}
                 onClick={() => {
                   triggerHaptic('light');
-                  item.action();
+                  runAction(item.actionSpec);
                 }}
                 style={{
                   textAlign: 'left',

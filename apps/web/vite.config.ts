@@ -18,6 +18,18 @@ export default defineConfig({
           if (normId.includes('/idiomData.') || (normId.includes('/packages/core/') && normId.includes('/idioms.'))) {
             return 'data-idioms';
           }
+          if (normId.includes('/idiomContextDrills.')) {
+            return 'data-idiom-context';
+          }
+          if (normId.includes('/readingFragments.')) {
+            return 'data-reading-fragments';
+          }
+          if (normId.includes('/searchIndex.generated.json')) {
+            return 'data-search-index';
+          }
+          if (normId.includes('/verbalCorpus.') || normId.includes('/verbal-corpus.json')) {
+            return 'data-verbal-corpus';
+          }
           if (normId.includes('/markLecture.')) {
             return 'data-mark-lecture';
           }

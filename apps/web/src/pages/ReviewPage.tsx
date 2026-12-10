@@ -1,22 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen,
-  Calculator,
   Check,
-  Compass,
-  Cpu,
   Download,
-  FileText,
-  Globe2,
-  Hash,
   Play,
   Plus,
-  Shapes,
   Sparkles,
-  Table2,
   Trash2,
   TrendingUp,
-  X,
 } from 'lucide-react';
 import {
   MistakeCauseTag,
@@ -53,10 +43,14 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { StudyPosterModal } from '../components/StudyPosterModal';
 import { TrendChart } from '../components/TrendChart';
 import { computeDaysUntil } from '../utils/examPresets';
-import { registerBackHandler } from '../utils/nativeBridge';
 import type { IdiomTransferStatus } from '@xingce/core';
 import { usePracticeDraft } from '../utils/practiceDraft';
 import { scrollPageToTop } from '../utils/scroll';
+import { ReviewHistorySection, UnifiedHistoryEntry } from './review/ReviewHistorySection';
+
+const MockExamSheet = lazy(() =>
+  import('./review/MockExamSheet').then((m) => ({ default: m.MockExamSheet }))
+);
 
 interface ReviewPageProps {
   payload: SyncPayload;
@@ -165,18 +159,6 @@ function getCategoryColor(cat: ModuleCategory): string {
   return CATEGORY_META.find((c) => c.id === cat)?.color ?? '#007AFF';
 }
 
-function renderCategoryIcon(cat: ModuleCategory) {
-  if (cat === 'basic_calc') return <Calculator size={15} />;
-  if (cat === 'data_analysis' || cat === 'one_table') return <Table2 size={15} />;
-  if (cat === 'idioms') return <BookOpen size={15} />;
-  if (cat === 'judgment') return <Shapes size={15} />;
-  if (cat === 'common_sense') return <Globe2 size={15} />;
-  if (cat === 'shenlun') return <FileText size={15} />;
-  if (cat === 'theory') return <Compass size={15} />;
-  if (cat === 'number_series') return <Hash size={15} />;
-  return <Cpu size={15} />;
-}
-
 function formatDayGroup(ts: number): string {
   const now = new Date();
   const d = new Date(ts);
@@ -191,17 +173,6 @@ function formatDayGroup(ts: number): string {
 function formatClock(ts: number): string {
   const d = new Date(ts);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
-interface UnifiedHistoryEntry {
-  id: string;
-  timestamp: number;
-  category: ModuleCategory;
-  title: string;
-  subtitle: string;
-  primaryMetric: string;
-  primaryColor: string;
-  badge?: string;
 }
 
 export const ReviewPage: React.FC<ReviewPageProps> = ({
@@ -266,48 +237,12 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
 
   // Mock exam score logging sheet
   const [mockSheetOpen, setMockSheetOpen] = useState(false);
-  const [mockTitle, setMockTitle] = useState('');
-  const [mockScore, setMockScore] = useState('');
-  const [mockDataAcc, setMockDataAcc] = useState('');
-  const [mockLogicAcc, setMockLogicAcc] = useState('');
-  const [mockVerbalAcc, setMockVerbalAcc] = useState('');
-  const [mockNote, setMockNote] = useState('');
 
   const retryDraft = usePracticeDraft('mistake-review', isReviewRound);
   const [retryRound, setRetryRound] = useState<ReviewRound | null>(null);
   const activeRetry = useRef<ReviewRound | null>(null);
   const [exportToast, setExportToast] = useState('');
   const [posterOpen, setPosterOpen] = useState(false);
-
-  useEffect(() => {
-    if (!mockSheetOpen) return;
-    return registerBackHandler(() => {
-      setMockSheetOpen(false);
-      return true;
-    });
-  }, [mockSheetOpen]);
-
-  const saveMockExam = () => {
-    const scoreNum = Number(mockScore);
-    if (!mockTitle.trim() || Number.isNaN(scoreNum) || scoreNum <= 0) return;
-    onAddMockExam({
-      id: uid('mock'),
-      timestamp: Date.now(),
-      title: mockTitle.trim(),
-      totalScore: Math.round(scoreNum * 10) / 10,
-      dataAcc: mockDataAcc ? Number(mockDataAcc) : undefined,
-      logicAcc: mockLogicAcc ? Number(mockLogicAcc) : undefined,
-      verbalAcc: mockVerbalAcc ? Number(mockVerbalAcc) : undefined,
-      note: mockNote.trim() || undefined,
-    });
-    setMockTitle('');
-    setMockScore('');
-    setMockDataAcc('');
-    setMockLogicAcc('');
-    setMockVerbalAcc('');
-    setMockNote('');
-    setMockSheetOpen(false);
-  };
 
   const summary = useMemo(() => computeReviewSummary(payload), [payload]);
   const trends = useMemo(() => computeDailyTrends(payload.records, 7), [payload.records]);
@@ -1208,158 +1143,24 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
 
       {/* ===================== 3. 练习历史时间轴 ===================== */}
       {section === 'history' && (
-        <>
-          <div className="pill-scroll">
-            {CATEGORY_META.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className={`chip ${historyCat === c.id ? 'active' : ''}`}
-                style={{ padding: '7px 13px', fontSize: 12.5 }}
-                onClick={() => setHistoryCat(c.id)}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
-
-          {groupedHistory.length === 0 ? (
-            <div className="card" style={{ textAlign: 'center', padding: '32px 16px', fontSize: 13, color: 'var(--text-muted)' }}>
-              暂无练习历史，完成任意一组练习或思维训练后将按日期归档记录
-            </div>
-          ) : (
-            groupedHistory.map((group) => (
-              <div key={group.dayLabel} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div className="section-label" style={{ marginBottom: 0 }}>
-                  {group.dayLabel}（{group.entries.length} 次）
-                </div>
-                <div className="card tablet-2col" style={{ padding: 12, gap: 8 }}>
-                  {group.entries.map((entry) => (
-                    <div
-                      key={entry.id}
-                      className="surface-pill tabular"
-                      style={{
-                        padding: '11px 13px',
-                        borderRadius: 18,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 10,
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
-                        <span
-                          className="settings-icon"
-                          style={{
-                            width: 34,
-                            height: 34,
-                            borderRadius: 10,
-                            background: getCategoryColor(entry.category),
-                          }}
-                        >
-                          {renderCategoryIcon(entry.category)}
-                        </span>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: 14, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {entry.title}
-                          </div>
-                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
-                            {entry.subtitle}
-                          </div>
-                        </div>
-                      </div>
-                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ fontSize: 16, fontWeight: 800, color: entry.primaryColor }}>
-                          {entry.primaryMetric}
-                        </div>
-                        {entry.badge ? (
-                          <div
-                            style={{
-                              fontSize: 10.5,
-                              fontWeight: 600,
-                              color: 'var(--text-secondary)',
-                              marginTop: 1,
-                            }}
-                          >
-                            {entry.badge}
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))
-          )}
-        </>
+        <ReviewHistorySection
+          categories={CATEGORY_META}
+          selectedCategory={historyCat}
+          groupedHistory={groupedHistory}
+          onSelectCategory={setHistoryCat}
+          getCategoryColor={getCategoryColor}
+        />
       )}
 
       {/* Mock Exam Entry iOS Bottom Sheet */}
       {mockSheetOpen ? (
-        <div className="modal-backdrop" onClick={() => setMockSheetOpen(false)}>
-          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-grabber" />
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <span style={{ fontSize: 16, fontWeight: 700 }}>记录一次套卷模考</span>
-              <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={() => setMockSheetOpen(false)}>
-                <X size={15} />
-              </button>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <input
-                className="input-field"
-                placeholder="套卷名称（如：2026安徽省考行测真题）"
-                value={mockTitle}
-                onChange={(e) => setMockTitle(e.target.value)}
-              />
-              <input
-                type="number"
-                step="0.5"
-                className="input-field tabular"
-                placeholder="总分（如：76.5）"
-                value={mockScore}
-                onChange={(e) => setMockScore(e.target.value)}
-              />
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                <input
-                  type="number"
-                  className="input-field tabular"
-                  placeholder="资料 %"
-                  value={mockDataAcc}
-                  onChange={(e) => setMockDataAcc(e.target.value)}
-                />
-                <input
-                  type="number"
-                  className="input-field tabular"
-                  placeholder="判断 %"
-                  value={mockLogicAcc}
-                  onChange={(e) => setMockLogicAcc(e.target.value)}
-                />
-                <input
-                  type="number"
-                  className="input-field tabular"
-                  placeholder="言语 %"
-                  value={mockVerbalAcc}
-                  onChange={(e) => setMockVerbalAcc(e.target.value)}
-                />
-              </div>
-              <input
-                className="input-field"
-                placeholder="复盘一句话（如：图推超时4分钟，资料95%）"
-                value={mockNote}
-                onChange={(e) => setMockNote(e.target.value)}
-              />
-              <button
-                type="button"
-                className="btn btn-primary btn-pill"
-                style={{ padding: 13, marginTop: 4 }}
-                onClick={saveMockExam}
-              >
-                保存模考记录
-              </button>
-            </div>
-          </div>
-        </div>
+        <Suspense fallback={null}>
+          <MockExamSheet
+            open={mockSheetOpen}
+            onClose={() => setMockSheetOpen(false)}
+            onSave={onAddMockExam}
+          />
+        </Suspense>
       ) : null}
       <StudyPosterModal
         open={posterOpen}

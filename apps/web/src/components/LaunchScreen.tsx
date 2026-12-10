@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import '../styles/launch-screen.css';
 
 interface LaunchScreenProps {
   onFinish: () => void;
