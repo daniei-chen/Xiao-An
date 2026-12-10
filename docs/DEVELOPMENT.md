@@ -9,15 +9,22 @@
 
 | 维度 | 当前值 |
 |---|---|
-| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.0.30`** / `versionCode: 36` |
-| 发布基线 | 官网与 GitHub 已发布 v0.0.30，发布源码提交为 `01dd402`（Tag `v0.0.30`），正式发布回执已随 `main` 同步 |
+| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.0.40`** / `versionCode: 37` |
+| 发布基线 | 官网与 GitHub 已发布 v0.0.40，发布源码提交为 `263163d`（Tag `v0.0.40`），正式发布回执已随 `main` 同步 |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
-| 自动化门禁 | `npm test` 共 **267 项**，含来源、旧快照判分、续做、同步、快照精简、原生存档与 v0.30 离线索引/解耦守卫 |
+| 自动化门禁 | `npm test` 共 **271 项**，含来源、旧快照判分、续做、同步、快照精简、原生存档、v0.30 离线索引解耦守卫与 v0.40 全科 130 考点迁移引擎守卫 |
 | Node 22 服务端门禁 | `npm run test:server:node22` 共 **31 项** |
-| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，v0.0.30 构建实测 `152,439 B` |
+| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，v0.0.40 构建实测 `152,512 B` |
 | 发布分支 | `main` |
-| 当前正式内容 | **4,040 个**学习词条、**1,837 道**正式逻辑填空、**633 组**辨析、**453 道**片段阅读、**523 道**可练类比、**640 道**定义、**1,193 道**常识、**229 道**政治组合判断、**35 道**固定材料资料题。另有 18 道类比与 20 道逻辑填空待核 |
-| APK 构建核验 | v0.0.30 / versionCode 36，`11,637,576 B`，SHA-256 `fdaa40ad94af9ca3119c3b97c605ef7af9373d1a8ea7a559988ac2fc2e9a2677`，签名沿用原证书 |
+| 当前正式内容 | **4,040 个**学习词条、**1,877 道**正式逻辑填空（含 **60 组**共 **120 道**言语迁移变式）、**633 组**辨析、**453 道**片段阅读、**523 道**可练类比、**640 道**定义、**1,193 道**常识、**229 道**政治组合判断、**35 道**固定材料资料题，以及判断 **40 考点 80 变式** + **30 类**程序化换数/图推 SVG 迁移考点。另有 18 道类比与 20 道逻辑填空待核 |
+| APK 构建核验 | v0.0.40 / versionCode 37，`11,728,176 B`，SHA-256 `3e9b9c34ecd1c05a98d1075f774247999ecd1cf4286e218be6b4dd6451e9c27b`，签名沿用原证书 |
+
+### v0.0.40 Wave 2 全科「反背答案」隔天迁移复测引擎 `TransferEngine v2`
+
+- **全科统一迁移引擎（包 2.1）**：在 `packages/core/src/transferEngine.ts` 实现 `buildUniversalTransferPlan`、`resolveMistakeTransferSkill` 与 `generateProceduralTransferQuestion`，以 24 小时冷却窗口（`TRANSFER_DELAY_MS = 86_400_000`）覆盖 **130 个精细考点**（言语 60 + 判断推理 40 + 程序化 30）。
+- **言语与判断双变式扩容（包 2.2 / 2.3）**：`v040VerbalTransferData.ts` 新增 40 组共 120 道原创逻辑填空与变式，正式逻辑填空增至 **1,877 道**、全站离线搜索索引扩展至 **9,808 条**；`v040JudgmentTransferData.ts` 建立类比 16 / 定义 12 / 论证 12 共 40 考点 80 道独立变式题，要求同一考点两道变式正解互异且禁止选项字母泄露。
+- **30 类程序化换数与图推 SVG 复测（包 2.4）**：覆盖 13 类资料分析公式、8 类数量关系母题、6 类图形推理 SVG 规律及 3 类数推/逻辑翻译，采取波次槽位（`proc:<skillId>:w<wave>:v1/v2`）防止同轮背答案并支持后续波次持续换参重测；`PracticeQuestion.graphicReasoning` 接入 `PracticeRunner.tsx` 原生渲染 SVG 面板与 A–D 矢量选项，`ReviewPage.tsx` 新增全科过滤标签。
+- **验收与发布回执**：`npm test` 271/271（含 `v040-transfer-engine.test.mjs` 与 `TRANSFER_DELAY_MS` 真实文件变异验证）、`npm run release:check`、`test:server:node22` 31/31 与 `build-verbal-corpus.mjs --check` 全部通过；GitHub Release [v0.0.40](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.40) 与生产均已上线，`/api/health`、`/api/release`、`/app/offline-manifest.json`（87 项 / 24.61 MB）及双端 APK 下载字节与 SHA-256 全部一致。APK 需更新到 0.0.40 才能获得全科 130 考点反背答案隔天复测引擎与新增 120 道言语考点精练题，网页版打开即可使用；本次未连接物理真机或模拟器实测升级。
 
 ### v0.0.30 Wave 1 架构基建、离线搜索索引、页面模块化与 PWA 离线缓存
 
