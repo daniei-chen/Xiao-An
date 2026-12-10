@@ -25,6 +25,7 @@ import {
   uid,
 } from '@xingce/core';
 import { DraggableKeypad } from './DraggableKeypad';
+import { GraphicReasoningSvg } from './GraphicReasoningSvg';
 import { GraphicSeriesSvg } from './GraphicSeriesSvg';
 import { InlineScratchpad } from './InlineScratchpad';
 import {
@@ -936,6 +937,68 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
         </div>
 
         {displayQuestion?.graphic ? <GraphicSeriesSvg diagram={displayQuestion.graphic} /> : null}
+        {displayQuestion?.graphicReasoning ? (
+          <div style={{ marginTop: 12 }}>
+            {displayQuestion.graphicReasoning.layout === 'two_groups' &&
+            displayQuestion.graphicReasoning.groupA &&
+            displayQuestion.graphicReasoning.groupB ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>第一组（找规律）</div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {displayQuestion.graphicReasoning.groupA.map((desc, idx) => (
+                    <GraphicReasoningSvg key={idx} descriptor={desc} size={68} />
+                  ))}
+                </div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>第二组（推问号）</div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {displayQuestion.graphicReasoning.groupB.map((desc, idx) => (
+                    <GraphicReasoningSvg key={idx} descriptor={desc} size={68} />
+                  ))}
+                  <div
+                    style={{
+                      width: 68,
+                      height: 68,
+                      borderRadius: 14,
+                      border: '2px dashed var(--accent)',
+                      background: 'var(--accent-soft)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 24,
+                      fontWeight: 800,
+                      color: 'var(--accent)',
+                    }}
+                  >
+                    ?
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center' }}>
+                {displayQuestion.graphicReasoning.panels.map((desc, idx) => (
+                  <GraphicReasoningSvg key={idx} descriptor={desc} size={62} />
+                ))}
+                <div
+                  style={{
+                    width: 62,
+                    height: 62,
+                    borderRadius: 14,
+                    border: '2px dashed var(--accent)',
+                    background: 'var(--accent-soft)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: 24,
+                    fontWeight: 800,
+                    color: 'var(--accent)',
+                  }}
+                >
+                  ?
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
 
         {displayQuestion?.subPrompt ? (
           <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 10 }}>
@@ -983,17 +1046,18 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
             }}
             className="tabular"
           >
-            {answerTarget.options.map((opt) => {
+            {answerTarget.options.map((opt, optIdx) => {
               const isFour = answerTarget.options!.length === 4;
               const prefix = `${opt.id}. `;
               const cleanVal = opt.label.startsWith(prefix) ? opt.label.slice(prefix.length) : opt.label;
+              const graphicOpt = answerTarget.graphicReasoning?.options?.[optIdx];
               return (
                 <button
                   key={opt.id}
                   type="button"
                   className="btn"
                   style={{
-                    justifyContent: isFour ? 'flex-start' : 'space-between',
+                    justifyContent: graphicOpt ? 'space-between' : isFour ? 'flex-start' : 'space-between',
                     padding: isFour ? '13px 13px' : '14px 16px',
                     borderRadius: 18,
                     fontSize: 16,
@@ -1020,9 +1084,13 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
                       >
                         {opt.id}
                       </span>
-                      <span style={{ fontWeight: 700, fontSize: 16.5, color: 'var(--text)' }}>
-                        {cleanVal}
-                      </span>
+                      {graphicOpt ? (
+                        <GraphicReasoningSvg descriptor={graphicOpt} size={56} />
+                      ) : (
+                        <span style={{ fontWeight: 700, fontSize: 16.5, color: 'var(--text)' }}>
+                          {cleanVal}
+                        </span>
+                      )}
                     </>
                   ) : (
                     <>

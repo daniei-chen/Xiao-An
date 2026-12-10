@@ -24,8 +24,9 @@ import {
   buildCommonSenseBatch,
   buildAnalogyBatch,
   buildRelatedIdiomBatch,
-  buildIdiomTransferPlan,
+  buildUniversalTransferPlan,
   idiomDrillToPracticeQuestion,
+  TRANSFER_SKILL_SUMMARY,
   computeDailyTrends,
   computeDualSubjectTrends,
   computeHeatmap28Days,
@@ -43,7 +44,7 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { StudyPosterModal } from '../components/StudyPosterModal';
 import { TrendChart } from '../components/TrendChart';
 import { computeDaysUntil } from '../utils/examPresets';
-import type { IdiomTransferStatus } from '@xingce/core';
+import type { TransferSubject, UniversalTransferStatus } from '@xingce/core';
 import { usePracticeDraft } from '../utils/practiceDraft';
 import { scrollPageToTop } from '../utils/scroll';
 import { ReviewHistorySection, UnifiedHistoryEntry } from './review/ReviewHistorySection';
@@ -119,18 +120,23 @@ function formatMistakeSrsBadge(m: MistakeItem, nowMs: number): { label: string; 
   return { label: `巩固 ${rc}/2 · ${days}天后`, color: 'var(--accent)', bg: 'var(--accent-soft)' };
 }
 
-function TransferStatusText({ status }: { status?: IdiomTransferStatus }) {
+function TransferStatusText({ status }: { status?: UniversalTransferStatus }) {
   if (!status) return null;
   const label = {
-    passed: '新题复测已通过',
-    exhausted: '本组复测题已答完',
-    due: '新题复测已到期',
-    waiting: '新题复测待到期',
+    passed: '同考点迁移复测已通过',
+    exhausted: '本考点变式题已答完',
+    due: '同考点隔天迁移复测已到期',
+    waiting: '同考点隔天迁移复测待到期',
   }[status.state];
   const due = status.state === 'waiting' ? new Date(status.dueAt) : undefined;
-  return <p style={{ fontSize: 12, marginTop: 8 }}>{label}{due
-    ? ` · ${new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(due)}`
-    : ''}</p>;
+  return (
+    <p style={{ fontSize: 12, marginTop: 8, color: status.state === 'due' ? 'var(--accent)' : 'var(--text-secondary)' }}>
+      [{status.skillLabel}] {label}
+      {due
+        ? ` · ${new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(due)}`
+        : ''}
+    </p>
+  );
 }
 
 const CATEGORY_META: {
@@ -231,6 +237,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   const [mistakeDue, setMistakeDue] = useState<'all' | 'due' | 'later'>('all');
   const [mistakePage, setMistakePage] = useState(0);
   const [expandedMistake, setExpandedMistake] = useState<string | null>(null);
+  const [transferSubject, setTransferSubject] = useState<'all' | TransferSubject>('all');
 
   // History filter
   const [historyCat, setHistoryCat] = useState<CategoryFilter>('all');
@@ -404,10 +411,12 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         .slice(0, 15),
     [filteredMistakes]
   );
-  const transferPlan = (section === 'mistakes' || section === 'overview') ? buildIdiomTransferPlan(payload.mistakes, nowMs) : undefined;
+  const transferPlan = (section === 'mistakes' || section === 'overview')
+    ? buildUniversalTransferPlan(payload.mistakes, nowMs, { subject: transferSubject })
+    : undefined;
   const dueTransfer = retryDraft.saved ? [] : transferPlan?.queue.slice(0, 5) ?? [];
   const overviewDueMistakes = payload.mistakes.filter((m) => !m.mastered && (!m.nextReviewAt || m.nextReviewAt <= nowMs)).length;
-  const overviewDueTransfer = transferPlan?.queue.length ?? 0;
+  const overviewDueTransfer = transferPlan?.summary.totalDue ?? 0;
   const overviewDueTotal = overviewDueMistakes + overviewDueTransfer;
   const compactableMasteredCount = payload.mistakes.filter((m) => m.mastered && m.questionSnapshot).length;
   const nextTransferDueAt = transferPlan?.nextDueAt;
@@ -971,11 +980,42 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                 <button type="button" className="chip" onClick={retryDraft.clear}>结束该轮</button>
               </div>
             ) : null}
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              {(
+                [
+                  { id: 'all', label: `全科待测 (${transferPlan?.summary.totalDue ?? 0})` },
+                  { id: 'verbal', label: `言语 (${transferPlan?.summary.bySubject.verbal ?? 0})` },
+                  { id: 'judgment', label: `判断 (${transferPlan?.summary.bySubject.judgment ?? 0})` },
+                  { id: 'procedural', label: `数资图推 (${transferPlan?.summary.bySubject.procedural ?? 0})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  className={`chip ${transferSubject === tab.id ? 'chip--active' : ''}`}
+                  style={{ fontSize: 11, padding: '4px 10px' }}
+                  onClick={() => setTransferSubject(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                覆盖 {TRANSFER_SKILL_SUMMARY.total} 考点防背答案
+              </span>
+            </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {dueTransfer.length > 0 ? (
-                <button type="button" className="btn btn-primary btn-pill"
-                  onClick={() => startRound(dueTransfer.map(item => idiomDrillToPracticeQuestion(item.drill)),
-                    '同考点新题复测', dueTransfer.map(item => item.mistakeId), true)}
+                <button
+                  type="button"
+                  className="btn btn-primary btn-pill"
+                  onClick={() =>
+                    startRound(
+                      dueTransfer.map((item) => item.question),
+                      '同考点新题复测',
+                      dueTransfer.map((item) => item.mistakeId),
+                      true
+                    )
+                  }
                 >
                   <Play size={13} /> 新题复测（{dueTransfer.length} 题）
                 </button>

@@ -12,6 +12,7 @@ import { QUALITY_CONTEXT_DRILLS } from './verbalQuality.js';
 import { V023_CONTEXT_DRILLS } from './v023VerbalQuality.js';
 import { V023_SOURCED_CONTEXT_DRILLS } from './v023VerbalSourceData.js';
 import { contextGroups } from './v024ContextData.js';
+import { V040_VERBAL_CONTEXT_GROUPS } from './v040VerbalTransferData.js';
 
 export type IdiomContextTag =
   | '安徽真题'
@@ -1567,6 +1568,12 @@ const ALL_CONTEXT_DRILLS: IdiomContextDrill[] = [
   ...V023_CONTEXT_DRILLS,
   ...V023_SOURCED_CONTEXT_DRILLS,
   ...contextGroups.map(([practice]) => practice),
+  ...V040_VERBAL_CONTEXT_GROUPS.map(([practice]) => practice),
+];
+
+export const ALL_VERBAL_TRANSFER_GROUPS = [
+  ...contextGroups,
+  ...V040_VERBAL_CONTEXT_GROUPS,
 ];
 
 /** Public recalled answers still awaiting independent verification. */
@@ -1583,7 +1590,7 @@ export const IDIOM_CONTEXT_DRILLS = ALL_CONTEXT_DRILLS
   .filter((drill) => !/^ah(?:25|26)_/.test(drill.id))
   .map(drill => ({ ...drill, ...LEGACY_CONTEXT_REVIEW[drill.id] }));
 
-const transferGroups = new Map(contextGroups.map(([practice, ...variants]) => [practice.id, variants]));
+const transferGroups = new Map(ALL_VERBAL_TRANSFER_GROUPS.map(([practice, ...variants]) => [practice.id, variants]));
 const transferDelayMs = 86_400_000;
 
 type TransferMistake = Pick<MistakeItem, 'id' | 'timestamp' | 'questionSnapshot' | 'transferAttempts'>;

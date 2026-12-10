@@ -13,7 +13,7 @@ exports.CONTENT_STATS = void 0;
  */
 exports.CONTENT_STATS = {
     /** Formal logic-fill drills, including sourced public recollections and curated practice. */
-    logicFillDrills: 1837,
+    logicFillDrills: 1877,
     /** Subset of logicFillDrills tagged as Anhui real exam questions. */
     anhuiDrills: 30,
     /**

@@ -21,12 +21,12 @@ import { execFileSync } from 'node:child_process';
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_DIR = path.resolve(TESTS_DIR, '..', '..', '..');
 
-test('考点精练有二十道正式练习和四十道独立复测题，选项、判据与语境逐项对应', async () => {
+test('考点精练有六十道正式练习和一百二十道独立复测题，选项、判据与语境逐项对应', async () => {
   const { buildIdiomTransferPlan } = await import('../dist/esm/index.js');
   const buildIdiomTransferQueue = (mistakes, now) => buildIdiomTransferPlan(mistakes, now).queue;
-  const drills = buildIdiomContextBatch('考点精练', 30);
-  assert.equal(drills.length, 20);
-  assert.equal(new Set(drills.map(drill => drill.transferSkill)).size, 20);
+  const drills = buildIdiomContextBatch('考点精练', 80);
+  assert.equal(drills.length, 60);
+  assert.equal(new Set(drills.map(drill => drill.transferSkill)).size, 60);
   const practiceIds = new Set(IDIOM_CONTEXT_DRILLS.map(drill => drill.id));
   const normalizeStem = sentence => sentence.normalize('NFKC').replace(/[^\p{Script=Han}\d]/gu, '');
   const stems = new Set(IDIOM_CONTEXT_DRILLS.filter(drill => !drill.transferSkill).map(drill => normalizeStem(drill.sentence)));
@@ -65,7 +65,7 @@ test('考点精练有二十道正式练习和四十道独立复测题，选项�
       transferIds.add(variant.id);
     }
   }
-  assert.equal(transferIds.size, 40);
+  assert.equal(transferIds.size, 120);
 });
 
 test('同一考点的重复错题沿用到期时间并共享复测状态', async () => {
@@ -696,7 +696,8 @@ test('v0.0.23 词典扩展：1500 个可练词条有出处和逐条来源摘要'
 });
 
 test('v0.0.23 语境题：题干、逐项判据、词义证据与关联辨析一起入库', () => {
-  assert.equal(IDIOM_CONTEXT_DRILLS.length, 1837);
+  assert.equal(IDIOM_CONTEXT_DRILLS.length, CONTENT_STATS.logicFillDrills);
+  assert.ok(IDIOM_CONTEXT_DRILLS.length >= 1877);
   const recalled = IDIOM_CONTEXT_DRILLS.filter(item => item.id.startsWith('major_v023_ctx_'));
   assert.equal(recalled.length, 170);
   assert.ok(recalled.every(item => item.sourceRef.kind === 'public_recollection' && item.contextClues.every(clue => item.sentence.includes(clue))));

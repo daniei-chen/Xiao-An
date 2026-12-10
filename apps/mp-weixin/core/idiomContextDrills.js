@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.IDIOM_CONTEXT_DRILLS = exports.PENDING_IDIOM_CONTEXT_DRILLS = void 0;
+exports.IDIOM_CONTEXT_DRILLS = exports.PENDING_IDIOM_CONTEXT_DRILLS = exports.ALL_VERBAL_TRANSFER_GROUPS = void 0;
 exports.buildIdiomTransferPlan = buildIdiomTransferPlan;
 exports.getSimilarWordsForDrill = getSimilarWordsForDrill;
 exports.buildIdiomContextBatch = buildIdiomContextBatch;
@@ -18,6 +18,7 @@ const verbalQuality_js_1 = require("./verbalQuality.js");
 const v023VerbalQuality_js_1 = require("./v023VerbalQuality.js");
 const v023VerbalSourceData_js_1 = require("./v023VerbalSourceData.js");
 const v024ContextData_js_1 = require("./v024ContextData.js");
+const v040VerbalTransferData_js_1 = require("./v040VerbalTransferData.js");
 /**
  * Hand-crafted Civil Service Exam (国考 / 省考) Logic Fill-in-the-Blank drills.
  * Tests real sentence-context reasoning, collocation/object boundaries, semantic weight,
@@ -1501,6 +1502,11 @@ const ALL_CONTEXT_DRILLS = [
     ...v023VerbalQuality_js_1.V023_CONTEXT_DRILLS,
     ...v023VerbalSourceData_js_1.V023_SOURCED_CONTEXT_DRILLS,
     ...v024ContextData_js_1.contextGroups.map(([practice]) => practice),
+    ...v040VerbalTransferData_js_1.V040_VERBAL_CONTEXT_GROUPS.map(([practice]) => practice),
+];
+exports.ALL_VERBAL_TRANSFER_GROUPS = [
+    ...v024ContextData_js_1.contextGroups,
+    ...v040VerbalTransferData_js_1.V040_VERBAL_CONTEXT_GROUPS,
 ];
 /** Public recalled answers still awaiting independent verification. */
 exports.PENDING_IDIOM_CONTEXT_DRILLS = ALL_CONTEXT_DRILLS
@@ -1514,7 +1520,7 @@ exports.PENDING_IDIOM_CONTEXT_DRILLS = ALL_CONTEXT_DRILLS
 exports.IDIOM_CONTEXT_DRILLS = ALL_CONTEXT_DRILLS
     .filter((drill) => !/^ah(?:25|26)_/.test(drill.id))
     .map(drill => ({ ...drill, ...legacyContextReviewData_js_1.LEGACY_CONTEXT_REVIEW[drill.id] }));
-const transferGroups = new Map(v024ContextData_js_1.contextGroups.map(([practice, ...variants]) => [practice.id, variants]));
+const transferGroups = new Map(exports.ALL_VERBAL_TRANSFER_GROUPS.map(([practice, ...variants]) => [practice.id, variants]));
 const transferDelayMs = 86400000;
 function buildIdiomTransferPlan(mistakes, now) {
     const groupedMistakes = new Map();

@@ -18,7 +18,7 @@ export default defineConfig({
           if (normId.includes('/idiomData.') || (normId.includes('/packages/core/') && normId.includes('/idioms.'))) {
             return 'data-idioms';
           }
-          if (normId.includes('/idiomContextDrills.')) {
+          if (normId.includes('/idiomContextDrills.') || normId.includes('/v040VerbalTransferData.')) {
             return 'data-idiom-context';
           }
           if (normId.includes('/readingFragments.')) {
@@ -39,8 +39,11 @@ export default defineConfig({
           if (normId.includes('/packages/core/') && normId.includes('/theory.')) {
             return 'data-theory';
           }
-          if (normId.includes('/packages/core/') && normId.includes('/judgment.')) {
+          if (normId.includes('/packages/core/') && (normId.includes('/judgment.') || normId.includes('/v040JudgmentTransferData.'))) {
             return 'data-judgment';
+          }
+          if (normId.includes('/packages/core/') && normId.includes('/transferEngine.')) {
+            return 'data-transfer-engine';
           }
           if (normId.includes('/packages/core/') && normId.includes('/commonSense.')) {
             return 'data-common-sense';

@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.30"><img src="https://img.shields.io/badge/最新版本-v0.0.30-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.30" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.40"><img src="https://img.shields.io/badge/最新版本-v0.0.40-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.40" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -32,9 +32,13 @@
 
 ---
 
+## v0.0.40 全科反背答案隔天迁移复测引擎 TransferEngine v2
+
+v0.0.40 / `versionCode 37` 为 v0.1.0 五里程碑规划的 Wave 2 核心升级，APK 大小为 `11,728,176 B`，SHA-256 为 `3e9b9c34ecd1c05a98d1075f774247999ecd1cf4286e218be6b4dd6451e9c27b`（沿用原签名）：构建全科统一隔天迁移复测引擎 `TransferEngine v2`，以 24 小时冷却机制覆盖 **130 个精细考点**（言语理解与表达 60 组 + 判断推理 40 考点 80 道独立变式 + 30 类数资/图推 SVG/数推程序化换数出题）；新增 40 组共 120 道言语考点精练题使正式逻辑填空增至 1,877 道、离线搜索索引同步扩展至 9,808 条；错题本新增全科筛选标签，复测器支持矢量图推与双选/四选自动适配。APK 需更新到 0.0.40 才能获得全科 130 考点反背答案隔天复测引擎与新增 120 道言语考点精练题，网页版打开即可使用。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.40) · [完整发布说明](releases/release-notes-v0.0.40.md)
+
 ## v0.0.30 离线搜索索引、页面模块化与 PWA 离线缓存
 
-v0.0.30 / `versionCode 36` 为 v0.1.0 五里程碑规划的首轮架构升级，APK 大小为 `11,637,576 B`，SHA-256 为 `fdaa40ad94af9ca3119c3b97c605ef7af9373d1a8ea7a559988ac2fc2e9a2677`（沿用原签名）：新增全站预编译离线搜索索引（9,768 条覆盖全科题库、55 个马克讲义专题与 15 道申论工坊题）并接入单条直达；彻底模块化拆分 `IdiomStudyPage` / `ProfilePage` / `ReviewPage` 与公共 UI 原语；将启动遮罩、申论方格纸与动画卡片样式拆离首屏 CSS；并在个人中心上线 Web / iPad PWA 分模块离线缓存管理器。APK 需更新到 0.0.30 才能获得本版架构优化与离线索引升级，网页版打开即可使用。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.30) · [完整发布说明](releases/release-notes-v0.0.30.md)
+v0.0.30 / `versionCode 36` 为 v0.1.0 五里程碑规划的首轮架构升级，APK 大小为 `11,637,576 B`，SHA-256 为 `fdaa40ad94af9ca3119c3b97c605ef7af9373d1a8ea7a559988ac2fc2e9a2677`（沿用原签名）：新增全站预编译离线搜索索引（9,768 条覆盖全科题库、55 个马克讲义专题与 15 道申论工坊题）并接入单条直达；彻底模块化拆分 `IdiomStudyPage` / `ProfilePage` / `ReviewPage` 与公共 UI 原语；将启动遮罩、申论方格纸与动画卡片样式拆离首屏 CSS；并在个人中心上线 Web / iPad PWA 分模块离线缓存管理器。APK 需更新到 0.0.30 才能获得本版架构优化与离线索引升级，网页版打开即可使用。[完整发布说明](releases/release-notes-v0.0.30.md)
 
 ## v0.0.25 体验闭环、跨科直达与快照瘦身
 
