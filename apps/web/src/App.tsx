@@ -17,6 +17,7 @@ import { useAppStore } from './store/useAppStore';
 import {
   UpdateCheckResult,
   checkRemoteRelease,
+  consumeNativeLaunchRoute,
   consumeNativeSharedText,
   getIgnoredUpdateVersion,
   getOfficialPortalOrigin,
@@ -367,18 +368,42 @@ export const App: React.FC = () => {
   }, [viewport.isWideTablet]);
 
   useEffect(() => {
+    const applyLaunchRoute = (routeRaw: string | null) => {
+      const route = String(routeRaw || '').trim();
+      if (!route) return;
+      if (route === 'radar') {
+        setActiveTab('practice');
+        setPracticeRoute({ view: 'cognitive_radar' });
+      } else if (route === 'verbal') {
+        setActiveTab('practice');
+        setPracticeRoute({ view: 'idioms', initialMode: 'context' });
+      } else if (route === 'focus') {
+        setActiveTab('focus');
+      } else if (route === 'mistakes') {
+        setReviewInitialSection('mistakes');
+        setActiveTab('review');
+      }
+    };
+
     const initialShared = consumeNativeSharedText();
     if (initialShared) {
       setSharedText(initialShared);
     }
+    applyLaunchRoute(consumeNativeLaunchRoute());
     window.__xiaoanSharedText = (incoming: string) => {
       if (incoming && incoming.trim()) {
         setSharedText(incoming.trim());
       }
     };
+    window.__xiaoanLaunchRoute = (incoming: string) => {
+      applyLaunchRoute(incoming);
+    };
     return () => {
       if (window.__xiaoanSharedText) {
         delete window.__xiaoanSharedText;
+      }
+      if (window.__xiaoanLaunchRoute) {
+        delete window.__xiaoanLaunchRoute;
       }
     };
   }, []);
@@ -889,6 +914,8 @@ export const App: React.FC = () => {
             onListCloudSnapshots={store.listCloudSnapshots}
             onCreateCloudSnapshot={store.createCloudSnapshot}
             onRestoreCloudSnapshot={store.restoreCloudSnapshot}
+            onUpdateCloudSnapshotNote={store.updateCloudSnapshotNote}
+            onFetchCloudSyncStats={store.fetchCloudSyncStats}
             onOpenCheatsheet={() => setCheatsheetOpen(true)}
             onImportJson={store.importPayloadJson}
             onClearRecords={store.clearLocalRecords}

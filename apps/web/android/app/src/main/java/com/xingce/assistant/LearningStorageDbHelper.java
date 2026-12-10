@@ -76,4 +76,51 @@ public class LearningStorageDbHelper extends SQLiteOpenHelper {
             return false;
         }
     }
+
+    public synchronized boolean checkpointWal() {
+        try {
+            SQLiteDatabase db = getWritableDatabase();
+            try (Cursor c = db.rawQuery("PRAGMA wal_checkpoint(PASSIVE)", null)) {
+                if (c != null) c.moveToFirst();
+            }
+            return true;
+        } catch (Throwable err) {
+            return false;
+        }
+    }
+
+    public synchronized String getStatsJson(android.content.Context context) {
+        long dbBytes = 0L;
+        long walBytes = 0L;
+        int keyCount = 0;
+        String journalMode = "wal";
+        try {
+            java.io.File dbFile = context.getDatabasePath(DB_NAME);
+            if (dbFile != null && dbFile.exists()) {
+                dbBytes = dbFile.length();
+                java.io.File walFile = new java.io.File(dbFile.getPath() + "-wal");
+                if (walFile.exists()) {
+                    walBytes = walFile.length();
+                }
+            }
+            SQLiteDatabase db = getReadableDatabase();
+            try (Cursor countCursor = db.rawQuery("SELECT COUNT(*) FROM " + TABLE, null)) {
+                if (countCursor != null && countCursor.moveToFirst()) {
+                    keyCount = countCursor.getInt(0);
+                }
+            }
+            try (Cursor modeCursor = db.rawQuery("PRAGMA journal_mode", null)) {
+                if (modeCursor != null && modeCursor.moveToFirst()) {
+                    String m = modeCursor.getString(0);
+                    if (m != null && !m.isEmpty()) journalMode = m;
+                }
+            }
+        } catch (Throwable ignored) {
+            // keep defaults
+        }
+        return "{\"engine\":\"sqlite-wal\",\"dbBytes\":" + dbBytes
+                + ",\"walBytes\":" + walBytes
+                + ",\"keyCount\":" + keyCount
+                + ",\"journalMode\":\"" + journalMode.replace("\"", "") + "\"}";
+    }
 }

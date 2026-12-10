@@ -28,6 +28,8 @@ interface XingceNativeBridge {
   setAmbientAudioFocus?: (active: boolean) => void;
   updateWidgetSnapshot?: (json: string) => boolean;
   consumeSharedText?: () => string | null;
+  consumeLaunchRoute?: () => string | null;
+  getNativeStorageStats?: () => string | null;
 }
 
 declare global {
@@ -36,6 +38,7 @@ declare global {
     __xingceHandleBack?: () => boolean;
     __xiaoanDownloadEvent?: (ev: ApkDownloadProgressEvent) => void;
     __xiaoanSharedText?: (text: string) => void;
+    __xiaoanLaunchRoute?: (route: string) => void;
   }
 }
 
@@ -469,6 +472,43 @@ export function syncNativeWidgetSnapshot(snapshot: WidgetSnapshotInput): void {
 export function consumeNativeSharedText(): string | null {
   try {
     return window.XingceNative?.consumeSharedText?.() ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export interface NativeStorageStats {
+  engine: 'sqlite-wal';
+  dbBytes: number;
+  walBytes: number;
+  keyCount: number;
+  journalMode?: string;
+}
+
+export function consumeNativeLaunchRoute(): string | null {
+  try {
+    const raw = window.XingceNative?.consumeLaunchRoute?.();
+    if (!raw || typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    return trimmed ? trimmed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getNativeStorageStats(): NativeStorageStats | null {
+  try {
+    const raw = window.XingceNative?.getNativeStorageStats?.();
+    if (!raw || typeof raw !== 'string') return null;
+    const parsed = JSON.parse(raw) as Partial<NativeStorageStats>;
+    if (typeof parsed.dbBytes !== 'number' || typeof parsed.keyCount !== 'number') return null;
+    return {
+      engine: 'sqlite-wal',
+      dbBytes: Math.max(0, Number(parsed.dbBytes) || 0),
+      walBytes: Math.max(0, Number(parsed.walBytes) || 0),
+      keyCount: Math.max(0, Number(parsed.keyCount) || 0),
+      journalMode: typeof parsed.journalMode === 'string' ? parsed.journalMode : 'wal',
+    };
   } catch {
     return null;
   }

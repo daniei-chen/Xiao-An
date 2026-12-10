@@ -524,6 +524,7 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
       "ALTER TABLE feedback_entries ADD COLUMN status TEXT NOT NULL DEFAULT 'open';",
       'ALTER TABLE feedback_entries ADD COLUMN admin_note TEXT;',
       'ALTER TABLE feedback_entries ADD COLUMN handled_at INTEGER;',
+      'ALTER TABLE sync_snapshots ADD COLUMN note TEXT;',
     ]) {
       try {
         db.exec(ddl);
@@ -618,11 +619,14 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
       VALUES (?, ?, ?, ?, ?, ?)
     `);
     const listSnapshotsStmt = db.prepare(`
-      SELECT id, user_id, label, size_bytes, payload_json, created_at
+      SELECT id, user_id, label, note, size_bytes, payload_json, created_at
       FROM sync_snapshots WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?
     `);
     const getSnapshotStmt = db.prepare(
-      'SELECT id, user_id, label, size_bytes, payload_json, created_at FROM sync_snapshots WHERE id = ? AND user_id = ?'
+      'SELECT id, user_id, label, note, size_bytes, payload_json, created_at FROM sync_snapshots WHERE id = ? AND user_id = ?'
+    );
+    const updateSnapshotNoteStmt = db.prepare(
+      'UPDATE sync_snapshots SET note = ? WHERE id = ? AND user_id = ?'
     );
     const deleteSnapshotByIdStmt = db.prepare('DELETE FROM sync_snapshots WHERE id = ?');
     const deleteUserSnapshotsStmt = db.prepare('DELETE FROM sync_snapshots WHERE user_id = ?');
@@ -856,6 +860,7 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
         return {
           id,
           label: String(label || '云端备份').slice(0, 64),
+          note: '',
           sizeBytes,
           createdAt,
           recordCount: Array.isArray(payloadObj?.records) ? payloadObj.records.length : 0,
@@ -876,6 +881,7 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
           return {
             id: row.id,
             label: row.label,
+            note: row.note || '',
             sizeBytes: row.size_bytes,
             createdAt: row.created_at,
             recordCount,
@@ -890,6 +896,7 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
           return {
             id: row.id,
             label: row.label,
+            note: row.note || '',
             sizeBytes: row.size_bytes,
             createdAt: row.created_at,
             payload: JSON.parse(row.payload_json),
@@ -897,6 +904,25 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
         } catch {
           return null;
         }
+      },
+      updateSyncSnapshotNote(userId, snapshotId, note) {
+        const clean = String(note ?? '').trim().slice(0, 120);
+        return Number(updateSnapshotNoteStmt.run(clean, snapshotId, userId).changes) === 1;
+      },
+      getUserSyncStats(userId) {
+        const prof = db
+          .prepare('SELECT updated_at, length(payload_json) AS bytes FROM sync_profiles WHERE sync_key = ?')
+          .get(`user:${userId}`);
+        const snapRow = db
+          .prepare('SELECT COUNT(*) AS cnt, COALESCE(SUM(size_bytes), 0) AS bytes FROM sync_snapshots WHERE user_id = ?')
+          .get(userId);
+        return {
+          profileBytes: Number(prof?.bytes || 0),
+          updatedAt: prof?.updated_at ?? null,
+          snapshotCount: Number(snapRow?.cnt || 0),
+          snapshotBytes: Number(snapRow?.bytes || 0),
+          maxSnapshots: 5,
+        };
       },
       listUsersAdmin(limit = 200) {
         return listUsersAdminStmt.all(limit).map((row) => ({
@@ -959,6 +985,9 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
         const feedback = db.prepare('SELECT status, created_at FROM feedback_entries').all();
         const syncs = db.prepare('SELECT updated_at, length(payload_json) AS bytes FROM sync_profiles').all();
         const invites = db.prepare('SELECT max_uses, used_count, disabled FROM invite_codes').all();
+        const snapStats = db
+          .prepare('SELECT COUNT(*) AS total, COALESCE(SUM(size_bytes), 0) AS bytes, COUNT(DISTINCT user_id) AS users FROM sync_snapshots')
+          .get();
         const now = Date.now();
         return {
           usersTotal: users.length,
@@ -970,6 +999,9 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
           feedbackOpen: feedback.filter((x) => (x.status || 'open') === 'open').length,
           syncProfiles: syncs.length,
           syncBytes: syncs.reduce((s, x) => s + Number(x.bytes || 0), 0),
+          syncSnapshotsTotal: Number(snapStats?.total || 0),
+          syncSnapshotsBytes: Number(snapStats?.bytes || 0),
+          syncSnapshotUsers: Number(snapStats?.users || 0),
           userCreatedAt: users.map((u) => u.created_at),
           feedbackCreatedAt: feedback.map((x) => x.created_at),
           syncUpdatedAt: syncs.map((x) => x.updated_at),
@@ -1437,6 +1469,7 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
       const entry = {
         id: `snap_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
         label: String(label || '云端备份').slice(0, 64),
+        note: '',
         sizeBytes: Buffer.byteLength(serialized, 'utf8'),
         createdAt: Date.now(),
         payload: JSON.parse(serialized),
@@ -1448,6 +1481,7 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
       return {
         id: entry.id,
         label: entry.label,
+        note: '',
         sizeBytes: entry.sizeBytes,
         createdAt: entry.createdAt,
         recordCount: Array.isArray(payloadObj?.records) ? payloadObj.records.length : 0,
@@ -1459,6 +1493,7 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
       return cur.slice(0, Math.min(20, Math.max(1, Number(limit) || 10))).map((item) => ({
         id: item.id,
         label: item.label,
+        note: item.note || '',
         sizeBytes: item.sizeBytes,
         createdAt: item.createdAt,
         recordCount: Array.isArray(item.payload?.records) ? item.payload.records.length : 0,
@@ -1472,9 +1507,34 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
       return {
         id: found.id,
         label: found.label,
+        note: found.note || '',
         sizeBytes: found.sizeBytes,
         createdAt: found.createdAt,
         payload: found.payload,
+      };
+    },
+    updateSyncSnapshotNote(userId, snapshotId, note) {
+      const cur = snapshotsMap.get(userId);
+      if (!cur || !cur.length) return false;
+      const idx = cur.findIndex((s) => s.id === snapshotId);
+      if (idx < 0) return false;
+      const clean = String(note ?? '').trim().slice(0, 120);
+      cur[idx] = { ...cur[idx], note: clean };
+      snapshotsMap.set(userId, cur);
+      flushSnapshots();
+      return true;
+    },
+    getUserSyncStats(userId) {
+      const p = map.get(`user:${userId}`);
+      const cur = snapshotsMap.get(userId) || [];
+      const profileBytes = p ? Buffer.byteLength(JSON.stringify(p), 'utf8') : 0;
+      const snapshotBytes = cur.reduce((sum, s) => sum + Number(s.sizeBytes || 0), 0);
+      return {
+        profileBytes,
+        updatedAt: p?.updatedAt ?? null,
+        snapshotCount: cur.length,
+        snapshotBytes,
+        maxSnapshots: 5,
       };
     },
     listUsersAdmin(limit = 200) {
@@ -1543,6 +1603,18 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
       const users = [...usersMap.values()];
       const invites = [...invitesMap.values()];
       const syncs = [...map.entries()].map(([k, v]) => ({ key: k, updatedAt: v?.updatedAt ?? 0 }));
+      let syncSnapshotsTotal = 0;
+      let syncSnapshotsBytes = 0;
+      let syncSnapshotUsers = 0;
+      for (const list of snapshotsMap.values()) {
+        if (Array.isArray(list) && list.length > 0) {
+          syncSnapshotUsers += 1;
+          syncSnapshotsTotal += list.length;
+          for (const item of list) {
+            syncSnapshotsBytes += Number(item.sizeBytes || 0);
+          }
+        }
+      }
       return {
         usersTotal: users.length,
         usersCompliant: users.filter((u) => Boolean(u.compliant)).length,
@@ -1553,6 +1625,9 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
         feedbackOpen: feedbackList.filter((x) => (x.status || 'open') === 'open').length,
         syncProfiles: syncs.length,
         syncBytes: [...map.values()].reduce((s, v) => s + JSON.stringify(v).length, 0),
+        syncSnapshotsTotal,
+        syncSnapshotsBytes,
+        syncSnapshotUsers,
         userCreatedAt: users.map((u) => u.created_at),
         feedbackCreatedAt: feedbackList.map((x) => x.createdAt),
         syncUpdatedAt: syncs.map((x) => x.updatedAt),
@@ -2999,6 +3074,50 @@ export function createSyncServer(options = {}) {
         return;
       }
 
+      if (pathname === '/api/account/snapshots/note' && req.method === 'POST') {
+        const token = extractBearerToken(req);
+        const user = store.resolveSession(token);
+        if (!user) {
+          sendJson(res, 401, { ok: false, error: '登录态已失效，请重新登录' });
+          return;
+        }
+        try {
+          const body = await readJsonBody(req, 16 * 1024);
+          const snapshotId = String(body.snapshotId || '').trim();
+          if (!snapshotId) {
+            sendJson(res, 400, { ok: false, error: '缺少 snapshotId' });
+            return;
+          }
+          const note = body.note == null ? '' : String(body.note);
+          const updated = store.updateSyncSnapshotNote(user.id, snapshotId, note);
+          if (!updated) {
+            sendJson(res, 404, { ok: false, error: '云端快照不存在或无权访问' });
+            return;
+          }
+          sendJson(res, 200, {
+            ok: true,
+            snapshots: store.listSyncSnapshots(user.id, 10),
+          });
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '更新快照备注失败' });
+        }
+        return;
+      }
+
+      if (pathname === '/api/account/sync/stats' && req.method === 'GET') {
+        const token = extractBearerToken(req);
+        const user = store.resolveSession(token);
+        if (!user) {
+          sendJson(res, 401, { ok: false, error: '登录态已失效，请重新登录' });
+          return;
+        }
+        sendJson(res, 200, {
+          ok: true,
+          stats: store.getUserSyncStats(user.id),
+        });
+        return;
+      }
+
       // ===== 公开全端温柔公告 & 熟人自习室（伴学加油） =====
       if (pathname === '/api/announcement' && (req.method === 'GET' || req.method === 'HEAD')) {
         const ann = store.getAnnouncement();
@@ -3256,6 +3375,11 @@ export function createSyncServer(options = {}) {
             },
             feedback: { total: stats.feedbackTotal, open: stats.feedbackOpen },
             sync: { profiles: stats.syncProfiles, bytes: stats.syncBytes },
+            syncV2: {
+              snapshots: stats.syncSnapshotsTotal || 0,
+              snapshotBytes: stats.syncSnapshotsBytes || 0,
+              usersWithSnapshots: stats.syncSnapshotUsers || 0,
+            },
             trends: {
               registrations: reg.buckets,
               feedback: fb.buckets,

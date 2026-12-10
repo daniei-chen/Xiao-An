@@ -4,4 +4,12 @@
     <string name="title_activity_main">小岸</string>
     <string name="package_name">com.xingce.assistant</string>
     <string name="custom_url_scheme">com.xingce.assistant</string>
+    <string name="shortcut_radar_short">FSRS 抢救</string>
+    <string name="shortcut_radar_long">打开 FSRS 抢救与认知雷达</string>
+    <string name="shortcut_verbal_short">言语词库</string>
+    <string name="shortcut_verbal_long">进入高频言语与成语词库</string>
+    <string name="shortcut_focus_short">专注计时</string>
+    <string name="shortcut_focus_long">打开静音专注计时器</string>
+    <string name="shortcut_mistakes_short">错题复盘</string>
+    <string name="shortcut_mistakes_long">查看与复测错题本</string>
 </resources>

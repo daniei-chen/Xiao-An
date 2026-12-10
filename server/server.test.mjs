@@ -2810,6 +2810,47 @@ for (const engine of ['sqlite', 'json']) {
       assert.equal(restored.ok, true);
       assert.equal(restored.restoredId, oldest.id);
       assert.equal(restored.payload.records.length, oldest.recordCount);
+
+      // 5. Update snapshot note & verify 404 on unknown snapshot
+      const noteTarget = restored.snapshots[0];
+      const noteRes = await fetch(`${baseUrl}/api/account/snapshots/note`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ snapshotId: noteTarget.id, note: '冲刺前全量留档' }),
+      });
+      assert.equal(noteRes.status, 200);
+      const noteData = await noteRes.json();
+      assert.equal(noteData.ok, true);
+      assert.equal(noteData.snapshots.find((s) => s.id === noteTarget.id)?.note, '冲刺前全量留档');
+
+      const missingNoteRes = await fetch(`${baseUrl}/api/account/snapshots/note`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ snapshotId: 'snap_missing_id', note: 'x' }),
+      });
+      assert.equal(missingNoteRes.status, 404);
+
+      // 6. Account sync storage stats endpoint
+      const syncStatsRes = await fetch(`${baseUrl}/api/account/sync/stats`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      assert.equal(syncStatsRes.status, 200);
+      const syncStatsJson = await syncStatsRes.json();
+      assert.equal(syncStatsJson.ok, true);
+      assert.equal(syncStatsJson.stats.snapshotCount, 5);
+      assert.equal(syncStatsJson.stats.maxSnapshots, 5);
+      assert.ok(syncStatsJson.stats.profileBytes > 0);
+      assert.ok(syncStatsJson.stats.snapshotBytes > 0);
+
+      // 7. Admin overview syncV2 telemetry
+      const ovRes = await fetch(`${baseUrl}/api/admin/overview`, {
+        headers: { 'X-Admin-Token': adminToken },
+      });
+      assert.equal(ovRes.status, 200);
+      const ov = await ovRes.json();
+      assert.equal(ov.syncV2.snapshots, 5);
+      assert.equal(ov.syncV2.usersWithSnapshots, 1);
+      assert.ok(ov.syncV2.snapshotBytes > 0);
     } finally {
       created.server.closeAllConnections?.();
       await new Promise((resolve) => created.server.close(resolve));

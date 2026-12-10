@@ -70,10 +70,19 @@ export interface AccountUser {
 export interface CloudSnapshotMeta {
   id: string;
   label: string;
+  note?: string;
   sizeBytes: number;
   createdAt: number;
   recordCount: number;
   mistakeCount: number;
+}
+
+export interface CloudSyncStats {
+  profileBytes: number;
+  updatedAt: number | null;
+  snapshotCount: number;
+  snapshotBytes: number;
+  maxSnapshots: number;
 }
 
 /**
@@ -1180,6 +1189,49 @@ export function useAppStore() {
     [authToken, authUser, applyAuthenticatedPayload]
   );
 
+  const updateCloudSnapshotNote = useCallback(
+    async (snapshotId: string, note: string): Promise<{ ok: boolean; message: string }> => {
+      if (!authToken) return { ok: false, message: '请先登录云端账号' };
+      const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
+      if (!base) return { ok: false, message: '未配置服务器地址' };
+      try {
+        const res = await fetch(`${base}/api/account/snapshots/note`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+            ...CLIENT_VERSION_HEADERS,
+          },
+          body: JSON.stringify({ snapshotId, note }),
+        });
+        const data = (await res.json()) as { ok: boolean; error?: string };
+        if (!res.ok || !data.ok) {
+          return { ok: false, message: data.error || `更新备注失败 (${res.status})` };
+        }
+        return { ok: true, message: '已保存快照备注' };
+      } catch {
+        return { ok: false, message: '连接服务器失败，请检查网络' };
+      }
+    },
+    [authToken]
+  );
+
+  const fetchCloudSyncStats = useCallback(async (): Promise<CloudSyncStats | null> => {
+    if (!authToken) return null;
+    const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
+    if (!base) return null;
+    try {
+      const res = await fetch(`${base}/api/account/sync/stats`, {
+        headers: { Authorization: `Bearer ${authToken}`, ...CLIENT_VERSION_HEADERS },
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { ok?: boolean; stats?: CloudSyncStats };
+      return data.ok && data.stats ? data.stats : null;
+    } catch {
+      return null;
+    }
+  }, [authToken]);
+
   const logoutAccount = useCallback(async () => {
     const tok = authToken;
     const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
@@ -1541,6 +1593,8 @@ export function useAppStore() {
     listCloudSnapshots,
     createCloudSnapshot,
     restoreCloudSnapshot,
+    updateCloudSnapshotNote,
+    fetchCloudSyncStats,
     recordLastActivity,
     addPracticeRecord,
     addMistakes,

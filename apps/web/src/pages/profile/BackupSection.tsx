@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Cloud, Copy, Database, Download, RotateCcw, Trash2, Upload, X } from 'lucide-react';
 import { SyncPayload } from '@xingce/core';
-import { CloudSnapshotMeta } from '../../store/useAppStore';
-import { registerBackHandler } from '../../utils/nativeBridge';
+import { CloudSnapshotMeta, CloudSyncStats } from '../../store/useAppStore';
+import { getNativeStorageStats, registerBackHandler } from '../../utils/nativeBridge';
 
 interface LocalBackupStats {
   totalQuestions: number;
@@ -19,6 +19,8 @@ interface BackupSectionProps {
   onListCloudSnapshots?: () => Promise<CloudSnapshotMeta[]>;
   onCreateCloudSnapshot?: (label: string) => Promise<{ ok: boolean; message: string }>;
   onRestoreCloudSnapshot?: (snapshotId: string) => Promise<{ ok: boolean; message: string }>;
+  onUpdateCloudSnapshotNote?: (snapshotId: string, note: string) => Promise<{ ok: boolean; message: string }>;
+  onFetchCloudSyncStats?: () => Promise<CloudSyncStats | null>;
   onImportJson: (text: string) => { ok: boolean; summary?: string };
   onClearRecords: () => void;
 }
@@ -33,6 +35,8 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
   onListCloudSnapshots,
   onCreateCloudSnapshot,
   onRestoreCloudSnapshot,
+  onUpdateCloudSnapshotNote,
+  onFetchCloudSyncStats,
   onImportJson,
   onClearRecords,
 }) => {
@@ -41,14 +45,20 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
   const [jsonSheetOpen, setJsonSheetOpen] = useState<boolean>(false);
   const [pasteJsonText, setPasteJsonText] = useState<string>('');
   const [cloudSnapshots, setCloudSnapshots] = useState<CloudSnapshotMeta[]>([]);
+  const [cloudStats, setCloudStats] = useState<CloudSyncStats | null>(null);
   const [cloudLoading, setCloudLoading] = useState(false);
+  const [nativeStats] = useState(() => getNativeStorageStats());
 
   const refreshCloudSnapshots = async () => {
     if (!isSignedIn || !onListCloudSnapshots) return;
     setCloudLoading(true);
     try {
-      const list = await onListCloudSnapshots();
+      const [list, stats] = await Promise.all([
+        onListCloudSnapshots(),
+        onFetchCloudSyncStats ? onFetchCloudSyncStats() : Promise.resolve(null),
+      ]);
       setCloudSnapshots(list);
+      setCloudStats(stats);
     } finally {
       setCloudLoading(false);
     }
@@ -139,6 +149,20 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>待攻错题</div>
           </div>
+        </div>
+        <div
+          style={{
+            fontSize: 12,
+            color: 'var(--text-muted)',
+            background: 'var(--surface-alt)',
+            borderRadius: 14,
+            padding: '8px 11px',
+            lineHeight: 1.5,
+          }}
+        >
+          {nativeStats
+            ? `Android 原生 WAL SQLite (${nativeStats.journalMode?.toUpperCase() || 'WAL'})：主库 ${(nativeStats.dbBytes / 1024).toFixed(1)} KB · WAL ${(nativeStats.walBytes / 1024).toFixed(1)} KB · ${nativeStats.keyCount} 个存储键。`
+            : 'Web / PWA 本地持久化引擎（IndexedDB + LocalStorage 双保险），切换设备建议登录云端账号或导出 JSON。'}
         </div>
         <div
           style={{
@@ -254,6 +278,22 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
               </div>
             </div>
 
+            {cloudStats ? (
+              <div
+                className="tabular"
+                style={{
+                  fontSize: 12,
+                  color: 'var(--text-secondary)',
+                  background: 'var(--surface-alt)',
+                  borderRadius: 10,
+                  padding: '8px 10px',
+                  lineHeight: 1.5,
+                }}
+              >
+                云端主档 {(cloudStats.profileBytes / 1024).toFixed(1)} KB · 时光机快照 {cloudStats.snapshotCount}/{cloudStats.maxSnapshots} 份（合计 {(cloudStats.snapshotBytes / 1024).toFixed(1)} KB）
+              </div>
+            ) : null}
+
             {cloudSnapshots.length === 0 ? (
               <div style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5 }}>
                 暂无历史云端快照；每次内容变化同步或点击上方「立即留存快照」会自动保留最近 5 份。
@@ -275,33 +315,60 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
                   >
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{snap.label}</div>
+                      {snap.note ? (
+                        <div style={{ fontSize: 11, color: 'var(--accent)', marginTop: 2 }}>备注：{snap.note}</div>
+                      ) : null}
                       <div className="tabular" style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
                         {new Date(snap.createdAt).toLocaleString('zh-CN')} · {snap.recordCount} 轮记录 · {snap.mistakeCount} 条错题
                       </div>
                     </div>
-                    {onRestoreCloudSnapshot ? (
-                      <button
-                        type="button"
-                        className="btn btn-tonal btn-pill"
-                        style={{ padding: '6px 12px', fontSize: 12, flexShrink: 0 }}
-                        disabled={cloudLoading}
-                        onClick={async () => {
-                          if (!window.confirm(`确定恢复快照「${snap.label}」吗？恢复前当前状态会自动另存为保护快照。`)) {
-                            return;
-                          }
-                          setCloudLoading(true);
-                          try {
-                            const res = await onRestoreCloudSnapshot(snap.id);
-                            setBackupMsg(res.message);
-                            await refreshCloudSnapshots();
-                          } finally {
-                            setCloudLoading(false);
-                          }
-                        }}
-                      >
-                        <RotateCcw size={12} /> 恢复
-                      </button>
-                    ) : null}
+                    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                      {onUpdateCloudSnapshotNote ? (
+                        <button
+                          type="button"
+                          className="btn btn-tonal btn-pill"
+                          style={{ padding: '6px 10px', fontSize: 12 }}
+                          disabled={cloudLoading}
+                          onClick={async () => {
+                            const next = window.prompt(`为快照「${snap.label}」添加备注（最多 120 字）`, snap.note || '');
+                            if (next === null) return;
+                            setCloudLoading(true);
+                            try {
+                              const res = await onUpdateCloudSnapshotNote(snap.id, next);
+                              setBackupMsg(res.message);
+                              await refreshCloudSnapshots();
+                            } finally {
+                              setCloudLoading(false);
+                            }
+                          }}
+                        >
+                          备注
+                        </button>
+                      ) : null}
+                      {onRestoreCloudSnapshot ? (
+                        <button
+                          type="button"
+                          className="btn btn-tonal btn-pill"
+                          style={{ padding: '6px 12px', fontSize: 12, flexShrink: 0 }}
+                          disabled={cloudLoading}
+                          onClick={async () => {
+                            if (!window.confirm(`确定恢复快照「${snap.label}」吗？恢复前当前状态会自动另存为保护快照。`)) {
+                              return;
+                            }
+                            setCloudLoading(true);
+                            try {
+                              const res = await onRestoreCloudSnapshot(snap.id);
+                              setBackupMsg(res.message);
+                              await refreshCloudSnapshots();
+                            } finally {
+                              setCloudLoading(false);
+                            }
+                          }}
+                        >
+                          <RotateCcw size={12} /> 恢复
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
                 ))}
               </div>

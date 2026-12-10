@@ -104,11 +104,16 @@ public class FocusTimerService extends Service {
         String stateText = running ? ("剩余 " + clock) : ("已暂停 · " + clock);
 
         Intent launchIntent = new Intent(this, MainActivity.class);
+        launchIntent.putExtra("xiaoan_route", "focus");
         launchIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
             ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             : PendingIntent.FLAG_UPDATE_CURRENT;
         PendingIntent contentIntent = PendingIntent.getActivity(this, 0, launchIntent, piFlags);
+
+        Intent stopIntent = new Intent(this, FocusTimerService.class);
+        stopIntent.setAction(ACTION_STOP);
+        PendingIntent stopPendingIntent = PendingIntent.getService(this, 1, stopIntent, piFlags);
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
@@ -120,6 +125,8 @@ public class FocusTimerService extends Service {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setContentIntent(contentIntent)
+            .addAction(android.R.drawable.ic_media_play, "进入计时", contentIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "停止计时", stopPendingIntent)
             .build();
     }
 }

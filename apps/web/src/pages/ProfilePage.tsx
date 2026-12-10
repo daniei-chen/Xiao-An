@@ -41,6 +41,7 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import {
   AccountUser,
   CloudSnapshotMeta,
+  CloudSyncStats,
   ReaderFontScale,
   readerFontScalePatch,
   resolveReaderFontScale,
@@ -89,6 +90,8 @@ interface ProfilePageProps {
   onListCloudSnapshots?: () => Promise<CloudSnapshotMeta[]>;
   onCreateCloudSnapshot?: (label: string) => Promise<{ ok: boolean; message: string }>;
   onRestoreCloudSnapshot?: (snapshotId: string) => Promise<{ ok: boolean; message: string }>;
+  onUpdateCloudSnapshotNote?: (snapshotId: string, note: string) => Promise<{ ok: boolean; message: string }>;
+  onFetchCloudSyncStats?: () => Promise<CloudSyncStats | null>;
   onOpenCheatsheet: () => void;
   onImportJson: (text: string) => { ok: boolean; summary?: string };
   onClearRecords: () => void;
@@ -162,6 +165,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   onListCloudSnapshots,
   onCreateCloudSnapshot,
   onRestoreCloudSnapshot,
+  onUpdateCloudSnapshotNote,
+  onFetchCloudSyncStats,
 }) => {
   const { preferences } = payload;
   const profile = payload.profile ?? DEFAULT_PROFILE;
@@ -1241,6 +1246,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 onListCloudSnapshots={onListCloudSnapshots}
                 onCreateCloudSnapshot={onCreateCloudSnapshot}
                 onRestoreCloudSnapshot={onRestoreCloudSnapshot}
+                onUpdateCloudSnapshotNote={onUpdateCloudSnapshotNote}
+                onFetchCloudSyncStats={onFetchCloudSyncStats}
                 onImportJson={onImportJson}
                 onClearRecords={onClearRecords}
               />

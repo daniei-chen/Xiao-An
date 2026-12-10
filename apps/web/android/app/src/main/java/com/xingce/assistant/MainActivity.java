@@ -65,6 +65,7 @@ public class MainActivity extends BridgeActivity {
     private volatile File latestDownloadedApk = null;
     private volatile File pendingInstallApk = null;
     private volatile String pendingSharedText = null;
+    private volatile String pendingLaunchRoute = null;
     private AudioFocusRequest activeAudioFocusRequest = null;
     private final AudioManager.OnAudioFocusChangeListener audioFocusListener = focusChange -> {};
 
@@ -119,6 +120,7 @@ public class MainActivity extends BridgeActivity {
         });
 
         captureSharedText(getIntent());
+        captureLaunchRoute(getIntent());
     }
 
     @Override
@@ -126,6 +128,7 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         captureSharedText(intent);
+        captureLaunchRoute(intent);
     }
 
     private void captureSharedText(Intent intent) {
@@ -152,6 +155,24 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+    private void captureLaunchRoute(Intent intent) {
+        if (intent == null) return;
+        String raw = intent.getStringExtra("xiaoan_route");
+        if (raw == null) return;
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty() || trimmed.length() > 64) return;
+        pendingLaunchRoute = trimmed;
+        final String js = "(function(){ if (window.__xiaoanLaunchRoute) window.__xiaoanLaunchRoute(" +
+            JSONObject.quote(trimmed) +
+            "); })();";
+        runOnUiThread(() -> {
+            WebView webView = bridge != null ? bridge.getWebView() : null;
+            if (webView != null) {
+                webView.evaluateJavascript(js, null);
+            }
+        });
+    }
+
     @Override
     public void onResume() {
         super.onResume();
@@ -162,6 +183,18 @@ public class MainActivity extends BridgeActivity {
                 launchApkInstaller(pending);
             }
         }
+    }
+
+    @Override
+    public void onPause() {
+        LearningStorageDbHelper.getInstance(this).checkpointWal();
+        super.onPause();
+    }
+
+    @Override
+    public void onStop() {
+        LearningStorageDbHelper.getInstance(this).checkpointWal();
+        super.onStop();
     }
 
     @Override
@@ -844,6 +877,18 @@ public class MainActivity extends BridgeActivity {
             String cur = pendingSharedText;
             pendingSharedText = null;
             return cur;
+        }
+
+        @JavascriptInterface
+        public String consumeLaunchRoute() {
+            String cur = pendingLaunchRoute;
+            pendingLaunchRoute = null;
+            return cur;
+        }
+
+        @JavascriptInterface
+        public String getNativeStorageStats() {
+            return LearningStorageDbHelper.getInstance(MainActivity.this).getStatsJson(MainActivity.this);
         }
 
         @JavascriptInterface

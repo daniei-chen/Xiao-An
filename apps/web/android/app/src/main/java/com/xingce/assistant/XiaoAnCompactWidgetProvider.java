@@ -48,6 +48,8 @@ public class XiaoAnCompactWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_compact_today, todayText);
 
         Intent launch = new Intent(context, MainActivity.class);
+        launch.putExtra("xiaoan_route", "focus");
+        launch.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
             ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             : PendingIntent.FLAG_UPDATE_CURRENT;

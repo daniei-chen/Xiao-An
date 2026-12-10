@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="sc_radar"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_radar_short"
+        android:shortcutLongLabel="@string/shortcut_radar_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.xingce.assistant"
+            android:targetClass="com.xingce.assistant.MainActivity">
+            <extra android:name="xiaoan_route" android:value="radar" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="sc_verbal"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_verbal_short"
+        android:shortcutLongLabel="@string/shortcut_verbal_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.xingce.assistant"
+            android:targetClass="com.xingce.assistant.MainActivity">
+            <extra android:name="xiaoan_route" android:value="verbal" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="sc_focus"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_focus_short"
+        android:shortcutLongLabel="@string/shortcut_focus_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.xingce.assistant"
+            android:targetClass="com.xingce.assistant.MainActivity">
+            <extra android:name="xiaoan_route" android:value="focus" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="sc_mistakes"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_mistakes_short"
+        android:shortcutLongLabel="@string/shortcut_mistakes_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.xingce.assistant"
+            android:targetClass="com.xingce.assistant.MainActivity">
+            <extra android:name="xiaoan_route" android:value="mistakes" />
+        </intent>
+    </shortcut>
+</shortcuts>

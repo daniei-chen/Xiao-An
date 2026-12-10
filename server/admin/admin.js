@@ -337,7 +337,7 @@
         statCard('users', 'blue', '<span class="pill good">合规 ' + d.users.compliant + '</span>', d.users.total, '注册用户', '不合规 <b>' + d.users.nonCompliant + '</b>') +
         statCard('invites', 'green', '<span class="pill info">共 ' + d.invites.total + ' 个</span>', d.invites.available, '可用邀请码', '已用 <b>' + d.invites.used + '</b> 次') +
         statCard('feedback', openFb ? 'red' : 'teal', '<span class="pill ' + (openFb ? 'bad' : 'good') + '">' + (openFb ? '需关注' : '已清零') + '</span>', openFb, '待处理反馈', '总计 <b>' + d.feedback.total + '</b> 条') +
-        statCard('system', 'indigo', '<span class="pill info">' + d.sync.profiles + ' 份</span>', fmtBytes(d.sync.bytes), '云端数据', '档案同步存储') +
+        statCard('system', 'indigo', '<span class="pill info">' + d.sync.profiles + ' 份</span>', fmtBytes(d.sync.bytes), '云端数据', '档案同步存储' + (d.syncV2 ? ' · 快照 <b>' + d.syncV2.snapshots + '</b> 份 (' + fmtBytes(d.syncV2.snapshotBytes) + ')' : '')) +
         statCard('system', 'teal', '<span class="pill ' + (sys.releaseMismatch ? 'bad' : 'good') + '">' + (sys.releaseMismatch ? '清单异常' : '清单一致') + '</span>', textOrMissing(sys.version), '线上版本', 'versionCode <b>' + textOrMissing(sys.versionCode) + '</b>') +
         statCard('system', 'orange', '<span class="pill ' + (sys.apkReady ? 'good' : 'bad') + '">' + (sys.apkReady ? 'APK 就绪' : '缺失') + '</span>', sys.apkReady ? fmtBytes(sys.apkBytes) : '缺失', '安装包', sys.apkReady ? 'APK ' + esc(sys.apkVersion || '') : 'releases/ 目录没有 APK');
       renderTrend();
