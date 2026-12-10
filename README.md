@@ -218,8 +218,8 @@ Xiao-An/
 
 ### 直接使用（无需配置环境）
 - **访问官网与扫码下载**：[https://kaogong.art/download](https://kaogong.art/download)
-- **GitHub Releases 下载 APK**：[GitHub Releases 下载 APK](https://github.com/daniei-chen/Xiao-An/releases)（内置真 IPv4 优先直连应用内更新弹窗 + SHA-256 强制校验，支持从 `v0.0.1`–`v0.0.18` 覆盖升级）
-- **v0.0.19 更新要求**。APK 需更新到 0.0.19 才能看到新题与逐题续做体验。安装包沿用历史签名与 WebView 来源，大小和摘要在发布验收后补充。
+- **GitHub Releases 下载 APK**：[GitHub Releases 下载 APK](https://github.com/daniei-chen/Xiao-An/releases)（应用内更新包含 SHA-256 校验，历史版本用户可覆盖升级）
+- **v0.0.24 更新要求**。APK 更新到 v0.0.24 才能获得随包新题、词条与隔天复测，网页版打开即可使用。
 - **浏览器 / iPad 免安装在线刷题**：[https://kaogong.art/app/](https://kaogong.art/app/)
 
 ### 本地开发与自行构建

@@ -164,6 +164,7 @@ GitHub Release [v0.0.19](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.
 │   │   ├── storage.ts            # SyncPayload 迁移与双端合并逻辑（严禁 import markLecture.js）
 │   │   └── ...
 │   ├── data/verbal-corpus.json   # 题目哈希、无序词形、参考答案词形及卷面来源证据
+│   ├── data/v024-word-source-inventory.json # v0.0.24 词条扩充候选盘点，记录当前来源容量边界
 │   └── tests/                    # 单元、内容断言、排版棘轮、对比度、导出守卫测试集
 ├── apps/web/                     # React 19 + Vite + Capacitor 7（Mobile + Tablet 双端 + Android 工程）
 │   ├── src/pages/                # 按需 React.lazy 懒加载页面（PracticeHome / PlanPage / IdiomStudyPage 等）

@@ -1,0 +1,3098 @@
+{
+  "summary": {
+    "existing": 4000,
+    "matched": 441,
+    "withNationalSource": 0,
+    "withReferenceAnswer": 0,
+    "additionalMatchesNeededAtLeast": 559
+  },
+  "candidates": [
+    {
+      "word": "瞒天过海",
+      "title": "瞞天過海",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "瞻仰",
+      "title": "瞻仰",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "知无不言",
+      "title": "知無不言",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "短兵相接",
+      "title": "短兵相接",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "石沉大海",
+      "title": "石沉大海",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "破绽百出",
+      "title": "破綻百出",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "破茧而出",
+      "title": "破繭而出",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "确证",
+      "title": "確證",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "碌碌无为",
+      "title": "碌碌無為",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "碧海青天",
+      "title": "碧海青天",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "磨练",
+      "title": "磨練",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "磨蚀",
+      "title": "磨蝕",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "神秘莫测",
+      "title": "神祕莫測",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "神经错乱",
+      "title": "神經錯亂",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "神通广大",
+      "title": "神通廣大",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "神采飞扬",
+      "title": "神采飛揚",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "祸从天降",
+      "title": "禍從天降",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "禀赋",
+      "title": "稟賦",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "禁区",
+      "title": "禁區",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "禁止",
+      "title": "禁止",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "禁绝",
+      "title": "禁絕",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "禁脔",
+      "title": "禁臠",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "离心离德",
+      "title": "離心離德",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "离经叛道",
+      "title": "離經叛道",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "秀外慧中",
+      "title": "秀外慧中",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "秀色可餐",
+      "title": "秀色可餐",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "秘方",
+      "title": "祕方",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "秣马厉兵",
+      "title": "秣馬厲兵",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "秩序井然",
+      "title": "秩序井然",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "积厚流光",
+      "title": "積厚流光",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "积攒",
+      "title": "積攢",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "积非成是",
+      "title": "積非成是",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "称心如意",
+      "title": "稱心如意",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "移动",
+      "title": "移動",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "稀奇",
+      "title": "稀奇",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "程度",
+      "title": "程度",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "稳如泰山",
+      "title": "穩如泰山",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "稳操胜券",
+      "title": "穩操勝券",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "空头支票",
+      "title": "空頭支票",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "空白",
+      "title": "空白",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "突发奇想",
+      "title": "突發奇想",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "突进",
+      "title": "突進",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "窜改",
+      "title": "竄改",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "窠臼",
+      "title": "窠臼",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "窥伺",
+      "title": "窺伺",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "立场",
+      "title": "立場",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "立正",
+      "title": "立正",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "章法",
+      "title": "章法",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "笑逐颜开",
+      "title": "笑逐顏開",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "笔底生花",
+      "title": "筆底生花",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "笔走龙蛇",
+      "title": "筆走龍蛇",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "第一",
+      "title": "第一",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "等同",
+      "title": "等同",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "答非所问",
+      "title": "答非所問",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "简直",
+      "title": "簡直",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "简短",
+      "title": "簡短",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "管理",
+      "title": "管理",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "箭在弦上",
+      "title": "箭在弦上",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "箭无虚发",
+      "title": "箭無虛發",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "粉身碎骨",
+      "title": "粉身碎骨",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "粗略",
+      "title": "粗略",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "粘连",
+      "title": "粘連",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "粼粼",
+      "title": "粼粼",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "精卫填海",
+      "title": "精衛填海",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "精妙绝伦",
+      "title": "精妙絕倫",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "精美绝伦",
+      "title": "精美絕倫",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "素不相识",
+      "title": "素不相識",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "素净",
+      "title": "素淨",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "素材",
+      "title": "素材",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "素面朝天",
+      "title": "素面朝天",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "紧密",
+      "title": "緊密",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "紧跟",
+      "title": "緊跟",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "紧锣密鼓",
+      "title": "緊鑼密鼓",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "累计",
+      "title": "累計",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "繁文缛节",
+      "title": "繁文縟節",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "繁殖",
+      "title": "繁殖",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "纠纷",
+      "title": "糾紛",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "纤尘不染",
+      "title": "纖塵不染",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "纤弱",
+      "title": "纖弱",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "纪念",
+      "title": "紀念",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "纲维",
+      "title": "綱維",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "纵横",
+      "title": "縱橫",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "细大不捐",
+      "title": "細大不捐",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "终极",
+      "title": "終極",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "经典",
+      "title": "經典",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "经常",
+      "title": "經常",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "经营",
+      "title": "經營",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "经过",
+      "title": "經過",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "结实",
+      "title": "結實",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "结晶",
+      "title": "結晶",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "绝处逢生",
+      "title": "絕處逢生",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "统合",
+      "title": "統合",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "绥靖主义",
+      "title": "綏靖主義",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "综核名实",
+      "title": "綜核名實",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "缓冲",
+      "title": "緩衝",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "缘由",
+      "title": "緣由",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "缝合",
+      "title": "縫合",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "缤纷",
+      "title": "繽紛",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "置之脑后",
+      "title": "置之腦後",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "美丽",
+      "title": "美麗",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "美好",
+      "title": "美好",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "翩翩",
+      "title": "翩翩",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "翩翩起舞",
+      "title": "翩翩起舞",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "老当益壮",
+      "title": "老當益壯",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "老成持重",
+      "title": "老成持重",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "老气横秋",
+      "title": "老氣橫秋",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "考证",
+      "title": "考證",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "耐力",
+      "title": "耐力",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "耳闻目睹",
+      "title": "耳聞目睹",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "聚齐",
+      "title": "聚齊",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "肃清",
+      "title": "肅清",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "肃穆",
+      "title": "肅穆",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "肝肠寸断",
+      "title": "肝腸寸斷",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "胡作非为",
+      "title": "胡作非為",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "胡诌",
+      "title": "胡謅",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "胡说八道",
+      "title": "胡說八道",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "胶柱鼓瑟",
+      "title": "膠柱鼓瑟",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "胶漆相投",
+      "title": "膠漆相投",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "胸襟",
+      "title": "胸襟",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "能屈能伸",
+      "title": "能屈能伸",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "能量",
+      "title": "能量",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "脉搏",
+      "title": "脈搏",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "腾空",
+      "title": "騰空",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "膏粱",
+      "title": "膏粱",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "膜拜",
+      "title": "膜拜",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "膨胀",
+      "title": "膨脹",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "臆断",
+      "title": "臆斷",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "自保",
+      "title": "自保",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "自出机杼",
+      "title": "自出機杼",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "自卑",
+      "title": "自卑",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "自卫",
+      "title": "自衛",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "自命",
+      "title": "自命",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "自命不凡",
+      "title": "自命不凡",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "自命清高",
+      "title": "自命清高",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "自夸",
+      "title": "自誇",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "自如",
+      "title": "自如",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "自求多福",
+      "title": "自求多福",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "自相残杀",
+      "title": "自相殘殺",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "自私",
+      "title": "自私",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "自私自利",
+      "title": "自私自利",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "自说自话",
+      "title": "自說自話",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "至于",
+      "title": "至於",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "舒展",
+      "title": "舒展",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "舞台",
+      "title": "舞臺",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "般配",
+      "title": "般配",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "良性",
+      "title": "良性",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "艰苦卓绝",
+      "title": "艱苦卓絕",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "艰苦奋斗",
+      "title": "艱苦奮鬥",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "艺术",
+      "title": "藝術",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "芜杂",
+      "title": "蕪雜",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "花天酒地",
+      "title": "花天酒地",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "花样翻新",
+      "title": "花樣翻新",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "苍白",
+      "title": "蒼白",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "若即若离",
+      "title": "若即若離",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "若合符节",
+      "title": "若合符節",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "苦心经营",
+      "title": "苦心經營",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "英姿飒爽",
+      "title": "英姿颯爽",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "茫然不解",
+      "title": "茫然不解",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "茫然若失",
+      "title": "茫然若失",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "草木皆兵",
+      "title": "草木皆兵",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "草案",
+      "title": "草案",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "荡然无存",
+      "title": "蕩然無存",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "荣归",
+      "title": "榮歸",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "荣膺",
+      "title": "榮膺",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "荼毒",
+      "title": "荼毒",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "莫此为甚",
+      "title": "莫此為甚",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "莺声燕语",
+      "title": "鶯聲燕語",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "萃取",
+      "title": "萃取",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "萌芽",
+      "title": "萌芽",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "营私舞弊",
+      "title": "營私舞弊",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "萧萧",
+      "title": "蕭蕭",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "落差",
+      "title": "落差",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "落荒而逃",
+      "title": "落荒而逃",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "著述",
+      "title": "著述",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "葱茏",
+      "title": "蔥蘢",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "蒙蔽",
+      "title": "矇蔽",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "蓄意",
+      "title": "蓄意",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "蓄积",
+      "title": "蓄積",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "蓬荜生辉",
+      "title": "蓬蓽生輝",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "蔓生",
+      "title": "蔓生",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "蕴蓄",
+      "title": "蘊蓄",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "藏匿",
+      "title": "藏匿",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "藏龙卧虎",
+      "title": "藏龍臥虎",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "虔诚",
+      "title": "虔誠",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "虚应故事",
+      "title": "虛應故事",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "虚无",
+      "title": "虛無",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "虚空",
+      "title": "虛空",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "蛊惑",
+      "title": "蠱惑",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "蜂拥而上",
+      "title": "蜂擁而上",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "蝴蝶",
+      "title": "蝴蝶",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "血肉相连",
+      "title": "血肉相連",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "行云流水",
+      "title": "行雲流水",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "行动",
+      "title": "行動",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "衣钵相传",
+      "title": "衣缽相傳",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "补救",
+      "title": "補救",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "表明",
+      "title": "表明",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "衬托",
+      "title": "襯托",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "衰弱",
+      "title": "衰弱",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "衰微",
+      "title": "衰微",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "衰败",
+      "title": "衰敗",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "要义",
+      "title": "要義",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "要点",
+      "title": "要點",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "要领",
+      "title": "要領",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "见义勇为",
+      "title": "見義勇為",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "见异思迁",
+      "title": "見異思遷",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "观感",
+      "title": "觀感",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "观点",
+      "title": "觀點",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "观看",
+      "title": "觀看",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "规约",
+      "title": "規約",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "解救",
+      "title": "解救",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "解析",
+      "title": "解析",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "解除",
+      "title": "解除",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "触目皆是",
+      "title": "觸目皆是",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "言之凿凿",
+      "title": "言之鑿鑿",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "言行一致",
+      "title": "言行一致",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "言过其实",
+      "title": "言過其實",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "警醒",
+      "title": "警醒",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "计日程功",
+      "title": "計日程功",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "认定",
+      "title": "認定",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "讨论",
+      "title": "討論",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "训练",
+      "title": "訓練",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "训诫",
+      "title": "訓誡",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "讲究",
+      "title": "講究",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "证据",
+      "title": "證據",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "评头品足",
+      "title": "評頭品足",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "评头论足",
+      "title": "評頭論足",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "试验",
+      "title": "試驗",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "诗句",
+      "title": "詩句",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "诚心诚意",
+      "title": "誠心誠意",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "误入歧途",
+      "title": "誤入歧途",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "诱因",
+      "title": "誘因",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "说一不二",
+      "title": "說一不二",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "说三道四",
+      "title": "說三道四",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "请君入瓮",
+      "title": "請君入甕",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "请求",
+      "title": "請求",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "读者",
+      "title": "讀者",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "调制",
+      "title": "調製",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "谈笑风生",
+      "title": "談笑風生",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "谜底",
+      "title": "謎底",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "谦逊",
+      "title": "謙遜",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "谬论",
+      "title": "謬論",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "豪放",
+      "title": "豪放",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "貌合神离",
+      "title": "貌合神離",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "负载",
+      "title": "負載",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "负隅顽抗",
+      "title": "負隅頑抗",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "财产",
+      "title": "財產",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "责难",
+      "title": "責難",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "败落",
+      "title": "敗落",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "质量",
+      "title": "質量",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "贩卖",
+      "title": "販賣",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "贪小失大",
+      "title": "貪小失大",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "贬低",
+      "title": "貶低",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "贬抑",
+      "title": "貶抑",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "贮藏",
+      "title": "貯藏",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "费尽心机",
+      "title": "費盡心機",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "资本",
+      "title": "資本",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "资源",
+      "title": "資源",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "赌徒",
+      "title": "賭徒",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "赔偿",
+      "title": "賠償",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "走势",
+      "title": "走勢",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "起早贪黑",
+      "title": "起早貪黑",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "起死回生",
+      "title": "起死回生",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "起草",
+      "title": "起草",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "趁火打劫",
+      "title": "趁火打劫",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "超然物外",
+      "title": "超然物外",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "超额",
+      "title": "超額",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "跟随",
+      "title": "跟隨",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "跳跃",
+      "title": "跳躍",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "蹂躏",
+      "title": "蹂躪",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "身不由己",
+      "title": "身不由己",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "身份",
+      "title": "身分",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "转瞬",
+      "title": "轉瞬",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "转败为胜",
+      "title": "轉敗為勝",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "轴心",
+      "title": "軸心",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "轻重失宜",
+      "title": "輕重失宜",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "轻重缓急",
+      "title": "輕重緩急",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "输出",
+      "title": "輸出",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "辞行",
+      "title": "辭行",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "迂腐",
+      "title": "迂腐",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "过去",
+      "title": "過去",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "过度",
+      "title": "過度",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "迈向",
+      "title": "邁向",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "迈进",
+      "title": "邁進",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "运斤成风",
+      "title": "運斤成風",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "运筹决胜",
+      "title": "運籌決勝",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "运转",
+      "title": "運轉",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "返本还原",
+      "title": "返本還原",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "进阶",
+      "title": "進階",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "远大",
+      "title": "遠大",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "远景",
+      "title": "遠景",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "远眺",
+      "title": "遠眺",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "远足",
+      "title": "遠足",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "远近闻名",
+      "title": "遠近聞名",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "连类比物",
+      "title": "連類比物",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "迟缓",
+      "title": "遲緩",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "迟钝",
+      "title": "遲鈍",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "迤逦",
+      "title": "迤邐",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "迷乱",
+      "title": "迷亂",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "迷信",
+      "title": "迷信",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "迷离",
+      "title": "迷離",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "适得其所",
+      "title": "適得其所",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "适时",
+      "title": "適時",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "逃之夭夭",
+      "title": "逃之夭夭",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "逃避",
+      "title": "逃避",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "逆来顺受",
+      "title": "逆來順受",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "透明",
+      "title": "透明",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "透视",
+      "title": "透視",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "逐渐",
+      "title": "逐漸",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "逗留",
+      "title": "逗留",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "通行",
+      "title": "通行",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "通过",
+      "title": "通過",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "通道",
+      "title": "通道",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "逢迎",
+      "title": "逢迎",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "逻辑",
+      "title": "邏輯",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "道德",
+      "title": "道德",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "道路",
+      "title": "道路",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "遗传",
+      "title": "遺傳",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "遗弃",
+      "title": "遺棄",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "遮挡",
+      "title": "遮擋",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "遵照",
+      "title": "遵照",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "遽然",
+      "title": "遽然",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "避而不谈",
+      "title": "避而不談",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "邂逅相逢",
+      "title": "邂逅相逢",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "那么",
+      "title": "那麼",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "郑人买履",
+      "title": "鄭人買履",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "郑重",
+      "title": "鄭重",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "郑重其事",
+      "title": "鄭重其事",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "鄙视",
+      "title": "鄙視",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "配给",
+      "title": "配給",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "醉心",
+      "title": "醉心",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "采纳",
+      "title": "採納",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "重见天日",
+      "title": "重見天日",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "量才录用",
+      "title": "量才錄用",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "金玉良言",
+      "title": "金玉良言",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "金瓯无缺",
+      "title": "金甌無缺",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "金盆洗手",
+      "title": "金盆洗手",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "铢积寸累",
+      "title": "銖積寸累",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "铭心刻骨",
+      "title": "銘心刻骨",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "锁链",
+      "title": "鎖鏈",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "错失",
+      "title": "錯失",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "锦衣玉食",
+      "title": "錦衣玉食",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "镇定",
+      "title": "鎮定",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "长吁短叹",
+      "title": "長吁短嘆",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "长年累月",
+      "title": "長年累月",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "长篇累牍",
+      "title": "長篇累牘",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "闪烁",
+      "title": "閃爍",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "闪闪",
+      "title": "閃閃",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "问世",
+      "title": "問世",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "闯入",
+      "title": "闖入",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "闻一知十",
+      "title": "聞一知十",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "闻所未闻",
+      "title": "聞所未聞",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "闻风而动",
+      "title": "聞風而動",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "防御",
+      "title": "防禦",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "阴差阳错",
+      "title": "陰差陽錯",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "阴霾",
+      "title": "陰霾",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "阶段",
+      "title": "階段",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "附庸",
+      "title": "附庸",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "降服",
+      "title": "降服",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "陷入",
+      "title": "陷入",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "陷溺",
+      "title": "陷溺",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "陷阱",
+      "title": "陷阱",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "随俗浮沉",
+      "title": "隨俗浮沉",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "随声附和",
+      "title": "隨聲附和",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "随心",
+      "title": "隨心",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "随机",
+      "title": "隨機",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "隐姓埋名",
+      "title": "隱姓埋名",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "隐性",
+      "title": "隱性",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "隐约",
+      "title": "隱約",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "隔三差五",
+      "title": "隔三差五",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "隔断",
+      "title": "隔斷",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "隔膜",
+      "title": "隔膜",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "难分难解",
+      "title": "難分難解",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "难忘",
+      "title": "難忘",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "雄辩高谈",
+      "title": "雄辯高談",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "雅号",
+      "title": "雅號",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "集合",
+      "title": "集合",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "雪上加霜",
+      "title": "雪上加霜",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "雪泥鸿爪",
+      "title": "雪泥鴻爪",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "雷打不动",
+      "title": "雷打不動",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "震动",
+      "title": "震動",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "震古铄今",
+      "title": "震古鑠今",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "震天动地",
+      "title": "震天動地",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "霸权",
+      "title": "霸權",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "青春永驻",
+      "title": "青春永駐",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "青灯黄卷",
+      "title": "青燈黃卷",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "静观其变",
+      "title": "靜觀其變",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "非但",
+      "title": "非但",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "面目一新",
+      "title": "面目一新",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "面纱",
+      "title": "面紗",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "革命",
+      "title": "革命",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "鞠躬尽瘁",
+      "title": "鞠躬盡瘁",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "顶礼膜拜",
+      "title": "頂禮膜拜",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "顺利",
+      "title": "順利",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "顿悟",
+      "title": "頓悟",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "颁布",
+      "title": "頒布",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "预估",
+      "title": "預估",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "预计",
+      "title": "預計",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "领先",
+      "title": "領先",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "颐指气使",
+      "title": "頤指氣使",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "颠三倒四",
+      "title": "顛三倒四",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "颠仆",
+      "title": "顛仆",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "颠倒",
+      "title": "顛倒",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "风味",
+      "title": "風味",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "风和日丽",
+      "title": "風和日麗",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "风尘仆仆",
+      "title": "風塵僕僕",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "风平浪静",
+      "title": "風平浪靜",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "风流云散",
+      "title": "風流雲散",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "风花雪月",
+      "title": "風花雪月",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "风雨交加",
+      "title": "風雨交加",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "风骨",
+      "title": "風骨",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "飘游",
+      "title": "飄遊",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "食前方丈",
+      "title": "食前方丈",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "餐风宿露",
+      "title": "餐風宿露",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "饥寒交迫",
+      "title": "飢寒交迫",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "饱和",
+      "title": "飽和",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "饱经世故",
+      "title": "飽經世故",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "首席",
+      "title": "首席",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "马马虎虎",
+      "title": "馬馬虎虎",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "骄傲",
+      "title": "驕傲",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "骄傲自满",
+      "title": "驕傲自滿",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "高尚",
+      "title": "高尚",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "高山仰止",
+      "title": "高山仰止",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "高谈弘论",
+      "title": "高談弘論",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "高蹈",
+      "title": "高蹈",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "高速铁路",
+      "title": "高速鐵路",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "高飞",
+      "title": "高飛",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "鬼迷心窍",
+      "title": "鬼迷心竅",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "魁梧",
+      "title": "魁梧",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "魂不守舍",
+      "title": "魂不守舍",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "魄力",
+      "title": "魄力",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "鲜衣美食",
+      "title": "鮮衣美食",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "鸟瞰",
+      "title": "鳥瞰",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "鸡同鸭讲",
+      "title": "雞同鴨講",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "鸿沟",
+      "title": "鴻溝",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "鹤发童颜",
+      "title": "鶴髮童顏",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "黑白分明",
+      "title": "黑白分明",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "默不作声",
+      "title": "默不作聲",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "鼎峙",
+      "title": "鼎峙",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "龙腾虎跃",
+      "title": "龍騰虎躍",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "龙蛇混杂",
+      "title": "龍蛇混雜",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    },
+    {
+      "word": "龙飞凤舞",
+      "title": "龍飛鳳舞",
+      "national": 0,
+      "answerCount": 0,
+      "count": 1
+    }
+  ]
+}
