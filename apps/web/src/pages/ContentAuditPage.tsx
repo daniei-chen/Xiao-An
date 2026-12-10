@@ -1,11 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import {
+  ANALOGY_DRILLS,
+  COMMON_SENSE_DRILLS,
   CONFUSABLE_WORD_PAIRS,
   IDIOM_CONTEXT_DRILLS,
   IDIOM_LIBRARY,
+  PENDING_ANALOGY_DRILLS,
   PENDING_IDIOM_CONTEXT_DRILLS,
+  POLITICAL_COMBO_DRILLS,
   summarizeContentReviews,
+  type ContentReview,
+  type ContentSource,
 } from '@xingce/core';
 import { scrollPageToTop } from '../utils/scroll';
 
@@ -14,23 +20,79 @@ interface ContentAuditPageProps {
   onPractice: () => void;
 }
 
-const words = IDIOM_LIBRARY.filter((entry) => entry.id.startsWith('sample_word_') || entry.id.startsWith('major_word_'));
-const drills = IDIOM_CONTEXT_DRILLS;
-const pairs = CONFUSABLE_WORD_PAIRS;
+interface AuditRow {
+  id: string;
+  title: string;
+  detail?: string;
+  identity: string;
+  notes?: string[];
+  answer?: string;
+  options?: string[];
+  analysis?: string;
+  comparison?: string;
+  excerpts?: string[];
+  review?: ContentReview;
+  sources?: ContentSource[];
+}
+
+const words: AuditRow[] = IDIOM_LIBRARY.filter((entry) => entry.id.startsWith('sample_word_') || entry.id.startsWith('major_word_')).map((word) => ({
+  id: word.id, title: word.word,
+  identity: word.id.startsWith('major_') ? '词典扩展词' : '用法精编样板',
+  notes: [word.explanation, word.collocation, word.distinction, word.exampleSentence].filter((text): text is string => Boolean(text)),
+  excerpts: word.dictionaryExcerpts, review: word.review, sources: word.sourceRefs,
+}));
+const contextRows: AuditRow[] = [...IDIOM_CONTEXT_DRILLS, ...PENDING_IDIOM_CONTEXT_DRILLS].map((drill) => ({
+  id: drill.id, title: drill.sentence, identity: drill.sourceRef?.label ?? drill.sourceTag ?? drill.tag,
+  detail: drill.sentence,
+  answer: drill.options[drill.answerIndex],
+  options: drill.options.map((option, index) => [option, drill.optionAudit?.[index]].filter(Boolean).join(' · ')),
+  analysis: drill.optionAudit ? undefined : drill.analysis,
+  comparison: drill.similarWords?.[0]?.diff, review: drill.review,
+  sources: drill.sourceRef ? [{ label: drill.sourceRef.label, url: drill.sourceRef.url, location: [drill.sourceRef.pages, drill.sourceRef.location, drill.sourceRef.note].filter(Boolean).join('\n') }] : [],
+}));
+const pairRows: AuditRow[] = CONFUSABLE_WORD_PAIRS.map((pair) => ({
+  id: pair.id, title: `${pair.left} / ${pair.right}`, identity: pair.quizEnabled === false ? '辨析阅读卡' : '辨析与快刷',
+  notes: [pair.leftNote, pair.rightNote, pair.miniExample], comparison: pair.quickTip,
+  review: pair.review, sources: pair.sourceRefs,
+}));
+const analogyRows: AuditRow[] = ANALOGY_DRILLS.filter((item) => item.id.startsWith('provided_')).map((item) => ({
+  id: item.id, title: item.stem, identity: '用户题本 · 本批复核',
+  answer: item.options[item.answerIndex], options: item.options, analysis: item.analysis,
+  review: item.review, sources: item.sourceRefs,
+}));
+const commonRows: AuditRow[] = COMMON_SENSE_DRILLS.filter((item) => item.id.startsWith('quality_common_')).map((item) => ({
+  id: item.id, title: item.question, identity: '法律原创专项 · 讲义与法条对照',
+  answer: item.options[item.answerIndex], options: item.options, analysis: item.analysis,
+  review: item.review, sources: item.sourceRefs,
+}));
+const politicalRows: AuditRow[] = POLITICAL_COMBO_DRILLS.filter((item) => item.id.startsWith('quality_political_')).map((item) => ({
+  id: item.id, title: item.title, identity: '政治原创组合 · 讲义与报告对照',
+  notes: [item.stem, ...item.statements.map((statement) => `${statement.num} ${statement.text} · ${statement.isCorrect ? '正确' : '错误'} · ${statement.reason}`)],
+  answer: item.options[item.answerIndex], options: item.options, analysis: item.analysis,
+  review: item.review, sources: item.sourceRefs,
+}));
+const newContextRows = contextRows.filter((item) => item.id.startsWith('quality_ctx_'));
+const freshRows = [...newContextRows, ...pairRows.filter((item) => item.id.startsWith('quality_pair_')), ...commonRows, ...politicalRows];
+const pendingRows = [...contextRows, ...analogyRows].filter((item) => item.review?.status === 'pending');
+const groups = {
+  fresh: { label: '本轮精编', rows: freshRows },
+  words: { label: '扩展词', rows: words },
+  practice: { label: '逻辑填空', rows: contextRows.filter((item) => item.review?.status !== 'pending') },
+  pairs: { label: '辨析', rows: pairRows },
+  analogy: { label: '类比复核', rows: analogyRows },
+  pending: { label: '待核', rows: pendingRows },
+};
+type AuditScope = keyof typeof groups;
 const reviewTotals = summarizeContentReviews([...IDIOM_LIBRARY, ...IDIOM_CONTEXT_DRILLS, ...PENDING_IDIOM_CONTEXT_DRILLS]);
+const analogyReviewed = analogyRows.filter((item) => item.review?.status === 'reviewed').length;
 const PAGE_SIZE = 8;
 
 export function ContentAuditPage({ onBack, onPractice }: ContentAuditPageProps) {
-  const [scope, setScope] = useState<'words' | 'practice' | 'pending'>('words');
+  const [scope, setScope] = useState<AuditScope>('fresh');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const rows = useMemo(() => {
-    const source = scope === 'words'
-      ? words.map((word) => ({ id: word.id, title: word.word, word, drill: null }))
-      : (scope === 'practice' ? drills : PENDING_IDIOM_CONTEXT_DRILLS).map((drill) => ({ id: drill.id, title: drill.sentence, word: null, drill }));
-    return source.filter((row) => row.title.includes(query.trim()));
-  }, [scope, query]);
+  const rows = useMemo(() => groups[scope].rows.filter((row) => row.title.includes(query.trim())), [scope, query]);
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
 
@@ -38,55 +100,55 @@ export function ContentAuditPage({ onBack, onPractice }: ContentAuditPageProps) 
     <div className="ios-nav-bar">
       <button type="button" className="ios-back-btn" onClick={onBack}><ChevronLeft size={20} /> 言语</button>
       <span style={{ fontSize: 16, fontWeight: 700 }}>内容核验</span>
-      <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>审核范围</span>
+      <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>12 月 9 日</span>
     </div>
     <div className="card" style={{ padding: 14, display: 'grid', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-        <strong style={{ fontSize: 14 }}>{IDIOM_LIBRARY.length} 个学习词条 · {drills.length} 道正式题</strong>
-        <button type="button" className="btn btn-primary btn-pill" style={{ fontSize: 12, padding: '8px 12px' }} onClick={onPractice}>练首批精编</button>
+        <strong style={{ fontSize: 14 }}>{IDIOM_LIBRARY.length} 词 · {IDIOM_CONTEXT_DRILLS.length} 道逻辑填空</strong>
+        <button type="button" className="btn btn-primary btn-pill" style={{ fontSize: 12, padding: '8px 12px' }} onClick={onPractice}>练语境精练</button>
       </div>
       <details style={{ fontSize: 12, lineHeight: 1.7, color: 'var(--text-secondary)' }}>
         <summary style={{ cursor: 'pointer', color: 'var(--accent)' }}>查看来源与审核范围</summary>
-        <p>词库包含成语、四字表达与双字实词。本轮增加 1300 个词典扩展词，按公开语料频次选取。易误学的古今义与短释义补充常用义说明，词典全部原始义项保留繁体，按需展开。另有 200 个精编样板词附独立编写的搭配、例句与辨析。</p>
-        <p>本轮新增 {drills.filter(drill => drill.id.startsWith('major_')).length} 道公开回忆资料题，保留固定版本源题、参考答案和四项解析。另有 160 道旧题补齐逐项判据，并修正答案竞争及不当绝对化表述。辨析共 {pairs.length} 组，可查看具体原题语境。</p>
-        <p>当前词库与逻辑填空中，{reviewTotals.reviewed} 条附有独立复核记录，{reviewTotals.pending} 道参考答案待核，另有 {reviewTotals.unreviewed} 条尚未附独立复核记录。来源转录与结构核验不代表已取得官方原卷或完成全部独立解题复核。</p>
-        <p>本轮日期为 2026 年 12 月 8 日。公开资料转录的参考答案、词典原文引用和小岸精编分别随条目标注。</p>
+        <p>本轮复核日期为 2026 年 12 月 9 日。新增 {newContextRows.length} 道原创语境题、{pairRows.filter((item) => item.id.startsWith('quality_pair_')).length} 组辨析阅读、{commonRows.length} 道法律题及 {politicalRows.length} 道政治组合。题目逐项说明判据，辨析保留词义交叠及当前语境的适用条件。</p>
+        <p>两份类比题本的 {analogyRows.length} 道去重新题已逐题复核，{analogyReviewed} 道完成本批复核，{PENDING_ANALOGY_DRILLS.length} 道因分类口径、词义或答案竞争留待核实。待核类比及 {PENDING_IDIOM_CONTEXT_DRILLS.length} 道待核逻辑填空均已隔离，常规练习使用可练题库。</p>
+        <p>词库已有 1300 个词典扩展和 200 个用法精编样板。公开回忆资料题保留来源、参考答案及原解析身份。辨析共 {pairRows.length} 组，逐条可查看例句与依据。</p>
+        <p>词库及逻辑填空中，{reviewTotals.reviewed} 条附独立复核记录，{reviewTotals.pending} 道参考答案待核，{reviewTotals.unreviewed} 条尚未附独立复核记录。该统计仅覆盖词库与逻辑填空。其他科目的本批记录可在下方查看。</p>
       </details>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        {([
-          ['words', `扩展与样板 ${words.length}`], ['practice', `正式题 ${drills.length}`], ['pending', `待核 ${PENDING_IDIOM_CONTEXT_DRILLS.length}`],
-        ] as const).map(([id, label]) => <button key={id} type="button" className={`chip ${scope === id ? 'active' : ''}`} aria-pressed={scope === id} onClick={() => { setScope(id); setPage(0); setExpandedId(null); setQuery(''); }}>{label}</button>)}
+        {(Object.keys(groups) as AuditScope[]).map((id) => <button key={id} type="button" className={`chip ${scope === id ? 'active' : ''}`} aria-pressed={scope === id} onClick={() => { setScope(id); setPage(0); setExpandedId(null); setQuery(''); }}>{groups[id].label} {groups[id].rows.length}</button>)}
       </div>
       <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <Search size={16} aria-hidden="true" />
-        <input className="input-field" aria-label="搜索本批内容" placeholder={scope === 'words' ? '搜索新词' : '搜索题干'} value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); setExpandedId(null); }} style={{ fontSize: 14, minWidth: 0 }} />
+        <input className="input-field" aria-label="搜索核验内容" placeholder="搜索词语或题干" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); setExpandedId(null); }} style={{ fontSize: 14, minWidth: 0 }} />
       </label>
       <span role="status" className="subject-stats">共 {rows.length} 条 · 点开查看内容</span>
     </div>
     {rows.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE).map((row) => {
       const expanded = expandedId === row.id;
+      const pending = row.review?.status === 'pending';
       return <div key={row.id} className="card" style={{ padding: 14 }}>
         <button type="button" aria-expanded={expanded} onClick={() => setExpandedId(expanded ? null : row.id)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, width: '100%', border: 0, background: 'transparent', color: 'var(--text)', fontSize: 14, lineHeight: 1.5, textAlign: 'left', padding: 0, cursor: 'pointer' }}>
-          <span>{row.title}</span><ChevronRight size={16} style={{ flexShrink: 0, transform: expanded ? 'rotate(90deg)' : undefined }} aria-hidden="true" />
+          <span style={{ minWidth: 0, overflowWrap: 'anywhere', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 3, overflow: 'hidden' }}>{row.title}</span><ChevronRight size={16} style={{ flexShrink: 0, transform: expanded ? 'rotate(90deg)' : undefined }} aria-hidden="true" />
         </button>
-        {expanded ? <div style={{ display: 'grid', gap: 8, marginTop: 12, fontSize: 13, lineHeight: 1.7 }}>
-          {row.word ? <>
-            <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{row.word.id.startsWith('major_') ? '词典原文扩展 · 可核来源' : '精编样板 · 附用法复核'}</span>
-            <div>{row.word.explanation}</div>
-            <div>{row.word.collocation}</div>
-            <div style={{ color: 'var(--accent)' }}>{row.word.relatedWords?.join(' / ')} · {row.word.distinction}</div>
-            <div>{row.word.exampleSentence}</div>
-            {row.word.dictionaryExcerpts?.length ? <details><summary>查看词典原始义项</summary>{row.word.dictionaryExcerpts.map((text, index) => <p key={index}>{index + 1} · {text}</p>)}</details> : null}
-            {row.word.sourceRefs?.map((source) => <div key={source.label} style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{source.label} · {source.location}</div>)}
-          </> : row.drill ? <>
-            {scope === 'pending' ? <div style={{ color: 'var(--text-secondary)' }}>{row.drill.review?.note}</div> : <>
-              <strong>参考答案 {row.drill.options[row.drill.answerIndex]}</strong>
-              {row.drill.options.map((option, index) => <div key={option}>{option} · {row.drill!.optionAudit?.[index]}</div>)}
-              <div style={{ color: 'var(--accent)' }}>{row.drill.similarWords?.[0]?.diff}</div>
-            </>}
-            <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{row.drill.sourceRef?.label ?? row.drill.sourceTag}</div>
-          </> : null}
-          <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{row.word?.review?.revision ?? row.drill?.review?.revision}</div>
+        {expanded ? <div style={{ display: 'grid', gap: 8, marginTop: 12, fontSize: 13, lineHeight: 1.7, overflowWrap: 'anywhere' }}>
+          {row.detail ? <strong style={{ fontSize: 13, lineHeight: 1.7 }}>{row.detail}</strong> : null}
+          <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{row.identity} · {pending ? '待核实' : row.review?.status === 'reviewed' ? '附本批复核' : '尚未附独立复核记录'}</span>
+          {pending ? <p>{row.review?.note}</p> : <>
+            {row.notes?.map((note, index) => <div key={index}>{note}</div>)}
+            {row.answer ? <strong>参考答案 {row.answer}</strong> : null}
+            {row.options?.map((option, index) => <div key={index}>{option}</div>)}
+            {row.analysis ? <p style={{ whiteSpace: 'pre-wrap' }}>{row.analysis}</p> : null}
+            {row.comparison ? <div style={{ color: 'var(--accent)' }}>{row.comparison}</div> : null}
+            {row.excerpts?.length ? <details><summary>查看词典原始义项</summary>{row.excerpts.map((text, index) => <p key={index}>{text}</p>)}</details> : null}
+          </>}
+          <details>
+            <summary>来源与复核记录</summary>
+            {row.sources?.map((source, index) => <div key={index} style={{ marginTop: 8, fontSize: 11, color: 'var(--text-secondary)', whiteSpace: 'pre-wrap' }}>
+              <div>{source.label}</div><div>{source.location}</div>
+              {source.url ? <a href={source.url} target="_blank" rel="noreferrer">查看原始来源</a> : null}
+            </div>)}
+            {row.review ? <p style={{ fontSize: 11 }}>{row.review.checkedAt} · {row.review.revision}<br />{row.review.note}</p> : <p style={{ fontSize: 11 }}>该条目尚未附本批独立复核记录。</p>}
+          </details>
         </div> : null}
       </div>;
     })}

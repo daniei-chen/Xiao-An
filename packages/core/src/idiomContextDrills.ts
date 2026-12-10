@@ -8,6 +8,7 @@ import type { ContentReview } from './contentReview.js';
 import { SAMPLE_CONTEXT_DRILLS } from './verbalSampleDrills.js';
 import { MAJOR_CONTEXT_DRILLS } from './majorContextData.js';
 import { LEGACY_CONTEXT_REVIEW } from './legacyContextReviewData.js';
+import { QUALITY_CONTEXT_DRILLS } from './verbalQuality.js';
 
 export type IdiomContextTag =
   | '安徽真题'
@@ -18,6 +19,7 @@ export type IdiomContextTag =
   | '高频词辨析'
   | '十年高频专项'
   | '首批精编'
+  | '语境精练'
   | '公开题卷精选';
 
 export type IdiomContextSkill =
@@ -1556,6 +1558,7 @@ const ALL_CONTEXT_DRILLS: IdiomContextDrill[] = [
   ...VERBAL_CORPUS_DRILLS,
   ...SAMPLE_CONTEXT_DRILLS,
   ...MAJOR_CONTEXT_DRILLS,
+  ...QUALITY_CONTEXT_DRILLS,
 ];
 
 /** Public recalled answers still awaiting independent verification. */

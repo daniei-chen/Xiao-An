@@ -45,6 +45,7 @@ else:
 
 def despace(value):
     value = str(value).replace('\r', '\n').replace('\u00a0', ' ')
+    value = re.sub(r'公\s*众\s*号\s*【\s*公\s*务\s*员\s*师\s*兄\s*】\s*免\s*费\s*分\s*享', '', value)
     # Some PDFs place a space between every Chinese character and split
     # question numbers such as "1 0.". Remove only those layout spaces.
     value = re.sub(r'(?<=[\u4e00-\u9fffA-Za-z0-9])[ \t]+(?=[\u4e00-\u9fffA-Za-z0-9])', '', value)
@@ -87,7 +88,7 @@ def question_pages(reader):
     }
 
     questions = {}
-    for page in pages:
+    for page_index, page in zip(question_page_indexes, pages):
         body = re.sub(r'(?m)^\s*\d+\s*$', '', despace(page))
         headers = list(re.finditer(r'(?m)^\s*(\d{1,2})\.\s*(.+?)(?=\n|$)', body))
         for index, header in enumerate(headers):
@@ -100,15 +101,22 @@ def question_pages(reader):
                 stem = stem.rstrip('时')
             if len(options) != 4 or any(not option for option in options):
                 raise ValueError(f'题目 {number} 无法解析出四个非空选项：{options}')
-            questions[number] = {'number': number, 'stem': stem, 'options': options}
+            questions[number] = {'number': number, 'stem': stem, 'options': options,
+                                 'pages': [page_index + 1]}
     if sorted(questions) != list(range(1, max_number + 1)):
         raise ValueError(f'题目编号不完整：{sorted(questions)}')
     return questions
 
 
 def explanation_pages(reader):
-    text = despace('\n'.join(reader.pages[index].extract_text() or '' for index in analysis_page_indexes))
-    text = re.sub(r'(?m)^\s*\d+\s*$', '', text)
+    pages = [re.sub(r'(?m)^\s*\d+\s*$', '', despace(reader.pages[index].extract_text() or ''))
+             for index in analysis_page_indexes]
+    text = '\n'.join(pages)
+    page_ranges = []
+    offset = 0
+    for index, page in zip(analysis_page_indexes, pages):
+        page_ranges.append((offset, offset + len(page), index + 1))
+        offset += len(page) + 1
     pattern = re.compile(
         r'(?ms)^\s*(\d{1,2})\s*\.\s*【答案】\s*([A-D])\s*'
         r'(?:\n\s*\d+\s*)?\n?【解析】\s*(.*?)'
@@ -119,6 +127,8 @@ def explanation_pages(reader):
         found[int(match.group(1))] = {
             'answer': match.group(2),
             'analysis': clean(match.group(3)),
+            'pages': [page for start, end, page in page_ranges
+                      if start < match.end(3) and end > match.start()],
         }
     if sorted(found) != list(range(1, max_number + 1)):
         raise ValueError(f'解析编号不完整：{sorted(found)}')
@@ -127,6 +137,9 @@ def explanation_pages(reader):
 
 def without_option_letters(text, options):
     result = text
+    result = re.sub(r'(对比|比较)([ABCD](?:[、，,]?\s*[ABCD])+)([两三四]?项)',
+                    lambda match: match.group(1) + '、'.join(
+                        f'「{options[ord(letter) - 65]}」' for letter in re.findall('[ABCD]', match.group(2))), result)
     for letter, option in zip('ABCD', options):
         result = re.sub(rf'(?<![A-Za-z]){letter}\s*项', f'「{option}」', result)
         result = re.sub(rf'(?<![A-Za-z])选\s*{letter}(?![A-Za-z])', f'选「{option}」', result)
@@ -191,6 +204,8 @@ def existing_stems():
 reader = PdfReader(str(pdf_path))
 questions = question_pages(reader)
 explanations = explanation_pages(reader)
+review_file = repo / 'packages/core/data/v022-analogy-review.json'
+reviews = {row['id']: row for row in json.loads(review_file.read_text(encoding='utf-8'))['items']} if review_file.exists() else {}
 review = {
     'status': 'pending',
     'revision': revision,
@@ -220,20 +235,35 @@ for number in range(1, max_number + 1):
         })
         continue
     answer_index = ord(explanation['answer']) - 65
+    item_id = f'{id_prefix}_{number:02d}'
+    checked = reviews.get(item_id)
+    item_review = review
+    if checked:
+        if checked['pdfSha256'] != source_sha256 or checked['answer'] != question['options'][answer_index]:
+            raise ValueError(f'{item_id} 题本或参考答案改变，必须重新复核')
+        item_review = {'status': checked['status'], 'revision': 'provided-review-20261209-r2',
+                       'checkedAt': '2026-12-09',
+                       'checks': ['source', 'uniqueness', 'analysis'] if checked['status'] == 'reviewed' else ['source'],
+                       'note': checked['reason']}
+        analysis = checked.get('analysis', analysis)
+    question_location = 'PDF第' + '、'.join(map(str, question['pages'])) + '页'
+    analysis_location = 'PDF第' + '、'.join(map(str, explanation['pages'])) + '页'
+    location = f'{question_location}题{number}，{analysis_location}解析'
     item = {
-        'id': f'{id_prefix}_{number:02d}',
+        'id': item_id,
         'topic': topic_for(question['stem'], analysis),
         'stem': question['stem'],
         'options': question['options'],
         'answerIndex': answer_index,
-        'rule': analysis.split('第二步', 1)[0].strip(),
+        'rule': checked.get('rule', analysis.split('第二步', 1)[0].strip()) if checked else analysis.split('第二步', 1)[0].strip(),
         'analysis': analysis,
-        'review': review,
+        'review': item_review,
+        'sourceRefs': [{'label': label, 'location': location}],
         'sourceRef': {
             'kind': 'provided_handout',
             'label': label,
-            'pages': f'{question_pages_label}，{analysis_pages_label}',
-            'note': '答案与解析按讲义转录；本批暂列待独立复核。',
+            'pages': location,
+            'note': checked['reason'] if checked else '答案与解析按讲义转录，本题暂列待复核。',
         },
     }
     items.append(item)
@@ -243,8 +273,10 @@ for number in range(1, max_number + 1):
         'questionNumber': number,
         'answer': explanation['answer'],
         'sourceLabel': label,
-        'questionPages': question_pages_label.replace('PDF', ''),
-        'analysisPages': analysis_pages_label.replace('PDF', ''),
+        'questionPages': question['pages'],
+        'analysisPages': explanation['pages'],
+        'originalAnalysis': explanation['analysis'],
+        'analysisSha256': hashlib.sha256(explanation['analysis'].encode()).hexdigest(),
         'pdfSha256': source_sha256,
     })
 
@@ -252,7 +284,7 @@ out_dir = repo / 'packages/core/src'
 out_dir.mkdir(parents=True, exist_ok=True)
 (out_dir / output_name).write_text(
     "import type { AnalogyDrill } from './judgment.js';\n\n"
-    "// User-provided handout. Pending independent cross-check.\n"
+    "// Source transcription and per-item review. See v022-analogy-review.json.\n"
     "export const PROVIDED_ANALOGY_DRILLS: AnalogyDrill[] = "
     + json.dumps(items, ensure_ascii=False, indent=2) + ';\n',
     encoding='utf-8',

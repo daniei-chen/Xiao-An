@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.DEFINITION_DRILLS = exports.ANALOGY_DRILLS = exports.ANALOGY_TOPICS = exports.LOGIC_SUBTOPICS = exports.GRAPHIC_RULE_LABELS = void 0;
+exports.DEFINITION_DRILLS = exports.PRACTICE_ANALOGY_DRILLS = exports.PENDING_ANALOGY_DRILLS = exports.ANALOGY_DRILLS = exports.ANALOGY_TOPICS = exports.LOGIC_SUBTOPICS = exports.GRAPHIC_RULE_LABELS = void 0;
 exports.generateGraphicReasoningBatch = generateGraphicReasoningBatch;
 exports.generateLogicReasoningBatch = generateLogicReasoningBatch;
 exports.buildAnalogyBatch = buildAnalogyBatch;
@@ -1362,11 +1362,17 @@ exports.ANALOGY_DRILLS = [
     },
     ...judgmentExpansion_js_1.ANALOGY_EXPANSION_DRILLS,
 ];
+/** User handout items awaiting independent review, kept out of normal practice batches. */
+exports.PENDING_ANALOGY_DRILLS = exports.ANALOGY_DRILLS.filter((drill) => drill.review?.status === 'pending');
+/** Normal practice excludes pending items. Legacy items may lack review metadata. */
+exports.PRACTICE_ANALOGY_DRILLS = exports.ANALOGY_DRILLS.filter((drill) => drill.review?.status !== 'pending');
 function buildAnalogyBatch(count = 15, topic = 'all') {
     if (!Number.isInteger(count) || count < 0) {
         throw new Error(`count 必须是 ≥0 的整数，实际收到 ${count}`);
     }
-    const pool = topic === 'all' ? exports.ANALOGY_DRILLS : exports.ANALOGY_DRILLS.filter((d) => d.topic === topic);
+    const pool = topic === 'all'
+        ? exports.PRACTICE_ANALOGY_DRILLS
+        : exports.PRACTICE_ANALOGY_DRILLS.filter((d) => d.topic === topic);
     const picked = (0, cognitive_js_1.shuffleArray)(pool).slice(0, Math.min(count, pool.length));
     const letters = ['A', 'B', 'C', 'D'];
     return picked.map((item) => {
@@ -1377,6 +1383,10 @@ function buildAnalogyBatch(count = 15, topic = 'all') {
             id: letters[idx],
             label,
         }));
+        const sources = item.sourceRefs?.length ? item.sourceRefs : item.sourceRef ? [{
+                label: item.sourceRef.label,
+                location: [item.sourceRef.pages, item.sourceRef.note].filter(Boolean).join('\n'),
+            }] : [];
         return {
             id: item.id,
             category: 'judgment',
@@ -1387,7 +1397,7 @@ function buildAnalogyBatch(count = 15, topic = 'all') {
             expectedValue: letters[correctIdx >= 0 ? correctIdx : 0],
             options,
             formula: item.rule,
-            explanation: item.analysis + (0, contentReview_js_1.formatContentSources)(item),
+            explanation: item.analysis + (0, contentReview_js_1.formatContentSources)({ sourceRefs: sources }),
         };
     });
 }

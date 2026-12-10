@@ -87,6 +87,7 @@ function isContextDraft(value: unknown): value is ContextDraft {
 
 const TAG_OPTIONS: { id: 'all' | IdiomContextTag; label: string }[] = [
   { id: 'all', label: '全部题目' },
+  { id: '语境精练', label: '语境精练' },
   { id: '首批精编', label: '首批精编' },
   { id: '公开题卷精选', label: '公开题卷精选' },
   { id: '安徽真题', label: '安徽真题' },
@@ -554,6 +555,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
               <p>{current.sourceRef?.label ?? current.sourceTag ?? '小岸整理练习'}</p>
               {current.sourceRef?.pages ? <p>{current.sourceRef.pages}</p> : null}
               {current.sourceRef?.location ? <p>{current.sourceRef.location}</p> : null}
+              {current.sourceRef?.url ? <a href={current.sourceRef.url} target="_blank" rel="noreferrer">查看原始来源</a> : null}
               {current.sourceRef?.note ? <p>{current.sourceRef.note}</p> : null}
               {current.review ? <p>复核日期 {current.review.checkedAt} · {current.review.revision}</p> : null}
               {!current.review ? <p>尚未附本轮复核记录。</p> : null}

@@ -186,7 +186,10 @@ test('政治理论组合判断：原文卡与公开资料分别可追溯，组�
         assert.ok(cardIds.has(s.cardId), `${item.id} 条目 ${s.num} 引用了不存在的卡片 ${s.cardId}`);
         assert.ok(item.sourceCardIds.includes(s.cardId), `${item.id} sourceCardIds 漏收录 ${s.cardId}`);
       } else {
-        assert.ok(item.id.startsWith('major_') && item.sourceRefs?.some(source => source.url?.includes('/blob/')), `${item.id} 缺少独立题卷来源`);
+        const hasIndependentSource = item.sourceRefs?.some(source => source.url?.includes('/blob/'))
+          || (item.id.startsWith('quality_') && item.review?.status === 'reviewed' && item.sourceRefs?.some(source => source.url?.startsWith('https://')));
+        assert.ok(item.id.startsWith('major_') || item.id.startsWith('quality_'), `${item.id} 缺少独立题卷来源`);
+        assert.ok(hasIndependentSource, `${item.id} 缺少独立公开来源`);
         assert.ok(s.reason.length >= 25, `${item.id} 缺少参考解析`);
       }
     }

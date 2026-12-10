@@ -6,6 +6,7 @@ import { formatContentSources, type ReviewedContent } from './contentReview.js';
 import { SAMPLE_CONFUSABLE_PAIRS, SAMPLE_READING_DRILLS } from './verbalReadingSamples.js';
 import { MAJOR_READING_DRILLS } from './majorReadingData.js';
 import { MAJOR_CONFUSABLE_PAIRS } from './majorConfusableData.js';
+import { QUALITY_CONFUSABLE_PAIRS } from './verbalQuality.js';
 
 /**
  * 2026 安徽省考《行测》言语理解与表达 · 片段阅读与语句表达（Q56–Q70，共 15 题）。
@@ -333,6 +334,7 @@ export interface ConfusableWordPair extends ReviewedContent {
 }
 
 export const CONFUSABLE_WORD_PAIRS: ConfusableWordPair[] = [
+  ...QUALITY_CONFUSABLE_PAIRS,
   ...MAJOR_CONFUSABLE_PAIRS,
   ...SAMPLE_CONFUSABLE_PAIRS,
   ...CORPUS_CONFUSABLE_ADDITIONS,

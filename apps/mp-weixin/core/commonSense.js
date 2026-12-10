@@ -7,10 +7,12 @@ const commonSensePhilosophy_js_1 = require("./commonSensePhilosophy.js");
 const contentReview_js_1 = require("./contentReview.js");
 const subjectContentSamples_js_1 = require("./subjectContentSamples.js");
 const majorCommonData_js_1 = require("./majorCommonData.js");
+const subjectQuality_js_1 = require("./subjectQuality.js");
 exports.COMMON_SENSE_TOPICS = ['法律', '历史人文', '科技地理', '哲学'];
 exports.COMMON_SENSE_DRILLS = [
     ...majorCommonData_js_1.MAJOR_COMMON_DRILLS,
     ...subjectContentSamples_js_1.SAMPLE_COMMON_SENSE_DRILLS,
+    ...subjectQuality_js_1.QUALITY_COMMON_DRILLS,
     // ==================== 法律（20 题） ====================
     {
         id: 'cs_law_01',

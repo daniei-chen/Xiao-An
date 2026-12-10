@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { IDIOM_CONTEXT_DRILLS, IDIOM_LIBRARY, HIGH_FREQ_TWO_CHAR_LEXICON, CONFUSABLE_WORD_PAIRS, CONTENT_STATS, VERBAL_CORPUS_META, VERBAL_WORD_FREQUENCIES, buildIdiomContextBatch, getSimilarWordsForDrill, getVerbalWordFrequency, gradeAnswer, idiomDrillToPracticeQuestion } from '../dist/esm/index.js';
+import { IDIOM_CONTEXT_DRILLS, IDIOM_LIBRARY, HIGH_FREQ_TWO_CHAR_LEXICON, CONFUSABLE_WORD_PAIRS, CONTENT_STATS, VERBAL_CORPUS_META, VERBAL_WORD_FREQUENCIES, PENDING_ANALOGY_DRILLS, PRACTICE_ANALOGY_DRILLS, buildIdiomContextBatch, getSimilarWordsForDrill, getVerbalWordFrequency, gradeAnswer, idiomDrillToPracticeQuestion } from '../dist/esm/index.js';
 import { execFileSync } from 'node:child_process';
 
 /* ============================================================================
@@ -217,7 +217,7 @@ test('各科样板与20组辨析：来源、逐项依据和正常组卷可达', 
     assert.ok(sourceWords.has(pair.left) && sourceWords.has(pair.right), pair.id);
     assert.equal(pair.quizEnabled, false, '新增辨析先按阅读验收，不因有例句便自动生成二选一');
   }
-  assert.equal(buildAnalogyBatch(ANALOGY_DRILLS.length, 'all').length, ANALOGY_DRILLS.length);
+  assert.equal(buildAnalogyBatch(ANALOGY_DRILLS.length, 'all').length, ANALOGY_DRILLS.length - ANALOGY_DRILLS.filter((item) => item.review?.status === 'pending').length);
   assert.equal(buildDefinitionBatch(DEFINITION_DRILLS.length).length, DEFINITION_DRILLS.length);
   assert.equal(buildCommonSenseBatch('all', COMMON_SENSE_DRILLS.length).length, COMMON_SENSE_DRILLS.length);
 });
@@ -231,9 +231,144 @@ test('审核修订：交叠用法保留阅读，参考答案待核题不进入�
   assert.ok(PENDING_IDIOM_CONTEXT_DRILLS.every((drill) => drill.review.status === 'pending'));
   const activeIds = new Set(buildIdiomContextBatch('all', 9999).map((drill) => drill.id));
   assert.ok(PENDING_IDIOM_CONTEXT_DRILLS.every((drill) => !activeIds.has(drill.id)));
+
+  const { ANALOGY_DRILLS, PENDING_ANALOGY_DRILLS, PRACTICE_ANALOGY_DRILLS, buildAnalogyBatch } = await import('../dist/esm/index.js');
+  assert.equal(PENDING_ANALOGY_DRILLS.length, 18);
+  assert.ok(PENDING_ANALOGY_DRILLS.every((drill) => drill.review?.status === 'pending'));
+  assert.equal(PRACTICE_ANALOGY_DRILLS.length, ANALOGY_DRILLS.length - PENDING_ANALOGY_DRILLS.length);
+  assert.ok(PRACTICE_ANALOGY_DRILLS.every((drill) => drill.review?.status !== 'pending'));
+  const activeAnalogyIds = new Set(buildAnalogyBatch(9999, 'all').map((question) => question.id));
+  assert.ok(PENDING_ANALOGY_DRILLS.every((drill) => !activeAnalogyIds.has(drill.id)));
+  assert.equal(activeAnalogyIds.size, PRACTICE_ANALOGY_DRILLS.length);
+
   assert.deepEqual(summarizeContentReviews([
     { review: { status: 'reviewed' } }, { review: { status: 'pending' } }, {},
   ]), { total: 3, reviewed: 1, pending: 1, unreviewed: 1 });
+});
+
+test('v0.0.22 类比复核：逐题来源、转录清理、存疑隔离与错题来源保留', async () => {
+  const { ANALOGY_DRILLS, buildAnalogyBatch } = await import('../dist/esm/index.js');
+  const ledger = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/v022-analogy-review.json'), 'utf8'));
+  const provided = ANALOGY_DRILLS.filter(item => item.id.startsWith('provided_'));
+  assert.equal(ledger.items.length, 62);
+  assert.equal(new Set(ledger.items.map(item => item.id)).size, 62);
+  assert.equal(provided.filter(item => item.review?.status === 'reviewed').length, 44);
+  assert.equal(PRACTICE_ANALOGY_DRILLS.length, 508);
+  for (const item of provided) {
+    const row = ledger.items.find(row => row.id === item.id);
+    assert.ok(row, item.id);
+    assert.equal(row.status, item.review.status, item.id);
+    assert.equal(row.answer, item.options[item.answerIndex], item.id);
+    assert.match(row.pdfSha256, /^[a-f0-9]{64}$/);
+    assert.ok(row.questionPages.length && row.analysisPages.length, item.id);
+    assert.ok(row.reason.length >= 20, item.id);
+    assert.match(item.sourceRef.pages, /PDF第\d/);
+    assert.ok(!/公众号|免费分享|[ABCD]、[ABCD]|对比[ABCD]/.test(JSON.stringify([item.stem, item.options, item.analysis])), item.id);
+    if (item.review.status === 'reviewed') {
+      assert.ok(item.review.checks.includes('uniqueness') && item.review.checks.includes('analysis'), item.id);
+      assert.ok(item.sourceRefs?.some(source => source.location.includes('PDF第')), item.id);
+    }
+  }
+  for (const id of ['provided_analogy_53', 'provided_analogy_55', 'provided_analogy2_25', 'provided_analogy2_33', 'provided_analogy2_36', 'provided_analogy2_39']) {
+    assert.ok(PENDING_ANALOGY_DRILLS.some(item => item.id === id), id);
+  }
+  for (const question of buildAnalogyBatch(9999)) {
+    const item = ANALOGY_DRILLS.find(item => item.id === question.id);
+    if (item.sourceRef) {
+      assert.ok(question.explanation.includes(item.sourceRef.label), item.id);
+      assert.ok(question.explanation.includes(item.sourceRef.pages), item.id);
+    }
+    for (const option of question.options) {
+      assert.equal(gradeAnswer(question, option.id).correct, option.label === item.options[item.answerIndex], item.id);
+    }
+  }
+});
+
+test('v0.0.22 言语精编：词义证据、四项判据和对照辨析随重排及快照保留', () => {
+  const ledger = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/v022-verbal-review.json'), 'utf8'));
+  for (const source of ledger.sources) {
+    assert.match(source.sha256, /^[a-f0-9]{64}$/);
+    for (const entry of source.entries ?? []) {
+      assert.equal(entry.sha256, createHash('sha256').update(JSON.stringify(entry.definitions)).digest('hex'), entry.word);
+      assert.ok(entry.definitions.every(definition => definition.trim()), entry.word);
+    }
+  }
+  const fresh = IDIOM_CONTEXT_DRILLS.filter(item => item.id.startsWith('quality_ctx_'));
+  assert.equal(fresh.length, 24);
+  const batch = buildIdiomContextBatch('语境精练', 99);
+  assert.equal(batch.length, fresh.length);
+  for (const item of fresh) {
+    assert.equal(item.review?.status, 'reviewed', item.id);
+    assert.equal(item.sourceRef?.kind, 'curated', item.id);
+    assert.match(item.sourceRef?.note, /原创/);
+    const row = ledger.items.find(row => row.id === item.id);
+    assert.ok(row, item.id);
+    assert.equal(row.answer, item.options[item.answerIndex], item.id);
+    assert.equal(row.status, item.review.status, item.id);
+    assert.deepEqual(row.comparisons.map(comparison => comparison.word), item.similarWords.map(comparison => comparison.word), item.id);
+    for (const comparison of row.comparisons) {
+      assert.ok(comparison.evidence.some(evidence => ledger.sources.some(source => source.id === evidence.sourceId && source.entries?.some(entry => entry.word === comparison.word))), item.id);
+    }
+    assert.ok(item.contextClues.length >= 2 && item.contextClues.every(clue => item.sentence.includes(clue)), item.id);
+    assert.equal(item.optionAudit.length, 4, item.id);
+    assert.ok(item.optionAudit.every(reason => reason.length >= 25), item.id);
+    assert.equal(item.comparisonMode, 'curated', item.id);
+    assert.equal(item.similarWords.length, 2, item.id);
+    for (const comparison of item.similarWords) {
+      assert.ok(item.similarWords.every(other => comparison.diff.includes(other.word)), item.id);
+      assert.ok(item.options.some(option => option.split(/\s+/).includes(comparison.word)), item.id);
+    }
+    const shuffled = batch.find(question => question.id === item.id);
+    assert.equal(shuffled.options[shuffled.answerIndex], item.options[item.answerIndex], item.id);
+    shuffled.options.forEach((option, index) => assert.equal(shuffled.optionAudit[index], item.optionAudit[item.options.indexOf(option)], item.id));
+    const snapshot = idiomDrillToPracticeQuestion(shuffled);
+    assert.ok(shuffled.optionAudit.every(reason => snapshot.explanation.includes(reason)), item.id);
+    assert.ok(snapshot.explanation.includes(item.review.revision), item.id);
+    assert.deepEqual(getSimilarWordsForDrill(item).comparisons.map(word => word.word), item.similarWords.map(word => word.word));
+  }
+  const pairs = CONFUSABLE_WORD_PAIRS.filter(pair => pair.id.startsWith('quality_pair_'));
+  assert.equal(pairs.length, 12);
+  for (const pair of pairs) {
+    assert.equal(pair.quizEnabled, false, pair.id);
+    assert.equal(pair.review?.status, 'reviewed', pair.id);
+    assert.ok(pair.leftNote.length >= 10 && pair.rightNote.length >= 10 && pair.quickTip.length >= 30, pair.id);
+    assert.ok(pair.miniExample.includes(pair.left) && pair.miniExample.includes(pair.right), pair.id);
+    assert.ok(pair.sourceRefs?.length, pair.id);
+  }
+});
+
+test('v0.0.22 跨科审核：讲义页码、法条依据和组合判断逐项一致', async () => {
+  const { COMMON_SENSE_DRILLS, POLITICAL_COMBO_DRILLS, buildCommonSenseBatch, buildPoliticalComboBatch, politicalComboToPracticeQuestion } = await import('../dist/esm/index.js');
+  const ledger = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/v022-subject-review.json'), 'utf8'));
+  const fresh = [...COMMON_SENSE_DRILLS, ...POLITICAL_COMBO_DRILLS].filter(item => item.id.startsWith('quality_common_') || item.id.startsWith('quality_political_'));
+  assert.equal(fresh.filter(item => item.id.startsWith('quality_common_')).length, 8);
+  assert.equal(fresh.filter(item => item.id.startsWith('quality_political_')).length, 4);
+  assert.equal(ledger.items.length, fresh.length);
+  for (const source of ledger.sources) {
+    assert.match(source.sha256, /^[a-f0-9]{64}$/);
+    for (const excerpt of source.excerpts) {
+      assert.equal(excerpt.sha256, createHash('sha256').update(excerpt.text).digest('hex'), source.id);
+      assert.ok(excerpt.location.length > 0 && excerpt.text.length > 10, source.id);
+    }
+  }
+  for (const item of fresh) {
+    const row = ledger.items.find(row => row.id === item.id);
+    assert.ok(row && row.reason.length >= 25, item.id);
+    assert.equal(row.answer, item.options[item.answerIndex], item.id);
+    assert.equal(item.review?.status, 'reviewed', item.id);
+    assert.ok(item.review.checks.includes('uniqueness') && item.review.checks.includes('analysis'), item.id);
+    assert.ok(row.evidence.length >= 2 && row.evidence.every(evidence => ledger.sources.some(source => source.id === evidence.sourceId && source.excerpts.some(excerpt => excerpt.location === evidence.location))), item.id);
+    assert.equal(new Set(item.options).size, 4, item.id);
+    assert.ok(item.sourceRefs?.some(source => source.location?.includes('PDF第')), item.id);
+    assert.ok(item.sourceRefs?.some(source => source.url?.startsWith('https://')), item.id);
+    if (item.statements) {
+      assert.ok(item.statements.every(statement => statement.reason.length >= 25), item.id);
+      const question = politicalComboToPracticeQuestion(item);
+      assert.ok(gradeAnswer(question, question.options[item.answerIndex].id).correct, item.id);
+    }
+  }
+  assert.equal(buildCommonSenseBatch('all', 9999).filter(item => item.id.startsWith('quality_common_')).length, 8);
+  assert.equal(buildPoliticalComboBatch(9999).filter(item => item.id.startsWith('quality_political_')).length, 4);
 });
 
 test('十年言语语料：年份、题目去重、来源文件指纹与模块题序完整', () => {
@@ -309,7 +444,7 @@ test('高频词扩充：词形去重、释义搭配和易混比较完整，新�
   assert.equal(IDIOM_LIBRARY.length, 2500);
   assert.equal(HIGH_FREQ_TWO_CHAR_LEXICON.length, 160);
   assert.equal(new Set(HIGH_FREQ_TWO_CHAR_LEXICON.map((entry) => entry.word)).size, 160);
-  assert.equal(CONFUSABLE_WORD_PAIRS.length, 541);
+  assert.equal(CONFUSABLE_WORD_PAIRS.length, 553);
   const additions = IDIOM_LIBRARY.filter((entry) => entry.groupIndex === 74);
   assert.equal(additions.length, 30);
   for (const entry of additions) {

@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.21"><img src="https://img.shields.io/badge/最新版本-v0.0.21-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.21" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.22"><img src="https://img.shields.io/badge/最新版本-v0.0.22-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.22" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -31,6 +31,16 @@
 </div>
 
 ---
+
+## v0.0.22 题目质量、练习闭环与移动体验升级
+
+v0.0.22 / `versionCode 32` 已完成发布构建与门禁，GitHub 与生产部署正在进行。内容包括 2500 个学习词条、1617 道正式逻辑填空、553 组辨析、413 道阅读、526 道类比（508 道可练、18 道待核）、600 道定义、1083 道常识和 204 道政治组合。20 道逻辑填空与 18 道类比待核资料继续隔离，不进入常规组卷。
+
+本轮新增 24 道带语境线索和逐项判据的逻辑填空、12 组带语境辨析、8 道法律和 4 道政治组合专项。内容核验页展示 48 条本轮精编记录，每页 8 条，手机端题干折叠最多三行，进入后再展开解析与来源。练习已验证错题即时保存、完整快照、返回续做、选项顺序恢复、部分成绩和连点防重。
+
+类比题本去重后 44 道完成本批复核，18 道待核题继续隔离。手机入口采用短列表与有限分页，首页继续保留 FSRS 抢救与雷达。
+
+`npm test` 为 251/251，Node 22 服务端测试为 31/31，十年语料检查通过，Web 构建首屏 gzip 为 152,510 B。APK 大小为 9,376,617 B，SHA-256 为 `94a696b384a6dda691b16547d20915666a9dcad1a9c1eeec9984f5b1312b0f31`，签名沿用历史证书。APK 需更新到 0.0.22 才能获得随包新题，网页版随生产部署更新。详细内容和审核范围见 [v0.0.22 升级计划](docs/MAJOR-UPGRADE-20261209-V0.0.22.md) 与 [v0.0.22 发布说明](releases/release-notes-v0.0.22.md)。
 
 ## v0.0.21 题库质量、存档稳定性与移动性能升级（已发布与线上验收）
 

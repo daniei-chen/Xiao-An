@@ -1,0 +1,982 @@
+{
+  "revision": "provided-review-20261209-r2",
+  "checkedAt": "2026-12-09",
+  "items": [
+    {
+      "id": "provided_analogy_06",
+      "status": "reviewed",
+      "reason": "核对近义基础上的褒贬方向，志向相投与担忧两组均为前褒后贬，其余候选方向或语义不符。",
+      "answer": "居安思危：杞人忧天",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        8,
+        9
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy_08",
+      "status": "reviewed",
+      "reason": "按成语实际释义复核，博士买驴与不得要领相应。修正把汗牛充栋和凤毛麟角直接称为反义词的说法。",
+      "answer": "博士买驴：不得要领",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        9
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。",
+      "rule": "近义或释义对应，不能把不同对象的数量词一概当作反义词",
+      "analysis": "惨绿少年在这里指风度翩翩的青年男子，与翩翩公子接近。博士买驴比喻文字冗长而不得要领，与不得要领对应。再作冯妇是重操旧业，破镜重圆是关系复合，含义不同。汗牛充栋形容藏书多，凤毛麟角指珍贵而稀少的人或事物，适用对象不同，不能直接把二者当成一组反义词。明月清风与风花雪月的常见引申义也不同。"
+    },
+    {
+      "id": "provided_analogy_09",
+      "status": "pending",
+      "reason": "把冰天雪地作为唯一的夸张表达，不能充分排除其他程度加深候选，修辞判据缺乏稳定的唯一性。",
+      "answer": "寒冷：冰天雪地",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        9,
+        10
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy_10",
+      "status": "reviewed",
+      "reason": "两组均以贬义比喻对应其释义，正确项成立。棋逢对手的色彩不绝对，改为说明势均力敌与徒劳的评价差异。",
+      "answer": "蚍蜉撼树：不自量力",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        10
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。",
+      "rule": "贬义比喻与其揭示的行为问题相对应",
+      "analysis": "水中捞月比喻做无法达到目的的事情而白费功夫。蚍蜉撼树比喻不自量力，二者同样以不当行动对应批评性解释。霸王之兵不等于勇往直前，天涯海角指距离遥远而非失去消息。棋逢对手表示双方实力相当，虽能解释为不相上下，却不含题干徒劳行动的批评意味。不要把棋逢对手在所有语境中的色彩绝对化。"
+    },
+    {
+      "id": "provided_analogy_11",
+      "status": "reviewed",
+      "reason": "重新代入四组词核对相反意义，出世与入世相对。入神和出神的注意状态不同，不能粗略视为完全同义。",
+      "answer": "出世；入世",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        10
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。",
+      "rule": "相对方向或相反处世态度",
+      "analysis": "呼气与吸气表示气体流动的相反方向。出世与入世在处世态度上相对，一者超脱世俗，一者参与现实事务。救火与灭火方向一致，治病与养病并不互为相反行为。入神偏重专注，出神可指发呆，两者虽然注意状态不同，也不构成像呼与吸那样的相反方向，不能因字面有入和出就选中。"
+    },
+    {
+      "id": "provided_analogy_12",
+      "status": "reviewed",
+      "reason": "逐项核对人物描写对象的常见用法，正确项保持女子与男子的同向对应，不把常用对象写成绝对适用边界。",
+      "answer": "面如冠玉；螓首蛾眉",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        10,
+        11
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。",
+      "rule": "常用人物描写对象按女子、男子保持同向对应",
+      "analysis": "本题按这些词语的常见人物描写用法比较。国色天香常描写女子美貌，面如冠玉常描写男子俊美。螓首蛾眉常描写女子容貌，玉树临风常描写男子风度，两边均保持女子到男子的方向。倾国倾城与国色天香的对象相近，不能对应后一边的对象方向。仪表堂堂与玉树临风均常写男子。才高八斗写才华，不对应容貌。这里说明常见用法，不把人物性别写成脱离语境的绝对规则。"
+    },
+    {
+      "id": "provided_analogy_14",
+      "status": "reviewed",
+      "reason": "胃口在引申义中指兴趣，桃李借指学生，另外三项分别混淆本义、关联及方向，已逐项核对。",
+      "answer": "桃李：学生",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        11
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy_22",
+      "status": "reviewed",
+      "reason": "逐项代入核对别名关系，银杏与公孙木、黑管与单簧管均指同一对象，其余关系不一致。",
+      "answer": "公孙木；单簧管",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        3
+      ],
+      "analysisPages": [
+        14
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy_27",
+      "status": "reviewed",
+      "reason": "按相对概念与并列分类复核，乾坤与纵横具有对应的相对意义。删除把中外强行限定为国家称谓的说明。",
+      "answer": "纵：横",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        3
+      ],
+      "analysisPages": [
+        16
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。",
+      "rule": "同层概念的相对意义",
+      "analysis": "乾与坤是八卦中的两个卦名，常分别象征天与地，具有相对意义。纵与横也是常见的相对方向，最接近题干这种关系。秦与汉为不同朝代，不具有相反意义。宇与宙分别涉及空间与时间，也不是反义。中与外通常是内部与外部的相对划分，其分类方式不如纵横对应，不能把中外一概解释成中国和外国。"
+    },
+    {
+      "id": "provided_analogy_29",
+      "status": "reviewed",
+      "reason": "按传统神话语汇中的雌雄称谓核对麒麟与凤凰，其余两字组合不构成相同的雌雄对应。",
+      "answer": "凤∶凰",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        4
+      ],
+      "analysisPages": [
+        16,
+        17
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy_31",
+      "status": "pending",
+      "reason": "地砖与方砖的分类关系、客船与货船是否互斥均依赖具体分类口径，题干没有提供足以排除竞争的限定。",
+      "answer": "木船：客船：货船",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        4
+      ],
+      "analysisPages": [
+        17
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy_32",
+      "status": "reviewed",
+      "reason": "题干表示同一对象经历时间而转换状态，草稿转为定稿可对应，其余并列项不保持同一对象。",
+      "answer": "草稿：定稿",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        4
+      ],
+      "analysisPages": [
+        17,
+        18
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy_42",
+      "status": "reviewed",
+      "reason": "逐项核对同一较近类别下的并列关系，选项分别为反刍哺乳动物及禾本科粮食作物，纠正否认宽泛并列关系的写法。",
+      "answer": "羚羊玉米",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        4
+      ],
+      "analysisPages": [
+        21
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。",
+      "rule": "在较接近的同类层级中比较并列对象",
+      "analysis": "代入羚羊与玉米后，绵羊和羚羊都属于反刍类哺乳动物，玉米与高粱同属禾本科粮食作物，两边类别接近。麻雀、老鹰与绵羊虽同为动物，却跨了鸟类与哺乳类，较另一边的粮食作物范围更宽。山羊与绵羊较接近，但玫瑰与高粱分别侧重观赏植物与粮食作物。这里比较类别接近程度，不否认鸟类与哺乳类可在动物这个宽类别内并列。"
+    },
+    {
+      "id": "provided_analogy_43",
+      "status": "reviewed",
+      "reason": "基督新教属于基督教，题干首项与第二项为不同宗教。死海为咸水湖，另与淡水湖区分，关系位置对应。",
+      "answer": "淡水湖：咸水湖：死海",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        5
+      ],
+      "analysisPages": [
+        21,
+        22
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy_45",
+      "status": "reviewed",
+      "reason": "逐项代入检查交叉关系，长途与水路、青铜器与商代文物均互有交集而不能全包，其他项关系不同。",
+      "answer": "长途运输；青铜器物",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        5
+      ],
+      "analysisPages": [
+        22
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy_46",
+      "status": "reviewed",
+      "reason": "重新核对逐级包含和次序。说明红光位于可见光范围、可见光属于电磁波谱范围，避免混称严格种属分类。",
+      "answer": "红光：可见光：电磁波谱",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        5
+      ],
+      "analysisPages": [
+        22,
+        23
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。",
+      "rule": "首项在第二项范围内，第二项又在第三项范围内",
+      "analysis": "七是质数，质数都在自然数范围内，形成逐级包含。红光位于可见光范围，可见光又位于电磁波谱范围，对应同样方向的范围包含。爱是感情的一种，但感情和情感意义接近，不能再形成同样的上位范围。煤和沉积岩都属于岩石，第二、三词的方向不符。字母是英文的书写单位，英文不构成所有字母的上位类别。电磁波谱在这里表示范围，不混称为严格的分类名称。"
+    },
+    {
+      "id": "provided_analogy_47",
+      "status": "reviewed",
+      "reason": "题干为第一词构成第二词、第三词为第二词的一类，音符、乐谱、五线谱满足两段不同关系且次序相同。",
+      "answer": "音符：乐谱：五线谱",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        5
+      ],
+      "analysisPages": [
+        23
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy_48",
+      "status": "reviewed",
+      "reason": "核对同字异义与实际类别，电气不是气体、银河不是河流，而煤气和运河分别属于对应类别。",
+      "answer": "银河：运河：河",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        5
+      ],
+      "analysisPages": [
+        23
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。",
+      "rule": "含同一个字不等于属于同一类别",
+      "analysis": "电气中的气不是气体类别的意思，电气不属于气体，煤气则是气体。银河中的河不是地表河流，银河不属于河流，运河则是河流。酸奶和羊奶均与奶有实际类别或加工关系，不能照搬题干。正面与反面均为面，榆钱虽不是钱，但金钱与钱基本同义，也不形成后一词属于第三词的同样层次。"
+    },
+    {
+      "id": "provided_analogy_50",
+      "status": "pending",
+      "reason": "暖冬仍是冬季，植物人仍是人、有声书仍是书均可形成特例，题本以常态相反作为二次排除，论据不充分。",
+      "answer": "书：有声书",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        5
+      ],
+      "analysisPages": [
+        24
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy_51",
+      "status": "pending",
+      "reason": "森林公园与湿地公园可以交叉，科技期刊也可有不同载体，题本把这些类别一概互斥，答案唯一性待确认。",
+      "answer": "自助旅游：国内旅游：探亲旅游",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        5
+      ],
+      "analysisPages": [
+        24
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy_52",
+      "status": "pending",
+      "reason": "纪录片也可采用动画表现，题本将纪录片与动画片直接并列互斥，无法充分排除其他交叉关系。",
+      "answer": "译制片；必答题",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        5
+      ],
+      "analysisPages": [
+        24,
+        25
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy_53",
+      "status": "pending",
+      "reason": "题本先把微量元素限定为人体必需元素，再把铅列入，释义与举例不自洽。原参考答案保留为待核资料。",
+      "answer": "微量元素：铅",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        5
+      ],
+      "analysisPages": [
+        25
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy_55",
+      "status": "pending",
+      "reason": "大米与粥为原材料与产品，图书与图书馆并非同样关系。题本自注承认择优牵强，正式练习暂不收录。",
+      "answer": "图书：图书馆",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        5
+      ],
+      "analysisPages": [
+        25
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy_56",
+      "status": "pending",
+      "reason": "家庭和谐与社会和谐是影响与构成的抽象关系，粮食安全的组成关系不能直接推出相同口径，需更充分依据。",
+      "answer": "家庭和谐：社会和谐",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        6
+      ],
+      "analysisPages": [
+        25,
+        26
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy_60",
+      "status": "pending",
+      "reason": "鳏寡孤独与身份、绫罗绸缎与面料均可对应列举与类别，仅以抽象和具体排除，不能确立充分的唯一答案。",
+      "answer": "绫罗绸缎：面料",
+      "pdfSha256": "c7127ab025f273cc741658092e1799ee8b04200121edce27603a7973bd840845",
+      "questionPages": [
+        6
+      ],
+      "analysisPages": [
+        27
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_01",
+      "status": "reviewed",
+      "reason": "镜片由树脂制作与易拉罐由铝合金制作，按成品在前、原料在后逐项代入，其他关系和方向不一致。",
+      "answer": "树脂 ； 易拉罐",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        5
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_02",
+      "status": "reviewed",
+      "reason": "布制衣服和木材制餐桌均为原材料制成产品并保留主体材料，牛奶酸奶、粮食酒包含发酵转化。",
+      "answer": "木材 ： 餐桌",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        5
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_03",
+      "status": "pending",
+      "reason": "白银与项链、钢铁与汽车都可解释成原材料与产品，题本关于一体材料的限制未在题干明确，仍有竞争。",
+      "answer": "白银 ： 项链",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        5,
+        6
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_04",
+      "status": "reviewed",
+      "reason": "甲醛可用于胶黏剂和防腐液，芦荟可作化妆水和饮料原料，逐项检查后两词与首词的双重原料对应。",
+      "answer": "芦荟 ： 化妆水 ： 饮料",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        6
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_05",
+      "status": "pending",
+      "reason": "豆豉木炭与豆腐木桶均可被解释为原材料产品，题本使用物理化学变化区分，但豆腐制作也有复杂变化，待核。",
+      "answer": "豆豉 ； 木炭",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        6
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_07",
+      "status": "reviewed",
+      "reason": "灭蚊剂针对蚊子，首问负责针对推诿，另外各项的制度目的或操作对象均无法保持这种直接对应。",
+      "answer": "首问负责 ： 推诿",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        7
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_08",
+      "status": "reviewed",
+      "reason": "逐词检查种属和功能两个关系，城市公园属于公共设施并提供休闲，医用口罩属于卫生用品并可过滤空气。",
+      "answer": "医用口罩 ： 卫生用品 ： 过滤空气",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        7
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_09",
+      "status": "reviewed",
+      "reason": "核对人造工具及其主要计量或操作功能，钢笔书写与手表计时同序，其余候选有对象性质或功能范围差别。",
+      "answer": "手表 ： 计时",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        7
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_10",
+      "status": "reviewed",
+      "reason": "书桌与椅子和沙发与靠枕都是可配合使用且各自独立的物品，其他项是组成关系或并非直接配套。",
+      "answer": "沙发 ： 靠枕",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        7,
+        8
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。",
+      "rule": "相互配套且各自独立的物品",
+      "analysis": "书桌与椅子可以配合使用，椅子并非书桌的内部部件。沙发与靠枕也可配套使用，并且各自为独立物品。抽屉可为柜子的组成部分，玻璃可为窗户的组成部分，关系不同。灯泡通常安装在灯座上，不能把插座直接当成其配套安装件。这里按配套关系判断，不把所有共同出现的物品都视为同一关系。"
+    },
+    {
+      "id": "provided_analogy2_11",
+      "status": "reviewed",
+      "reason": "检查用具、液体与共同操作目的，棉签和碘伏用于消毒，纱布和酒精可用于擦浴降温，对应顺序相同。",
+      "answer": "纱布 ： 酒精 ： 降温",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        8
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_12",
+      "status": "reviewed",
+      "reason": "按任务处理的先后程序核对，方案设计、建筑施工、竣工验收同序，其余候选有时间方向或环节性质不符。",
+      "answer": "方案设计 ： 建筑施工 ： 竣工验收",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        8
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_13",
+      "status": "reviewed",
+      "reason": "核对先后顺序，组装在维修之前、报废在后。解析只保留可能的过程顺序，不宣称维修为每件产品必经环节。",
+      "answer": "组装 ： 维修 ： 报废",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        8,
+        9
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。",
+      "rule": "同一对象在可能生命周期中的先后顺序",
+      "analysis": "征稿在审校之前，审校在出版之前，题干给出处理过程的先后。产品先组装，使用中可能维修，最后报废，方向对应。送审不能排在开题之前，分离不能排在发射之前，装裱通常先于展出，其他项的顺序不合适。此题只比较正常过程中的顺序，不能由此推出所有产品在报废前都必然维修。"
+    },
+    {
+      "id": "provided_analogy2_14",
+      "status": "reviewed",
+      "reason": "检查两个分句的因果指向，城门失火引出池鱼受殃。清理页脚广告，保留其他格言分别是并列或转折的不同行文关系。",
+      "answer": "城门失火，殃及池鱼",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        2
+      ],
+      "analysisPages": [
+        9
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_15",
+      "status": "reviewed",
+      "reason": "核对知足不辱与知止不殆的劝诫结构，前项为应有行动、后项为避免后果，另两项说过度行为的不良结果。",
+      "answer": "知止 ： 不殆",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        3
+      ],
+      "analysisPages": [
+        9
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_16",
+      "status": "pending",
+      "reason": "天灾人祸也会导致物种减少，题本以原因有两个为由排除，三词结构未明确限定原因数量，判据不充分。",
+      "answer": "气候变暖 ： 冰川 ： 消融",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        3
+      ],
+      "analysisPages": [
+        9,
+        10
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_19",
+      "status": "reviewed",
+      "reason": "失眠缺少睡意，窒息缺少氧气，按状态与所缺条件对应。饥饿常伴有食欲而非缺少食欲，另两项不符。",
+      "answer": "窒息 ： 氧气",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        3
+      ],
+      "analysisPages": [
+        10
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_20",
+      "status": "reviewed",
+      "reason": "按诗句结构逐项核对，先提出水清结果再给出活水原因，对应不识庐山与身处山中的先果后因关系。",
+      "answer": "不识庐山真面目：只缘身在此山中",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        3
+      ],
+      "analysisPages": [
+        10,
+        11
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_21",
+      "status": "pending",
+      "reason": "抛锚既可指锚泊也可指故障，题干未指明故障语境。用消极原因作唯一关系仍有歧义，暂留待核。",
+      "answer": "违规销售：停业整顿",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        3
+      ],
+      "analysisPages": [
+        11
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_22",
+      "status": "reviewed",
+      "reason": "预警以减少损失为目的，彩排以正式演出顺利为目的。其余候选主要为结果关联或并列处理方式。",
+      "answer": "演出彩排：顺利演出",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        3
+      ],
+      "analysisPages": [
+        11
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_23",
+      "status": "reviewed",
+      "reason": "逐项核对方式与追求的目的，洽谈追求合作、投资追求收益，均不保证结果必然实现，避免写成充分条件。",
+      "answer": "投资 ： 收益",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        3
+      ],
+      "analysisPages": [
+        11,
+        12
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_24",
+      "status": "pending",
+      "reason": "辩护的目的未必是形成共识，贸易与签约也非同一层次的行为，题干关系和题本二次排除均不够明确。",
+      "answer": "贸易 ： 签约 ： 利益",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        3
+      ],
+      "analysisPages": [
+        12
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_25",
+      "status": "pending",
+      "reason": "发掘遗迹和考证年代都可属于考古工作目标，题本否认考证年代为目的不能成立，两个目的的匹配存在竞争。",
+      "answer": "为国聚财 ： 税收 ： 调节分配",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        3
+      ],
+      "analysisPages": [
+        12
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_26",
+      "status": "reviewed",
+      "reason": "核对依据、活动、结果三个位置。法律用于诉讼而有胜败，策略用于经营而有盈亏，另三组位置或性质不同。",
+      "answer": "策略 ： 经营 ： 盈亏",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        3
+      ],
+      "analysisPages": [
+        12
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_27",
+      "status": "reviewed",
+      "reason": "核对策略服务销售并影响销量，思路服务答题并影响得分，表演技巧次序颠倒，其余不能保持正向成效指标对应。",
+      "answer": "思路 ： 答题 ： 得分",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        3
+      ],
+      "analysisPages": [
+        12,
+        13
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_28",
+      "status": "reviewed",
+      "reason": "根据已出现的情况采取针对行动，汛情对应防汛、案情对应破案。其他候选不能保持这两个位置的直接应对关系。",
+      "answer": "案情 ： 破案",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        4
+      ],
+      "analysisPages": [
+        13
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_29",
+      "status": "reviewed",
+      "reason": "检查必要而非充分条件，入学是毕业的前提，出家是还俗的前提，吃药、跳槽和创业均不必经过前项行为。",
+      "answer": "出家 ： 还俗",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        4
+      ],
+      "analysisPages": [
+        13
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_30",
+      "status": "reviewed",
+      "reason": "核对职业与工作依据，法官依据法律判断、歌手依据歌词演唱。删除账本不能记录销售这类错误排除理由。",
+      "answer": "歌词 ： 歌手",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        4
+      ],
+      "analysisPages": [
+        13,
+        14
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。",
+      "rule": "工作依据在前、职业主体在后",
+      "analysis": "法官依据法律审理案件，歌手依据歌词演唱，都是依据在前、职业主体在后。医生制定医嘱，是主体和产物的关系。游客可参照地标辨位，但游客不是职业称谓，关系不如歌词与歌手贴近。账本能够记录销售情况，不能说它与销售无关，但账本不是职业主体，仍不符合题干两个位置的对应。"
+    },
+    {
+      "id": "provided_analogy2_31",
+      "status": "reviewed",
+      "reason": "逐项核对词语的主谓组织位置，山有色、水发声与花作尘、鸟不惊均为单字主体加后部描述。",
+      "answer": "花作尘 ： 鸟不惊",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        4
+      ],
+      "analysisPages": [
+        14
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_32",
+      "status": "reviewed",
+      "reason": "握瑜、怀瑾均为动作加美玉称谓，敲金、击石均为动作加古代乐器称谓，另几项词语结构或末词对应不一致。",
+      "answer": "敲金 ： 击石 ： 乐器",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        4
+      ],
+      "analysisPages": [
+        14
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_33",
+      "status": "pending",
+      "reason": "题本把服务社区和管理政府称为搭配不当，但这些动宾结构可以成立，无法凭该理由排除其他目标关系。",
+      "answer": "社会：建设：法治化",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        4
+      ],
+      "analysisPages": [
+        14,
+        15
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_34",
+      "status": "reviewed",
+      "reason": "按预防社会风险和惩治官员腐败复核对象归属，弯道超车中的弯道为处所限定，三词造句方向也一并核对。",
+      "answer": "腐败 ： 官员 ： 惩治",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        4
+      ],
+      "analysisPages": [
+        15
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_35",
+      "status": "reviewed",
+      "reason": "核对分句对应位置，病祸与耳眼为不同对象的并列，入出与虚实相反，其他候选没有保持首尾位置关系。",
+      "answer": "耳听为虚：眼见为实",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        4
+      ],
+      "analysisPages": [
+        15
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_36",
+      "status": "pending",
+      "reason": "海潮与移民潮、山羊与领头羊都可形成具体用法到比喻用法，题干缺少额外限定以支持唯一选项。",
+      "answer": "潮 ： 海潮 ： 移民潮",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        4
+      ],
+      "analysisPages": [
+        15,
+        16
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_37",
+      "status": "reviewed",
+      "reason": "核对描写对象及成语内部比喻，花月比容貌、虎熊比体格，其他项缺少同样的双重比喻关系。",
+      "answer": "体格 ： 虎背熊腰",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        4
+      ],
+      "analysisPages": [
+        16
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。",
+      "rule": "成语所描写的对象及其内部比喻同时匹配",
+      "analysis": "花容月貌用花与月比喻美丽容貌，虎背熊腰用虎与熊比喻宽厚粗壮的体格，描写对象和内部比喻同时对应。前倨后恭可以描写态度，却不使用两个形象作比喻。闲云野鹤常比喻闲散自在的人，不能直接作为具体行踪的同样描写。山清水秀描写环境优美，山与水是实际景物，也不同于花月比容貌的表达。"
+    },
+    {
+      "id": "provided_analogy2_38",
+      "status": "reviewed",
+      "reason": "按成语内部因果关系复核，拨开云雾后看见太阳，受到情景触动后生发感情，其他项为并列表述。",
+      "answer": "触景 ： 生情",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        4
+      ],
+      "analysisPages": [
+        16
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_39",
+      "status": "pending",
+      "reason": "开卷与有益也可构成行为与结果，题本以只有一件事否认其因果关系，不能充分排除，答案仍待核。",
+      "answer": "纲举 ： 目张",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        4
+      ],
+      "analysisPages": [
+        16,
+        17
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。"
+    },
+    {
+      "id": "provided_analogy2_40",
+      "status": "reviewed",
+      "reason": "核对偏正结构和中心词内部动宾结构，精准修饰扶贫、热心修饰助人。原题粗犷生产照录，不把它当作规范搭配示范。",
+      "answer": "热心 ： 助人",
+      "pdfSha256": "4321158c6950f339846e86c3adb4ee01e17dc2ff36e79e578e773e16466eeffd",
+      "questionPages": [
+        4
+      ],
+      "analysisPages": [
+        17
+      ],
+      "checkedAt": "2026-12-09",
+      "scope": "独立按题干复解、逐项比较，并对照用户题本题页和解析页。未追认原始考试年份。",
+      "rule": "前词修饰后词，后词内部仍是动宾结构",
+      "analysis": "精准修饰扶贫，扶贫内部又是扶助贫困对象的动宾结构。热心修饰助人，助人内部也是动作和对象，两个层次都对应。保护环境本身就是动宾关系，没有外层修饰关系。进退自如是后词描述前词，方向不同。原题照录的粗犷生产中，生产不具有扶贫、助人这种相同的动宾分解。本题不把粗犷生产作为规范搭配教学。"
+    }
+  ]
+}

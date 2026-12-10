@@ -9,6 +9,7 @@ const contentReview_js_1 = require("./contentReview.js");
 const verbalReadingSamples_js_1 = require("./verbalReadingSamples.js");
 const majorReadingData_js_1 = require("./majorReadingData.js");
 const majorConfusableData_js_1 = require("./majorConfusableData.js");
+const verbalQuality_js_1 = require("./verbalQuality.js");
 exports.READING_FRAGMENT_DRILLS = [
     ...majorReadingData_js_1.MAJOR_READING_DRILLS,
     ...verbalReadingSamples_js_1.SAMPLE_READING_DRILLS,
@@ -257,6 +258,7 @@ function readingFragmentToPracticeQuestion(drill) {
     };
 }
 exports.CONFUSABLE_WORD_PAIRS = [
+    ...verbalQuality_js_1.QUALITY_CONFUSABLE_PAIRS,
     ...majorConfusableData_js_1.MAJOR_CONFUSABLE_PAIRS,
     ...verbalReadingSamples_js_1.SAMPLE_CONFUSABLE_PAIRS,
     ...verbalVocabulary_js_1.CORPUS_CONFUSABLE_ADDITIONS,

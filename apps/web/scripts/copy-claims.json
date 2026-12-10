@@ -8,9 +8,9 @@
   ],
   "facts": {
     "logicFill": {
-      "total": 1593,
+      "total": 1617,
       "real": 30,
-      "curated": 294,
+      "curated": 318,
       "realYears": "2022–2024",
       "public": 1269
     },
@@ -47,12 +47,12 @@
       "until": "2026 年 3 月"
     },
     "practice": {
-      "confusables": 541,
+      "confusables": 553,
       "reading": 413,
       "analogy": 526,
       "definition": 600,
-      "commonSense": 1075,
-      "political": 200
+      "commonSense": 1083,
+      "political": 204
     }
   },
   "trigger": {
@@ -131,7 +131,7 @@
       "scope": "meta",
       "anchor": "content=\"每天 ",
       "match": "line",
-      "template": "content=\"每天 {{minutes.plan}} 分钟的公考备考助手。{{logicFill.total}} 道正式逻辑填空包括 {{logicFill.real}} 道安徽省考可核真题、{{logicFill.curated}} 道整理与自编练习和 {{logicFill.public}} 道公开资料精选，审核范围在应用内列明。{{idioms.words}} 个学习词条、{{practice.confusables}} 组辨析与逐题保存续做，手机和平板双端，纯本地离线优先。\"",
+      "template": "content=\"每天 {{minutes.plan}} 分钟的公考备考助手。{{logicFill.total}} 道正式逻辑填空包括 {{logicFill.real}} 道安徽省考可核真题、{{logicFill.curated}} 道整理、自编与讲义精编练习和 {{logicFill.public}} 道公开资料精选，审核范围在应用内列明。{{idioms.words}} 个学习词条、{{practice.confusables}} 组辨析与逐题保存续做，手机和平板双端，纯本地离线优先。\"",
       "signedBy": "主会话",
       "since": "2026-12-08"
     },
@@ -211,7 +211,7 @@
       "scope": "bento",
       "anchor": "道公开资料精选。可核真题题干与答案已核对",
       "match": "text",
-      "template": "收录 {{logicFill.total}} 道正式逻辑填空，含 {{logicFill.real}} 道 {{logicFill.realYears}} 安徽省考可核真题、{{logicFill.curated}} 道整理与自编练习、{{logicFill.public}} 道公开资料精选。可核真题题干与答案已核对，新增公开资料保留源题参考答案和解析，独立复核范围在应用内列明。另有 {{realAnswers.pending}} 道答案待核资料隔离。{{idioms.groups}} 组 {{idioms.words}} 个学习词条与 {{practice.confusables}} 组辨析支持按需查阅。",
+      "template": "收录 {{logicFill.total}} 道正式逻辑填空，含 {{logicFill.real}} 道 {{logicFill.realYears}} 安徽省考可核真题、{{logicFill.curated}} 道整理、自编与讲义精编练习、{{logicFill.public}} 道公开资料精选。可核真题题干与答案已核对，新增公开资料保留源题参考答案和解析，独立复核范围在应用内列明。另有 {{realAnswers.pending}} 道答案待核资料隔离。{{idioms.groups}} 组 {{idioms.words}} 个学习词条与 {{practice.confusables}} 组辨析支持按需查阅。",
       "signedBy": "主会话",
       "since": "2026-12-08"
     },

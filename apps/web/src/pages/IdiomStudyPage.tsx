@@ -1053,7 +1053,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
 
   if (view === 'audit') {
     return <Suspense fallback={<div className="app-shell" role="status">正在打开内容核验…</div>}>
-      <ContentAuditPage onBack={() => { setView('hub'); scrollPageToTop(false); }} onPractice={() => { setContextInitialTag('首批精编'); setView('context'); scrollPageToTop(false); }} />
+      <ContentAuditPage onBack={() => { setView('hub'); scrollPageToTop(false); }} onPractice={() => { setContextInitialTag('语境精练'); setView('context'); scrollPageToTop(false); }} />
     </Suspense>;
   }
 

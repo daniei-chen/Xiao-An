@@ -1,0 +1,1171 @@
+{
+  "revision": "verbal-quality-20261209-r1",
+  "checkedAt": "2026-12-09",
+  "scope": "24道原创语境练习、前12题对应辨析阅读卡。词典原义、学习说明和语境判据分别保存。",
+  "sources": [
+    {
+      "id": "revised_dictionary",
+      "kind": "dictionary",
+      "url": "https://raw.githubusercontent.com/g0v/moedict-data/a6dc997417507eb510fc29822bc514de2c92728c/dict-revised.json.xz",
+      "revision": "a6dc997417507eb510fc29822bc514de2c92728c",
+      "sha256": "ad43e8e2d30341f2c2458e04fb05a3fc1b1cd486fb52eb8708d89bcfbe46530f",
+      "entries": [
+        {
+          "word": "质疑",
+          "title": "質疑",
+          "definitions": [
+            "心中懷疑而向人提出問題。"
+          ],
+          "sha256": "bba1c38ccabbbe637f141da6b864c9095e44e9cb6c9dfb3afe46fbf7da788368"
+        },
+        {
+          "word": "否定",
+          "title": "否定",
+          "definitions": [
+            "對事物作不贊成的決定。"
+          ],
+          "sha256": "db7f89cf3fbffc0482ec136c208f135496a45aa8d20e6734290c649d808d39cb"
+        },
+        {
+          "word": "审订",
+          "title": "審訂",
+          "definitions": [
+            "審查修訂。"
+          ],
+          "sha256": "f41d12db1dc2528972b608a128a6839c82fe7dd1f58cd7dbefd9817696165216"
+        },
+        {
+          "word": "审定",
+          "title": "審定",
+          "definitions": [
+            "審查並加以核定。"
+          ],
+          "sha256": "1902c44ef25d605cee77afb5d9dc141c176ccc021a18d625a41dce7741993e2d"
+        },
+        {
+          "word": "推测",
+          "title": "推測",
+          "definitions": [
+            "推究揣測。"
+          ],
+          "sha256": "000680ebf200825f97e51be008af3cec741888ecde3f982579214d3121545135"
+        },
+        {
+          "word": "推断",
+          "title": "推斷",
+          "definitions": [
+            "推測、判斷。"
+          ],
+          "sha256": "892fdc4909ba42237dfa8403b323e332a9d1b63781220a69ca6ae1dacdf064dc"
+        },
+        {
+          "word": "鉴别",
+          "title": "鑑別",
+          "definitions": [
+            "審察辨別事物的真假好壞。"
+          ],
+          "sha256": "5993043e1053c1551d303686eea0fd3b3bafd6a10788eebc9ad6a27357d8ca06"
+        },
+        {
+          "word": "甄别",
+          "title": "甄別",
+          "definitions": [
+            "鑒別、區分。",
+            "審察優劣，決定去取。"
+          ],
+          "sha256": "d7bd0a385d7af6b0301312605149055729954cd12c40739b752365702ea1cb51"
+        },
+        {
+          "word": "偶然",
+          "title": "偶然",
+          "definitions": [
+            "碰巧，不期然而然。",
+            "有時候。唐．元稹〈劉氏館集隱客歸和子元及之子蒙晦之〉詩：「偶然沽市酒，不越四五升。」《紅樓夢》第二〇回：「寶玉笑道：『只許同你頑，替你解悶兒。不過偶然去他那裡一趟，就說這話。』」也作「偶而」、「偶爾」。"
+          ],
+          "sha256": "3ef3e7e3acae9af009b644a35c1c7abc626f1b4a3a7d8a47828e8f7d70679ec7"
+        },
+        {
+          "word": "偶尔",
+          "title": "偶爾",
+          "definitions": [
+            "有時候。《西遊記》第二九回：「貧僧偶爾相遇，故寄書來也。」《儒林外史》第二〇回：「因與馮先生相好，偶爾同船。」也作「偶然」、「偶而」。"
+          ],
+          "sha256": "2a23a999581f03e31ab631381d16728656b25564eaae24543928c610f2fb32ed"
+        },
+        {
+          "word": "界线",
+          "title": "界線",
+          "definitions": [
+            "兩地分界的邊線。",
+            "比喻不同事物的分界。",
+            "一種手工刺繡和織補工藝中所使用的縱橫線織法。"
+          ],
+          "sha256": "332b10af206067bbea417ba3db1166d2a902c0cd1b0050593b0842069fbd0f36"
+        },
+        {
+          "word": "界限",
+          "title": "界限",
+          "definitions": [
+            "分界的限制。"
+          ],
+          "sha256": "1e8ead943bd3331dfc65aa6b2a2ae54a82f3f293bbcf5eb16cc6e478f6b92d52"
+        },
+        {
+          "word": "淡泊",
+          "title": "淡泊",
+          "definitions": [
+            "稀薄、清淡。",
+            "恬靜無為，不求名利。《東觀漢記．卷一八．列傳．鄭均》：「好黃老，淡泊無欲，清靜自守。」也作「淡薄」、「澹泊」。",
+            "清貧、貧困。《警世通言．卷三五．桂員外途窮懺悔》：「吾有桑棗園一所，茆屋數間，園邊有田十畝，勤於樹藝，儘可度日。倘足下不嫌淡泊，就此暫過幾時何如？」《檮杌閒評》第三二回：「家私產業，仍是祖宗傳流的，甚是淡泊。」也作「淡薄」、「澹泊」。",
+            "衰落、蕭條。清．和邦額《夜譚隨錄．卷一．崔秀才》：「楊辭以生意淡泊，本利虧損，無囊可解。」也作「淡薄」。"
+          ],
+          "sha256": "00e6728a61fe9ad009520d98a88c9bb209cb5a946483cec407bf865762e070d4"
+        },
+        {
+          "word": "淡薄",
+          "title": "淡薄",
+          "definitions": [
+            "不濃厚、稀少。",
+            "微弱、希微。",
+            "恬靜無為，不求名利。《西遊記》第一〇回：「算起來，還不如我們水秀山清，逍遙自在；甘淡薄，隨緣而過。」《歡喜冤家》第七回：「猶氏不聽，登時即請陳彩親族，將家業并首飾衣衫，一一交付明白，空身回到潘家。仍舊績麻，甘處淡薄。人皆服其高義。」也作「淡泊」、「澹泊」。",
+            "清貧、貧困。《紅樓夢》第一二回：「代儒家道雖然淡薄，倒也豐豐富富完了此事。」也作「淡泊」、「澹泊」。",
+            "衰落、蕭條。明．張萱《西園聞見錄．卷七．道學》：「孔孟而後，儒門淡薄，傳在禪家。」《二刻拍案驚奇》卷一五：「自從為事之後，生意淡薄，窮忙沒有工夫，又是素手，不好上門。」也作「淡泊」。",
+            "素淨清雅。"
+          ],
+          "sha256": "c2fd7b3711abbb357a89cb4edf0bc654ccfee0bfc298ab7cc195f18f35ff104f"
+        },
+        {
+          "word": "弥补",
+          "title": "彌補",
+          "definitions": [
+            "補足。"
+          ],
+          "sha256": "6b12b9ac59aa7159497a7f69b8ff00130bcbc8a4829ed3bbbe8a4fcea5beea88"
+        },
+        {
+          "word": "填补",
+          "title": "填補",
+          "definitions": [
+            "補足缺額。",
+            "將缺漏之處填實補滿。"
+          ],
+          "sha256": "f83fa97183754409ba920d5b2ff9eb76f5b2eee89d1d507c313b561e6c40b1c4"
+        },
+        {
+          "word": "阐述",
+          "title": "闡述",
+          "definitions": [
+            "說明敘述。"
+          ],
+          "sha256": "7507e9ff18476b62cbf33a887bb8b027017ffc24b7fb5f8acc2825e2371215c7"
+        },
+        {
+          "word": "阐释",
+          "title": "闡釋",
+          "definitions": [
+            "詳細解說。"
+          ],
+          "sha256": "50b05df16b45d3ff279bb0af544a2a224763c59f7989465da7117d98dd28e411"
+        },
+        {
+          "word": "限制",
+          "title": "限制",
+          "definitions": [
+            "不能踰越的一定界限。",
+            "拘束。"
+          ],
+          "sha256": "2691baef477ddc45de113a13b7d2f360f983f0f60f83a364fb4eec338bd1cc70"
+        },
+        {
+          "word": "制约",
+          "title": "制約",
+          "definitions": [
+            "限制約束。",
+            "心理學上指運用外界刺激與刺激或刺激與反應配對，而建立連結的學習過程。",
+            "一件事物成立的先決條件。如水遇熱則化為汽，遇熱就是水化為汽的制約。"
+          ],
+          "sha256": "00d6371eebec62b8a7d7ce46206a6c46ad9f3345f4d7bc41a664030eb64baa92"
+        },
+        {
+          "word": "灌输",
+          "title": "灌輸",
+          "definitions": [
+            "灌注輸送。",
+            "將思想觀念灌注給他人。"
+          ],
+          "sha256": "ad74c3e8b270ce7e599cffee42ed94160412ba680614c101d606aa137e0b76e2"
+        },
+        {
+          "word": "灌注",
+          "title": "灌注",
+          "definitions": [
+            "注入、流入。",
+            "將思想觀念傳達給他人。"
+          ],
+          "sha256": "e21b60c971e001193a2b36fb05522ef9b0f164fdd7f3eb1b0684b368771b9ebb"
+        },
+        {
+          "word": "纠正",
+          "title": "糾正",
+          "definitions": [
+            "矯正錯誤。"
+          ],
+          "sha256": "0cdd77144ddb2da787dc237d44086b3f1522df55f7ff5b7f64a53504fe182be4"
+        },
+        {
+          "word": "矫正",
+          "title": "矯正",
+          "definitions": [
+            "改正、糾正。"
+          ],
+          "sha256": "fecd2b83358d2bc606a21485c5af4120084590b8703611f5c29714e547b2f314"
+        },
+        {
+          "word": "取长补短",
+          "title": "取長補短",
+          "definitions": [
+            "吸取他人的長處和優點，彌補自己的缺憾和不足。"
+          ],
+          "sha256": "1009e6ad08bfcc00bb917d2aed2c4ab061e15dc4b49c38b530daf4dd76c5cf88"
+        },
+        {
+          "word": "相提并论",
+          "title": "相提並論",
+          "definitions": [
+            "把性質、情況相似的人物或事件放在一起討論或同等看待。"
+          ],
+          "sha256": "46c7aa30179614f26e5b105894b741155dfd5eb8c1a7778f461e4f96ccd0786c"
+        },
+        {
+          "word": "本末倒置",
+          "title": "本末倒置",
+          "definitions": [
+            "事物的主次顛倒。比喻不知事情的輕重緩急。清．王昶《金石萃編．卷一五八．金五．綏德州新學記》：「然非知治之審，則亦未嘗不本末倒置。」也作「本末顛倒」、「本末舛逆」。"
+          ],
+          "sha256": "ddff515e744d69addb99bce0532590f3b727c85b209c2464f571154420523eae"
+        },
+        {
+          "word": "精益求精",
+          "title": "精益求精",
+          "definitions": [
+            "力求技能進步再進步。《論語．學而》「《詩》云：『如切如磋，如琢如磨。』」句下宋．朱熹．集注：「治之已精，而益求其精也。」"
+          ],
+          "sha256": "48df542b1cfeb96dba12e471dd24a99a809fad0a8834af2d82dfb08251af3753"
+        },
+        {
+          "word": "不谋而合",
+          "title": "不謀而合",
+          "definitions": [
+            "事先未經商量，而意見、行為卻一致。清．洪亮吉《北江詩話》卷二：「詩人用意，有不謀而合者。」也作「不謀而同」。"
+          ],
+          "sha256": "3584eeada6a113530ca22c57b59265853f99a36ed0b807d7386fcb3268fa9449"
+        },
+        {
+          "word": "随声附和",
+          "title": "隨聲附和",
+          "definitions": [
+            "自己沒有主見，只能迎合他人的意見。"
+          ],
+          "sha256": "a74e2bb169ca39417d6ed83bcc175b74b1cd52cddbeaf062aa246e421c9b5270"
+        },
+        {
+          "word": "证实",
+          "title": "證實",
+          "definitions": [
+            "證明確切屬實。"
+          ],
+          "sha256": "98238a1708acd156d3b8ae7365c2cde32be3696abd3f16cfea00d34ff5008c85"
+        },
+        {
+          "word": "发挥",
+          "title": "發揮",
+          "definitions": [
+            "將能力、精神等表現出來。",
+            "闡發分析。"
+          ],
+          "sha256": "318c27955f99a7e36f07b36235344b447f86c4c1d2bc6855932c847620514ec8"
+        },
+        {
+          "word": "夸大",
+          "title": "誇大",
+          "definitions": [
+            "言語超過了原有的事實，誇張。"
+          ],
+          "sha256": "95cb7a0f68378f73d7c99d1c80faa31641bce2ba940ca7a26b1aa3dfc344a7f7"
+        },
+        {
+          "word": "完善",
+          "title": "完善",
+          "definitions": [
+            "完美、完好。",
+            "完好無缺。"
+          ],
+          "sha256": "6bb3b0482ca88780e69f7bcdcbe2c9e9fb235423ef20a7714f32e0b2a11ea26c"
+        },
+        {
+          "word": "因地制宜",
+          "title": "因地制宜",
+          "definitions": [
+            "根據不同環境的實際情況制定相應的妥善辦法。"
+          ],
+          "sha256": "41b9ce02a7ecd6f0f97a0cfac97d3aea401be992948a37069e78d9d089eecc15"
+        },
+        {
+          "word": "墨守成规",
+          "title": "墨守成規",
+          "definitions": [
+            "形容思想保守，固守舊規矩不肯改變。也作「墨守成法」。"
+          ],
+          "sha256": "786001d252b496a653f3efd184dfb41945ecad2e93124da1cdc69af1853b7c41"
+        },
+        {
+          "word": "心甘情愿",
+          "title": "心甘情願",
+          "definitions": [
+            "自己願意，沒有半點勉強。如：「求求你救救我兒子！只要你救得了他，就是替你做牛做馬我也心甘情願。」也作「甘心情願」、「心服情願」。"
+          ],
+          "sha256": "dcc2439c98cfc713ed5e3d6e724a7289bdd005072b5da0baca90051e0e428237"
+        },
+        {
+          "word": "迫不得已",
+          "title": "迫不得已",
+          "definitions": [
+            "出於無奈，不得不如此。"
+          ],
+          "sha256": "8ea7b6d5ca2591b5225f978339de365dd364a60902245e7023fab686c77c44e2"
+        },
+        {
+          "word": "比较",
+          "title": "比較",
+          "definitions": [
+            "古時官府對差役未能於限期內完成差事，加以杖責。參見「比卯」條。",
+            "較量高下、輕重、長短、距離、好壞、快慢等。北齊．顏之推《顏氏家訓．省事》：「比較材能，斟量功伐。」《西遊記》第三十三回：「若不是我大王敬重你這行人，就和比較起來。」也作「比校」。"
+          ],
+          "sha256": "4e7f712bde464e28e8c57bc620340848d58f223936e380a3699d8e8b10638361"
+        },
+        {
+          "word": "混淆",
+          "title": "混淆",
+          "definitions": [
+            "雜亂無別。《抱朴子．外篇．尚博》：「真偽顛倒，玉石混淆。」《三國演義》第一八回：「紹是非混淆，公法度嚴明。」也作「溷肴」、「溷淆」、「渾殽」。",
+            "擾亂觀念、事物，使人無法分辨。"
+          ],
+          "sha256": "dd74d00de50d78fcc0b740f9bff4d9e865de65a2117df20ff0c118bbe824dad0"
+        },
+        {
+          "word": "拔苗助长",
+          "title": "拔苗助長",
+          "definitions": [
+            "比喻為求速成而不按事物本有漸進的秩序，結果不但無益，反而有害。參見「揠苗助長」條。"
+          ],
+          "sha256": "eaf503631b3b719f54862a5ac64f98b4e60a42f2b18d2ee98aa8cf7af29629d7"
+        },
+        {
+          "word": "循序渐进",
+          "title": "循序漸進",
+          "definitions": [
+            "按照一定的次序與步驟逐漸推進。《論語．憲問》「不怨天，不尤人，下學而上達，知我者其天乎」句下宋．朱熹．注：「此但自言其反己自修，循序漸進耳。」《清史稿．卷四四三．于式枚傳》：「惟在朝廷本一定之指歸，齊萬眾之心志，循序漸進。」也作「循次而進」。"
+          ],
+          "sha256": "804292c1309a6453b91afd7cb8de66b9790f4a1be3c2ae9dfc63711381f85a42"
+        },
+        {
+          "word": "以偏概全",
+          "title": "以偏概全",
+          "definitions": [
+            "以少數的例證或特殊的情形，強行概括整體。"
+          ],
+          "sha256": "2f239e12580e4175ca14319e3f74ddf2f1ae08b545c701c05e873d804042a98f"
+        },
+        {
+          "word": "见微知著",
+          "title": "見微知著",
+          "definitions": [
+            "看到事情的微小跡象，就能知道它顯著的發展趨勢。漢．袁康《越絕書．卷一四．越絕德序外傳十八》：「故聖人見微知著，睹始知終。」《清史稿．卷五〇二．藝術列傳一．柯琴列傳》：「且筆法詳略不同，或互文見意，或比類相形，因此悟彼，見微知著，得於語言文字之外，始可羽翼仲景。」也作「睹微知著」、「視微知著」。"
+          ],
+          "sha256": "0576b5c140ca5bf8f3cb1c5da504a8afa87315a763d7b8bf0850f1cdf691f5f4"
+        },
+        {
+          "word": "防微杜渐",
+          "title": "防微杜漸",
+          "definitions": [
+            "防備禍患的萌芽，杜絕亂源的開端。謂防患於未然。晉．韋謏〈啟諫冉閔〉：「請誅屏降胡，去單于之號，以防微杜漸。」宋．蘇軾〈論周穜擅議配享自劾劄子〉：「防微杜漸，蓋有深意。」也作「杜漸防萌」。"
+          ],
+          "sha256": "aae86d9a293abd1c07342c75db8d45a75b0fb3debfff4825b984d422587ad65a"
+        },
+        {
+          "word": "亡羊补牢",
+          "title": "亡羊補牢",
+          "definitions": [
+            "丟失了羊，就趕快修補羊圈，還不算晚。語本《戰國策．楚策四》：「臣聞鄙語曰：『見兔而顧犬，未為晚矣；亡羊而補牢，未為遲也。』」比喻犯錯後及時更正，尚能補救。宋．陸游〈秋興〉詩五首之三：「懲羹吹齏豈其非，亡羊補牢理所宜。」明．沈德符《萬曆野獲編．卷一二．徐州》：「要之是舉必當亟行。若遇有事更張，不免亡羊補牢矣。」"
+          ],
+          "sha256": "16155412039fff620a899cb83816637225eaf1c3af0c8a86512f107f6a5ec1bb"
+        }
+      ]
+    },
+    {
+      "id": "cross_strait_dictionary",
+      "kind": "dictionary",
+      "url": "https://raw.githubusercontent.com/g0v/moedict-data-csld/ec6afd1d569f5477a565766ac06c3ea717ddb79d/dict-csld.json",
+      "revision": "ec6afd1d569f5477a565766ac06c3ea717ddb79d",
+      "blobSha1": "adbafbe76b14858a2399f537632320dfbadb3875",
+      "sha256": "0d7593875cc7aa8de35bec446d194d076969c15ee97574c31d0f2504ca50d471",
+      "entries": [
+        {
+          "word": "灌注",
+          "title": "灌注",
+          "definitions": [
+            "灌進；注入。",
+            "比喻集中投入（心血、精力等）。"
+          ],
+          "sha256": "ff3e929e53b77040620215bc4b2d707a746bbe3ab6049d8f4df11ab0197d0899"
+        },
+        {
+          "word": "完善",
+          "title": "完善",
+          "definitions": [
+            "完備美好；使完備美好。"
+          ],
+          "sha256": "fd338fae1d70837fa374fd661a42a233380a8c7d88c48aabfd2715202505072e"
+        }
+      ]
+    },
+    {
+      "id": "verbal_handout",
+      "kind": "provided_pdf",
+      "label": "2027国省考言语理论课.pdf",
+      "sha256": "815c5e86de3aae5f8f2322e03686291e098dfd3f06b04366719fb99053c2799b",
+      "location": "PDF第63—74页，语境对应与选项辨析方法",
+      "scope": "方法参考，新增语境、选项和解析为原创，未标为讲义原题或历年真题。"
+    }
+  ],
+  "items": [
+    {
+      "id": "quality_ctx_01",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "质疑 否定",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "质疑",
+          "learningMeaning": "对某个说法提出疑问，要求说明或提供依据。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "質疑"
+            }
+          ]
+        },
+        {
+          "word": "否定",
+          "learningMeaning": "作出不赞成、不认可或判为不成立的判断。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "否定"
+            }
+          ]
+        }
+      ],
+      "reason": "提出疑问与判为不成立所需的证据程度不同。\n「质疑 否定」质疑表示提出疑问，否定表示不认可结论，两空与保留态度及尚未判错逐一对应。\n「赞同 质疑」赞同意味着认可，但题干明确指出样本不足并保留意见，第一空方向已经相反。\n「否定 证实」否定比保留疑问更进一步，而证实是确认真实，均不能说明本题审慎保留的态度。\n「证实 赞同」证实和赞同均不能概括提出疑问，第二空也没有表达把疑问升级为否定判断的误读。"
+    },
+    {
+      "id": "quality_ctx_02",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "审订 审定",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "审订",
+          "learningMeaning": "审查并修订文字、译稿等内容。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "審訂"
+            }
+          ]
+        },
+        {
+          "word": "审定",
+          "learningMeaning": "审查后作出核准、确定的决定。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "審定"
+            }
+          ]
+        }
+      ],
+      "reason": "审查修订与审查核准对应不同结果。\n「审订 审定」审订落在核查并修订文字，审定落在审查并核准，两项操作结果都由题干直接说明。\n「审定 删除」首空遗漏已经实施修订的结果，次空删除也不能表示委员会作出正式核准的程序。\n「照录 审订」照录表示照原样抄录，与已修改错译不符，审订也没有准确落到第二步正式核准。\n「删节 照录」删节只表删减而非纠正译错，照录又与委员会审查核准的操作性质不符。"
+    },
+    {
+      "id": "quality_ctx_03",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "推测 推断",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "推测",
+          "learningMeaning": "根据线索对尚不确定的情况作估量或推求。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "推測"
+            }
+          ]
+        },
+        {
+          "word": "推断",
+          "learningMeaning": "根据已有情况或前提推求并判断一个结论。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "推斷"
+            }
+          ]
+        }
+      ],
+      "reason": "前后都在推求结论，依据增加不等于已经证实。\n「推测 推断」推测和推断都可表示据线索推求结论，此处先保留不确定性，再强调后来的依据更充分。\n「臆造 证实」臆造表示凭空编造，但题干仍有调查记录作为线索，证实也超出后空仅有根据推求的程度。\n「证实 推测」关键记录缺失且还需寻找线索，首空直接说证实过强，也不能与带有某种性质自然衔接。\n「定论 臆造」定论意味着已经形成确定结论，与仍需调查不符，臆造又抹去了后文完整记录这一依据。"
+    },
+    {
+      "id": "quality_ctx_04",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "鉴别 甄别",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "鉴别",
+          "learningMeaning": "审察辨明事物的真假、性质或好坏。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "鑑別"
+            }
+          ]
+        },
+        {
+          "word": "甄别",
+          "learningMeaning": "审察区分，并可据优劣或标准决定取舍。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "甄別"
+            }
+          ]
+        }
+      ],
+      "reason": "先辨明性质，再据标准筛选，两项均需证据。\n「鉴别 甄别」鉴别可用于辨真伪和年代，甄别可用于审察后筛选入藏，两步均与核查材料的工作相符。\n「编造 甄别」编造表示凭空虚构，与以原件核查真伪和年代为基础的要求矛盾，不能概括第一步。\n「鉴别 篡改」前空辨明性质成立，但篡改是改动原材料，题干说的是按标准挑选，不能偷换为修改。\n「忽略 复印」忽略不做真伪判断，复印只复制材料，两者都不能概括核查并按标准选入馆藏的流程。"
+    },
+    {
+      "id": "quality_ctx_05",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "偶然 偶尔",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "偶然",
+          "learningMeaning": "碰巧发生或不是事先预料、安排的。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "偶然"
+            }
+          ]
+        },
+        {
+          "word": "偶尔",
+          "learningMeaning": "有时候，表示发生次数较少或不经常。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "偶爾"
+            }
+          ]
+        }
+      ],
+      "reason": "意外性质和发生频率是两个不同维度。\n「偶然 偶尔」偶然在此说明事件并非事先安排，偶尔说明提示出现次数少，两空分别匹配性质和频率。\n「必然 经常」无预谋不能独立推出必然发生，经常又与大多数时候没有提示这一低频限制不相符。\n「蓄意 偶尔」蓄意指事先存心，与无预谋且没有事先安排直接矛盾，第二空合适也不能挽回第一空。\n「偶然 始终」偶然适合第一空，但始终表示持续如此，与屏幕大多数时候没有提示的说明直接相反。"
+    },
+    {
+      "id": "quality_ctx_06",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "界线 界限",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "界线",
+          "learningMeaning": "两地或不同事物之间的分界线。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "界線"
+            }
+          ]
+        },
+        {
+          "word": "界限",
+          "learningMeaning": "事物的分界、范围或不能超出的限度。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "界限"
+            }
+          ]
+        }
+      ],
+      "reason": "可见分界线和职责范围分别匹配。\n「界线 界限」界线可指图上可见的分界边线，界限可指权责范围的分界，两处均与各自对象自然搭配。\n「界限 隐私」界限在部分场合也可写边界，但隐私不是两辖区权责范围，第二空已经不符合设问。\n「线索 界线」线索是查找事情的迹象，不能替代图上标出辖区边缘的实际分界线，首空不符合对象。\n「界线 偏见」第一空图上线条成立，偏见却是成见，不能表示双方办理事项应明确的权责范围。"
+    },
+    {
+      "id": "quality_ctx_07",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "淡泊 淡薄",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "淡泊",
+          "learningMeaning": "恬静而不追求名利，也有清淡等义项。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "淡泊"
+            }
+          ]
+        },
+        {
+          "word": "淡薄",
+          "learningMeaning": "不浓厚或逐渐微弱，也有淡泊的相关义项。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "淡薄"
+            }
+          ]
+        }
+      ],
+      "reason": "处世态度与记忆减弱对应不同语义。\n「淡泊 淡薄」淡泊名利说明不追逐，记忆淡薄说明印象减弱，两空分别回应处世态度和细节难以想起。\n「淡薄 浓烈」淡薄也有淡泊的相关用法，但浓烈表示强烈，与记忆中许多细节已不能想起相反。\n「热衷 淡薄」热衷表示非常爱好、投入，与题干从不追逐名位财富的明确行为相反，第一空不成立。\n「淡泊 鲜明」淡泊适合前空，鲜明却表示清楚突出，与逐渐想不起记忆细节的变化方向相反。"
+    },
+    {
+      "id": "quality_ctx_08",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "弥补 填补",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "弥补",
+          "learningMeaning": "补足不足、补救缺陷或损失。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "彌補"
+            }
+          ]
+        },
+        {
+          "word": "填补",
+          "learningMeaning": "把缺额或缺漏的地方补足、填满。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "填補"
+            }
+          ]
+        }
+      ],
+      "reason": "修复不足与补入原来缺少的内容分别理解。\n「弥补 填补」弥补可写补救画层损伤造成的缺陷，填补空白可写补入缺少的记录，两空均符合修复目的。\n「填补 扩大」填补部分语境也可写补足，但扩大空白会让记录更加缺失，与补足缺项的方向相反。\n「忽略 弥补」忽略表示不予关注，与工作明确要求修复已有画层损伤矛盾，不能概括第一项任务。\n「弥补 保留」弥补损伤可成立，保留空白却不补入记录，与题干后者补足缺项的要求直接相反。"
+    },
+    {
+      "id": "quality_ctx_09",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "阐述 阐释",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "阐述",
+          "learningMeaning": "把论点、事实或道理加以说明、论述。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "闡述"
+            }
+          ]
+        },
+        {
+          "word": "阐释",
+          "learningMeaning": "对含义、道理或机制加以说明解释。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "闡釋"
+            }
+          ]
+        }
+      ],
+      "reason": "说明现象和解释机制都应以事实为基础。\n「阐述 阐释」阐述可用于把边界不足讲清楚，阐释可用于说明失效机制，两空均符合报告解释事实的目的。\n「掩盖 阐释」掩盖表示遮掩缺陷，与如实说明边界和不足的要求相反，不能成为报告的首项任务。\n「阐述 歪曲」首空清楚陈述成立，歪曲却是改变事实原貌，与让读者理解真实机制的要求矛盾。\n「否认 隐藏」否认边界不足没有事实依据，隐藏机制又与要求用通俗语言向读者说明机制的目的相反。"
+    },
+    {
+      "id": "quality_ctx_10",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "限制 制约",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "限制",
+          "learningMeaning": "规定或形成不能越过的范围，使受到拘束。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "限制"
+            }
+          ]
+        },
+        {
+          "word": "制约",
+          "learningMeaning": "因素之间形成条件和约束，使发展受到影响。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "制約"
+            }
+          ]
+        }
+      ],
+      "reason": "有限范围与相互约束不同于全面禁止。\n「限制 制约」限制说明使用范围受到边界约束，制约说明因素互有约束，与有限适用和相互条件都一致。\n「禁止 促进」禁止用来概括材料受到低温影响过强，促进也不能说明温度载荷之间形成的约束条件。\n「扩张 制约」扩张表示范围扩大，与低温使适用范围受约束的语境相反，后空正确不能弥补前空。\n「限制 脱离」首空范围受约束成立，但脱离意味着分开，不能说明需要综合考虑各因素相互作用的要求。"
+    },
+    {
+      "id": "quality_ctx_11",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "灌输 灌注",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "灌输",
+          "learningMeaning": "输送或把思想观念传递给别人。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "灌輸"
+            }
+          ]
+        },
+        {
+          "word": "灌注",
+          "learningMeaning": "注入、投入，也可用来描述传达思想观念。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "灌注"
+            },
+            {
+              "sourceId": "cross_strait_dictionary",
+              "title": "灌注"
+            }
+          ]
+        }
+      ],
+      "reason": "思想传递方式与投入心力分别看搭配。\n「灌输 灌注」灌输可以写单向传递结论，灌注心力可写投入精神力量，两空分别对应教学方式与备课投入。\n「验证 灌输」验证需要检验依据，题干说的却是只给结论不核查证据，且灌输心力不如灌注心力贴合。\n「灌注 抽离」灌注也可涉及传达观念，但抽离心力表示把精力移开，与足够投入设计探究步骤的要求相反。\n「隐藏 灌注」隐藏结论是不向学生展示，与明确把结论单向交给学生的前文情境不同，首空不成立。"
+    },
+    {
+      "id": "quality_ctx_12",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "纠正 矫正",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "纠正",
+          "learningMeaning": "改正错误，使说法或做法恢复正确。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "糾正"
+            }
+          ]
+        },
+        {
+          "word": "矫正",
+          "learningMeaning": "纠正偏差，使形态、行为或习惯恢复正常。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "矯正"
+            }
+          ]
+        }
+      ],
+      "reason": "改正具体错误与使偏差恢复正常均须符合对象。\n「纠正 矫正」纠正日期错误与矫正不良姿势均为自然搭配，分别对应具体内容错误和长期姿态偏差。\n「掩盖 矫正」掩盖表示遮住问题而不改正，与出版前处理错误以保证内容准确的目的相反。\n「纠正 固化」纠正适合前空，固化却让不良姿势继续固定，与持续指导并逐步改善的后文相反。\n「删除 奖励」删除只能去掉内容，并非更正错误日期，奖励也不能表示把不良姿势逐步改善的过程。"
+    },
+    {
+      "id": "quality_ctx_13",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "取长补短",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "取长补短",
+          "learningMeaning": "吸取优点，用来弥补自身或其他方面的不足。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "取長補短"
+            }
+          ]
+        },
+        {
+          "word": "相提并论",
+          "learningMeaning": "把不同的人或事放在一起谈论、比较。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "相提並論"
+            }
+          ]
+        }
+      ],
+      "reason": "组合目的在发挥各自优势并补足局限。\n「取长补短」取长补短表示吸收长处弥补短处，正好概括两种方法一精细一快速且结合使用的安排。\n「相提并论」相提并论表示放在一起谈论或比较，本身没有发挥优点补足缺陷的行动含义，不能概括组合目的。\n「以偏概全」以偏概全是用局部代表全部，题干恰好分别承认优缺点并综合应用，没有作这种错误推论。\n「削足适履」削足适履是为迁就条件而不合理地改变对象，题干是合理搭配检测方法，没有强行牺牲原有能力。"
+    },
+    {
+      "id": "quality_ctx_14",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "本末倒置",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "本末倒置",
+          "learningMeaning": "把根本和枝节、主要和次要的位置颠倒。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "本末倒置"
+            }
+          ]
+        },
+        {
+          "word": "精益求精",
+          "learningMeaning": "已有较好基础仍继续改进，追求更高水平。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "精益求精"
+            }
+          ]
+        }
+      ],
+      "reason": "主要安全任务与次要装饰的轻重被颠倒。\n「本末倒置」本末倒置表示主次轻重颠倒，把装饰放在结构安全之前，准确概括预算安排的问题。\n「因地制宜」因地制宜需依据不同地方实际制定办法，题干没有比较地域条件，反而是在指出轻重安排失当。\n「精益求精」精益求精强调已有基础上追求更好，但关键安全工作没有安排，不能当作完善质量的正面行为。\n「见微知著」见微知著表示由小迹象认识发展趋势，题干讨论资金分配的主次，没有由细节推知趋势的过程。"
+    },
+    {
+      "id": "quality_ctx_15",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "不谋而合",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "不谋而合",
+          "learningMeaning": "事先没有商量而想法、行动恰好一致。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "不謀而合"
+            }
+          ]
+        },
+        {
+          "word": "随声附和",
+          "learningMeaning": "自己缺少主见，随着别人的说法表示赞同。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "隨聲附和"
+            }
+          ]
+        }
+      ],
+      "reason": "没有商量却作出相同选择。\n「不谋而合」不谋而合表示事先没有商量而意见或行动一致，与互不联系却方案相同的两个条件同时相合。\n「相约而至」相约而至需要事先约定并到达，题干否定事先联系，且这里说的是方案选择而非到场。\n「循规蹈矩」循规蹈矩表示遵循既定规矩，题干没有给出必须遵守同一方案的规定，无法据此概括选择一致。\n「随声附和」随声附和需要跟随别人的意见，双方此前不知彼此方案，不存在一方听说后跟从的条件。"
+    },
+    {
+      "id": "quality_ctx_16",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "推测 证实",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "推测",
+          "learningMeaning": "依据现有线索对情况或结果作尚待核查的推求。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "推測"
+            }
+          ]
+        },
+        {
+          "word": "证实",
+          "learningMeaning": "用证据确认某一说法、判断或情况属实。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "證實"
+            }
+          ]
+        }
+      ],
+      "reason": "初步判断需要进一步证据，不能提前当成定论。\n「推测 证实」推测表示初步推求而尚未确定，证实表示经进一步证据确认，符合追加样本以检验的步骤。\n「定论 猜想」定论把尚待核查的疑点升级为确定结论，猜想也不是追加样本后希望获得的证据确认。\n「事实 虚构」事实已带确定性质，而虚构是编造，既不符合尚待检查的初步认识，也背离验证的目的。\n「结论 隐瞒」结论在一般语境可有暂定性质，但隐瞒表示故意遮掩，与公开追加样本检验的目的不一致。"
+    },
+    {
+      "id": "quality_ctx_17",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "发挥",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "发挥",
+          "learningMeaning": "把潜力、能力或作用充分表现出来。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "發揮"
+            }
+          ]
+        },
+        {
+          "word": "夸大",
+          "learningMeaning": "把事物的程度、范围或作用说得过大。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "誇大"
+            }
+          ]
+        }
+      ],
+      "reason": "依据任务差异使用已有能力。\n「发挥」发挥各自优势表示让已有能力起作用，与批量生产和小批试制分别安排的做法相符。\n「掩饰」掩饰是遮盖情况，题干对两种设备的能力均作明确说明，没有把优势隐藏起来的目的。\n「剥夺」剥夺意味着拿走或取消，不符合分别安排设备以利用各自能力的生产安排，方向相反。\n「夸大」夸大表示把能力说得过大，题干是按实际特点分配任务，没有超过事实宣传能力的内容。"
+    },
+    {
+      "id": "quality_ctx_18",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "完善 否定",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "完善",
+          "learningMeaning": "使已有事物更完整、更妥善，补足缺陷。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "完善"
+            },
+            {
+              "sourceId": "cross_strait_dictionary",
+              "title": "完善"
+            }
+          ]
+        },
+        {
+          "word": "否定",
+          "learningMeaning": "在这里指不认可原有流程并将其全盘排斥。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "否定"
+            }
+          ]
+        }
+      ],
+      "reason": "在原基础上补足环节与全盘排斥不同。\n「完善 否定」完善表示补足流程以改进质量，否定在此表示全盘不认可，与增加环节而保留原流程的情况相符。\n「废弃 保留」废弃意味着不再使用，与保留原流程并增加盲测复测直接矛盾，第一空不能概括实际动作。\n「复制 改进」复制只是重复原样，题干已增加新环节，而后空改进又不是与这项积极改进相反的行为。\n「简化 增加」简化通常减少或压缩步骤，题干是增加检查环节，增加它也不是与完善流程相对的概念。"
+    },
+    {
+      "id": "quality_ctx_19",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "因地制宜",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "因地制宜",
+          "learningMeaning": "根据当地实际条件采取适合的办法。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "因地制宜"
+            }
+          ]
+        },
+        {
+          "word": "墨守成规",
+          "learningMeaning": "拘守已有规矩或办法，不愿作必要改变。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "墨守成規"
+            }
+          ]
+        }
+      ],
+      "reason": "依据当地仍在持续的实际用途设计更新。\n「因地制宜」因地制宜指依据当地情况采取适宜办法，保留晒谷用途并加入可拆设施，直接回应本地需要。\n「墨守成规」墨守成规强调拘守旧办法不改变，方案已经加入新的活动设施，不能只因保留旧用途就这样判断。\n「削足适履」削足适履强调为适应不合适条件强行改变对象，方案为实际用途调整设施，方向与其相反。\n「舍本逐末」舍本逐末是放弃根本追逐枝节，而方案保留生产用途并兼顾活动，没有放弃基础需要。"
+    },
+    {
+      "id": "quality_ctx_20",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "心甘情愿 迫不得已",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "心甘情愿",
+          "learningMeaning": "内心愿意接受某项安排或付出，不觉得勉强。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "心甘情願"
+            }
+          ]
+        },
+        {
+          "word": "迫不得已",
+          "learningMeaning": "受到形势或条件逼迫，实在没有别的办法。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "迫不得已"
+            }
+          ]
+        }
+      ],
+      "reason": "主动愿意与受外力所迫的行动动机不同。\n「心甘情愿 迫不得已」心甘情愿说明内心乐意，迫不得已说明受形势所迫，主动报名且可拒绝同时支持前者并排除后者。\n「无可奈何 心甘情愿」无可奈何表示没有办法，题干却说明可以拒绝并主动选择，前空不符合实际动机。\n「迫不得已 自愿」迫不得已把主动选择误写成外力强迫，自愿又与并非之后应否定的被迫动机方向相反。\n「随波逐流 深思熟虑」随波逐流需要跟着他人或潮流行动，题干给出个人热爱而非跟从他人，不能据此推出。"
+    },
+    {
+      "id": "quality_ctx_21",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "比较 提出",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "比较",
+          "learningMeaning": "对照事物，分析相同、不同及其程度。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "比較"
+            }
+          ]
+        },
+        {
+          "word": "混淆",
+          "learningMeaning": "把有区别的事物混在一起，使界限不清。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "混淆"
+            }
+          ]
+        }
+      ],
+      "reason": "扩大比较依据，再据调查结果提出对策。\n「比较 提出」比较不同数据才能检查共同与特殊，提出办法则承接调查结果，两空形成有依据的研究步骤。\n「混淆 回避」混淆会抹平差异，回避又不形成对策，两者都与调查共同问题并提出对应办法的目的相反。\n「删除 虚构」删除数据不利于比较，虚构办法又离开调查依据，无法体现用各乡镇实际情况形成改进方案。\n「夸大 拒绝」夸大是超过事实描述，拒绝办法也不符合根据调查结果进行改进的后续安排，两空均不适合。"
+    },
+    {
+      "id": "quality_ctx_22",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "拔苗助长",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "拔苗助长",
+          "learningMeaning": "急于求成而违背发展条件，反倒把事情弄坏。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "拔苗助長"
+            }
+          ]
+        },
+        {
+          "word": "循序渐进",
+          "learningMeaning": "按照一定顺序和步骤逐渐深入或提高。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "循序漸進"
+            }
+          ]
+        }
+      ],
+      "reason": "违背过程条件追求速度，反而造成损害。\n「拔苗助长」拔苗助长表示急于求成而违背发展条件反受损，未稳定就强行上色且裂纹增加，两条件都齐全。\n「循序渐进」循序渐进要求按一定步骤逐渐推进，题干却跳过材料稳定条件强行上色，与正常步骤相反。\n「厚积薄发」厚积薄发强调充分积累后再有所表现，负责人没有完成必要准备，不具备充分积累这一基础。\n「防微杜渐」防微杜渐要求在问题苗头时加以制止，题干是明知条件不足仍推进并扩大损害，行动方向相反。"
+    },
+    {
+      "id": "quality_ctx_23",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "以偏概全",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "以偏概全",
+          "learningMeaning": "用局部或片面的情况概括整体。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "以偏概全"
+            }
+          ]
+        },
+        {
+          "word": "见微知著",
+          "learningMeaning": "从细小迹象认识事物的发展趋势或较大问题。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "見微知著"
+            }
+          ]
+        }
+      ],
+      "reason": "样本范围不足却扩大为整体结论。\n「以偏概全」以偏概全是用局部代表整体，山区样本未经补充便推出全省情况，正好符合这种范围越界。\n「见微知著」见微知著需要由可靠迹象识别趋势，题干已明确另一地区未涉及，不能把样本不足美化为见微知著。\n「实事求是」实事求是要求据实际情况判断，忽视明确的样本覆盖不足并扩大结论，违背这一要求。\n「去粗取精」去粗取精是筛掉粗杂保留精华，题干的问题是推论范围扩大，并未描述筛选资料精华的过程。"
+    },
+    {
+      "id": "quality_ctx_24",
+      "status": "reviewed",
+      "kind": "original_practice",
+      "answer": "防微杜渐",
+      "revision": "verbal-quality-20261209-r1",
+      "comparisons": [
+        {
+          "word": "防微杜渐",
+          "learningMeaning": "坏事刚出现苗头时就加以制止，防止发展。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "防微杜漸"
+            }
+          ]
+        },
+        {
+          "word": "亡羊补牢",
+          "learningMeaning": "出了差错后及时设法补救。",
+          "evidence": [
+            {
+              "sourceId": "revised_dictionary",
+              "title": "亡羊補牢"
+            }
+          ]
+        }
+      ],
+      "reason": "苗头已出现后制止扩展，时间条件明确。\n「防微杜渐」防微杜渐重在坏事刚露苗头就加以制止，细裂纹已出现且立即阻止扩展，两个条件直接对应。\n「亡羊补牢」亡羊补牢着重出了差错后设法补救。本题明确把细裂纹作为微小苗头，重心是制止后续发展，防微杜渐更准确概括。\n「临渴掘井」临渴掘井批评需要时才急忙准备，题干在细小苗头阶段就处理，没有发展为迫切需求再仓促应对。\n「放任自流」放任自流是不加干预任其发展，与修复人员立即加固、主动阻止裂纹扩大的行为相反。"
+    }
+  ]
+}

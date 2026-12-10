@@ -10,7 +10,7 @@
  */
 export const CONTENT_STATS = {
   /** Formal logic-fill drills, including sourced public recollections and curated practice. */
-  logicFillDrills: 1593,
+  logicFillDrills: 1617,
   /** Subset of logicFillDrills tagged as Anhui real exam questions. */
   anhuiDrills: 30,
   /**
@@ -35,5 +35,5 @@ export const CONTENT_STATS = {
   /** Curated political-theory cards. */
   theoryCards: 24,
   /** Built-in common-sense questions across all topics. */
-  commonSenseDrills: 1075,
+  commonSenseDrills: 1083,
 } as const;

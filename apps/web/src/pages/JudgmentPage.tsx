@@ -14,7 +14,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
-  ANALOGY_DRILLS,
   ANALOGY_TOPICS,
   AnalogyTopic,
   DEFINITION_DRILLS,
@@ -26,6 +25,7 @@ import {
   MistakeItem,
   PracticeQuestion,
   PracticeRecord,
+  PRACTICE_ANALOGY_DRILLS,
   UserPreferences,
   buildAnalogyBatch,
   buildDefinitionBatch,
@@ -650,7 +650,7 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
   const modes = [
     { id: 'graphic' as const, title: '图形推理', meta: `${Object.keys(GRAPHIC_RULE_LABELS).length} 类规律`, tint: '#007AFF', Icon: Shapes },
     { id: 'logic' as const, title: '逻辑判断', meta: `${LOGIC_SUBTOPICS.length} 类题型`, tint: '#5856D6', Icon: Compass },
-    { id: 'analogy' as const, title: '类比推理', meta: `${ANALOGY_DRILLS.length} 题`, tint: '#FF9500', Icon: Sparkles },
+    { id: 'analogy' as const, title: '类比推理', meta: `${PRACTICE_ANALOGY_DRILLS.length} 题`, tint: '#FF9500', Icon: Sparkles },
     { id: 'definition' as const, title: '定义判断', meta: `${DEFINITION_DRILLS.length} 题`, tint: '#34C759', Icon: BookOpen },
   ];
   const activeMode = modes.find((item) => item.id === mode);
@@ -716,7 +716,7 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
             <fieldset className="subject-fieldset">
               <legend>选择关系</legend>
               <div className="subject-options">
-                <button type="button" className={`chip ${analogyTopic === 'all' ? 'active' : ''}`} aria-pressed={analogyTopic === 'all'} onClick={() => setAnalogyTopic('all')}>全部 {ANALOGY_DRILLS.length} 题</button>
+                <button type="button" className={`chip ${analogyTopic === 'all' ? 'active' : ''}`} aria-pressed={analogyTopic === 'all'} onClick={() => setAnalogyTopic('all')}>全部 {PRACTICE_ANALOGY_DRILLS.length} 题</button>
                 {ANALOGY_TOPICS.map((topic) => <button key={topic} type="button" className={`chip ${analogyTopic === topic ? 'active' : ''}`} aria-pressed={analogyTopic === topic} onClick={() => setAnalogyTopic(topic)}>{topic}</button>)}
               </div>
             </fieldset>

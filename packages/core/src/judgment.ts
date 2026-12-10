@@ -1548,6 +1548,16 @@ export const ANALOGY_DRILLS: AnalogyDrill[] = [
   ...ANALOGY_EXPANSION_DRILLS,
 ];
 
+/** User handout items awaiting independent review, kept out of normal practice batches. */
+export const PENDING_ANALOGY_DRILLS = ANALOGY_DRILLS.filter(
+  (drill) => drill.review?.status === 'pending',
+);
+
+/** Normal practice excludes pending items. Legacy items may lack review metadata. */
+export const PRACTICE_ANALOGY_DRILLS = ANALOGY_DRILLS.filter(
+  (drill) => drill.review?.status !== 'pending',
+);
+
 export function buildAnalogyBatch(
   count = 15,
   topic: AnalogyTopic | 'all' = 'all',
@@ -1555,8 +1565,9 @@ export function buildAnalogyBatch(
   if (!Number.isInteger(count) || count < 0) {
     throw new Error(`count 必须是 ≥0 的整数，实际收到 ${count}`);
   }
-  const pool =
-    topic === 'all' ? ANALOGY_DRILLS : ANALOGY_DRILLS.filter((d) => d.topic === topic);
+  const pool = topic === 'all'
+    ? PRACTICE_ANALOGY_DRILLS
+    : PRACTICE_ANALOGY_DRILLS.filter((d) => d.topic === topic);
   const picked = shuffleArray(pool).slice(0, Math.min(count, pool.length));
   const letters = ['A', 'B', 'C', 'D'] as const;
 
@@ -1568,6 +1579,10 @@ export function buildAnalogyBatch(
       id: letters[idx],
       label,
     }));
+    const sources = item.sourceRefs?.length ? item.sourceRefs : item.sourceRef ? [{
+      label: item.sourceRef.label,
+      location: [item.sourceRef.pages, item.sourceRef.note].filter(Boolean).join('\n'),
+    }] : [];
     return {
       id: item.id,
       category: 'judgment',
@@ -1578,7 +1593,7 @@ export function buildAnalogyBatch(
       expectedValue: letters[correctIdx >= 0 ? correctIdx : 0],
       options,
       formula: item.rule,
-      explanation: item.analysis + formatContentSources(item),
+      explanation: item.analysis + formatContentSources({ sourceRefs: sources }),
     };
   });
 }

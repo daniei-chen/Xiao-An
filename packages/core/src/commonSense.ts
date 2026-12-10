@@ -4,6 +4,7 @@ import { COMMON_SENSE_PHILOSOPHY_DRILLS } from './commonSensePhilosophy.js';
 import { formatContentSources, type ReviewedContent } from './contentReview.js';
 import { SAMPLE_COMMON_SENSE_DRILLS } from './subjectContentSamples.js';
 import { MAJOR_COMMON_DRILLS } from './majorCommonData.js';
+import { QUALITY_COMMON_DRILLS } from './subjectQuality.js';
 
 export type CommonSenseTopic = '法律' | '历史人文' | '科技地理' | '哲学';
 
@@ -22,6 +23,7 @@ export interface CommonSenseDrill extends ReviewedContent {
 export const COMMON_SENSE_DRILLS: CommonSenseDrill[] = [
   ...MAJOR_COMMON_DRILLS,
   ...SAMPLE_COMMON_SENSE_DRILLS,
+  ...QUALITY_COMMON_DRILLS,
   // ==================== 法律（20 题） ====================
   {
     id: 'cs_law_01',
