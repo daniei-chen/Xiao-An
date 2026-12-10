@@ -27,12 +27,12 @@ test('v0.0.40 言语 + 判断 + 程序化 130 考点迁移引擎与变式质量�
   assert.equal(V040_VERBAL_CONTEXT_GROUPS.length, 40);
   assert.equal(ALL_VERBAL_TRANSFER_GROUPS.length, 60);
   assert.equal(JUDGMENT_TRANSFER_SKILLS.length, 40);
-  assert.equal(PROCEDURAL_TRANSFER_SKILLS.length, 30);
+  assert.equal(PROCEDURAL_TRANSFER_SKILLS.length, 48);
   assert.deepEqual(TRANSFER_SKILL_SUMMARY, {
     verbal: 60,
     judgment: 40,
-    procedural: 30,
-    total: 130,
+    procedural: 48,
+    total: 148,
   });
 
   // 检验 40 个判断推理考点 × 2 道独立反背答案变式

@@ -29,6 +29,8 @@ __exportStar(require("./idiomContextDrills.js"), exports);
 __exportStar(require("./v040VerbalTransferData.js"), exports);
 __exportStar(require("./v040JudgmentTransferData.js"), exports);
 __exportStar(require("./transferEngine.js"), exports);
+__exportStar(require("./speedDiagnosis.js"), exports);
+__exportStar(require("./dataAnalysisTraps.js"), exports);
 __exportStar(require("./verbalHighFrequency.js"), exports);
 __exportStar(require("./shenlun.js"), exports);
 __exportStar(require("./theory.js"), exports);

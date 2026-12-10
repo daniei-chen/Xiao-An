@@ -20,6 +20,8 @@ import {
   PracticeQuestion,
   PracticeRecord,
   UserPreferences,
+  buildAdaptiveSpeedBatch,
+  diagnoseSpeedCalc,
   formatQuestionsForExport,
   generateBasicBatch,
 } from '@xingce/core';
@@ -75,10 +77,16 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
   const [exportSheetText, setExportSheetText] = useState<string | null>(null);
   const [nBackHelpOpen, setNBackHelpOpen] = useState(false);
   const [copyToast, setCopyToast] = useState('');
+  const [activeTitleOverride, setActiveTitleOverride] = useState<string | null>(null);
   const [questions, setQuestions] = useState<PracticeQuestion[] | null>(() =>
     autoStart && initialType
       ? generateBasicBatch(initialType, 'medium', initialCount ?? 10, DEFAULT_CUSTOM_CALC)
       : null
+  );
+
+  const speedReport = useMemo(
+    () => diagnoseSpeedCalc(records, preferences.toleranceScale),
+    [records, preferences.toleranceScale]
   );
 
   useEffect(() => {
@@ -121,7 +129,15 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
   }, [count]);
 
   const startPractice = () => {
+    setActiveTitleOverride(null);
     setQuestions(generateBasicBatch(selectedType, difficulty, count, customConfig));
+  };
+
+  const startAdaptivePractice = () => {
+    const plan = buildAdaptiveSpeedBatch(records, 10, preferences.toleranceScale);
+    setDifficulty(plan.difficulty);
+    setActiveTitleOverride('自适应配速练');
+    setQuestions(plan.questions);
   };
 
   const handleExport = () => {
@@ -172,7 +188,7 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
     const meta = BASIC_CALC_TYPES.find((t) => t.id === selectedType);
     return (
       <PracticeRunner
-        title={meta?.label ?? '基础计算'}
+        title={activeTitleOverride ?? meta?.label ?? '基础计算'}
         questions={questions}
         preferences={preferences}
         previousRecords={records}
@@ -183,10 +199,13 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
         onUpdatePrefs={onUpdatePrefs}
         onOpenScratchpad={onOpenScratchpad}
         onOpenCheatsheet={onOpenCheatsheet}
-        onRestart={startPractice}
+        onRestart={activeTitleOverride ? startAdaptivePractice : startPractice}
         onComplete={onCompleteSession}
         onMistake={onMistake}
-        onExit={() => setQuestions(null)}
+        onExit={() => {
+          setActiveTitleOverride(null);
+          setQuestions(null);
+        }}
       />
     );
   }
@@ -334,6 +353,44 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
         >
           <History size={15} /> 历史记录
         </button>
+      </div>
+
+      {/* 速算三维诊断与自适应配速 */}
+      <div className="card" style={{ padding: 14, borderRadius: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>速算三维诊断</span>
+          <button
+            type="button"
+            className="btn btn-soft btn-pill"
+            style={{ padding: '6px 12px', fontSize: 12 }}
+            onClick={startAdaptivePractice}
+          >
+            自适应配速练 (10题)
+          </button>
+        </div>
+        <div className="tabular" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          <div className="surface-pill" style={{ padding: '8px 10px', borderRadius: 14, textAlign: 'center' }}>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>准确率</div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent)', marginTop: 2 }}>
+              {speedReport.totalQuestions > 0 ? `${speedReport.accuracyScore}%` : '--'}
+            </div>
+          </div>
+          <div className="surface-pill" style={{ padding: '8px 10px', borderRadius: 14, textAlign: 'center' }}>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>单题均速</div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', marginTop: 2 }}>
+              {speedReport.totalQuestions > 0 ? `${speedReport.avgSecPerQuestion}s` : '--'}
+            </div>
+          </div>
+          <div className="surface-pill" style={{ padding: '8px 10px', borderRadius: 14, textAlign: 'center' }}>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>精度评估</div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--good)', marginTop: 2 }}>
+              {speedReport.precisionScore}
+            </div>
+          </div>
+        </div>
+        <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+          {speedReport.prescription}
+        </div>
       </div>
 
       {/* Compact N-back & Exam Difficulty Bar */}

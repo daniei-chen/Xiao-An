@@ -253,6 +253,28 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
               </tbody>
             </table>
           </div>
+          {daSet.chartBars && daSet.chartBars.length > 0 ? (
+            <div style={{ padding: '10px 12px', borderRadius: 14, background: 'var(--surface-alt)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>分项体量与同比对比图</div>
+              {daSet.chartBars.map((bar) => {
+                const maxVal = Math.max(...daSet.chartBars!.map((b) => b.value), 1);
+                const pctW = Math.max(8, Math.round((bar.value / maxVal) * 100));
+                return (
+                  <div key={bar.label} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11 }}>
+                    <span style={{ width: 84, flexShrink: 0, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {bar.label}
+                    </span>
+                    <div style={{ flex: 1, height: 8, borderRadius: 999, background: 'var(--surface)', overflow: 'hidden' }}>
+                      <div style={{ width: `${pctW}%`, height: '100%', borderRadius: 999, background: bar.rate >= 0 ? 'var(--accent)' : 'var(--bad)' }} />
+                    </div>
+                    <span className="tabular" style={{ width: 72, textAlign: 'right', color: 'var(--text)' }}>
+                      {bar.value} ({bar.rate >= 0 ? `+${bar.rate}%` : `${bar.rate}%`})
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
       )}
     </div>

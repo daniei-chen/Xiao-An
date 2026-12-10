@@ -48,7 +48,12 @@ export default defineConfig({
           if (normId.includes('/packages/core/') && normId.includes('/commonSense.')) {
             return 'data-common-sense';
           }
-          if (normId.includes('/packages/core/') && normId.includes('/dataAnalysisSets.')) {
+          if (
+            normId.includes('/packages/core/') &&
+            (normId.includes('/dataAnalysisSets.') ||
+              normId.includes('/dataAnalysisTraps.') ||
+              normId.includes('/speedDiagnosis.'))
+          ) {
             return 'data-da-sets';
           }
           if (normId.includes('/packages/core/') && normId.includes('/quantTemplates.')) {

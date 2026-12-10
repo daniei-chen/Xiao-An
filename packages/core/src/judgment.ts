@@ -25,7 +25,17 @@ export type GraphicRuleKind =
   | 'black_white_overlay'
   | 'symmetry'
   | 'grid_move'
-  | 'open_close_curve';
+  | 'open_close_curve'
+  | 'flip_mirror'
+  | 'traverse_elements'
+  | 'line_count'
+  | 'intersection_count'
+  | 'inner_outer_pos'
+  | 'part_count'
+  | 'element_substitution'
+  | 'right_angle_count'
+  | 'parallel_lines'
+  | 'xor_overlay';
 
 export const GRAPHIC_RULE_LABELS: Record<GraphicRuleKind, string> = {
   rotation: '位置旋转',
@@ -34,6 +44,16 @@ export const GRAPHIC_RULE_LABELS: Record<GraphicRuleKind, string> = {
   symmetry: '对称规律',
   grid_move: '元素平移',
   open_close_curve: '面与曲直',
+  flip_mirror: '翻转镜像',
+  traverse_elements: '元素遍历',
+  line_count: '线条递变',
+  intersection_count: '交点数',
+  inner_outer_pos: '静态位置',
+  part_count: '部分数',
+  element_substitution: '元素换算',
+  right_angle_count: '直角数',
+  parallel_lines: '平行线组',
+  xor_overlay: '求同求异',
 };
 
 export type GraphicPanelDescriptor =
@@ -69,6 +89,50 @@ export type GraphicPanelDescriptor =
       mode: 'regions' | 'straight_curve';
       count: number;
       curved?: boolean;
+    }
+  | {
+      kind: 'mirror_shape';
+      variant: 'flag' | 'notch';
+      flipX: boolean;
+      flipY: boolean;
+    }
+  | {
+      kind: 'element_set';
+      tokens: ('circle' | 'triangle' | 'square' | 'diamond')[];
+    }
+  | {
+      kind: 'line_rays';
+      count: number;
+    }
+  | {
+      kind: 'cross_grid';
+      hLines: number;
+      vLines: number;
+    }
+  | {
+      kind: 'marker_relation';
+      pos: 'inside' | 'top' | 'right' | 'outside';
+    }
+  | {
+      kind: 'connected_parts';
+      parts: 1 | 2 | 3 | 4 | 5;
+    }
+  | {
+      kind: 'token_exchange';
+      stars: number;
+      dots: number;
+    }
+  | {
+      kind: 'right_angle_motif';
+      angles: 1 | 2 | 3 | 4 | 5;
+    }
+  | {
+      kind: 'parallel_bars';
+      groups: 1 | 2 | 3 | 4;
+    }
+  | {
+      kind: 'segment_overlay';
+      edges: [number, number, number, number];
     };
 
 export interface GraphicReasoningQuestion {
@@ -517,7 +581,303 @@ const ALL_GRAPHIC_RULES: GraphicRuleKind[] = [
   'symmetry',
   'grid_move',
   'open_close_curve',
+  'flip_mirror',
+  'traverse_elements',
+  'line_count',
+  'intersection_count',
+  'inner_outer_pos',
+  'part_count',
+  'element_substitution',
+  'right_angle_count',
+  'parallel_lines',
+  'xor_overlay',
 ];
+
+function makeFlipMirrorQuestion(): GraphicReasoningQuestion {
+  const variant = Math.random() > 0.5 ? 'flag' : 'notch';
+  const seq: [boolean, boolean][] = [
+    [false, false],
+    [true, false],
+    [false, false],
+    [true, false],
+  ];
+  const targetFlipX = false;
+  const panels: GraphicPanelDescriptor[] = seq.map(([fx, fy]) => ({
+    kind: 'mirror_shape',
+    variant,
+    flipX: fx,
+    flipY: fy,
+  }));
+  const correct: GraphicPanelDescriptor = {
+    kind: 'mirror_shape',
+    variant,
+    flipX: targetFlipX,
+    flipY: false,
+  };
+  const candidates: GraphicPanelDescriptor[] = [
+    { kind: 'mirror_shape', variant, flipX: true, flipY: false },
+    { kind: 'mirror_shape', variant, flipX: true, flipY: true },
+    { kind: 'mirror_shape', variant, flipX: false, flipY: true },
+  ];
+  const { options, answerIndex } = finalizeGraphicOptions(correct, candidates);
+  return {
+    id: uid('gr_flp'),
+    ruleKind: 'flip_mirror',
+    ruleLabel: GRAPHIC_RULE_LABELS.flip_mirror,
+    layout: 'row4',
+    prompt: '相邻图形沿竖轴逐次左右翻转，问号处最符合翻转规律的是：',
+    panels,
+    options,
+    answerIndex,
+    formula: '翻转规律：连续左右轴对称翻转每 2 步复原一次',
+    explanation: '图形沿竖直对称轴交替左右翻转（原向 → 水平翻转 → 原向 → 水平翻转），第五幅应恢复正立未翻转形态（非上下颠倒）。',
+  };
+}
+
+function makeTraverseElementsQuestion(): GraphicReasoningQuestion {
+  const pool: ('circle' | 'triangle' | 'square' | 'diamond')[] = ['circle', 'triangle', 'square', 'diamond'];
+  const s = shuffleArray([...pool]);
+  const panels: GraphicPanelDescriptor[] = [
+    { kind: 'element_set', tokens: [s[0], s[1]] },
+    { kind: 'element_set', tokens: [s[1], s[2]] },
+    { kind: 'element_set', tokens: [s[2], s[3]] },
+    { kind: 'element_set', tokens: [s[3], s[0]] },
+  ];
+  const correct: GraphicPanelDescriptor = { kind: 'element_set', tokens: [s[0], s[1]] };
+  const candidates: GraphicPanelDescriptor[] = [
+    { kind: 'element_set', tokens: [s[0], s[2]] },
+    { kind: 'element_set', tokens: [s[1], s[3]] },
+    { kind: 'element_set', tokens: [s[2], s[0]] },
+  ];
+  const { options, answerIndex } = finalizeGraphicOptions(correct, candidates);
+  return {
+    id: uid('gr_trv'),
+    ruleKind: 'traverse_elements',
+    ruleLabel: GRAPHIC_RULE_LABELS.traverse_elements,
+    layout: 'row4',
+    prompt: '观察四个小元素的循环遍历规律，问号处应补充的两个元素是：',
+    panels,
+    options,
+    answerIndex,
+    formula: '元素遍历：相邻图形首尾衔接轮转出现全套四种符号',
+    explanation: '每幅图右格元素在下一幅移至左格，且按 4 种几何符号循环递补，第四幅右格回到首符号，第五幅应回到「首+次」组合。',
+  };
+}
+
+function makeLineCountQuestion(): GraphicReasoningQuestion {
+  const asc = Math.random() > 0.5;
+  const seq = asc ? [2, 3, 4, 5] : [6, 5, 4, 3];
+  const target = asc ? 6 : 2;
+  const panels: GraphicPanelDescriptor[] = seq.map((count) => ({ kind: 'line_rays', count }));
+  const correct: GraphicPanelDescriptor = { kind: 'line_rays', count: target };
+  const candidates: GraphicPanelDescriptor[] = [1, 7, 8, target + 2, Math.max(1, target - 1)]
+    .filter((n) => n !== target)
+    .map((count) => ({ kind: 'line_rays', count }));
+  const { options, answerIndex } = finalizeGraphicOptions(correct, candidates);
+  return {
+    id: uid('gr_lin'),
+    ruleKind: 'line_count',
+    ruleLabel: GRAPHIC_RULE_LABELS.line_count,
+    layout: 'row4',
+    prompt: '数一数每幅图形中线段条数的变化规律，问号处图形应有几条线段？',
+    panels,
+    options,
+    answerIndex,
+    formula: '数量规律（线）：直线段条数呈等差递增或递减',
+    explanation: `前四幅图的线段数依次为 ${seq.join('、')}，公差为 ${asc ? '+1' : '-1'}，因此问号处应恰好包含 ${target} 条线段。`,
+  };
+}
+
+function makeIntersectionCountQuestion(): GraphicReasoningQuestion {
+  const seq: [number, number][] = [
+    [1, 1], // 1交点
+    [1, 2], // 2交点
+    [1, 3], // 3交点
+    [2, 2], // 4交点
+  ];
+  const panels: GraphicPanelDescriptor[] = seq.map(([hLines, vLines]) => ({
+    kind: 'cross_grid',
+    hLines,
+    vLines,
+  }));
+  const correct: GraphicPanelDescriptor = { kind: 'cross_grid', hLines: 1, vLines: 5 };
+  const candidates: GraphicPanelDescriptor[] = [
+    { kind: 'cross_grid', hLines: 2, vLines: 3 },
+    { kind: 'cross_grid', hLines: 1, vLines: 1 },
+    { kind: 'cross_grid', hLines: 1, vLines: 2 },
+  ];
+  const { options, answerIndex } = finalizeGraphicOptions(correct, candidates);
+  return {
+    id: uid('gr_int'),
+    ruleKind: 'intersection_count',
+    ruleLabel: GRAPHIC_RULE_LABELS.intersection_count,
+    layout: 'row4',
+    prompt: '统计横竖线条十字交叉点（交点）总数，符合规律的一项是：',
+    panels,
+    options,
+    answerIndex,
+    formula: '数量规律（点）：图形交点数呈现 1、2、3、4、5 等差递增',
+    explanation: '前四幅图横竖线交点数依次为 1×1=1、1×2=2、1×3=3、2×2=4，故第五幅图交点数应为 5（注意 2×3=6 不可选）。',
+  };
+}
+
+function makeInnerOuterPosQuestion(): GraphicReasoningQuestion {
+  const cycle: ('inside' | 'top' | 'right' | 'outside')[] = ['inside', 'top', 'right', 'outside'];
+  const panels: GraphicPanelDescriptor[] = cycle.map((pos) => ({ kind: 'marker_relation', pos }));
+  const correct: GraphicPanelDescriptor = { kind: 'marker_relation', pos: 'inside' };
+  const candidates: GraphicPanelDescriptor[] = [
+    { kind: 'marker_relation', pos: 'top' },
+    { kind: 'marker_relation', pos: 'right' },
+    { kind: 'marker_relation', pos: 'outside' },
+  ];
+  const { options, answerIndex } = finalizeGraphicOptions(correct, candidates);
+  return {
+    id: uid('gr_pos'),
+    ruleKind: 'inner_outer_pos',
+    ruleLabel: GRAPHIC_RULE_LABELS.inner_outer_pos,
+    layout: 'row4',
+    prompt: '观察黑点与封闭方框的相对静态位置周期，第五幅黑点应在何处？',
+    panels,
+    options,
+    answerIndex,
+    formula: '位置规律（静态）：框内 → 上边线外 → 右边线外 → 下角落，4 步循环',
+    explanation: '黑点相对主框依次经历「框内 → 上方 → 右侧 → 外部右下」4 个固定位置周期循环，第五步回到最初的「框内」。',
+  };
+}
+
+function makePartCountQuestion(): GraphicReasoningQuestion {
+  const asc = Math.random() > 0.5;
+  const seq: (1 | 2 | 3 | 4 | 5)[] = asc ? [1, 2, 3, 4] : [5, 4, 3, 2];
+  const target: 1 | 2 | 3 | 4 | 5 = asc ? 5 : 1;
+  const panels: GraphicPanelDescriptor[] = seq.map((parts) => ({ kind: 'connected_parts', parts }));
+  const correct: GraphicPanelDescriptor = { kind: 'connected_parts', parts: target };
+  const candidates: GraphicPanelDescriptor[] = ([1, 2, 3, 4, 5] as const)
+    .filter((p) => p !== target)
+    .slice(0, 3)
+    .map((parts) => ({ kind: 'connected_parts', parts }));
+  const { options, answerIndex } = finalizeGraphicOptions(correct, candidates);
+  return {
+    id: uid('gr_prt'),
+    ruleKind: 'part_count',
+    ruleLabel: GRAPHIC_RULE_LABELS.part_count,
+    layout: 'row4',
+    prompt: '观察相互独立（不相连）的色块部分数，问号处应有几部分？',
+    panels,
+    options,
+    answerIndex,
+    formula: '部分数规律：互不相连的独立图形部分数按等差变化',
+    explanation: `各图中独立互不接触的色块数量依次为 ${seq.join('、')}，公差为 ${asc ? '+1' : '-1'}，因此问号处必须恰好为 ${target} 个独立部分。`,
+  };
+}
+
+function makeElementSubstitutionQuestion(): GraphicReasoningQuestion {
+  // 1 star = 2 dots; total dot-equivalent = 5 -> 5 -> 5 -> 5 -> 5! Or increasing 4,5,6,7,8
+  const panels: GraphicPanelDescriptor[] = [
+    { kind: 'token_exchange', stars: 2, dots: 0 }, // 4
+    { kind: 'token_exchange', stars: 1, dots: 3 }, // 5
+    { kind: 'token_exchange', stars: 2, dots: 2 }, // 6
+    { kind: 'token_exchange', stars: 3, dots: 1 }, // 7
+  ];
+  const correct: GraphicPanelDescriptor = { kind: 'token_exchange', stars: 3, dots: 2 }; // 8
+  const candidates: GraphicPanelDescriptor[] = [
+    { kind: 'token_exchange', stars: 2, dots: 1 }, // 5
+    { kind: 'token_exchange', stars: 1, dots: 2 }, // 4
+    { kind: 'token_exchange', stars: 2, dots: 2 }, // 6
+  ];
+  const { options, answerIndex } = finalizeGraphicOptions(correct, candidates);
+  return {
+    id: uid('gr_sub'),
+    ruleKind: 'element_substitution',
+    ruleLabel: GRAPHIC_RULE_LABELS.element_substitution,
+    layout: 'row4',
+    prompt: '★与●存在固定等价换算关系，结合前四图的总等值变化推算第五图：',
+    panels,
+    options,
+    answerIndex,
+    formula: '元素换算：1 个★等价于 2 个●，换算后总当量依次为 4、5、6、7、8',
+    explanation: '由图一与图二对照及等差特性可知 1★=2●，前四幅图折合小圆点总数分别为 4、5、6、7，故第五幅图折合总当量应为 8（即 3★+2●）。',
+  };
+}
+
+function makeRightAngleCountQuestion(): GraphicReasoningQuestion {
+  const seq: (1 | 2 | 3 | 4 | 5)[] = [1, 2, 3, 4];
+  const panels: GraphicPanelDescriptor[] = seq.map((angles) => ({ kind: 'right_angle_motif', angles }));
+  const correct: GraphicPanelDescriptor = { kind: 'right_angle_motif', angles: 5 };
+  const candidates: GraphicPanelDescriptor[] = ([1, 2, 3] as const).map((angles) => ({
+    kind: 'right_angle_motif',
+    angles,
+  }));
+  const { options, answerIndex } = finalizeGraphicOptions(correct, candidates);
+  return {
+    id: uid('gr_rag'),
+    ruleKind: 'right_angle_count',
+    ruleLabel: GRAPHIC_RULE_LABELS.right_angle_count,
+    layout: 'row4',
+    prompt: '聚焦折线与方角中的“直角（90°）”数量变化，问号处应选：',
+    panels,
+    options,
+    answerIndex,
+    formula: '数量规律（角）：直角（90°）个数依次 +1 递增',
+    explanation: '逐图清点 90° 直角拐角数量，前四图依次为 1、2、3、4 个直角，所以第五图应包含 5 个直角。',
+  };
+}
+
+function makeParallelLinesQuestion(): GraphicReasoningQuestion {
+  const seqClean: (1 | 2 | 3 | 4)[] = [4, 3, 2, 3];
+  const panelsClean: GraphicPanelDescriptor[] = seqClean.map((groups) => ({ kind: 'parallel_bars', groups }));
+  const { options, answerIndex } = finalizeGraphicOptions(
+    { kind: 'parallel_bars', groups: 4 },
+    [1, 2, 3].map((g) => ({ kind: 'parallel_bars', groups: g as 1 | 2 | 3 | 4 }))
+  );
+  return {
+    id: uid('gr_par'),
+    ruleKind: 'parallel_lines',
+    ruleLabel: GRAPHIC_RULE_LABELS.parallel_lines,
+    layout: 'row4',
+    prompt: '数一数相互平行的线段组数（一对平行线计 1 组），符合对称分布规律的是：',
+    panels: panelsClean,
+    options,
+    answerIndex,
+    formula: '平行线规律：图列平行组数呈 4-3-2-3-4 对称回文结构',
+    explanation: '五幅图构成以第三幅为中心的对称分布（4 组 → 3 组 → 2 组 → 3 组 → 4 组），故第五幅图应与第一幅呼应包含 4 组平行线。',
+  };
+}
+
+function makeXorOverlayQuestion(): GraphicReasoningQuestion {
+  // edges: [top, right, bottom, left] binary mask (0 or 1)
+  // Group A: [1,0,1,0] XOR [1,1,0,0] = [0,1,1,0]
+  // Group B: [1,1,0,1] XOR [0,1,1,0] = [1,0,1,1]
+  const gA: GraphicPanelDescriptor[] = [
+    { kind: 'segment_overlay', edges: [1, 0, 1, 0] },
+    { kind: 'segment_overlay', edges: [1, 1, 0, 0] },
+    { kind: 'segment_overlay', edges: [0, 1, 1, 0] },
+  ];
+  const gB: GraphicPanelDescriptor[] = [
+    { kind: 'segment_overlay', edges: [1, 1, 0, 1] },
+    { kind: 'segment_overlay', edges: [0, 1, 1, 0] },
+  ];
+  const correct: GraphicPanelDescriptor = { kind: 'segment_overlay', edges: [1, 0, 1, 1] };
+  const candidates: GraphicPanelDescriptor[] = [
+    { kind: 'segment_overlay', edges: [1, 1, 1, 1] }, // union instead of xor
+    { kind: 'segment_overlay', edges: [0, 1, 0, 0] }, // intersection instead of xor
+    { kind: 'segment_overlay', edges: [1, 1, 0, 1] },
+  ];
+  const { options, answerIndex } = finalizeGraphicOptions(correct, candidates);
+  return {
+    id: uid('gr_xor'),
+    ruleKind: 'xor_overlay',
+    ruleLabel: GRAPHIC_RULE_LABELS.xor_overlay,
+    layout: 'two_groups',
+    prompt: '第一组前两图按边界线段“去同存异”得第三图，依此规律补全第二组：',
+    panels: gB,
+    groupA: gA,
+    groupB: gB,
+    options,
+    answerIndex,
+    formula: '求异规律：相同边重合消去，不同边叠加保留（去同存异）',
+    explanation: '第一组中前两图的共有上边被消去，各自独有的边保留成第三图；第二组共用右边消去，保留独有的上、下、左边即得正解。',
+  };
+}
 
 function makeGraphicByRule(rule: GraphicRuleKind): GraphicReasoningQuestion {
   switch (rule) {
@@ -533,6 +893,26 @@ function makeGraphicByRule(rule: GraphicRuleKind): GraphicReasoningQuestion {
       return makeGridMoveQuestion();
     case 'open_close_curve':
       return makeOpenCloseCurveQuestion();
+    case 'flip_mirror':
+      return makeFlipMirrorQuestion();
+    case 'traverse_elements':
+      return makeTraverseElementsQuestion();
+    case 'line_count':
+      return makeLineCountQuestion();
+    case 'intersection_count':
+      return makeIntersectionCountQuestion();
+    case 'inner_outer_pos':
+      return makeInnerOuterPosQuestion();
+    case 'part_count':
+      return makePartCountQuestion();
+    case 'element_substitution':
+      return makeElementSubstitutionQuestion();
+    case 'right_angle_count':
+      return makeRightAngleCountQuestion();
+    case 'parallel_lines':
+      return makeParallelLinesQuestion();
+    case 'xor_overlay':
+      return makeXorOverlayQuestion();
   }
 }
 

@@ -142,6 +142,7 @@ export interface PracticeQuestion {
   minAbsTolerance?: number;
   allowNegative?: boolean;
   options?: QuestionOption[];
+  hints?: string[];
   formula: string;
   explanation: string;
 }

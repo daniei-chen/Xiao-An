@@ -64,7 +64,37 @@ export const DATA_ANALYSIS_SET_THEMES: DataAnalysisSetTheme[] = [
     subNames: ['教育均衡发展', '社会保障和就业', '城乡医疗卫生', '节能环保与生态'],
     baseRange: [700, 2200],
   },
+  {
+    id: 'logistics',
+    title: '现代物流与快递业务量快报',
+    unit: '亿件',
+    totalName: '规模以上快递业务总量',
+    subNames: ['同城快递', '异地快递', '国际及港澳台', '冷链生鲜专线'],
+    baseRange: [280, 1500],
+  },
+  {
+    id: 'tourism',
+    title: '国内文旅消费与重点景区统计',
+    unit: '亿元',
+    totalName: '重点城市文旅消费总额',
+    subNames: ['景区门票消费', '住宿餐饮消费', '研学非遗体验', '夜经济休闲区'],
+    baseRange: [350, 1750],
+  },
+  {
+    id: 'new_energy',
+    title: '新能源汽车产销与配套快报',
+    unit: '万辆',
+    totalName: '新能源汽车重点环节产量',
+    subNames: ['纯电动乘用车', '插电式混动车', '商用物流电车', '公共充电桩增量'],
+    baseRange: [320, 1650],
+  },
 ];
+
+export interface DataAnalysisChartBar {
+  label: string;
+  value: number;
+  rate: number;
+}
 
 export interface DataAnalysisSet {
   id: string;
@@ -72,6 +102,7 @@ export interface DataAnalysisSet {
   sourceStyle: string;
   materialText: string;
   materialTable: MaterialTable;
+  chartBars?: DataAnalysisChartBar[];
   questions: PracticeQuestion[];
 }
 
@@ -148,6 +179,19 @@ export const FIXED_DATA_ANALYSIS_MATERIALS: readonly FixedMaterial[] = [
   { id: 'museum', title: '博物馆分馆参观量', unit: '万人次', rows: [['历史馆', 72, 96], ['工业馆', 64, 81], ['自然馆', 80, 89]] },
   { id: 'training', title: '职工培训参与量', unit: '人次', rows: [['技术岗', 2370, 2740], ['服务岗', 1870, 1890], ['管理岗', 760, 830]] },
   { id: 'recycling', title: '社区可回收物回收量', unit: '吨', rows: [['废纸', 380, 364], ['塑料', 180, 215], ['金属', 90, 105]] },
+  { id: 'port', title: '沿海港口集装箱吞吐量', unit: '万标箱', rows: [['外贸航线', 920, 1068], ['内贸干线', 640, 712], ['铁海联运', 240, 318]] },
+  { id: 'rail', title: '城际轨道交通客流统计', unit: '万人次', rows: [['工作日通勤', 1450, 1690], ['周末休闲', 680, 815], ['节假跨城', 410, 495]] },
+  { id: 'solar', title: '园区分布式新能源发电量', unit: '万千瓦时', rows: [['屋顶光伏', 560, 695], ['分散式风电', 320, 372], ['储能调峰', 150, 204]] },
+  { id: 'clinic', title: '基层医疗机构接诊人次', unit: '万人次', rows: [['全科门诊', 840, 965], ['中医理疗', 310, 388], ['慢病随访', 260, 294]] },
+  { id: 'cinema', title: '城市影院分时段票房收入', unit: '万元', rows: [['晚间黄金档', 760, 892], ['午后场次', 420, 468], ['早间特惠场', 180, 162]] },
+  { id: 'export_agri', title: '特色农产品出口金额统计', unit: '万美元', rows: [['精深加工茶', 480, 576], ['冷链果蔬', 360, 414], ['食用菌干品', 220, 268]] },
+  { id: 'park_patent', title: '高新区年度专利授权数量', unit: '件', rows: [['发明专利', 520, 648], ['实用新型', 890, 965], ['外观设计', 310, 286]] },
+  { id: 'coldchain', title: '生鲜冷链中心周转货物量', unit: '万吨', rows: [['肉禽水产', 430, 502], ['乳品饮品', 290, 344], ['速冻面点', 190, 224]] },
+  { id: 'water', title: '市域节水工程再生水利用', unit: '万吨', rows: [['工业冷却水', 1120, 1340], ['市政绿化水', 480, 562], ['河湖补给水', 360, 418]] },
+  { id: 'hotel', title: '重点商圈酒店接待入住间夜', unit: '万间夜', rows: [['商务差旅', 610, 704], ['亲子度假', 350, 438], ['会展团队', 240, 271]] },
+  { id: 'software', title: '软件园信息服务外包营收', unit: '亿元', rows: [['云原生开发', 390, 492], ['数据治理', 250, 314], ['安全运维', 170, 198]] },
+  { id: 'ev_charge', title: '城市公共充电网络服务电量', unit: '万度', rows: [['高速快充站', 460, 608], ['商圈超充站', 530, 662], ['社区慢充桩', 280, 336]] },
+  { id: 'bookshop', title: '公共文化空间线下图书借购', unit: '万册', rows: [['社科新书', 270, 328], ['少儿绘本', 410, 516], ['技能教辅', 340, 368]] },
 ];
 
 export function buildFixedDataAnalysisSet(materialId: string): DataAnalysisSet | null {
@@ -173,8 +217,13 @@ export function buildFixedDataAnalysisSet(materialId: string): DataAnalysisSet |
   };
   const share = b[2] / thisTotal;
   const lastShare = b[1] / lastTotal;
+  const chartBars: DataAnalysisChartBar[] = material.rows.map(([label, prev, cur]) => ({
+    label,
+    value: cur,
+    rate: roundTo(((cur - prev) / Math.max(1, prev)) * 100, 1),
+  }));
   return {
-    id: `fixed_da_${material.id}`, title: material.title, sourceStyle: '原创模拟统计', materialText, materialTable,
+    id: `fixed_da_${material.id}`, title: material.title, sourceStyle: '原创模拟统计', materialText, materialTable, chartBars,
     questions: [
       question(1, '增长量', `2025 年${a[0]}数据比 2024 年净增加多少？下降时用负数表示。`, amount(a[2] - a[1]),
         [amount(a[1] - a[2]), amount(b[2] - b[1]), amount(thisTotal - lastTotal)], '现期量减基期量', `用同一类别的两年数值相减，${a[2]} − ${a[1]} = ${amount(a[2] - a[1])}。`),
@@ -390,12 +439,19 @@ export function generateDataAnalysisSet(themeIndex?: number): DataAnalysisSet {
     explanation: `直接核对表格与材料数值：${trueStatement}，表述严谨成立；「${theme.subNames[maxCurIdx]}」现期占比仅 ${q4ActualShare}%（远低于 ${wrongShare}%），增速最快的是「${theme.subNames[maxRateIdx]}」，故其余三项均可直接排除。`,
   });
 
+  const chartBars: DataAnalysisChartBar[] = theme.subNames.map((label, i) => ({
+    label,
+    value: subCur[i],
+    rate: subRate[i],
+  }));
+
   return {
     id: uid('daset'),
     title: `${curYear}年 ${theme.title}`,
     sourceStyle: '五题连刷真卷模拟',
     materialText,
     materialTable,
+    chartBars,
     questions: [q1Question, q2Question, q3Question, q4Question, q5Question],
   };
 }

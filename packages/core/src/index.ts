@@ -13,6 +13,8 @@ export * from './idiomContextDrills.js';
 export * from './v040VerbalTransferData.js';
 export * from './v040JudgmentTransferData.js';
 export * from './transferEngine.js';
+export * from './speedDiagnosis.js';
+export * from './dataAnalysisTraps.js';
 export * from './verbalHighFrequency.js';
 export * from './shenlun.js';
 export * from './theory.js';

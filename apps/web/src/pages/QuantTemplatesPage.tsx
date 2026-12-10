@@ -53,6 +53,7 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
   const [questions, setQuestions] = useState<PracticeQuestion[] | null>(null);
   const [index, setIndex] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [revealedHints, setRevealedHints] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
   const [mistakes, setMistakes] = useState<MistakeItem[]>([]);
   const [finishedRecord, setFinishedRecord] = useState<PracticeRecord | null>(null);
@@ -86,6 +87,7 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
     setTopic(chosenTopic);
     setIndex(0);
     setSelectedId(null);
+    setRevealedHints(0);
     setCorrectCount(0);
     setMistakes([]);
     setFinishedRecord(null);
@@ -181,6 +183,7 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
       if (index + 1 < questions.length) {
         setIndex((i) => i + 1);
         setSelectedId(null);
+        setRevealedHints(0);
         return;
       }
       const durationMs = Math.max(1000, Date.now() - startMsRef.current);
@@ -190,7 +193,7 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
         timestamp: Date.now(),
         category: 'basic_calc',
         subType: `quant_${topic}`,
-        subTypeLabel: topicMeta ? `数量母题·${topicMeta.label}` : '数量 8 大母题混刷',
+        subTypeLabel: topicMeta ? `数量母题·${topicMeta.label}` : `数量 ${QUANT_TEMPLATE_TOPICS.length} 大母题混刷`,
         totalCount: questions.length,
         correctCount,
         durationMs,
@@ -242,6 +245,35 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
           <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', lineHeight: 1.5 }}>
             {q.prompt}
           </div>
+
+          {!answered && q.hints && q.hints.length > 0 ? (
+            <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div>
+                <button
+                  type="button"
+                  className="chip"
+                  style={{ fontSize: 12, padding: '4px 10px' }}
+                  disabled={revealedHints >= q.hints.length}
+                  onClick={() => setRevealedHints((n) => Math.min(q.hints!.length, n + 1))}
+                >
+                  {revealedHints === 0
+                    ? `卡住了？看思路拆解 (0/${q.hints.length})`
+                    : revealedHints < q.hints.length
+                      ? `继续展开下一步 (${revealedHints}/${q.hints.length})`
+                      : `已展开全部 ${q.hints.length} 步引导`}
+                </button>
+              </div>
+              {revealedHints > 0 ? (
+                <div style={{ padding: '8px 12px', borderRadius: 14, background: 'var(--surface-alt)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {q.hints.slice(0, revealedHints).map((step, sIdx) => (
+                    <div key={sIdx} style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                      {step}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
             {(q.options ?? []).map((opt) => {
@@ -334,7 +366,7 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
         <button type="button" className="ios-back-btn" onClick={onBack}>
           <ChevronLeft size={20} /> 返回
         </button>
-        <span style={{ fontSize: 16, fontWeight: 700 }}>数量 8 大高频母题</span>
+        <span style={{ fontSize: 16, fontWeight: 700 }}>数量 {QUANT_TEMPLATE_TOPICS.length} 大高频母题</span>
         <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={onOpenCheatsheet} aria-label="速查">
           <BookOpen size={15} />
         </button>
@@ -344,11 +376,11 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
           <Calculator size={14} /> 挑对母题拿稳高性价比分数
         </div>
-        <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>随机参数生成 · 步步拆解公式</div>
+        <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>随机参数生成 · 三步递进脚手架</div>
         <div className="tabular" style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
           {stats.rounds > 0
             ? `已累计练习 ${stats.total} 题 · 正确率 ${stats.acc}%`
-            : '告别盲目死算：覆盖工程/行程/利润/容斥/排列/几何/最不利/浓度'}
+            : `告别盲目死算：覆盖工程/行程/年龄/牛吃草/十字交叉等 ${QUANT_TEMPLATE_TOPICS.length} 大常考模型`}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
@@ -374,7 +406,7 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
           style={{ width: '100%', padding: '12px', fontSize: 14, marginTop: 12 }}
           onClick={() => startRound('all', batchSize)}
         >
-          8 大母题混合实战（{batchSize} 题）
+          {QUANT_TEMPLATE_TOPICS.length} 大母题混合实战（{batchSize} 题）
         </button>
       </div>
 

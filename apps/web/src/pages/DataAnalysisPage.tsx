@@ -13,10 +13,12 @@ import {
   UserPreferences,
   buildFixedDataAnalysisSet,
   generateDataAnalysisBatch,
+  generateDataTrapBatch,
 } from '@xingce/core';
 import { PracticeRunner } from '../components/PracticeRunner';
 import { DataAnalysisSetRunner } from '../components/DataAnalysisSetRunner';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { PaginationBar } from '../components/ui/PaginationBar';
 import { registerBackHandler } from '../utils/nativeBridge';
 
 interface DataAnalysisPageProps {
@@ -58,7 +60,9 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
 }) => {
   const [fullSetMode, setFullSetMode] = useState(initialMode === 'full_set');
   const [materialPicker, setMaterialPicker] = useState(false);
+  const [materialPage, setMaterialPage] = useState(0);
   const [fixedMaterialId, setFixedMaterialId] = useState<string | null>(null);
+  const [trapActive, setTrapActive] = useState(false);
   const [configuringType, setConfiguringType] = useState<DataAnalysisType | null>(null);
   const [activeType, setActiveType] = useState<DataAnalysisType>(initialType ?? 'random');
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
@@ -85,10 +89,17 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
     const targetType = typeOverride ?? configuringType ?? activeType ?? 'random';
     setActiveType(targetType);
     setConfiguringType(null);
+    setTrapActive(false);
     const finalCount = customCount ? Math.max(1, Math.min(50, Number(customCount) || 10)) : count;
     setQuestions(
       generateDataAnalysisBatch(targetType, difficulty, finalCount, presentation, answerMode)
     );
+  };
+
+  const launchTrapDrill = () => {
+    setConfiguringType(null);
+    setTrapActive(true);
+    setQuestions(generateDataTrapBatch('all', 10));
   };
 
   const fixedSet = fixedMaterialId ? buildFixedDataAnalysisSet(fixedMaterialId) : null;
@@ -116,17 +127,29 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   }
 
   if (materialPicker) {
+    const pageSize = 10;
+    const pageCount = Math.max(1, Math.ceil(FIXED_DATA_ANALYSIS_MATERIALS.length / pageSize));
+    const safePage = Math.min(materialPage, pageCount - 1);
+    const pagedMaterials = FIXED_DATA_ANALYSIS_MATERIALS.slice(safePage * pageSize, (safePage + 1) * pageSize);
     return <div className="app-shell app-shell--no-tab subject-page">
       <div className="ios-nav-bar">
         <button type="button" className="ios-back-btn" onClick={() => setMaterialPicker(false)}><ChevronLeft size={20} /> 返回</button>
-        <strong>固定材料练习</strong>
+        <strong>固定材料练习 ({FIXED_DATA_ANALYSIS_MATERIALS.length}组)</strong>
         <span>每组 5 题</span>
       </div>
-      {FIXED_DATA_ANALYSIS_MATERIALS.map(material => (
+      {pagedMaterials.map(material => (
         <button type="button" key={material.id} className="home-module" onClick={() => setFixedMaterialId(material.id)}>
           <strong>{material.title}</strong><ArrowUpRight size={16} aria-hidden="true" />
         </button>
       ))}
+      <PaginationBar
+        page={safePage}
+        pageCount={pageCount}
+        totalItems={FIXED_DATA_ANALYSIS_MATERIALS.length}
+        unitLabel="组"
+        ariaLabel="固定材料分页"
+        onChangePage={setMaterialPage}
+      />
     </div>;
   }
 
@@ -134,19 +157,20 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
     const itemMeta = DATA_ANALYSIS_ITEMS.find((i) => i.id === activeType);
     return (
       <PracticeRunner
-        title={itemMeta ? itemMeta.label : '资料分析随机专项'}
+        title={trapActive ? '10秒找数与陷阱特训' : itemMeta ? itemMeta.label : '资料分析随机专项'}
         questions={questions}
         preferences={preferences}
         previousRecords={records}
         difficulty={difficulty}
-        answerMode={answerMode}
+        answerMode={trapActive ? 'choice' : answerMode}
         onUpdatePrefs={onUpdatePrefs}
         onOpenScratchpad={onOpenScratchpad}
         onOpenCheatsheet={onOpenCheatsheet}
-        onRestart={() => launchDrill(activeType)}
+        onRestart={() => (trapActive ? launchTrapDrill() : launchDrill(activeType))}
         onComplete={onCompleteSession}
         onMistake={onMistake}
         onExit={() => {
+          setTrapActive(false);
           setQuestions(null);
           setConfiguringType(null);
         }}
@@ -259,7 +283,11 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
       </button>
 
       <button type="button" className="home-module" onClick={() => setMaterialPicker(true)}>
-        <strong>固定材料练习</strong><span className="subject-stats">{FIXED_DATA_ANALYSIS_MATERIALS.length} 组 · 35 题</span>
+        <strong>固定材料练习</strong><span className="subject-stats">{FIXED_DATA_ANALYSIS_MATERIALS.length} 组 · {FIXED_DATA_ANALYSIS_MATERIALS.length * 5} 题</span>
+      </button>
+
+      <button type="button" className="home-module" onClick={launchTrapDrill}>
+        <strong>10 秒找数与陷阱特训</strong><span className="subject-stats">5 类排雷 · 10 题</span>
       </button>
 
       {/* 综合 · 一表通算 (Compact Accent Card) */}

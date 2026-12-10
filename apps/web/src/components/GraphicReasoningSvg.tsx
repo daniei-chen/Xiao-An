@@ -275,6 +275,145 @@ export const GraphicReasoningSvg: React.FC<GraphicReasoningSvgProps> = ({ descri
           )}
         </g>
       )}
+
+      {descriptor.kind === 'mirror_shape' && (
+        <g
+          transform={`translate(${descriptor.flipX ? 100 : 0}, ${descriptor.flipY ? 100 : 0}) scale(${descriptor.flipX ? -1 : 1}, ${descriptor.flipY ? -1 : 1})`}
+        >
+          {descriptor.variant === 'flag' ? (
+            <>
+              <line x1="30" y1="18" x2="30" y2="82" stroke="var(--text)" strokeWidth="3.5" strokeLinecap="round" />
+              <polygon points="30,20 76,34 30,48" fill="var(--accent)" stroke="var(--text)" strokeWidth="2.5" strokeLinejoin="round" />
+              <circle cx="30" cy="18" r="4.5" fill="var(--text)" />
+            </>
+          ) : (
+            <path
+              d="M24 20 H72 V42 H46 V80 H24 Z"
+              fill="var(--accent-soft)"
+              stroke="var(--text)"
+              strokeWidth="3"
+              strokeLinejoin="round"
+            />
+          )}
+        </g>
+      )}
+
+      {descriptor.kind === 'element_set' && (
+        <g>
+          {descriptor.tokens.slice(0, 2).map((tok, i) => {
+            const cx = i === 0 ? 33 : 67;
+            const cy = 50;
+            if (tok === 'circle') return <circle key={i} cx={cx} cy={cy} r="13" fill="var(--accent-soft)" stroke="var(--text)" strokeWidth="2.6" />;
+            if (tok === 'triangle') return <polygon key={i} points={regularPolygonPoints(cx, cy + 2, 14, 3)} fill="none" stroke="var(--text)" strokeWidth="2.6" />;
+            if (tok === 'square') return <rect key={i} x={cx - 12} y={cy - 12} width="24" height="24" fill="none" stroke="var(--text)" strokeWidth="2.6" />;
+            return <polygon key={i} points={regularPolygonPoints(cx, cy, 14, 4, 0)} fill="var(--text)" />;
+          })}
+        </g>
+      )}
+
+      {descriptor.kind === 'line_rays' && (
+        <g>
+          <line x1="16" y1="78" x2="84" y2="78" stroke="var(--border-strong)" strokeWidth="2" />
+          {Array.from({ length: descriptor.count }).map((_, idx) => {
+            const total = Math.max(1, descriptor.count);
+            const xTop = 18 + (idx * 64) / Math.max(1, total - 1 || 1);
+            return <line key={idx} x1="50" y1="78" x2={total === 1 ? 50 : xTop} y2="20" stroke="var(--text)" strokeWidth="2.8" strokeLinecap="round" />;
+          })}
+        </g>
+      )}
+
+      {descriptor.kind === 'cross_grid' && (
+        <g>
+          {Array.from({ length: descriptor.hLines }).map((_, i) => {
+            const y = 50 + (i - (descriptor.hLines - 1) / 2) * 22;
+            return <line key={`h${i}`} x1="16" y1={y} x2="84" y2={y} stroke="var(--text)" strokeWidth="2.8" strokeLinecap="round" />;
+          })}
+          {Array.from({ length: descriptor.vLines }).map((_, i) => {
+            const x = 50 + (i - (descriptor.vLines - 1) / 2) * 14;
+            return <line key={`v${i}`} x1={x} y1="16" x2={x} y2="84" stroke="var(--text)" strokeWidth="2.8" strokeLinecap="round" />;
+          })}
+        </g>
+      )}
+
+      {descriptor.kind === 'marker_relation' && (
+        <g>
+          <rect x="26" y="28" width="48" height="44" rx="4" fill="none" stroke="var(--text)" strokeWidth="3" />
+          <circle
+            cx={descriptor.pos === 'right' ? 83 : descriptor.pos === 'outside' ? 81 : 50}
+            cy={descriptor.pos === 'top' ? 16 : descriptor.pos === 'outside' ? 82 : 50}
+            r="6.5"
+            fill="var(--accent)"
+          />
+        </g>
+      )}
+
+      {descriptor.kind === 'connected_parts' && (
+        <g>
+          {Array.from({ length: descriptor.parts }).map((_, idx) => {
+            const row = Math.floor(idx / 3);
+            const col = idx % 3;
+            const cx = 24 + col * 26;
+            const cy = descriptor.parts <= 3 ? 50 : 34 + row * 32;
+            return <circle key={idx} cx={cx} cy={cy} r="9" fill="var(--text)" />;
+          })}
+        </g>
+      )}
+
+      {descriptor.kind === 'token_exchange' && (
+        <g>
+          {Array.from({ length: descriptor.stars }).map((_, i) => (
+            <polygon
+              key={`s${i}`}
+              points={regularPolygonPoints(24 + i * 24, 34, 9, 4, 0)}
+              fill="var(--accent)"
+              stroke="var(--text)"
+              strokeWidth="1.8"
+            />
+          ))}
+          {Array.from({ length: descriptor.dots }).map((_, i) => (
+            <circle key={`d${i}`} cx={24 + i * 24} cy="68" r="7" fill="var(--text)" />
+          ))}
+        </g>
+      )}
+
+      {descriptor.kind === 'right_angle_motif' && (
+        <g>
+          {descriptor.angles === 1 && <path d="M26 24 V74 H76" fill="none" stroke="var(--text)" strokeWidth="3.5" />}
+          {descriptor.angles === 2 && <path d="M24 26 H76 V74 H24" fill="none" stroke="var(--text)" strokeWidth="3.5" />}
+          {descriptor.angles === 3 && <path d="M22 72 V24 H76 V72 H52" fill="none" stroke="var(--text)" strokeWidth="3.5" />}
+          {descriptor.angles === 4 && <rect x="26" y="26" width="48" height="48" fill="none" stroke="var(--text)" strokeWidth="3.5" />}
+          {descriptor.angles === 5 && (
+            <>
+              <rect x="24" y="26" width="52" height="48" fill="none" stroke="var(--text)" strokeWidth="3.2" />
+              <path d="M50 26 V52" fill="none" stroke="var(--text)" strokeWidth="3.2" />
+            </>
+          )}
+        </g>
+      )}
+
+      {descriptor.kind === 'parallel_bars' && (
+        <g>
+          {Array.from({ length: descriptor.groups }).map((_, i) => {
+            const y = 20 + i * 18;
+            return (
+              <g key={i}>
+                <line x1="20" y1={y} x2="80" y2={y} stroke="var(--text)" strokeWidth="2.6" strokeLinecap="round" />
+                <line x1="20" y1={y + 6} x2="80" y2={y + 6} stroke="var(--text)" strokeWidth="2.6" strokeLinecap="round" />
+              </g>
+            );
+          })}
+        </g>
+      )}
+
+      {descriptor.kind === 'segment_overlay' && (
+        <g>
+          <rect x="24" y="24" width="52" height="52" fill="none" stroke="var(--border-strong)" strokeWidth="1" strokeDasharray="3 3" />
+          {descriptor.edges[0] === 1 && <line x1="24" y1="24" x2="76" y2="24" stroke="var(--text)" strokeWidth="3.8" strokeLinecap="round" />}
+          {descriptor.edges[1] === 1 && <line x1="76" y1="24" x2="76" y2="76" stroke="var(--text)" strokeWidth="3.8" strokeLinecap="round" />}
+          {descriptor.edges[2] === 1 && <line x1="24" y1="76" x2="76" y2="76" stroke="var(--text)" strokeWidth="3.8" strokeLinecap="round" />}
+          {descriptor.edges[3] === 1 && <line x1="24" y1="24" x2="24" y2="76" stroke="var(--text)" strokeWidth="3.8" strokeLinecap="round" />}
+        </g>
+      )}
     </svg>
   );
 };

@@ -549,9 +549,9 @@ test('v0.0.23 判断新增资源：参考答案可回指，专项组卷包含加
   }
 });
 
-test('资料分析固定材料：7 份原创统计表共 35 题，答案由表内数据独立验算', async () => {
+test('资料分析固定材料：20 份原创统计表共 100 题，答案由表内数据独立验算', async () => {
   const { buildFixedDataAnalysisSet, FIXED_DATA_ANALYSIS_MATERIALS } = await import('../dist/esm/index.js');
-  assert.equal(FIXED_DATA_ANALYSIS_MATERIALS.length, 7);
+  assert.equal(FIXED_DATA_ANALYSIS_MATERIALS.length, 20);
   const ids = new Set();
   for (const material of FIXED_DATA_ANALYSIS_MATERIALS) {
     const set = buildFixedDataAnalysisSet(material.id);
@@ -573,7 +573,7 @@ test('资料分析固定材料：7 份原创统计表共 35 题，答案由表�
       assert.equal(item.options.find(option => gradeAnswer(item, option.id).correct)?.label, answers[index], item.id);
     }
   }
-  assert.equal(ids.size, 35);
+  assert.equal(ids.size, 100);
   assert.equal(buildFixedDataAnalysisSet('unknown'), null);
 });
 

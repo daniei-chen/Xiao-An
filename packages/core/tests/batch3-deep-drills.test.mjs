@@ -16,8 +16,8 @@ import {
 const FORBIDDEN_OPTION_LETTERS = /(?:[A-D]项|选[A-D]|^[A-D]\.)/m;
 
 test('Batch 3 题库规模与结构完整性', () => {
-  assert.equal(DATA_ANALYSIS_SET_THEMES.length, 5, '资料分析套组主题应为 5 类');
-  assert.equal(QUANT_TEMPLATE_TOPICS.length, 8, '数量关系母题应覆盖 8 大专题');
+  assert.equal(DATA_ANALYSIS_SET_THEMES.length, 8, '资料分析套组主题应为 8 类');
+  assert.equal(QUANT_TEMPLATE_TOPICS.length, 16, '数量关系母题应覆盖 16 大专题');
   assert.equal(CONFUSABLE_WORD_PAIRS.length, 633, '易混词对含公开题卷扩充和语境辨析');
   assert.equal(VERBAL_SENTENCE_DRILLS.length, 20, '言语病句与排序应共 20 题');
   assert.equal(
@@ -82,8 +82,8 @@ test('数量 8 大母题 + 言语病句排序 + 易混双选：全覆盖且无�
     }
   }
 
-  const quantMixed = generateQuantTemplateBatch('all', 8);
-  assert.equal(new Set(quantMixed.map((q) => q.subType)).size, 8, '8 题混合应覆盖 8 大母题');
+  const quantMixed = generateQuantTemplateBatch('all', 16);
+  assert.equal(new Set(quantMixed.map((q) => q.subType)).size, 16, '16 题混合应覆盖 16 大母题');
 
   const sentenceBefore = VERBAL_SENTENCE_DRILLS.map((d) => ({ id: d.id, answerIndex: d.answerIndex }));
   const sentenceBatch = buildVerbalSentenceBatch('all', 20);

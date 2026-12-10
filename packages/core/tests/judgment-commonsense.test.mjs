@@ -82,14 +82,14 @@ test('越界 count 校验与零值边界（batch-guard 契约）', () => {
   }
 });
 
-test('图形推理：6 大规律全部可生成、选项严格 4 选且互异、解析无选项字母', () => {
+test('图形推理：16 大规律全部可生成、选项严格 4 选且互异、解析无选项字母', () => {
   const rules = Object.keys(GRAPHIC_RULE_LABELS);
-  assert.equal(rules.length, 6);
+  assert.equal(rules.length, 16);
 
-  const mixed = generateGraphicReasoningBatch(12, 'all');
-  assert.equal(mixed.length, 12);
+  const mixed = generateGraphicReasoningBatch(16, 'all');
+  assert.equal(mixed.length, 16);
   const coveredRules = new Set(mixed.map((q) => q.ruleKind));
-  assert.equal(coveredRules.size, 6, '12 题混合应覆盖全部 6 类图推规律');
+  assert.equal(coveredRules.size, 16, '16 题混合应覆盖全部 16 类图推规律');
 
   for (const rule of rules) {
     const batch = generateGraphicReasoningBatch(4, rule);
