@@ -91,7 +91,7 @@ test('v0.60 包4.3：申论规范词 200 组、错因诊断 50 例、划点 20 �
   }
 
   assert.equal(V060_WORKSHOP_ITEMS.length, 20);
-  assert.equal(SHENLUN_WORKSHOP_ITEMS.length, 35);
+  assert.equal(SHENLUN_WORKSHOP_ITEMS.length, 50);
 });
 
 test('v0.60 包4.4：常识 60 张历史时间轴卡与 48 张高频对比卡字段完整', () => {

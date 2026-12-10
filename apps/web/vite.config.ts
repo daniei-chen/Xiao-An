@@ -90,7 +90,10 @@ export default defineConfig({
           if (normId.includes('/packages/core/') && normId.includes('/verbalExtra.')) {
             return 'data-verbal-extra';
           }
-          if (normId.includes('/packages/core/') && normId.includes('/shenlunWorkshop.')) {
+          if (
+            normId.includes('/packages/core/') &&
+            (normId.includes('/shenlunWorkshop.') || normId.includes('/shenlunV020Coach.'))
+          ) {
             return 'data-shenlun-workshop';
           }
           if (normId.includes('/packages/core/') && normId.includes('/microMock.')) {

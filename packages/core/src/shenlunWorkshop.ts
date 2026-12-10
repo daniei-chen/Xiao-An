@@ -1,7 +1,8 @@
 /* ============================================================================
- * 申论考场格子纸工坊引擎（35 道全题型实战 + 25×N 方格映射 + 口语体检 + 自评踩分）
+ * 申论考场格子纸工坊引擎（50 道全题型实战 + 25×N 方格映射 + 口语体检 + 自评踩分）
  * ========================================================================== */
 import { V060_WORKSHOP_ITEMS } from './shenlunV060Data.js';
+import { SHENLUN_WORKSHOP_V020_EXTRA } from './shenlunV020Coach.js';
 
 export type ShenlunQuestionType =
   | '归纳概括'
@@ -416,6 +417,7 @@ export const SHENLUN_WORKSHOP_ITEMS: ShenlunPracticeItem[] = [
     redlineTip: '写经济类大作文必须体现辩证严谨性：既讲新兴科创，也要讲“不放弃传统产业、先立后破”，精准呼应中央口径。',
   },
   ...V060_WORKSHOP_ITEMS,
+  ...SHENLUN_WORKSHOP_V020_EXTRA,
 ];
 
 export function detectShenlunColloquialisms(text: string): ColloquialHit[] {

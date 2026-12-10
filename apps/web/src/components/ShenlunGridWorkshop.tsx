@@ -15,10 +15,13 @@ import {
 } from 'lucide-react';
 import {
   PracticeRecord,
+  SHENLUN_BUDGET_PRESETS,
   SHENLUN_QUESTION_TYPES,
   SHENLUN_WORKSHOP_ITEMS,
   ShenlunPracticeItem,
   ShenlunQuestionType,
+  auditShenlunDraftPro,
+  computeShenlunSpaceBudget,
   evaluateShenlunDraft,
   formatExamGridCells,
   uid,
@@ -178,6 +181,15 @@ export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
   const currentDraft = drafts[activeItem.id] ?? '';
   const grid = formatExamGridCells(currentDraft, 25, activeItem.maxChars);
   const evaluation = evaluateShenlunDraft(activeItem, currentDraft, manualChecked);
+  const proAudit = auditShenlunDraftPro(currentDraft, activeItem);
+  const matchedPreset =
+    SHENLUN_BUDGET_PRESETS.find((p) => Math.abs(p.totalLimit - activeItem.maxChars) <= 50) ??
+    SHENLUN_BUDGET_PRESETS[0];
+  const budgetPlan = computeShenlunSpaceBudget(
+    activeItem.maxChars,
+    matchedPreset.modules,
+    activeItem.type === '贯彻执行' || activeItem.type === '大作文立意',
+  );
 
   const setDraftText = (next: string) => {
     setDrafts((prev) => ({ ...prev, [activeItem.id]: next }));
@@ -451,6 +463,62 @@ export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
           </div>
         ) : null}
 
+        {/* v0.2.0 Pro Audit & Space Quota Strip */}
+        <div
+          style={{
+            marginTop: 10,
+            padding: '10px 12px',
+            borderRadius: 14,
+            background: 'var(--surface)',
+            border: '1px solid var(--border-strong)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
+              篇幅配额建议（防先细后粗 · 推荐填满 {budgetPlan.safeMaxChars} 字内）
+            </span>
+            <span className="tabular" style={{ fontSize: 11, fontWeight: 700, color: proAudit.spaceStatus === 'over' ? 'var(--bad)' : 'var(--text-muted)' }}>
+              已写 {proAudit.charCount}/{proAudit.maxChars} 字（{proAudit.fillRatioPct}%）
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {budgetPlan.allocations.map((al) => (
+              <span
+                key={al.id}
+                className="tabular"
+                style={{
+                  fontSize: 11,
+                  padding: '3px 8px',
+                  borderRadius: 99,
+                  background: al.isIntroOrBackground ? 'rgba(255,159,10,0.12)' : 'var(--accent-soft)',
+                  color: al.isIntroOrBackground ? '#D97706' : 'var(--accent)',
+                  fontWeight: 600,
+                }}
+              >
+                {al.label}：约 {al.allocatedChars} 字（{al.gridRows}行）
+              </span>
+            ))}
+          </div>
+          {proAudit.typoHits.length > 0 && (
+            <div style={{ fontSize: 12, color: 'var(--bad)', lineHeight: 1.5 }}>
+              错别字/套话预警：{proAudit.typoHits.map((t) => `「${t.wrong}」→${t.suggestion}`).join('；')}
+            </div>
+          )}
+          {proAudit.repeatedCliches.length > 0 && (
+            <div style={{ fontSize: 12, color: 'var(--bad)', lineHeight: 1.5 }}>
+              名言重复：{proAudit.repeatedCliches.map((c) => `「${c.phrase}」出现${c.count}次`).join('、')}
+            </div>
+          )}
+          {proAudit.suggestions.slice(0, 2).map((sg, idx) => (
+            <div key={idx} style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              • {sg}
+            </div>
+          ))}
+        </div>
+
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <button
             type="button"
@@ -589,7 +657,7 @@ export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
           style={{ fontSize: 12, padding: '6px 12px' }}
           onClick={() => setActiveId(null)}
         >
-          <ChevronLeft size={14} /> 返回 15 题列表
+          <ChevronLeft size={14} /> 返回 {SHENLUN_WORKSHOP_ITEMS.length} 题列表
         </button>
         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>
           {activeItem.sourceTag}

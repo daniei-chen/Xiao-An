@@ -48,3 +48,4 @@ export * from './spatialEngine.js';
 export * from './dataAnalysisV020Sets.js';
 export * from './estimationCoach.js';
 export * from './quantV020Templates.js';
+export * from './shenlunV020Coach.js';

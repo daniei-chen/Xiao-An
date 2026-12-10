@@ -9,18 +9,18 @@ import {
   formatExamGridCells,
 } from '../dist/esm/index.js';
 
-test('申论工坊题库：35 道全题型完备（5 类各 7 题），字段结构合法', () => {
+test('申论工坊题库：50 道全题型完备（5 类各 10 题），字段结构合法', () => {
   assert.equal(SHENLUN_QUESTION_TYPES.length, 5);
-  assert.equal(SHENLUN_WORKSHOP_ITEMS.length, 35);
+  assert.equal(SHENLUN_WORKSHOP_ITEMS.length, 50);
   assert.equal(
     new Set(SHENLUN_WORKSHOP_ITEMS.map((i) => i.id)).size,
-    35,
+    50,
     '题号必须全局唯一',
   );
 
   for (const t of SHENLUN_QUESTION_TYPES) {
     const items = SHENLUN_WORKSHOP_ITEMS.filter((i) => i.type === t);
-    assert.equal(items.length, 7, `题型「${t}」应配备 7 道实战题`);
+    assert.equal(items.length, 10, `题型「${t}」应配备 10 道实战题`);
     for (const item of items) {
       assert.ok(item.maxChars >= item.targetChars && item.targetChars >= 150);
       assert.ok(item.material.length >= 60);
