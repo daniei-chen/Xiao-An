@@ -10,7 +10,7 @@
 | 维度 | 当前值 |
 |---|---|
 | 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.0.25`** / `versionCode: 35` |
-| 发布基线 | v0.0.25 / versionCode 35 同步发布中（上一线上版 v0.0.24 源码为 `6205374e6418b745763a8d35406dbfcb12587867`） |
+| 发布基线 | 官网与 GitHub 已发布 v0.0.25，Tag 与生产源码提交为 `f6695d700957949cd1d9b6bd5ca4b435522cdf3c`，正式发布回执已随 `main` 同步 |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
 | 自动化门禁 | `npm test` 共 **263 项**，含来源、旧快照判分、续做、同步、快照精简与原生存档回归 |
 | Node 22 服务端门禁 | `npm run test:server:node22` 共 **31 项** |
@@ -26,6 +26,7 @@
 - 全局搜索补齐逻辑填空与片段阅读索引、键盘上下键/回车选搜，以及成语、易混词、常识卡片和错题的直达定位；同时为逻辑填空、片段阅读与政治组合判断练习器补齐 `1–4` / `A–D` / `Enter` / `Space` 快捷键（避让输入框与弹窗）。
 - `MistakeItem` 新增 `snapshotCompacted` 标记与 `compactMasteredMistakes`，支持一键精简已掌握错题的重型题目快照，并在 `mergeMistakes` 保留防重与复测统计同时兼容旧客户端。
 - `scripts/gen-version.mjs` 同步生成并校验 `apps/web/public/sw.js` 的 `CACHE_NAME`（`xiaoan-web-assets-v0.0.25-35`），`LaunchScreen` 改为同会话去重并缩短过渡等待。
+- GitHub Release [v0.0.25](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.25) 与生产环境已同步部署，生产 `/api/health` 与 `/api/release` 确认 `version="0.0.25"`、`versionCode=35`、`apkReady=true`、`releaseMismatch=false`、`strictMode=true`、`storageEngine="sqlite"`。官网与 GitHub APK 完整下载均为 `9,927,875 B`，SHA-256 为 `0d822cea1abeb22b4a7db90088be7e31757c803d22d181b3d770947c4b2155b2`；`npm test` 263/263、Node 22 服务端 31/31 与 Web 构建（首屏 gzip `153,704 B`）全部通过。APK 需更新到 0.0.25 才能获得本版体验优化与快照精简功能，网页版打开即可使用；本次未连接物理真机或模拟器实测升级。
 
 ### 2026-12-10 开发资料整理
 
