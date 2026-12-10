@@ -8,8 +8,12 @@ const contentReview_js_1 = require("./contentReview.js");
 const subjectContentSamples_js_1 = require("./subjectContentSamples.js");
 const majorCommonData_js_1 = require("./majorCommonData.js");
 const subjectQuality_js_1 = require("./subjectQuality.js");
-exports.COMMON_SENSE_TOPICS = ['法律', '历史人文', '科技地理', '哲学'];
+const v023SubjectData_js_1 = require("./v023SubjectData.js");
+exports.COMMON_SENSE_TOPICS = ['法律', '历史人文', '科技地理', '哲学', '经济'];
 exports.COMMON_SENSE_DRILLS = [
+    ...v023SubjectData_js_1.V023_ECONOMICS_DRILLS,
+    ...v023SubjectData_js_1.V023_ECONOMICS_PDF_DRILLS,
+    ...v023SubjectData_js_1.V023_COMMON_SUPPLEMENT,
     ...majorCommonData_js_1.MAJOR_COMMON_DRILLS,
     ...subjectContentSamples_js_1.SAMPLE_COMMON_SENSE_DRILLS,
     ...subjectQuality_js_1.QUALITY_COMMON_DRILLS,

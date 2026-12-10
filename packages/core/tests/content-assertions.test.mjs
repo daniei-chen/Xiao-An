@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { IDIOM_CONTEXT_DRILLS, IDIOM_LIBRARY, HIGH_FREQ_TWO_CHAR_LEXICON, CONFUSABLE_WORD_PAIRS, CONTENT_STATS, VERBAL_CORPUS_META, VERBAL_WORD_FREQUENCIES, PENDING_ANALOGY_DRILLS, PRACTICE_ANALOGY_DRILLS, buildIdiomContextBatch, getSimilarWordsForDrill, getVerbalWordFrequency, gradeAnswer, idiomDrillToPracticeQuestion } from '../dist/esm/index.js';
+import { IDIOM_CONTEXT_DRILLS, IDIOM_LIBRARY, HIGH_FREQ_TWO_CHAR_LEXICON, IDIOM_CLARITY_OVERRIDES, CONFUSABLE_WORD_PAIRS, CONTENT_STATS, VERBAL_CORPUS_META, VERBAL_WORD_FREQUENCIES, PENDING_ANALOGY_DRILLS, PRACTICE_ANALOGY_DRILLS, buildIdiomContextBatch, getSimilarWordsForDrill, getVerbalWordFrequency, gradeAnswer, idiomDrillToPracticeQuestion } from '../dist/esm/index.js';
 import { execFileSync } from 'node:child_process';
 
 /* ============================================================================
@@ -23,8 +23,8 @@ const REPO_DIR = path.resolve(TESTS_DIR, '..', '..', '..');
 
 test('大版本内容：目标规模、稳定标识、逐项解析和来源记录完整', async () => {
   const { READING_FRAGMENT_DRILLS, ANALOGY_DRILLS, DEFINITION_DRILLS, COMMON_SENSE_DRILLS, POLITICAL_COMBO_DRILLS } = await import('../dist/esm/index.js');
-  assert.equal(new Set([...IDIOM_LIBRARY, ...HIGH_FREQ_TWO_CHAR_LEXICON].map(entry => entry.word)).size, 2500);
-  assert.equal(IDIOM_LIBRARY.length, 2500, '全部学习词条都能进入记忆词库');
+  assert.equal(new Set([...IDIOM_LIBRARY, ...HIGH_FREQ_TWO_CHAR_LEXICON].map(entry => entry.word)).size, 4000);
+  assert.equal(IDIOM_LIBRARY.length, 4000, '全部学习词条都能进入记忆词库');
   for (const [items, minimum] of [[IDIOM_CONTEXT_DRILLS, 800], [READING_FRAGMENT_DRILLS, 120], [ANALOGY_DRILLS, 250], [DEFINITION_DRILLS, 150], [COMMON_SENSE_DRILLS, 400], [POLITICAL_COMBO_DRILLS, 180], [CONFUSABLE_WORD_PAIRS, 250]]) {
     assert.ok(items.length >= minimum, `正式内容不足 ${minimum}`);
     assert.equal(new Set(items.map(item => item.id)).size, items.length, 'ID 不可重复');
@@ -56,8 +56,10 @@ test('大版本内容：目标规模、稳定标识、逐项解析和来源记�
 test('大版本来源：原题指纹、参考答案转录、组合判断与词典原文可追溯', async () => {
   const { READING_FRAGMENT_DRILLS, ANALOGY_DRILLS, DEFINITION_DRILLS, COMMON_SENSE_DRILLS, POLITICAL_COMBO_DRILLS, buildPoliticalComboBatch } = await import('../dist/esm/index.js');
   const ledger = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/major-question-sources.json'), 'utf8'));
-  const sources = new Map(ledger.items.map(item => [item.id, item]));
-  assert.equal(sources.size, ledger.items.length);
+  const recent = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/v023-question-sources.json'), 'utf8'));
+  const allSources = [...ledger.items, ...recent.items];
+  const sources = new Map(allSources.map(item => [item.id, item]));
+  assert.equal(sources.size, allSources.length);
   const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object'
     ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
   const normalize = value => String(value).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
@@ -253,7 +255,10 @@ test('v0.0.22 类比复核：逐题来源、转录清理、存疑隔离与错题
   assert.equal(ledger.items.length, 62);
   assert.equal(new Set(ledger.items.map(item => item.id)).size, 62);
   assert.equal(provided.filter(item => item.review?.status === 'reviewed').length, 44);
-  assert.equal(PRACTICE_ANALOGY_DRILLS.length, 508);
+  assert.equal(PRACTICE_ANALOGY_DRILLS.length, 523);
+  const newlyAuthored = PRACTICE_ANALOGY_DRILLS.filter(item => item.id.startsWith('v023_analogy_'));
+  assert.equal(newlyAuthored.length, 15);
+  assert.ok(newlyAuthored.every(item => item.analysis.length >= 48 && item.sourceRef?.kind === 'curated' && item.options.every(option => item.analysis.includes(option.split('∶')[0]))));
   for (const item of provided) {
     const row = ledger.items.find(row => row.id === item.id);
     assert.ok(row, item.id);
@@ -296,7 +301,7 @@ test('v0.0.22 言语精编：词义证据、四项判据和对照辨析随重排
   const fresh = IDIOM_CONTEXT_DRILLS.filter(item => item.id.startsWith('quality_ctx_'));
   assert.equal(fresh.length, 24);
   const batch = buildIdiomContextBatch('语境精练', 99);
-  assert.equal(batch.length, fresh.length);
+  assert.equal(batch.length, IDIOM_CONTEXT_DRILLS.filter(item => item.tag === '语境精练').length);
   for (const item of fresh) {
     assert.equal(item.review?.status, 'reviewed', item.id);
     assert.equal(item.sourceRef?.kind, 'curated', item.id);
@@ -393,9 +398,115 @@ test('十年言语语料：年份、题目去重、来源文件指纹与模块�
       assert.ok(papers.has(source.paperId));
       assert.ok(Number.isInteger(source.order) && source.order > 0);
       assert.ok(source.qid);
+      assert.ok(source.answerWords === null || (source.answerWords.length > 0 && source.answerWords.every(word => question.words.includes(word))));
     }
   }
   execFileSync(process.execPath, ['scripts/build-verbal-corpus.mjs', '--check'], { cwd: REPO_DIR, stdio: 'pipe' });
+});
+
+test('国考词频按卷面来源重算，年度与参考答案不混入省考', () => {
+  const corpus = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/verbal-corpus.json'), 'utf8'));
+  const nationalPapers = new Map(corpus.papers.filter(paper => paper.region === '国考').map(paper => [paper.id, paper.year]));
+  const evidenceDir = path.join(REPO_DIR, 'apps/web/src/data');
+  const evidence = Object.assign({}, ...Array.from({ length: 8 }, (_, index) => JSON.parse(fs.readFileSync(path.join(evidenceDir, `verbalFrequencyEvidence${index}.json`), 'utf8'))));
+  const expected = new Map();
+  for (const question of corpus.questions) {
+    const sources = question.sources.filter(source => nationalPapers.has(source.paperId));
+    if (!sources.length) continue;
+    const answer = sources[0].answerWords;
+    const unanimous = answer && sources.every(source => JSON.stringify(source.answerWords) === JSON.stringify(answer));
+    const years = new Set(sources.map(source => nationalPapers.get(source.paperId)));
+    for (const word of question.words) {
+      const row = expected.get(word) ?? { questionCount: 0, answerCount: 0, years: {} };
+      row.questionCount++;
+      if (unanimous && answer.includes(word)) row.answerCount++;
+      for (const year of years) row.years[year] = (row.years[year] ?? 0) + 1;
+      expected.set(word, row);
+    }
+  }
+  for (const row of VERBAL_WORD_FREQUENCIES) {
+    const national = expected.get(row.word);
+    assert.equal(row.nationalCount, national?.questionCount ?? 0, row.word);
+    assert.equal(row.nationalAnswerCount, national?.answerCount ?? 0, row.word);
+    assert.deepEqual(evidence[row.word].national?.byYear, national?.years, row.word);
+    assert.ok((evidence[row.word].national?.examples ?? []).every(source => nationalPapers.has(source.paperId)), row.word);
+  }
+  assert.ok(VERBAL_WORD_FREQUENCIES.some(row => row.answerCount > row.nationalAnswerCount && row.nationalCount > 0));
+});
+
+test('v0.0.23 判断新增资源：参考答案可回指，专项组卷包含加强与削弱新题', async () => {
+  const { generateLogicReasoningBatch } = await import('../dist/esm/index.js');
+  const ledger = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/v023-question-sources.json'), 'utf8'));
+  const originals = new Map(ledger.items.map(row => [row.id, row.question]));
+  const fresh = generateLogicReasoningBatch(150, 'argument').filter(item => item.id.startsWith('v023_arg_'));
+  assert.equal(new Set(fresh.map(item => item.id.split('_lg_')[0])).size, 35);
+  assert.ok(fresh.some(item => item.subTypeLabel.includes('加强')) && fresh.some(item => item.subTypeLabel.includes('削弱')));
+  for (const item of fresh) {
+    const original = originals.get(item.id.split('_lg_')[0]);
+    const answer = original.opts.find(option => option.k === original.ans[0]).t.replace(/<[^>]*>/g, '').trim();
+    assert.equal(item.options.find(option => gradeAnswer(item, option.id).correct).label, answer, item.id);
+    assert.ok(item.explanation.includes('github.com/'), item.id);
+  }
+});
+
+test('资料分析固定材料：7 份原创统计表共 35 题，答案由表内数据独立验算', async () => {
+  const { buildFixedDataAnalysisSet, FIXED_DATA_ANALYSIS_MATERIALS } = await import('../dist/esm/index.js');
+  assert.equal(FIXED_DATA_ANALYSIS_MATERIALS.length, 7);
+  const ids = new Set();
+  for (const material of FIXED_DATA_ANALYSIS_MATERIALS) {
+    const set = buildFixedDataAnalysisSet(material.id);
+    assert.match(set.sourceStyle, /模拟统计/);
+    assert.equal(set.questions.length, 5);
+    const [[, lastTotal, thisTotal], [, lastA, thisA], [, lastB, thisB]] = set.materialTable.rows.map(row => row.map((value, index) => index ? Number(value) : value));
+    const pct = (value, unit) => `${value.toFixed(1)}${unit}`;
+    const answers = [
+      `${thisA - lastA}${material.unit}`,
+      pct((thisB / lastB - 1) * 100, '%'),
+      pct(thisA / thisTotal * 100, '%'),
+      pct((thisB / thisTotal - lastB / lastTotal) * 100, ' 个百分点'),
+      pct((thisTotal / lastTotal - 1) * 100, '%'),
+    ];
+    for (const [index, item] of set.questions.entries()) {
+      assert.ok(!ids.has(item.id));
+      ids.add(item.id);
+      assert.equal(new Set(item.options.map(option => option.label)).size, 4);
+      assert.equal(item.options.find(option => gradeAnswer(item, option.id).correct)?.label, answers[index], item.id);
+    }
+  }
+  assert.equal(ids.size, 35);
+  assert.equal(buildFixedDataAnalysisSet('unknown'), null);
+});
+
+test('经济题本精选：题号、答案页与逐题解析保留，正式组卷答案正确映射', async () => {
+  const { COMMON_SENSE_DRILLS, buildCommonSenseBatch } = await import('../dist/esm/index.js');
+  const ledger = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/v023-economics-sources.json'), 'utf8'));
+  assert.match(ledger.source.sha256, /^[a-f0-9]{64}$/);
+  assert.equal(ledger.items.length, 25);
+  const batch = buildCommonSenseBatch('经济', 999);
+  for (const row of ledger.items) {
+    const id = `v023_econ_pdf_${row.number}`;
+    const drill = COMMON_SENSE_DRILLS.find(item => item.id === id);
+    const question = batch.find(item => item.id === id);
+    assert.ok(drill && question, id);
+    assert.equal(drill.answerIndex, 'ABCD'.indexOf(row.answer), id);
+    assert.ok(drill.analysis.length >= 50, id);
+    assert.match(question.explanation, new RegExp(`第 ${row.number} 题.*答案 PDF 第 ${row.answerPage} 页`, 's'), id);
+    assert.equal(question.options.find(option => gradeAnswer(question, option.id).correct).label, drill.options[drill.answerIndex], id);
+  }
+});
+
+test('政治理论新增哲学组合：每题四项可追溯，选项组合与判定自洽', async () => {
+  const { POLITICAL_COMBO_DRILLS, buildPoliticalComboBatch } = await import('../dist/esm/index.js');
+  const fresh = POLITICAL_COMBO_DRILLS.filter(item => item.id.startsWith('v023_philosophy_'));
+  assert.equal(fresh.length, 25);
+  assert.equal(POLITICAL_COMBO_DRILLS.length, 229);
+  const runtime = new Set(buildPoliticalComboBatch(POLITICAL_COMBO_DRILLS.length).map(item => item.id));
+  for (const item of fresh) {
+    assert.ok(runtime.has(item.id) && item.sourceRefs[0]?.location.includes('PDF 第 1 页'), item.id);
+    assert.equal(new Set(item.options).size, 4, item.id);
+    assert.equal(item.options[item.answerIndex], item.statements.filter(row => row.isCorrect).map(row => row.num).join(''), item.id);
+    assert.ok(item.statements.every(row => row.reason.length >= 16), item.id);
+  }
 });
 
 test('真题词频：同题多卷只计一次，答案频次与年份频次可独立回算', () => {
@@ -441,15 +552,81 @@ test('词频专项原创题：逐项判据随选项重排，线索与选词依�
 });
 
 test('高频词扩充：词形去重、释义搭配和易混比较完整，新成语能进入正常记忆词库', () => {
-  assert.equal(IDIOM_LIBRARY.length, 2500);
+  assert.equal(IDIOM_LIBRARY.length, 4000);
   assert.equal(HIGH_FREQ_TWO_CHAR_LEXICON.length, 160);
   assert.equal(new Set(HIGH_FREQ_TWO_CHAR_LEXICON.map((entry) => entry.word)).size, 160);
-  assert.equal(CONFUSABLE_WORD_PAIRS.length, 553);
+  assert.equal(CONFUSABLE_WORD_PAIRS.length, 633);
   const additions = IDIOM_LIBRARY.filter((entry) => entry.groupIndex === 74);
   assert.equal(additions.length, 30);
   for (const entry of additions) {
     assert.ok(entry.explanation.length >= 15 && entry.collocation && entry.distinction);
     assert.ok(getVerbalWordFrequency(entry.word)?.questionCount >= 3, entry.word);
+  }
+});
+
+test('v0.0.23 词典扩展：1500 个可练词条有出处和逐条来源摘要', () => {
+  const ledger = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/v023-word-sources.json'), 'utf8'));
+  const entries = new Map(IDIOM_LIBRARY.filter(word => word.id.startsWith('v023_word_')).map(word => [word.word, word]));
+  const examples = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/v023-word-examples.json'), 'utf8'));
+  const corpus = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'packages/core/data/verbal-corpus.json'), 'utf8'));
+  assert.equal(entries.size, 1500);
+  assert.equal(ledger.entries.length, entries.size);
+  assert.equal(new Set(ledger.entries.map(row => row.word)).size, entries.size);
+  for (const row of ledger.entries) {
+    const word = entries.get(row.word);
+    assert.ok(word?.sourceRefs?.[0]?.location.includes(row.originalTitle), row.word);
+    assert.equal(word.sourceRefs[0].url, ledger.dictionary.url);
+    const edited = IDIOM_CLARITY_OVERRIDES[row.word];
+    assert.ok(edited ? word.explanation === edited.explanation : word.dictionaryExcerpts.includes(word.explanation), row.word);
+    assert.ok(word.explanation.trim().length >= 8, row.word);
+    assert.equal(createHash('sha256').update(JSON.stringify(word.dictionaryExcerpts)).digest('hex'), row.definitionsSha256);
+    const frequency = getVerbalWordFrequency(row.word);
+    assert.ok(frequency && frequency.questionCount === row.questionCount, row.word);
+    assert.equal(frequency.nationalCount, row.nationalCount, row.word);
+    assert.equal(frequency.answerCount, row.answerCount, row.word);
+  }
+  assert.equal(new Set(examples.map(row => row.word)).size, 180);
+  for (const row of examples) {
+    const entry = entries.get(row.word);
+    assert.ok(row.phrase.includes(row.word), row.word);
+    assert.ok(corpus.questions.some(question => question.answerWords?.includes(row.word) && question.sources.some(source => source.paperId === row.paperId && source.qid === row.qid)), row.word);
+    assert.ok(entry.sourceRefs.some(source => source.url === row.url && source.location.includes(`第 ${row.order} 题`)), row.word);
+    assert.equal(entry.exampleSentence, row.phrase, row.word);
+  }
+});
+
+test('v0.0.23 语境题：题干、逐项判据、词义证据与关联辨析一起入库', () => {
+  assert.equal(IDIOM_CONTEXT_DRILLS.length, 1817);
+  const recalled = IDIOM_CONTEXT_DRILLS.filter(item => item.id.startsWith('major_v023_ctx_'));
+  assert.equal(recalled.length, 170);
+  assert.ok(recalled.every(item => item.sourceRef.kind === 'public_recollection' && item.contextClues.every(clue => item.sentence.includes(clue))));
+  const drills = IDIOM_CONTEXT_DRILLS.filter(item => item.id.startsWith('v023_context_'));
+  const pairs = CONFUSABLE_WORD_PAIRS.filter(item => item.id.startsWith('v023_pair_'));
+  assert.ok(drills.length >= 30);
+  assert.equal(drills.length, pairs.length);
+  const linkedPairs = CONFUSABLE_WORD_PAIRS.filter(item => item.id.startsWith('v023_linked_pair_'));
+  assert.equal(linkedPairs.length, 50);
+  for (const pair of linkedPairs) {
+    const [leftExample, rightExample] = pair.miniExample.split('\n');
+    assert.ok(leftExample.includes(pair.left) && rightExample.includes(pair.right), pair.id);
+    assert.ok(IDIOM_CONTEXT_DRILLS.some(drill => drill.id === pair.relatedQuestionId && drill.options.includes(pair.left) && drill.options.includes(pair.right)), pair.id);
+  }
+  const stems = new Set(IDIOM_CONTEXT_DRILLS.filter(item => !item.id.startsWith('v023_context_')).map(item => normalizeStem(item.sentence)));
+  for (const drill of drills) {
+    assert.equal(new Set(drill.options).size, 4, drill.id);
+    assert.equal(drill.sentence.split('______').length, 2, drill.id);
+    assert.equal(drill.optionAudit.length, 4, drill.id);
+    const stem = normalizeStem(drill.sentence);
+    assert.ok(!stems.has(stem), drill.id);
+    stems.add(stem);
+    const pair = pairs.find(item => item.id === drill.id.replace('context', 'pair'));
+    assert.ok(pair && pair.sourceRefs.length === 2, drill.id);
+    assert.equal(pair.left, drill.options[drill.answerIndex], drill.id);
+    assert.ok(drill.similarWords.some(word => word.word === pair.right), drill.id);
+    assert.ok(pair.miniExample.includes(pair.right) && pair.miniExample.includes(pair.left), drill.id);
+  }
+  function normalizeStem(sentence) {
+    return sentence.normalize('NFKC').replace(/[^\p{Script=Han}\d]/gu, '');
   }
 });
 

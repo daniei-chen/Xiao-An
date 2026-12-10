@@ -3,6 +3,7 @@ import { IdiomEntry } from './types.js';
 import { CORPUS_IDIOM_ADDITIONS } from './verbalVocabulary.js';
 import { SAMPLE_VOCABULARY } from './verbalSampleVocabulary.js';
 import { MAJOR_VOCABULARY } from './majorVocabularyData.js';
+import { V023_VOCABULARY } from './v023VocabularyData.js';
 import {
   EXTRA_HIGH_FREQ_IDIOMS,
   EXTRA_IDIOM_GROUPS,
@@ -6441,7 +6442,7 @@ const MERGED_RES = (() => {
     ...entry, id: `lexicon_${entry.word}`, groupIndex: 137 + Math.floor(index / 20),
     groupTitle: `高频实词 · ${Math.floor(index / 20) + 1}`, subGroup: '实词辨析', relatedWords: [],
   }));
-  for (const extra of [...EXTRA_HIGH_FREQ_IDIOMS, ...CORPUS_IDIOM_ADDITIONS, ...SAMPLE_VOCABULARY, ...MAJOR_VOCABULARY, ...legacyLexicon]) {
+  for (const extra of [...EXTRA_HIGH_FREQ_IDIOMS, ...CORPUS_IDIOM_ADDITIONS, ...SAMPLE_VOCABULARY, ...MAJOR_VOCABULARY, ...legacyLexicon, ...V023_VOCABULARY]) {
     const key = normClarityKey(extra.word);
     if (!key || seen.has(key)) continue;
     seen.add(key);
@@ -6465,7 +6466,7 @@ const MERGED_RES = (() => {
     groupCountMap.set(entry.groupIndex, (groupCountMap.get(entry.groupIndex) ?? 0) + 1);
   }
 
-  const sampleGroups = [...new Map([...SAMPLE_VOCABULARY, ...MAJOR_VOCABULARY, ...legacyLexicon].map((entry) => [entry.groupIndex, { index: entry.groupIndex, title: entry.groupTitle, count: 0 }])).values()];
+  const sampleGroups = [...new Map([...SAMPLE_VOCABULARY, ...MAJOR_VOCABULARY, ...legacyLexicon, ...V023_VOCABULARY].map((entry) => [entry.groupIndex, { index: entry.groupIndex, title: entry.groupTitle, count: 0 }])).values()];
   const groups: IdiomGroupMeta[] = [...RAW_IDIOM_GROUPS, ...EXTRA_IDIOM_GROUPS, { index: 74, title: '十年语料·高频补全', count: 0 }, ...sampleGroups]
     .map((g) => ({
       ...g,

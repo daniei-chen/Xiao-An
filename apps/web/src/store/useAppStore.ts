@@ -17,6 +17,7 @@ import {
   PlanTodoItem,
   PracticeRecord,
   SyncPayload,
+  SYNC_LIMITS,
   UserPreferences,
   UserProfile,
   createEmptyPayload,
@@ -36,6 +37,12 @@ const CLIENT_VERSION_HEADERS = {
 };
 
 const STORAGE_KEY = 'xingce_minimal_payload_v2';
+const SYNC_BODY_LIMIT = 4 * 1024 * 1024;
+const SYNC_CAPACITY_WARNING = '学习数据已超过云端同步容量，请在「我的 → 本地备份」导出 JSON。';
+
+function exceedsSyncCapacity(payload: SyncPayload, body: string) {
+  return payload.mistakes.length > SYNC_LIMITS.mistakes || new Blob([body]).size > SYNC_BODY_LIMIT;
+}
 const LEGACY_PLAN_KEY_V2 = 'xiaoan_plan_todos_v2';
 const LEGACY_PLAN_KEY_V1 = 'xiaoan_plan_todos_v1';
 const PLAN_MIGRATED_FLAG = 'xiaoan_plan_todos_migrated_v3';
@@ -271,8 +278,9 @@ export function useAppStore() {
 
   useEffect(() => {
     try {
-      writeLearningStorage(STORAGE_KEY, JSON.stringify(payload));
-      setStorageWarning(null);
+      const data = JSON.stringify(payload);
+      writeLearningStorage(STORAGE_KEY, data);
+      setStorageWarning(exceedsSyncCapacity(payload, `{"payload":${data}}`) ? SYNC_CAPACITY_WARNING : null);
     } catch {
       setStorageWarning('本机存储空间不足或处于无痕模式，建议尽快在「我的 → 本地备份」导出 JSON 备份以免进度丢失。');
     }
@@ -423,7 +431,7 @@ export function useAppStore() {
       return {
         ...prev,
         updatedAt: Date.now(),
-        mistakes: [...incoming.values(), ...prev.mistakes.filter(item => !incoming.has(item.id))].slice(0, 400),
+        mistakes: [...incoming.values(), ...prev.mistakes.filter(item => !incoming.has(item.id))],
       };
     });
   }, []);
@@ -432,7 +440,7 @@ export function useAppStore() {
     setPayload((prev) => ({
       ...prev,
       updatedAt: Date.now(),
-      mistakes: prev.mistakes.map((m) => (m.id === id ? { ...m, mastered: !m.mastered } : m)),
+      mistakes: prev.mistakes.map((m) => (m.id === id ? { ...m, mastered: !m.mastered, reviewUpdatedAt: Date.now() } : m)),
     }));
   }, []);
 
@@ -444,21 +452,22 @@ export function useAppStore() {
     }));
   }, []);
 
-  const recordMistakeRetryOutcome = useCallback((id: string, correct: boolean) => {
+  const recordMistakeRetryOutcome = useCallback((id: string, correct: boolean, retryId?: string, retryAt?: number) => {
     const now = Date.now();
     setPayload((prev) => ({
       ...prev,
       updatedAt: now,
       mistakes: prev.mistakes.map((m) => {
-        if (m.id !== id) return m;
+        if (m.id !== id || (retryId && m.lastRetryId === retryId) || (retryAt !== undefined && retryAt < (m.lastRetryAt ?? 0))) return m;
+        const reviewMeta = { reviewUpdatedAt: now, ...(retryId && retryAt !== undefined ? { lastRetryId: retryId, lastRetryAt: retryAt } : {}) };
         if (correct) {
           const nextCount = (m.reviewCount ?? 0) + 1;
           if (nextCount >= 2) {
-            return { ...m, reviewCount: nextCount, mastered: true, nextReviewAt: undefined };
+            return { ...m, ...reviewMeta, reviewCount: nextCount, mastered: true, nextReviewAt: undefined };
           }
-          return { ...m, reviewCount: nextCount, nextReviewAt: now + 3 * 86400_000 };
+          return { ...m, ...reviewMeta, reviewCount: nextCount, nextReviewAt: now + 3 * 86400_000 };
         }
-        return { ...m, reviewCount: 0, mastered: false, nextReviewAt: now + 86400_000 };
+        return { ...m, ...reviewMeta, reviewCount: 0, mastered: false, nextReviewAt: now + 86400_000 };
       }),
     }));
   }, []);
@@ -927,6 +936,13 @@ export function useAppStore() {
       }
       const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
       if (!base) return { ok: false, message: '未配置服务器地址' };
+      const snapshot = payloadRef.current;
+      const body = JSON.stringify({ payload: snapshot });
+      if (exceedsSyncCapacity(snapshot, body)) {
+        setSyncStatus('error');
+        setSyncMessage(SYNC_CAPACITY_WARNING);
+        return { ok: false, message: SYNC_CAPACITY_WARNING };
+      }
       if (!silent) {
         setSyncStatus('syncing');
         setSyncMessage('正在与云端无损合并…');
@@ -939,7 +955,7 @@ export function useAppStore() {
             Authorization: `Bearer ${authToken}`,
             ...CLIENT_VERSION_HEADERS,
           },
-          body: JSON.stringify({ payload: payloadRef.current }),
+          body,
         });
         const data = (await res.json()) as {
           ok: boolean;
@@ -1290,13 +1306,19 @@ export function useAppStore() {
       return;
     }
     const base = serverUrl || window.location.origin;
+    const body = JSON.stringify({ key: syncKey, payload });
+    if (exceedsSyncCapacity(payload, body)) {
+      setSyncStatus('error');
+      setSyncMessage(SYNC_CAPACITY_WARNING);
+      return;
+    }
     setSyncStatus('syncing');
     setSyncMessage('正在同步...');
     try {
       const res = await fetch(`${base}/api/sync`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key: syncKey, payload }),
+        body,
       });
       const json = (await res.json()) as { ok: boolean; payload?: SyncPayload; error?: string };
       if (!res.ok || !json.ok || !json.payload) {

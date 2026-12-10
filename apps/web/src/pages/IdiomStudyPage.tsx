@@ -1158,7 +1158,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
                     <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--good)', background: 'rgba(52,199,89,0.1)', padding: '6px 9px', borderRadius: 10 }}>
                       判别线索 {pair.quickTip}
                     </div>
-                    <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
+                    <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--text-secondary)', whiteSpace: 'pre-line' }}>
                       例句：{pair.miniExample}
                     </div>
                     {pair.quizEnabled === false ? <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5 }}>结合所附语境阅读辨析。</div> : null}

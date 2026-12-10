@@ -133,6 +133,64 @@ function makeNumericDistractors(val: number, unit: string, decimals = 1, allowNe
   return out;
 }
 
+interface FixedMaterial {
+  id: string;
+  title: string;
+  unit: string;
+  rows: [label: string, previous: number, current: number][];
+}
+
+export const FIXED_DATA_ANALYSIS_MATERIALS: readonly FixedMaterial[] = [
+  { id: 'library', title: '图书馆分区借阅量', unit: '册', rows: [['少儿区', 800, 1010], ['文学区', 1240, 1350], ['社科区', 600, 720]] },
+  { id: 'bus', title: '郊区公交客运量', unit: '万人次', rows: [['东线', 155, 180], ['南线', 200, 186], ['西线', 112, 126]] },
+  { id: 'courier', title: '分区快件揽收量', unit: '万件', rows: [['城区', 340, 412], ['城郊', 290, 327], ['乡镇', 210, 268]] },
+  { id: 'energy', title: '园区分区用电量', unit: '万千瓦时', rows: [['生产区', 2250, 2090], ['仓储区', 800, 784], ['办公区', 430, 405]] },
+  { id: 'museum', title: '博物馆分馆参观量', unit: '万人次', rows: [['历史馆', 72, 96], ['工业馆', 64, 81], ['自然馆', 80, 89]] },
+  { id: 'training', title: '职工培训参与量', unit: '人次', rows: [['技术岗', 2370, 2740], ['服务岗', 1870, 1890], ['管理岗', 760, 830]] },
+  { id: 'recycling', title: '社区可回收物回收量', unit: '吨', rows: [['废纸', 380, 364], ['塑料', 180, 215], ['金属', 90, 105]] },
+];
+
+export function buildFixedDataAnalysisSet(materialId: string): DataAnalysisSet | null {
+  const material = FIXED_DATA_ANALYSIS_MATERIALS.find(item => item.id === materialId);
+  if (!material) return null;
+  const [a, b, c] = material.rows;
+  const [lastTotal, thisTotal] = [1, 2].map(column => material.rows.reduce((sum, row) => sum + Number(row[column]), 0));
+  const materialText = '表中给出某地连续两年的分项数据。合计为所列三个分项之和。百分数与百分点均保留一位小数。';
+  const materialTable: MaterialTable = {
+    title: `${material.title}（单位为${material.unit}）`,
+    headers: ['类别', '2024 年', '2025 年'],
+    rows: [['合计', String(lastTotal), String(thisTotal)], ...material.rows.map(([label, previous, current]) => [label, String(previous), String(current)])],
+  };
+  const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
+  const points = (value: number) => `${(value * 100).toFixed(1)} 个百分点`;
+  const amount = (value: number) => `${value}${material.unit}`;
+  const question = (index: number, label: string, prompt: string, correctLabel: string, distractors: string[], formula: string, explanation: string) => {
+    const distractorOptions = [...distractors, ...[-5, -2, 2, 5].map(diff => correctLabel.replace(/^-?\d+(?:\.\d+)?/, value => String(Number(value) + diff)))];
+    return makeUniqueChoiceQuestion({
+      id: `fixed_da_${material.id}_${index}`, subType: `fixed_material_${index}`, subTypeLabel: label,
+      prompt, materialText, materialTable, correctLabel, candidateDistractors: distractorOptions, formula, explanation,
+    });
+  };
+  const share = b[2] / thisTotal;
+  const lastShare = b[1] / lastTotal;
+  return {
+    id: `fixed_da_${material.id}`, title: material.title, sourceStyle: '原创模拟统计', materialText, materialTable,
+    questions: [
+      question(1, '增长量', `2025 年${a[0]}数据比 2024 年净增加多少？下降时用负数表示。`, amount(a[2] - a[1]),
+        [amount(a[1] - a[2]), amount(b[2] - b[1]), amount(thisTotal - lastTotal)], '现期量减基期量', `用同一类别的两年数值相减，${a[2]} − ${a[1]} = ${amount(a[2] - a[1])}。`),
+      question(2, '增长率', `2025 年${b[0]}数据的同比增长率是多少？`, percent((b[2] - b[1]) / b[1]),
+        [percent((b[2] - b[1]) / b[2]), percent((a[2] - a[1]) / a[1]), percent((b[1] - b[2]) / b[1])], '增长量除以基期量', `2024 年 ${b[0]}为 ${amount(b[1])}，用 ${b[2]} − ${b[1]} 得到增长量，再除以 ${b[1]}，得 ${percent((b[2] - b[1]) / b[1])}。`),
+      question(3, '现期比重', `2025 年${a[0]}占合计的比重是多少？`, percent(a[2] / thisTotal),
+        [percent(a[2] / lastTotal), percent(b[2] / thisTotal), percent(a[1] / lastTotal)], '同一期分项除以合计', `同取 2025 年，${a[2]} ÷ ${thisTotal} ≈ ${percent(a[2] / thisTotal)}。`),
+      question(4, '两期比重', `2025 年${b[0]}的比重比 2024 年变化多少个百分点？下降时用负数表示。`, points(share - lastShare),
+        [points(lastShare - share), points(share / lastShare - 1), points((b[2] - b[1]) / thisTotal)], '现期比重减基期比重', `分别用同年合计作分母，计算 ${b[2]} ÷ ${thisTotal} − ${b[1]} ÷ ${lastTotal}，最后统一取舍，得 ${points(share - lastShare)}。`),
+      question(5, '混合增长率', '将三类数据合计，2025 年同比变化率是多少？', percent((thisTotal - lastTotal) / lastTotal),
+        [percent((thisTotal - lastTotal) / thisTotal), percent(material.rows.reduce((sum, [, previous, current]) => sum + (current - previous) / previous, 0) / 3), percent((c[2] - c[1]) / c[1])],
+        '合计的增长量除以合计的基期量', `两年合计为 ${amount(lastTotal)} 与 ${amount(thisTotal)}。用（${thisTotal} − ${lastTotal}）÷ ${lastTotal} 得 ${percent((thisTotal - lastTotal) / lastTotal)}。分项基数大小不同，不能直接平均分项增速。`),
+    ],
+  };
+}
+
 export function generateDataAnalysisSet(themeIndex?: number): DataAnalysisSet {
   const idx =
     themeIndex !== undefined

@@ -5,11 +5,13 @@ import {
   DATA_ANALYSIS_ITEMS,
   DataAnalysisType,
   Difficulty,
+  FIXED_DATA_ANALYSIS_MATERIALS,
   MistakeItem,
   PracticeQuestion,
   PracticeRecord,
   PresentationMode,
   UserPreferences,
+  buildFixedDataAnalysisSet,
   generateDataAnalysisBatch,
 } from '@xingce/core';
 import { PracticeRunner } from '../components/PracticeRunner';
@@ -55,6 +57,8 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   onBack,
 }) => {
   const [fullSetMode, setFullSetMode] = useState(initialMode === 'full_set');
+  const [materialPicker, setMaterialPicker] = useState(false);
+  const [fixedMaterialId, setFixedMaterialId] = useState<string | null>(null);
   const [configuringType, setConfiguringType] = useState<DataAnalysisType | null>(null);
   const [activeType, setActiveType] = useState<DataAnalysisType>(initialType ?? 'random');
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
@@ -69,12 +73,13 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   );
 
   useEffect(() => {
-    if (!configuringType) return;
+    if (configuringType === null && (!materialPicker || fixedMaterialId)) return;
     return registerBackHandler(() => {
-      setConfiguringType(null);
+      if (configuringType) setConfiguringType(null);
+      else setMaterialPicker(false);
       return true;
     });
-  }, [configuringType]);
+  }, [configuringType, materialPicker, fixedMaterialId]);
 
   const launchDrill = (typeOverride?: DataAnalysisType) => {
     const targetType = typeOverride ?? configuringType ?? activeType ?? 'random';
@@ -86,9 +91,11 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
     );
   };
 
-  if (fullSetMode) {
+  const fixedSet = fixedMaterialId ? buildFixedDataAnalysisSet(fixedMaterialId) : null;
+  if (fullSetMode || fixedSet) {
     return (
       <DataAnalysisSetRunner
+        initialSet={fixedSet ?? undefined}
         preferences={preferences}
         onUpdatePrefs={onUpdatePrefs}
         onOpenScratchpad={onOpenScratchpad}
@@ -96,7 +103,9 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
         onCompleteSession={onCompleteSession}
         onMistake={onMistake}
         onBack={() => {
-          if (initialMode === 'full_set') {
+          if (fixedMaterialId) {
+            setFixedMaterialId(null);
+          } else if (initialMode === 'full_set') {
             onBack();
           } else {
             setFullSetMode(false);
@@ -104,6 +113,21 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
         }}
       />
     );
+  }
+
+  if (materialPicker) {
+    return <div className="app-shell app-shell--no-tab subject-page">
+      <div className="ios-nav-bar">
+        <button type="button" className="ios-back-btn" onClick={() => setMaterialPicker(false)}><ChevronLeft size={20} /> 返回</button>
+        <strong>固定材料练习</strong>
+        <span>每组 5 题</span>
+      </div>
+      {FIXED_DATA_ANALYSIS_MATERIALS.map(material => (
+        <button type="button" key={material.id} className="home-module" onClick={() => setFixedMaterialId(material.id)}>
+          <strong>{material.title}</strong><ArrowUpRight size={16} aria-hidden="true" />
+        </button>
+      ))}
+    </div>;
   }
 
   if (questions) {
@@ -225,13 +249,17 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
       >
         <div>
           <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent)' }}>
-            整篇 5 题真卷套组（左材料右做题）
+            随机五题套组
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
             复合表格材料连出 5 题（含第 5 题综合判断）· 还原考场连刷节奏
           </div>
         </div>
         <ArrowUpRight size={18} color="var(--accent)" />
+      </button>
+
+      <button type="button" className="home-module" onClick={() => setMaterialPicker(true)}>
+        <strong>固定材料练习</strong><span className="subject-stats">{FIXED_DATA_ANALYSIS_MATERIALS.length} 组 · 35 题</span>
       </button>
 
       {/* 综合 · 一表通算 (Compact Accent Card) */}

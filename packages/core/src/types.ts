@@ -191,6 +191,10 @@ export interface MistakeItem {
   questionSnapshot?: PracticeQuestion;
   causeTag?: MistakeCauseTag;
   reviewCount?: number;
+  /** Most recent scheduled review round applied to this mistake. */
+  lastRetryId?: string;
+  lastRetryAt?: number;
+  reviewUpdatedAt?: number;
   nextReviewAt?: number;
   /** A correct answer explicitly kept for a later confidence check. */
   uncertain?: boolean;

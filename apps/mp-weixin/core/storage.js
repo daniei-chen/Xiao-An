@@ -597,6 +597,11 @@ function mergeMistakesWithDropped(a, b, maxItems) {
             map.set(m.id, m);
         }
         else {
+            const prevReviewAt = prev.reviewUpdatedAt ?? prev.lastRetryAt ?? 0;
+            const currentReviewAt = m.reviewUpdatedAt ?? m.lastRetryAt ?? 0;
+            const latestReview = prevReviewAt || currentReviewAt
+                ? (currentReviewAt > prevReviewAt || (currentReviewAt === prevReviewAt && (m.lastRetryId ?? '') >= (prev.lastRetryId ?? '')) ? m : prev)
+                : null;
             const mergedReview = Math.max(prev.reviewCount ?? 0, m.reviewCount ?? 0);
             const mergedNext = Math.max(prev.nextReviewAt ?? 0, m.nextReviewAt ?? 0);
             const causeTag = m.causeTag ?? prev.causeTag;
@@ -608,6 +613,14 @@ function mergeMistakesWithDropped(a, b, maxItems) {
                 ...(causeTag ? { causeTag } : {}),
                 ...(mergedReview > 0 ? { reviewCount: mergedReview } : {}),
                 ...(mergedNext > 0 ? { nextReviewAt: mergedNext } : {}),
+                ...(latestReview ? {
+                    mastered: latestReview.mastered,
+                    reviewCount: latestReview.reviewCount,
+                    nextReviewAt: latestReview.nextReviewAt,
+                    lastRetryId: latestReview.lastRetryId,
+                    lastRetryAt: latestReview.lastRetryAt,
+                    reviewUpdatedAt: latestReview.reviewUpdatedAt,
+                } : {}),
             });
         }
     }

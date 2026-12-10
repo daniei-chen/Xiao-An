@@ -4,6 +4,7 @@ import { formatContentSources, type ReviewedContent } from './contentReview.js';
 import { SAMPLE_POLITICAL_COMBOS } from './politicalContentSamples.js';
 import { MAJOR_POLITICAL_COMBOS } from './majorPoliticalData.js';
 import { QUALITY_POLITICAL_COMBOS } from './subjectQuality.js';
+import { V023_POLITICAL_COMBOS } from './v023PoliticalData.js';
 import { shuffleArray } from './cognitive.js';
 
 export const THEORY_PACK_VERSION = '2026.12.w5';
@@ -1512,6 +1513,7 @@ export const POLITICAL_COMBO_DRILLS: PoliticalComboQuestion[] = [
   ...POLITICAL_COMBO_EXPANSION,
   ...MAJOR_POLITICAL_COMBOS,
   ...QUALITY_POLITICAL_COMBOS,
+  ...V023_POLITICAL_COMBOS,
 ];
 
 export function buildPoliticalComboBatch(

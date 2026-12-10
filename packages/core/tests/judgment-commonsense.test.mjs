@@ -19,9 +19,9 @@ import {
 
 const FORBIDDEN_OPTION_LETTERS = /(?:[A-D]项|选[A-D]|^[A-D]\.)/m;
 
-test('题库规模与专题完整性：类比 526 题，其中 508 题可组卷，定义 600 题、常识 1083 题', () => {
-  assert.equal(ANALOGY_DRILLS.length, 526);
-  assert.equal(PRACTICE_ANALOGY_DRILLS.length, 508);
+test('题库规模与专题完整性：类比 541 题，其中 523 题可组卷，定义 640 题、常识新增经济专项', () => {
+  assert.equal(ANALOGY_DRILLS.length, 541);
+  assert.equal(PRACTICE_ANALOGY_DRILLS.length, 523);
   const expectedAnalogyTopicCounts = {
     并列反对: 15,
     包容组成: 14,
@@ -31,7 +31,7 @@ test('题库规模与专题完整性：类比 526 题，其中 508 题可组卷�
     语义成语: 17,
   };
   for (const topic of ANALOGY_TOPICS) {
-    const count = ANALOGY_DRILLS.filter((d) => d.topic === topic && !d.id.startsWith('major_') && !d.id.startsWith('provided_')).length;
+    const count = ANALOGY_DRILLS.filter((d) => d.topic === topic && !/^(major_|provided_|v023_analogy_)/.test(d.id)).length;
     assert.equal(count, expectedAnalogyTopicCounts[topic], `类比专题「${topic}」题量口径异常`);
   }
 
@@ -45,10 +45,11 @@ test('题库规模与专题完整性：类比 526 题，其中 508 题可组卷�
   assert.equal(ANALOGY_DRILLS.filter((d) => d.id.startsWith('provided_')).length, 62);
   assert.equal(ANALOGY_DRILLS.filter((d) => d.id.startsWith('provided_') && d.review?.status === 'pending').length, 18);
 
-  assert.equal(DEFINITION_DRILLS.length, 600);
+  assert.equal(DEFINITION_DRILLS.length, 640);
 
-  assert.equal(COMMON_SENSE_DRILLS.length, 1083);
-  const expectedCommonTopicCounts = { 法律: 28, 历史人文: 20, 科技地理: 20, 哲学: 26 };
+  assert.equal(COMMON_SENSE_DRILLS.length, 1193);
+  assert.equal(COMMON_SENSE_DRILLS.filter(item => item.topic === '经济').length, 51);
+  const expectedCommonTopicCounts = { 法律: 28, 历史人文: 20, 科技地理: 20, 哲学: 26, 经济: 42 };
   for (const topic of COMMON_SENSE_TOPICS) {
     const count = COMMON_SENSE_DRILLS.filter((d) => d.topic === topic && !d.id.startsWith('major_')).length;
     assert.equal(count, expectedCommonTopicCounts[topic], `常识专题「${topic}」数量须与样板扩充一致`);

@@ -1,0 +1,1802 @@
+[
+  {
+    "word": "夸大",
+    "phrase": "有的夸大党史上的失误和曲折",
+    "paperId": "m3-317",
+    "qid": "4637366",
+    "order": 17,
+    "title": "2022年国家公务员录用考试《行测》题（行政执法卷网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-317.json",
+    "national": true
+  },
+  {
+    "word": "恒温",
+    "phrase": "还必须考虑恒温条件的实现问题",
+    "paperId": "m3-432",
+    "qid": "19283982",
+    "order": 18,
+    "title": "2025年国家公务员录用考试《行测》题（副省级网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-432.json",
+    "national": true
+  },
+  {
+    "word": "无病呻吟",
+    "phrase": "讲有感而发的话不讲无病呻吟的话",
+    "paperId": "m3-432",
+    "qid": "19283901",
+    "order": 19,
+    "title": "2025年国家公务员录用考试《行测》题（副省级网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-432.json",
+    "national": true
+  },
+  {
+    "word": "用武之地",
+    "phrase": "专网依旧能够找到用武之地",
+    "paperId": "m3-274",
+    "qid": "2719340",
+    "order": 8,
+    "title": "2021年国家公务员录用考试《行测》题（地市级网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-274.json",
+    "national": true
+  },
+  {
+    "word": "遥不可及",
+    "phrase": "法律都是遥不可及的",
+    "paperId": "m3-354",
+    "qid": "5445774",
+    "order": 14,
+    "title": "2023年国家公务员录用考试《行测》题（地市级网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-354.json",
+    "national": true
+  },
+  {
+    "word": "面面俱全",
+    "phrase": "实践中很难做到面面俱全",
+    "paperId": "m3-354",
+    "qid": "5445776",
+    "order": 12,
+    "title": "2023年国家公务员录用考试《行测》题（地市级网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-354.json",
+    "national": true
+  },
+  {
+    "word": "擅长",
+    "phrase": "才是漆画最擅长的地方",
+    "paperId": "m3-135",
+    "qid": "2133558",
+    "order": 24,
+    "title": "2018年国家公务员录用考试《行测》题（副省级网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-135.json",
+    "national": true
+  },
+  {
+    "word": "渐进",
+    "phrase": "大多数属于渐进创新的成果",
+    "paperId": "m3-086",
+    "qid": "2028538",
+    "order": 13,
+    "title": "2017年国家公务员录用考试《行测》题（地市级）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-086.json",
+    "national": true
+  },
+  {
+    "word": "有备而来",
+    "phrase": "一个有备而来且擅长控制情绪的人…",
+    "paperId": "m3-226",
+    "qid": "2448559",
+    "order": 24,
+    "title": "2020年国家公务员录用考试《行测》题（副省级网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-226.json",
+    "national": true
+  },
+  {
+    "word": "范本",
+    "phrase": "…建出中国式扶贫的新范本",
+    "paperId": "m3-274",
+    "qid": "2719336",
+    "order": 7,
+    "title": "2021年国家公务员录用考试《行测》题（地市级网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-274.json",
+    "national": true
+  },
+  {
+    "word": "顺畅",
+    "phrase": "…素向发展新质生产力顺畅流动",
+    "paperId": "m3-434",
+    "qid": "19283882",
+    "order": 15,
+    "title": "2025年国家公务员录用考试《行测》题（行政执法卷网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-434.json",
+    "national": true
+  },
+  {
+    "word": "出格",
+    "phrase": "…容易不顾后果地做出出格的举动",
+    "paperId": "m3-135",
+    "qid": "2133580",
+    "order": 12,
+    "title": "2018年国家公务员录用考试《行测》题（副省级网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-135.json",
+    "national": true
+  },
+  {
+    "word": "历经",
+    "phrase": "其间历经了几个世界霸权的兴…",
+    "paperId": "m3-086",
+    "qid": "2028548",
+    "order": 17,
+    "title": "2017年国家公务员录用考试《行测》题（地市级）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-086.json",
+    "national": true
+  },
+  {
+    "word": "参谋",
+    "phrase": "…挥各级各类智库的“参谋”作用",
+    "paperId": "m3-315",
+    "qid": "4637519",
+    "order": 24,
+    "title": "2022年国家公务员录用考试《行测》题（副省级网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-315.json",
+    "national": true
+  },
+  {
+    "word": "疲劳",
+    "phrase": "…会对数字博物馆产生疲劳",
+    "paperId": "m3-354",
+    "qid": "5445708",
+    "order": 16,
+    "title": "2023年国家公务员录用考试《行测》题（地市级网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-354.json",
+    "national": true
+  },
+  {
+    "word": "边缘",
+    "phrase": "…术最终摆脱了过去的边缘地位",
+    "paperId": "m3-193",
+    "qid": "2264401",
+    "order": 15,
+    "title": "2019年国家公务员录用考试《行测》题（地市级网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-193.json",
+    "national": true
+  },
+  {
+    "word": "优越",
+    "phrase": "正是在这样的优越环境下",
+    "paperId": "m3-367",
+    "qid": "5510046",
+    "order": 2,
+    "title": "2023年江西省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-367.json",
+    "national": false
+  },
+  {
+    "word": "何妨",
+    "phrase": "又何妨“碎片化”",
+    "paperId": "m3-187",
+    "qid": "2295271",
+    "order": 12,
+    "title": "2019年上海市公务员录用考试《行测》题（B类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-187.json",
+    "national": false
+  },
+  {
+    "word": "兀立",
+    "phrase": "仍将兀立在金色的阳光中",
+    "paperId": "m3-078",
+    "qid": "2051580",
+    "order": 39,
+    "title": "2017年422联考《行测》题（陕西卷）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-078.json",
+    "national": false
+  },
+  {
+    "word": "兴趣",
+    "phrase": "以至于对建立品牌的兴趣不足",
+    "paperId": "m3-327",
+    "qid": "4651773",
+    "order": 27,
+    "title": "2022年江苏省公务员录用考试《行测》题（C类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-327.json",
+    "national": false
+  },
+  {
+    "word": "冲刷",
+    "phrase": "必定都经过历史的冲刷",
+    "paperId": "m3-345",
+    "qid": "4817963",
+    "order": 16,
+    "title": "2022年青海省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-345.json",
+    "national": false
+  },
+  {
+    "word": "分寸",
+    "phrase": "其实最难把握分寸",
+    "paperId": "m3-231",
+    "qid": "2571758",
+    "order": 4,
+    "title": "2020年山东省公务员录用考试《行测》试题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-231.json",
+    "national": false
+  },
+  {
+    "word": "切换",
+    "phrase": "自传间自由切换的作品",
+    "paperId": "m3-370",
+    "qid": "5430312",
+    "order": 2,
+    "title": "2023年浙江省公务员录用考试《行测》题（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-370.json",
+    "national": false
+  },
+  {
+    "word": "刚性",
+    "phrase": "这就需要为演习制定刚性的对抗行动规则",
+    "paperId": "m3-207",
+    "qid": "2423307",
+    "order": 13,
+    "title": "2019年甘肃省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-207.json",
+    "national": false
+  },
+  {
+    "word": "噱头",
+    "phrase": "就为自己打出国潮的噱头",
+    "paperId": "m3-394",
+    "qid": "10204469",
+    "order": 20,
+    "title": "2024年宁夏公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-394.json",
+    "national": false
+  },
+  {
+    "word": "复兴",
+    "phrase": "复兴传统竹木射箭运动",
+    "paperId": "m3-443",
+    "qid": "12881997",
+    "order": 14,
+    "title": "2025年新疆生产建设兵团面向社会招录公务员考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-443.json",
+    "national": false
+  },
+  {
+    "word": "大抵",
+    "phrase": "这“气”大抵就是浩荡的学养之气",
+    "paperId": "m3-125",
+    "qid": "2188324",
+    "order": 2,
+    "title": "2018年421联考《行测》题（陕西卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-125.json",
+    "national": false
+  },
+  {
+    "word": "好奇",
+    "phrase": "切莫仅凭一腔热血与好奇",
+    "paperId": "m3-429",
+    "qid": "13504278",
+    "order": 8,
+    "title": "2025年云南省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-429.json",
+    "national": false
+  },
+  {
+    "word": "委屈",
+    "phrase": "只一味地感到委屈",
+    "paperId": "m3-506",
+    "qid": "2256320",
+    "order": 4,
+    "title": "江西省2018年市县两级法院、检察院统一考录公务员笔试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-506.json",
+    "national": false
+  },
+  {
+    "word": "寻求",
+    "phrase": "不能因为寻求最大公约数",
+    "paperId": "m3-281",
+    "qid": "3018757",
+    "order": 2,
+    "title": "2021年广东省公务员录用考试《行测》题（县级卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-281.json",
+    "national": false
+  },
+  {
+    "word": "并行",
+    "phrase": "诗与文是并行发展的",
+    "paperId": "m3-359",
+    "qid": "5510348",
+    "order": 3,
+    "title": "2023年山东省公务员录用考试《行测》试题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-359.json",
+    "national": false
+  },
+  {
+    "word": "引经据典",
+    "phrase": "讲起道理引经据典",
+    "paperId": "m3-160",
+    "qid": "2377096",
+    "order": 18,
+    "title": "2019年420联考《行测》题（云南卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-160.json",
+    "national": false
+  },
+  {
+    "word": "恶意",
+    "phrase": "当事人之间恶意串通",
+    "paperId": "m3-326",
+    "qid": "4651725",
+    "order": 20,
+    "title": "2022年江苏省公务员录用考试《行测》题（B类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-326.json",
+    "national": false
+  },
+  {
+    "word": "惊扰",
+    "phrase": "还有一些保证不会惊扰人的免疫系统",
+    "paperId": "m3-387",
+    "qid": "16593189",
+    "order": 11,
+    "title": "2024年云南公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-387.json",
+    "national": false
+  },
+  {
+    "word": "惶惶不安",
+    "phrase": "民众心中惶惶不安",
+    "paperId": "m3-144",
+    "qid": "2247253",
+    "order": 10,
+    "title": "2018年新疆生产建设兵团面向社会招录公务员考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-144.json",
+    "national": false
+  },
+  {
+    "word": "抹杀",
+    "phrase": "而且抹杀了个人奋斗的价值",
+    "paperId": "m3-090",
+    "qid": "2047670",
+    "order": 4,
+    "title": "2017年广东省公务员录用考试《行测》题（县级、乡镇统一卷）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-090.json",
+    "national": false
+  },
+  {
+    "word": "指点迷津",
+    "phrase": "可以为科学的发展指点迷津",
+    "paperId": "m3-160",
+    "qid": "2377211",
+    "order": 6,
+    "title": "2019年420联考《行测》题（云南卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-160.json",
+    "national": false
+  },
+  {
+    "word": "换取",
+    "phrase": "以价格优势换取用户黏性",
+    "paperId": "m3-451",
+    "qid": "10297295",
+    "order": 11,
+    "title": "2025年浙江省公务员录用考试《行测》题（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-451.json",
+    "national": false
+  },
+  {
+    "word": "捷径",
+    "phrase": "抵达成功的彼岸没有捷径",
+    "paperId": "m3-427",
+    "qid": "11226538",
+    "order": 12,
+    "title": "2025年上海市公务员录用考试《行测》题（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-427.json",
+    "national": false
+  },
+  {
+    "word": "放射",
+    "phrase": "是从人格和鲜血中放射出来的",
+    "paperId": "m3-201",
+    "qid": "2443918",
+    "order": 4,
+    "title": "2019年江西省法检统一考录公务员笔试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-201.json",
+    "national": false
+  },
+  {
+    "word": "无邪",
+    "phrase": "却可以有当时的无邪",
+    "paperId": "m3-506",
+    "qid": "2256333",
+    "order": 11,
+    "title": "江西省2018年市县两级法院、检察院统一考录公务员笔试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-506.json",
+    "national": false
+  },
+  {
+    "word": "星星点点",
+    "phrase": "分明已经有了星星点点的鹅黄",
+    "paperId": "m3-078",
+    "qid": "2051584",
+    "order": 23,
+    "title": "2017年422联考《行测》题（陕西卷）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-078.json",
+    "national": false
+  },
+  {
+    "word": "晶莹剔透",
+    "phrase": "有的晶莹剔透像宝石",
+    "paperId": "m3-210",
+    "qid": "2443102",
+    "order": 20,
+    "title": "2019年辽宁省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-210.json",
+    "national": false
+  },
+  {
+    "word": "杰出",
+    "phrase": "制定出一部更为杰出的历法",
+    "paperId": "m3-237",
+    "qid": "2662203",
+    "order": 6,
+    "title": "2020年新疆公务员录用考试《行测》试题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-237.json",
+    "national": false
+  },
+  {
+    "word": "桀骜不驯",
+    "phrase": "成功制服桀骜不驯的岷江",
+    "paperId": "m3-389",
+    "qid": "12536466",
+    "order": 7,
+    "title": "2024年四川省公务员录用考试《行测》试题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-389.json",
+    "national": false
+  },
+  {
+    "word": "死而复生",
+    "phrase": "令金砖“死而复生”",
+    "paperId": "m3-164",
+    "qid": "2377270",
+    "order": 15,
+    "title": "2019年420联考《行测》题（四川卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-164.json",
+    "national": false
+  },
+  {
+    "word": "残存",
+    "phrase": "但泥土中仍残存着湿气",
+    "paperId": "m3-238",
+    "qid": "2452522",
+    "order": 28,
+    "title": "2020年江苏省公务员录用考试《行测》题（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-238.json",
+    "national": false
+  },
+  {
+    "word": "殚精竭力",
+    "phrase": "为民族振兴而殚精竭力",
+    "paperId": "m3-281",
+    "qid": "3018774",
+    "order": 5,
+    "title": "2021年广东省公务员录用考试《行测》题（县级卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-281.json",
+    "national": false
+  },
+  {
+    "word": "比重",
+    "phrase": "患有认知障碍的比重越来越大",
+    "paperId": "m3-442",
+    "qid": "12882002",
+    "order": 5,
+    "title": "2025年新疆公务员录用考试《行测》试题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-442.json",
+    "national": false
+  },
+  {
+    "word": "水力",
+    "phrase": "水力发电站的工程一直",
+    "paperId": "m3-216",
+    "qid": "2453063",
+    "order": 11,
+    "title": "2020年上海市公务员录用考试《行测》题（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-216.json",
+    "national": false
+  },
+  {
+    "word": "求贤若渴",
+    "phrase": "求贤若渴的社会环境",
+    "paperId": "m3-404",
+    "qid": "13628175",
+    "order": 27,
+    "title": "2024年江苏省公务员录用考试《行测》题（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-404.json",
+    "national": false
+  },
+  {
+    "word": "油然而生",
+    "phrase": "惊喜与感动依旧油然而生",
+    "paperId": "m3-445",
+    "qid": "13319296",
+    "order": 26,
+    "title": "2025年江苏省公务员录用考试《行测》题（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-445.json",
+    "national": false
+  },
+  {
+    "word": "注解",
+    "phrase": "促进互利共赢的最佳注解",
+    "paperId": "m3-430",
+    "qid": "13504552",
+    "order": 13,
+    "title": "2025年内蒙古公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-430.json",
+    "national": false
+  },
+  {
+    "word": "洪水猛兽",
+    "phrase": "“网红”并不一定是洪水猛兽",
+    "paperId": "m3-057",
+    "qid": "2050566",
+    "order": 22,
+    "title": "2017年422联考《行测》题（吉林卷乙级）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-057.json",
+    "national": false
+  },
+  {
+    "word": "流俗",
+    "phrase": "远比借流俗招徕粉丝难得多",
+    "paperId": "m3-357",
+    "qid": "5509449",
+    "order": 2,
+    "title": "2023年宁夏公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-357.json",
+    "national": false
+  },
+  {
+    "word": "流离",
+    "phrase": "在清末乱世中流离",
+    "paperId": "m3-154",
+    "qid": "2401992",
+    "order": 14,
+    "title": "2018年重庆市公务员录用考试《行测》题（下半年）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-154.json",
+    "national": false
+  },
+  {
+    "word": "浓妆艳抹",
+    "phrase": "唯有浓妆艳抹的美女",
+    "paperId": "m3-125",
+    "qid": "2188302",
+    "order": 13,
+    "title": "2018年421联考《行测》题（陕西卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-125.json",
+    "national": false
+  },
+  {
+    "word": "清朗",
+    "phrase": "还社会一片清朗的网络空间",
+    "paperId": "m3-292",
+    "qid": "2776122",
+    "order": 11,
+    "title": "2021年浙江省公务员录用考试《行测》题（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-292.json",
+    "national": false
+  },
+  {
+    "word": "溢于言表",
+    "phrase": "悲秋之情溢于言表",
+    "paperId": "m3-429",
+    "qid": "13504314",
+    "order": 11,
+    "title": "2025年云南省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-429.json",
+    "national": false
+  },
+  {
+    "word": "漫长",
+    "phrase": "又漫长的创造性破坏过程",
+    "paperId": "m3-399",
+    "qid": "10204420",
+    "order": 4,
+    "title": "2024年广东省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-399.json",
+    "national": false
+  },
+  {
+    "word": "澎湃",
+    "phrase": "彰显澎湃活力和幸福能量",
+    "paperId": "m3-406",
+    "qid": "5919346",
+    "order": 28,
+    "title": "2024年江苏省公务员录用考试《行测》题（C类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-406.json",
+    "national": false
+  },
+  {
+    "word": "煽风点火",
+    "phrase": "别有用心的人趁机煽风点火",
+    "paperId": "m3-168",
+    "qid": "2376978",
+    "order": 5,
+    "title": "2019年420联考《行测》题（山东卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-168.json",
+    "national": false
+  },
+  {
+    "word": "物美价廉",
+    "phrase": "让便捷购买物美价廉的商品成为可能",
+    "paperId": "m3-410",
+    "qid": "5911285",
+    "order": 14,
+    "title": "2024年浙江省公务员录用考试《行测》题（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-410.json",
+    "national": false
+  },
+  {
+    "word": "狭窄",
+    "phrase": "科幻作品的范围较为狭窄和集中",
+    "paperId": "m3-402",
+    "qid": "16593200",
+    "order": 9,
+    "title": "2024年新疆生产建设兵团面向社会招录公务员考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-402.json",
+    "national": false
+  },
+  {
+    "word": "玲珑",
+    "phrase": "以它素雅玲珑的形态而闻名",
+    "paperId": "m3-078",
+    "qid": "2051574",
+    "order": 20,
+    "title": "2017年422联考《行测》题（陕西卷）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-078.json",
+    "national": false
+  },
+  {
+    "word": "琼楼玉宇",
+    "phrase": "在白色的琼楼玉宇间",
+    "paperId": "m3-210",
+    "qid": "2443107",
+    "order": 11,
+    "title": "2019年辽宁省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-210.json",
+    "national": false
+  },
+  {
+    "word": "畅想",
+    "phrase": "对人生的畅想全在这些岁令时节中",
+    "paperId": "m3-202",
+    "qid": "2388255",
+    "order": 8,
+    "title": "2019年河北省公务员录用考试《行测》题（县级+乡镇）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-202.json",
+    "national": false
+  },
+  {
+    "word": "畛域",
+    "phrase": "对美的欣赏更没有畛域",
+    "paperId": "m3-154",
+    "qid": "2401986",
+    "order": 10,
+    "title": "2018年重庆市公务员录用考试《行测》题（下半年）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-154.json",
+    "national": false
+  },
+  {
+    "word": "疏离",
+    "phrase": "对村庄的疏离感逐渐增强",
+    "paperId": "m3-219",
+    "qid": "2616126",
+    "order": 3,
+    "title": "2020年云南公务员录用考试《行测》试题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-219.json",
+    "national": false
+  },
+  {
+    "word": "疲于奔命",
+    "phrase": "消费的循环里疲于奔命",
+    "paperId": "m3-330",
+    "qid": "5102409",
+    "order": 7,
+    "title": "2022年河南省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-330.json",
+    "national": false
+  },
+  {
+    "word": "痛不欲生",
+    "phrase": "或往往因挫折而痛不欲生",
+    "paperId": "m3-105",
+    "qid": "2187556",
+    "order": 12,
+    "title": "2018年421联考《行测》题（云南卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-105.json",
+    "national": false
+  },
+  {
+    "word": "盛极一时",
+    "phrase": "逮至明清更是盛极一时",
+    "paperId": "m3-313",
+    "qid": "5408615",
+    "order": 2,
+    "title": "2022年四川下半年公务员录用考试《行测》试题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-313.json",
+    "national": false
+  },
+  {
+    "word": "知人论世",
+    "phrase": "以期做到知人论世",
+    "paperId": "m3-421",
+    "qid": "10204552",
+    "order": 13,
+    "title": "2024年辽宁省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-421.json",
+    "national": false
+  },
+  {
+    "word": "短小精悍",
+    "phrase": "或是用短小精悍的体量形式",
+    "paperId": "m3-310",
+    "qid": "5102384",
+    "order": 1,
+    "title": "2022年内蒙古公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-310.json",
+    "national": false
+  },
+  {
+    "word": "硬度",
+    "phrase": "多少有了一点硬度",
+    "paperId": "m3-270",
+    "qid": "3523005",
+    "order": 12,
+    "title": "2021年吉林省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-270.json",
+    "national": false
+  },
+  {
+    "word": "秉烛夜游",
+    "phrase": "使用不当的一项是秉烛夜游",
+    "paperId": "m3-128",
+    "qid": "2137270",
+    "order": 17,
+    "title": "2018年上海市公务员录用考试《行测》题（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-128.json",
+    "national": false
+  },
+  {
+    "word": "穷途末路",
+    "phrase": "符合他穷途末路的黑暗情绪",
+    "paperId": "m3-125",
+    "qid": "2188342",
+    "order": 8,
+    "title": "2018年421联考《行测》题（陕西卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-125.json",
+    "national": false
+  },
+  {
+    "word": "空话",
+    "phrase": "乡村振兴不应该是空话和口号",
+    "paperId": "m3-348",
+    "qid": "5509444",
+    "order": 8,
+    "title": "2023年云南公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-348.json",
+    "national": false
+  },
+  {
+    "word": "粉饰",
+    "phrase": "这些矫揉与粉饰长此以往",
+    "paperId": "m3-506",
+    "qid": "2256375",
+    "order": 15,
+    "title": "江西省2018年市县两级法院、检察院统一考录公务员笔试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-506.json",
+    "national": false
+  },
+  {
+    "word": "纷纷扬扬",
+    "phrase": "用手轻轻一抚就会纷纷扬扬地飞起",
+    "paperId": "m3-201",
+    "qid": "2443922",
+    "order": 8,
+    "title": "2019年江西省法检统一考录公务员笔试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-201.json",
+    "national": false
+  },
+  {
+    "word": "群龙无首",
+    "phrase": "切实防止出现群龙无首",
+    "paperId": "m3-435",
+    "qid": "10297138",
+    "order": 5,
+    "title": "2025年天津市公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-435.json",
+    "national": false
+  },
+  {
+    "word": "耐人寻味",
+    "phrase": "有种现象耐人寻味",
+    "paperId": "m3-320",
+    "qid": "4662356",
+    "order": 8,
+    "title": "2022年山东省公务员录用考试《行测》试题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-320.json",
+    "national": false
+  },
+  {
+    "word": "耿耿于怀",
+    "phrase": "使他自己也耿耿于怀吧",
+    "paperId": "m3-197",
+    "qid": "2434257",
+    "order": 11,
+    "title": "2019年新疆生产建设兵团面向社会招录公务员考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-197.json",
+    "national": false
+  },
+  {
+    "word": "肺腑之言",
+    "phrase": "”这样的肺腑之言至今仍",
+    "paperId": "m3-308",
+    "qid": "4651938",
+    "order": 13,
+    "title": "2022年上海市公务员录用考试《行测》题（B类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-308.json",
+    "national": false
+  },
+  {
+    "word": "自掘坟墓",
+    "phrase": "抄袭无异于自掘坟墓",
+    "paperId": "m3-276",
+    "qid": "3522577",
+    "order": 15,
+    "title": "2021年宁夏公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-276.json",
+    "national": false
+  },
+  {
+    "word": "自然灾害",
+    "phrase": "常常造成严重的自然灾害",
+    "paperId": "m3-395",
+    "qid": "10204422",
+    "order": 4,
+    "title": "2024年安徽省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-395.json",
+    "national": false
+  },
+  {
+    "word": "自行",
+    "phrase": "事件自身在自行呈现",
+    "paperId": "m3-168",
+    "qid": "2376982",
+    "order": 6,
+    "title": "2019年420联考《行测》题（山东卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-168.json",
+    "national": false
+  },
+  {
+    "word": "自食其力",
+    "phrase": "教导孩子自食其力",
+    "paperId": "m3-084",
+    "qid": "4768450",
+    "order": 10,
+    "title": "2017年四川省公务员考试《行测》题（定向乡镇）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-084.json",
+    "national": false
+  },
+  {
+    "word": "藩篱",
+    "phrase": "就必须超越经学的藩篱",
+    "paperId": "m3-168",
+    "qid": "2376977",
+    "order": 8,
+    "title": "2019年420联考《行测》题（山东卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-168.json",
+    "national": false
+  },
+  {
+    "word": "虽败犹荣",
+    "phrase": "被淘汰者虽败犹荣",
+    "paperId": "m3-314",
+    "qid": "4817738",
+    "order": 4,
+    "title": "2022年四川省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-314.json",
+    "national": false
+  },
+  {
+    "word": "衰竭",
+    "phrase": "伴随全身虚弱衰竭",
+    "paperId": "m3-106",
+    "qid": "2188439",
+    "order": 21,
+    "title": "2018年421联考《行测》题（内蒙古卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-106.json",
+    "national": false
+  },
+  {
+    "word": "设定",
+    "phrase": "设定播种的最优路线",
+    "paperId": "m3-356",
+    "qid": "5510032",
+    "order": 3,
+    "title": "2023年天津市公务员考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-356.json",
+    "national": false
+  },
+  {
+    "word": "质感",
+    "phrase": "史诗般的影像质感",
+    "paperId": "m3-356",
+    "qid": "5510043",
+    "order": 4,
+    "title": "2023年天津市公务员考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-356.json",
+    "national": false
+  },
+  {
+    "word": "走投无路",
+    "phrase": "是在你走投无路时",
+    "paperId": "m3-200",
+    "qid": "2367974",
+    "order": 22,
+    "title": "2019年江苏省公务员录用考试《行测》题（C类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-200.json",
+    "national": false
+  },
+  {
+    "word": "走火入魔",
+    "phrase": "“网红”经济就容易走火入魔",
+    "paperId": "m3-057",
+    "qid": "2050566",
+    "order": 22,
+    "title": "2017年422联考《行测》题（吉林卷乙级）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-057.json",
+    "national": false
+  },
+  {
+    "word": "运笔如飞",
+    "phrase": "网络写作往往运笔如飞",
+    "paperId": "m3-096",
+    "qid": "2136502",
+    "order": 10,
+    "title": "2017年河南省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-096.json",
+    "national": false
+  },
+  {
+    "word": "近水楼台",
+    "phrase": "德国企业近水楼台",
+    "paperId": "m3-113",
+    "qid": "2187722",
+    "order": 5,
+    "title": "2018年421联考《行测》题（山东卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-113.json",
+    "national": false
+  },
+  {
+    "word": "逼仄",
+    "phrase": "与堡内逼仄的空间形成鲜明对比",
+    "paperId": "m3-345",
+    "qid": "4817993",
+    "order": 6,
+    "title": "2022年青海省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-345.json",
+    "national": false
+  },
+  {
+    "word": "郢书燕说",
+    "phrase": "谁也不是郢书燕说",
+    "paperId": "m3-462",
+    "qid": "13504619",
+    "order": 13,
+    "title": "2025年辽宁省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-462.json",
+    "national": false
+  },
+  {
+    "word": "雄厚",
+    "phrase": "积累了雄厚的物质基础",
+    "paperId": "m3-439",
+    "qid": "13504467",
+    "order": 15,
+    "title": "2025年山西省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-439.json",
+    "national": false
+  },
+  {
+    "word": "静态",
+    "phrase": "文化遗产成为静态的遗址",
+    "paperId": "m3-435",
+    "qid": "10297129",
+    "order": 4,
+    "title": "2025年天津市公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-435.json",
+    "national": false
+  },
+  {
+    "word": "韬光养晦",
+    "phrase": "那种简单地将所谓韬光养晦等同于对美方无条件",
+    "paperId": "m3-213",
+    "qid": "2394018",
+    "order": 7,
+    "title": "2019年青海省公务员录用考试《行测》题省市州级（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-213.json",
+    "national": false
+  },
+  {
+    "word": "预警",
+    "phrase": "相关部门适时预警风险",
+    "paperId": "m3-387",
+    "qid": "16593197",
+    "order": 7,
+    "title": "2024年云南公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-387.json",
+    "national": false
+  },
+  {
+    "word": "风雨如晦",
+    "phrase": "那个风雨如晦的年代",
+    "paperId": "m3-188",
+    "qid": "5665225",
+    "order": 4,
+    "title": "2019年上海市行政执法类考试《行测》试题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-188.json",
+    "national": false
+  },
+  {
+    "word": "风靡",
+    "phrase": "在此后数十年里风靡中国",
+    "paperId": "m3-478",
+    "qid": "16069931",
+    "order": 8,
+    "title": "2026年山西省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-478.json",
+    "national": false
+  },
+  {
+    "word": "乍现",
+    "phrase": "丝丝状状中阳光乍现",
+    "paperId": "m3-125",
+    "qid": "2188304",
+    "order": 10,
+    "title": "2018年421联考《行测》题（陕西卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-125.json",
+    "national": false
+  },
+  {
+    "word": "假如",
+    "phrase": "假如没有香溪河水",
+    "paperId": "m3-153",
+    "qid": "2307804",
+    "order": 6,
+    "title": "2018年辽宁省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-153.json",
+    "national": false
+  },
+  {
+    "word": "分泌",
+    "phrase": "其软组织分泌的津液",
+    "paperId": "m3-201",
+    "qid": "2443929",
+    "order": 15,
+    "title": "2019年江西省法检统一考录公务员笔试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-201.json",
+    "national": false
+  },
+  {
+    "word": "噩梦",
+    "phrase": "却依然是军舰的“噩梦”",
+    "paperId": "m3-292",
+    "qid": "2776111",
+    "order": 7,
+    "title": "2021年浙江省公务员录用考试《行测》题（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-292.json",
+    "national": false
+  },
+  {
+    "word": "圭臬",
+    "phrase": "多党制那一套奉为圭臬",
+    "paperId": "m3-116",
+    "qid": "2188298",
+    "order": 7,
+    "title": "2018年421联考《行测》题（江西卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-116.json",
+    "national": false
+  },
+  {
+    "word": "垂爱",
+    "phrase": "流水也在等待着花的垂爱",
+    "paperId": "m3-078",
+    "qid": "2051600",
+    "order": 35,
+    "title": "2017年422联考《行测》题（陕西卷）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-078.json",
+    "national": false
+  },
+  {
+    "word": "学究",
+    "phrase": "那就容易成为学究",
+    "paperId": "m3-202",
+    "qid": "2388256",
+    "order": 20,
+    "title": "2019年河北省公务员录用考试《行测》题（县级+乡镇）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-202.json",
+    "national": false
+  },
+  {
+    "word": "心事",
+    "phrase": "不知藏了多少人的心事",
+    "paperId": "m3-381",
+    "qid": "5509843",
+    "order": 3,
+    "title": "2023年辽宁省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-381.json",
+    "national": false
+  },
+  {
+    "word": "忘却",
+    "phrase": "从使人忘却痛苦开始",
+    "paperId": "m3-063",
+    "qid": "2049642",
+    "order": 1,
+    "title": "2017年422联考《行测》题（山东卷）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-063.json",
+    "national": false
+  },
+  {
+    "word": "恢弘",
+    "phrase": "就是一部恢弘的政治史",
+    "paperId": "m3-056",
+    "qid": "2049518",
+    "order": 8,
+    "title": "2017年422联考《行测》题（内蒙古卷）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-056.json",
+    "national": false
+  },
+  {
+    "word": "批量",
+    "phrase": "批量生产观点和决策",
+    "paperId": "m3-398",
+    "qid": "19034546",
+    "order": 5,
+    "title": "2024年山西省县级纪委监委公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-398.json",
+    "national": false
+  },
+  {
+    "word": "承继",
+    "phrase": "在承继着传统女性乞巧习俗",
+    "paperId": "m3-092",
+    "qid": "2144764",
+    "order": 10,
+    "title": "2017年新疆兵团公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-092.json",
+    "national": false
+  },
+  {
+    "word": "挺进",
+    "phrase": "改革越是挺进深水区",
+    "paperId": "m3-440",
+    "qid": "12881908",
+    "order": 5,
+    "title": "2025年广东省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-440.json",
+    "national": false
+  },
+  {
+    "word": "整修",
+    "phrase": "若非人类加工整修",
+    "paperId": "m3-202",
+    "qid": "2388257",
+    "order": 12,
+    "title": "2019年河北省公务员录用考试《行测》题（县级+乡镇）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-202.json",
+    "national": false
+  },
+  {
+    "word": "昏天黑地",
+    "phrase": "地记载下那场昏天黑地的厮杀",
+    "paperId": "m3-078",
+    "qid": "2051608",
+    "order": 36,
+    "title": "2017年422联考《行测》题（陕西卷）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-078.json",
+    "national": false
+  },
+  {
+    "word": "梅花",
+    "phrase": "不少作品中都有梅花",
+    "paperId": "m3-320",
+    "qid": "4662379",
+    "order": 10,
+    "title": "2022年山东省公务员录用考试《行测》试题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-320.json",
+    "national": false
+  },
+  {
+    "word": "沸腾",
+    "phrase": "极像是沸腾的油脂与碱",
+    "paperId": "m3-267",
+    "qid": "3522928",
+    "order": 15,
+    "title": "2021年内蒙古公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-267.json",
+    "national": false
+  },
+  {
+    "word": "溶解",
+    "phrase": "海水中还溶解了大量的微量元素",
+    "paperId": "m3-314",
+    "qid": "4817776",
+    "order": 9,
+    "title": "2022年四川省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-314.json",
+    "national": false
+  },
+  {
+    "word": "漫天飞舞",
+    "phrase": "置身在漫天飞舞的雪花中",
+    "paperId": "m3-210",
+    "qid": "2443107",
+    "order": 11,
+    "title": "2019年辽宁省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-210.json",
+    "national": false
+  },
+  {
+    "word": "理智",
+    "phrase": "表现出了应有的理智",
+    "paperId": "m3-055",
+    "qid": "2049428",
+    "order": 13,
+    "title": "2017年422联考《行测》题（云南卷）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-055.json",
+    "national": false
+  },
+  {
+    "word": "白发苍苍",
+    "phrase": "如果我能活到白发苍苍的老年",
+    "paperId": "m3-078",
+    "qid": "2051580",
+    "order": 39,
+    "title": "2017年422联考《行测》题（陕西卷）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-078.json",
+    "national": false
+  },
+  {
+    "word": "红线",
+    "phrase": "严守生态保护红线",
+    "paperId": "m3-333",
+    "qid": "5102369",
+    "order": 10,
+    "title": "2022年海南省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-333.json",
+    "national": false
+  },
+  {
+    "word": "绝对",
+    "phrase": "也很难做出绝对的判决",
+    "paperId": "m3-197",
+    "qid": "2434257",
+    "order": 11,
+    "title": "2019年新疆生产建设兵团面向社会招录公务员考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-197.json",
+    "national": false
+  },
+  {
+    "word": "膏腴",
+    "phrase": "扬州自古就是膏腴之地",
+    "paperId": "m3-116",
+    "qid": "2188357",
+    "order": 11,
+    "title": "2018年421联考《行测》题（江西卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-116.json",
+    "national": false
+  },
+  {
+    "word": "臃肿",
+    "phrase": "都还没有褪去那一身臃肿",
+    "paperId": "m3-078",
+    "qid": "2051584",
+    "order": 23,
+    "title": "2017年422联考《行测》题（陕西卷）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-078.json",
+    "national": false
+  },
+  {
+    "word": "自然景观",
+    "phrase": "电”为一体的独特自然景观",
+    "paperId": "m3-395",
+    "qid": "10204422",
+    "order": 4,
+    "title": "2024年安徽省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-395.json",
+    "national": false
+  },
+  {
+    "word": "茫然",
+    "phrase": "茫然无知于中国传统文化",
+    "paperId": "m3-202",
+    "qid": "2388260",
+    "order": 22,
+    "title": "2019年河北省公务员录用考试《行测》题（县级+乡镇）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-202.json",
+    "national": false
+  },
+  {
+    "word": "虚无主义",
+    "phrase": "则是典型的虚无主义的表现",
+    "paperId": "m3-213",
+    "qid": "2394018",
+    "order": 7,
+    "title": "2019年青海省公务员录用考试《行测》题省市州级（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-213.json",
+    "national": false
+  },
+  {
+    "word": "规格",
+    "phrase": "“琼林宴”的规格更高",
+    "paperId": "m3-312",
+    "qid": "5102188",
+    "order": 8,
+    "title": "2022年吉林省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-312.json",
+    "national": false
+  },
+  {
+    "word": "谦虚",
+    "phrase": "那是在教我们谦虚",
+    "paperId": "m3-202",
+    "qid": "2388272",
+    "order": 10,
+    "title": "2019年河北省公务员录用考试《行测》题（县级+乡镇）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-202.json",
+    "national": false
+  },
+  {
+    "word": "责成",
+    "phrase": "它同样责成和促使我们",
+    "paperId": "m3-145",
+    "qid": "2172284",
+    "order": 29,
+    "title": "2018年江苏省公务员录用考试《行测》题（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-145.json",
+    "national": false
+  },
+  {
+    "word": "贫乏",
+    "phrase": "平台盈利模式贫乏",
+    "paperId": "m3-106",
+    "qid": "2188464",
+    "order": 28,
+    "title": "2018年421联考《行测》题（内蒙古卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-106.json",
+    "national": false
+  },
+  {
+    "word": "连中三元",
+    "phrase": "象征“连中三元”",
+    "paperId": "m3-359",
+    "qid": "5510369",
+    "order": 11,
+    "title": "2023年山东省公务员录用考试《行测》试题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-359.json",
+    "national": false
+  },
+  {
+    "word": "金碧辉煌",
+    "phrase": "使成品展现出金碧辉煌的效果",
+    "paperId": "m3-201",
+    "qid": "2443919",
+    "order": 5,
+    "title": "2019年江西省法检统一考录公务员笔试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-201.json",
+    "national": false
+  },
+  {
+    "word": "长治久安",
+    "phrase": "对于社会的长治久安有着十分重要的意义",
+    "paperId": "m3-093",
+    "qid": "2042528",
+    "order": 23,
+    "title": "2017年江苏省公务员录用考试《行测》题(A类)",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-093.json",
+    "national": false
+  },
+  {
+    "word": "随随便便",
+    "phrase": "我们已经习惯于随随便便地对待音乐",
+    "paperId": "m3-201",
+    "qid": "2443923",
+    "order": 9,
+    "title": "2019年江西省法检统一考录公务员笔试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-201.json",
+    "national": false
+  },
+  {
+    "word": "隐喻",
+    "phrase": "成为一种时代隐喻",
+    "paperId": "m3-145",
+    "qid": "2172319",
+    "order": 26,
+    "title": "2018年江苏省公务员录用考试《行测》题（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-145.json",
+    "national": false
+  },
+  {
+    "word": "雕虫小技",
+    "phrase": "认为父教是“雕虫小技”",
+    "paperId": "m3-058",
+    "qid": "2051994",
+    "order": 17,
+    "title": "2017年422联考《行测》题（吉林卷甲级）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-058.json",
+    "national": false
+  },
+  {
+    "word": "韵律",
+    "phrase": "十分注重节奏和韵律",
+    "paperId": "m3-093",
+    "qid": "2042552",
+    "order": 34,
+    "title": "2017年江苏省公务员录用考试《行测》题(A类)",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-093.json",
+    "national": false
+  },
+  {
+    "word": "饱经风霜",
+    "phrase": "饱经风霜的古老钟楼",
+    "paperId": "m3-078",
+    "qid": "2051580",
+    "order": 39,
+    "title": "2017年422联考《行测》题（陕西卷）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-078.json",
+    "national": false
+  },
+  {
+    "word": "马不停蹄",
+    "phrase": "尽管讲慢生活的书马不停蹄地巡回宣传签售",
+    "paperId": "m3-096",
+    "qid": "2136510",
+    "order": 4,
+    "title": "2017年河南省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-096.json",
+    "national": false
+  },
+  {
+    "word": "主体",
+    "phrase": "…艺节目占据了市场的主体",
+    "paperId": "m3-057",
+    "qid": "2050674",
+    "order": 19,
+    "title": "2017年422联考《行测》题（吉林卷乙级）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-057.json",
+    "national": false
+  },
+  {
+    "word": "余地",
+    "phrase": "…感并留下冷静思考的余地",
+    "paperId": "m3-093",
+    "qid": "2042542",
+    "order": 35,
+    "title": "2017年江苏省公务员录用考试《行测》题(A类)",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-093.json",
+    "national": false
+  },
+  {
+    "word": "依然",
+    "phrase": "…霸权主义和强权政治依然存在",
+    "paperId": "m3-161",
+    "qid": "2376705",
+    "order": 18,
+    "title": "2019年420联考《行测》题（内蒙古卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-161.json",
+    "national": false
+  },
+  {
+    "word": "侧目",
+    "phrase": "…奢华生活不仅令公众侧目",
+    "paperId": "m3-111",
+    "qid": "2188053",
+    "order": 14,
+    "title": "2018年421联考《行测》题（宁夏卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-111.json",
+    "national": false
+  },
+  {
+    "word": "偏废",
+    "phrase": "…学以致思两者都不能偏废",
+    "paperId": "m3-429",
+    "qid": "13504385",
+    "order": 6,
+    "title": "2025年云南省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-429.json",
+    "national": false
+  },
+  {
+    "word": "写照",
+    "phrase": "…服务效能日益提升的写照",
+    "paperId": "m3-485",
+    "qid": "12019792",
+    "order": 4,
+    "title": "2026年浙江省公务员录用考试《行测》题（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-485.json",
+    "national": false
+  },
+  {
+    "word": "分流",
+    "phrase": "…些热门旅游目的地的分流",
+    "paperId": "m3-356",
+    "qid": "5510056",
+    "order": 8,
+    "title": "2023年天津市公务员考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-356.json",
+    "national": false
+  },
+  {
+    "word": "分量",
+    "phrase": "…上像只是斟酌文字的分量",
+    "paperId": "m3-439",
+    "qid": "13504680",
+    "order": 14,
+    "title": "2025年山西省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-439.json",
+    "national": false
+  },
+  {
+    "word": "切忌",
+    "phrase": "但在科学问题上切忌因为这种正义感而被…",
+    "paperId": "m3-093",
+    "qid": "2042078",
+    "order": 24,
+    "title": "2017年江苏省公务员录用考试《行测》题(A类)",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-093.json",
+    "national": false
+  },
+  {
+    "word": "勘察",
+    "phrase": "…统首先会对地势展开勘察",
+    "paperId": "m3-356",
+    "qid": "5510032",
+    "order": 3,
+    "title": "2023年天津市公务员考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-356.json",
+    "national": false
+  },
+  {
+    "word": "变局",
+    "phrase": "…正处于百年不遇的大变局之中",
+    "paperId": "m3-210",
+    "qid": "2443060",
+    "order": 2,
+    "title": "2019年辽宁省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-210.json",
+    "national": false
+  },
+  {
+    "word": "呼吁",
+    "phrase": "呼吁国民教育为女性提供…",
+    "paperId": "m3-113",
+    "qid": "2187738",
+    "order": 7,
+    "title": "2018年421联考《行测》题（山东卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-113.json",
+    "national": false
+  },
+  {
+    "word": "培植",
+    "phrase": "…有利于借助本土资源培植现代产业",
+    "paperId": "m3-106",
+    "qid": "2187776",
+    "order": 2,
+    "title": "2018年421联考《行测》题（内蒙古卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-106.json",
+    "national": false
+  },
+  {
+    "word": "声韵",
+    "phrase": "…秦大地上马踏泥土的声韵",
+    "paperId": "m3-125",
+    "qid": "2188344",
+    "order": 4,
+    "title": "2018年421联考《行测》题（陕西卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-125.json",
+    "national": false
+  },
+  {
+    "word": "失衡",
+    "phrase": "…动力市场权利结构的失衡",
+    "paperId": "m3-480",
+    "qid": "15833784",
+    "order": 11,
+    "title": "2026年广西区考公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-480.json",
+    "national": false
+  },
+  {
+    "word": "奇葩",
+    "phrase": "…块多彩土地上的一支奇葩",
+    "paperId": "m3-154",
+    "qid": "2401989",
+    "order": 12,
+    "title": "2018年重庆市公务员录用考试《行测》题（下半年）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-154.json",
+    "national": false
+  },
+  {
+    "word": "宠儿",
+    "phrase": "…影响力成为新时代的宠儿",
+    "paperId": "m3-246",
+    "qid": "2579812",
+    "order": 7,
+    "title": "2020年浙江公务员考试《行测》（A类）试题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-246.json",
+    "national": false
+  },
+  {
+    "word": "宣称",
+    "phrase": "科学从来不会宣称自己洞察了宇宙所有…",
+    "paperId": "m3-387",
+    "qid": "10204485",
+    "order": 8,
+    "title": "2024年云南公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-387.json",
+    "national": false
+  },
+  {
+    "word": "宿命",
+    "phrase": "…贫穷不是不可改变的宿命",
+    "paperId": "m3-310",
+    "qid": "5102210",
+    "order": 9,
+    "title": "2022年内蒙古公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-310.json",
+    "national": false
+  },
+  {
+    "word": "展开",
+    "phrase": "并展开了各种形式的自我保…",
+    "paperId": "m3-106",
+    "qid": "2188462",
+    "order": 26,
+    "title": "2018年421联考《行测》题（内蒙古卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-106.json",
+    "national": false
+  },
+  {
+    "word": "建造",
+    "phrase": "…候变化技术”既包括建造防洪设施",
+    "paperId": "m3-219",
+    "qid": "2616181",
+    "order": 20,
+    "title": "2020年云南公务员录用考试《行测》试题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-219.json",
+    "national": false
+  },
+  {
+    "word": "循环",
+    "phrase": "…可能通过增加内部的循环来保持增长",
+    "paperId": "m3-325",
+    "qid": "4651534",
+    "order": 25,
+    "title": "2022年江苏省公务员录用考试《行测》题（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-325.json",
+    "national": false
+  },
+  {
+    "word": "惊涛骇浪",
+    "phrase": "…备经受风高浪急甚至惊涛骇浪的重大考验",
+    "paperId": "m3-359",
+    "qid": "5510361",
+    "order": 8,
+    "title": "2023年山东省公务员录用考试《行测》试题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-359.json",
+    "national": false
+  },
+  {
+    "word": "打捞",
+    "phrase": "我们才能将打捞起的珍珠重新编织为…",
+    "paperId": "m3-142",
+    "qid": "2184646",
+    "order": 11,
+    "title": "2018年广西公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-142.json",
+    "national": false
+  },
+  {
+    "word": "扰动",
+    "phrase": "…光来把握眼前的各种扰动",
+    "paperId": "m3-348",
+    "qid": "5509446",
+    "order": 11,
+    "title": "2023年云南公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-348.json",
+    "national": false
+  },
+  {
+    "word": "披露",
+    "phrase": "…献以各种形式出版与披露",
+    "paperId": "m3-145",
+    "qid": "2172312",
+    "order": 23,
+    "title": "2018年江苏省公务员录用考试《行测》题（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-145.json",
+    "national": false
+  },
+  {
+    "word": "挽救",
+    "phrase": "…切欲求的满足都不能挽救他的人生的彻底失败",
+    "paperId": "m3-201",
+    "qid": "2443927",
+    "order": 13,
+    "title": "2019年江西省法检统一考录公务员笔试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-201.json",
+    "national": false
+  },
+  {
+    "word": "揣摩",
+    "phrase": "…功近利的出版商一味揣摩",
+    "paperId": "m3-183",
+    "qid": "2377360",
+    "order": 11,
+    "title": "2019年420联考《行测》题（黑龙江公检法卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-183.json",
+    "national": false
+  },
+  {
+    "word": "携手",
+    "phrase": "为推动各国携手建设人类命运共同体…",
+    "paperId": "m3-219",
+    "qid": "2616147",
+    "order": 18,
+    "title": "2020年云南公务员录用考试《行测》试题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-219.json",
+    "national": false
+  },
+  {
+    "word": "改写",
+    "phrase": "…动植物的命运正在被改写",
+    "paperId": "m3-429",
+    "qid": "12882019",
+    "order": 3,
+    "title": "2025年云南省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-429.json",
+    "national": false
+  },
+  {
+    "word": "改良",
+    "phrase": "…蛋的制作工艺进行了改良",
+    "paperId": "m3-166",
+    "qid": "2377313",
+    "order": 9,
+    "title": "2019年420联考《行测》题（宁夏卷）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-166.json",
+    "national": false
+  },
+  {
+    "word": "数典忘祖",
+    "phrase": "数典忘祖就等于割断了魂脉和…",
+    "paperId": "m3-396",
+    "qid": "5908640",
+    "order": 2,
+    "title": "2024年山东省公务员录用考试《行测》试题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-396.json",
+    "national": false
+  },
+  {
+    "word": "无远弗届",
+    "phrase": "…息的传递早已能做到无远弗届",
+    "paperId": "m3-148",
+    "qid": "2144536",
+    "order": 11,
+    "title": "2018年浙江省公务员录用考试《行测》题（A类）（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-148.json",
+    "national": false
+  },
+  {
+    "word": "机关",
+    "phrase": "…可能把古典诗人的“机关”都识破",
+    "paperId": "m3-351",
+    "qid": "5509656",
+    "order": 9,
+    "title": "2023年吉林省公务员录用考试《行测》题（网友回忆版）",
+    "url": "https://github.com/Sireneason/xingce-quiz/blob/a56ec4dc22fbf4b759cc40b05638401e0ddbb901/data/papers/m3-351.json",
+    "national": false
+  }
+]

@@ -8,11 +8,12 @@ const loaders = [
   () => import('../data/verbalFrequencyEvidence6'), () => import('../data/verbalFrequencyEvidence7'),
 ];
 
-export async function getVerbalEvidence(word: string) {
+export async function getVerbalEvidence(word: string, scope: 'all' | 'national') {
   const first = word.codePointAt(0);
   if (first === undefined) return null;
   const module = await loaders[first % loaders.length]();
-  const row = module.VERBAL_EVIDENCE[word];
+  const entry = module.VERBAL_EVIDENCE[word];
+  const row = scope === 'national' ? entry?.national : entry;
   if (!row) return null;
   return {
     byYear: row.byYear,

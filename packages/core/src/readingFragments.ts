@@ -7,6 +7,8 @@ import { SAMPLE_CONFUSABLE_PAIRS, SAMPLE_READING_DRILLS } from './verbalReadingS
 import { MAJOR_READING_DRILLS } from './majorReadingData.js';
 import { MAJOR_CONFUSABLE_PAIRS } from './majorConfusableData.js';
 import { QUALITY_CONFUSABLE_PAIRS } from './verbalQuality.js';
+import { V023_CONFUSABLE_PAIRS } from './v023VerbalQuality.js';
+import { V023_LINKED_PAIRS, V023_READING_DRILLS } from './v023VerbalSourceData.js';
 
 /**
  * 2026 安徽省考《行测》言语理解与表达 · 片段阅读与语句表达（Q56–Q70，共 15 题）。
@@ -41,6 +43,7 @@ export interface ReadingFragmentDrill extends ReviewedContent {
 }
 
 export const READING_FRAGMENT_DRILLS: ReadingFragmentDrill[] = [
+  ...V023_READING_DRILLS,
   ...MAJOR_READING_DRILLS,
   ...SAMPLE_READING_DRILLS,
   {
@@ -329,11 +332,14 @@ export interface ConfusableWordPair extends ReviewedContent {
   rightNote: string;
   quickTip: string;
   miniExample: string;
+  relatedQuestionId?: string;
   /** 近义或交叠用法只作辨析卡，避免强行生成唯一答案。 */
   quizEnabled?: boolean;
 }
 
 export const CONFUSABLE_WORD_PAIRS: ConfusableWordPair[] = [
+  ...V023_CONFUSABLE_PAIRS,
+  ...V023_LINKED_PAIRS,
   ...QUALITY_CONFUSABLE_PAIRS,
   ...MAJOR_CONFUSABLE_PAIRS,
   ...SAMPLE_CONFUSABLE_PAIRS,

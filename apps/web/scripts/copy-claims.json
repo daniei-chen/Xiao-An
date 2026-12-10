@@ -8,11 +8,11 @@
   ],
   "facts": {
     "logicFill": {
-      "total": 1617,
+      "total": 1817,
       "real": 30,
-      "curated": 318,
+      "curated": 348,
       "realYears": "2022–2024",
-      "public": 1269
+      "public": 1439
     },
     "realAnswers": {
       "verified": 30,
@@ -21,8 +21,8 @@
       "pendingYears": "2025/2026"
     },
     "idioms": {
-      "groups": 144,
-      "words": 2500
+      "groups": 204,
+      "words": 4000
     },
     "calc": {
       "oneTableItems": 13,
@@ -47,12 +47,12 @@
       "until": "2026 年 3 月"
     },
     "practice": {
-      "confusables": 553,
-      "reading": 413,
-      "analogy": 526,
-      "definition": 600,
-      "commonSense": 1083,
-      "political": 204
+      "confusables": 633,
+      "reading": 453,
+      "analogy": 541,
+      "definition": 640,
+      "commonSense": 1193,
+      "political": 229
     }
   },
   "trigger": {

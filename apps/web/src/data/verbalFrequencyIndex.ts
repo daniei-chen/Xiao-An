@@ -40,9 +40,9 @@ export const VERBAL_CORPUS_META = {
   },
   "sourceUrl": "https://github.com/Sireneason/xingce-quiz",
   "sourceRevision": "a56ec4dc22fbf4b759cc40b05638401e0ddbb901",
-  "corpusSha256": "114afb2472609362294c1a649b8c0aabf5eddcceb63f989052009dcea425e943",
+  "corpusSha256": "68efeb11645256e4465b779f9eeeeeaf0ca6576ff60d2859f27f221420170176",
   "note": "2017—2026 年国考及各地省考公开回忆资料样本，覆盖 31 个省级地区。题干去标点、选项排序后去重，同词同题只计一次。词频指选项出现题数，参考答案词频另计。词形不合并，含多字短语。题序为言语模块内题序。样本并非全国历年全部试卷，未收录题目和文字变体可能影响统计。"
 };
-export interface VerbalFrequencySummary { word: string; questionCount: number; answerCount: number; nationalCount: number; }
-const rows = indexRows as [string, number, number, number][];
-export const VERBAL_FREQUENCY_INDEX: VerbalFrequencySummary[] = rows.map(([word, questionCount, answerCount, nationalCount]) => ({ word, questionCount, answerCount, nationalCount }));
+export interface VerbalFrequencySummary { word: string; questionCount: number; answerCount: number; nationalCount: number; nationalAnswerCount: number; }
+const rows = indexRows as [string, number, number, number, number][];
+export const VERBAL_FREQUENCY_INDEX: VerbalFrequencySummary[] = rows.map(([word, questionCount, answerCount, nationalCount, nationalAnswerCount]) => ({ word, questionCount, answerCount, nationalCount, nationalAnswerCount }));

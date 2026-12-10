@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { getVerbalEvidence } from '../utils/verbalEvidence';
 
-export function VerbalWordSources({ word }: { word: string }) {
+export function VerbalWordSources({ word, scope = 'all' }: { word: string; scope?: 'all' | 'national' }) {
   const [row, setRow] = useState<Awaited<ReturnType<typeof getVerbalEvidence>>>(null);
   const [error, setError] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -9,10 +9,10 @@ export function VerbalWordSources({ word }: { word: string }) {
   useEffect(() => {
     let cancelled = false;
     setRow(null); setError(false); setLoaded(false);
-    getVerbalEvidence(word).then(value => { if (!cancelled) { setRow(value); setLoaded(true); } })
+    getVerbalEvidence(word, scope).then(value => { if (!cancelled) { setRow(value); setLoaded(true); } })
       .catch(() => { if (!cancelled) setError(true); });
     return () => { cancelled = true; };
-  }, [word, attempt]);
+  }, [word, scope, attempt]);
   if (error) return <button type="button" className="btn btn-tonal btn-pill" onClick={() => setAttempt(value => value + 1)}>题源加载失败 · 重试</button>;
   if (!row) return <span role="status" style={{ fontSize: 12 }}>{loaded ? '本词暂无可展示的题源详情。' : '正在读取本词题源…'}</span>;
   return <div style={{ display: 'grid', gap: 8, fontSize: 12, lineHeight: 1.7 }}>

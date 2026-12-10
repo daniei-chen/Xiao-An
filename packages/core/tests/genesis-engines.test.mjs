@@ -105,7 +105,9 @@ test('便携成语大扩充与通俗化释义质检：800+ 零重复成语、0 �
   assert.ok(EXTRA_HIGH_FREQ_IDIOMS.length >= 80, '扩容高价值成语条目数应充足');
   assert.ok(HIGH_FREQ_TWO_CHAR_LEXICON.length >= 100, `高频两字实词速查表应达 100+，实际 ${HIGH_FREQ_TWO_CHAR_LEXICON.length}`);
 
-  const shortIdioms = IDIOM_LIBRARY.filter((i) => i.explanation.trim().length <= 12);
+  // The v0.0.23 batch keeps pinned dictionary senses verbatim. Its separate
+  // provenance test checks every exact excerpt, including concise senses.
+  const shortIdioms = IDIOM_LIBRARY.filter((i) => !i.id.startsWith('v023_word_') && i.explanation.trim().length <= 12);
   assert.equal(
     shortIdioms.length,
     0,

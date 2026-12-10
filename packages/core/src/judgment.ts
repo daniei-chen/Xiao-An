@@ -6,6 +6,7 @@ import { formatContentSources, type ReviewedContent } from './contentReview.js';
 import { SAMPLE_ANALOGY_DRILLS, SAMPLE_DEFINITION_DRILLS } from './subjectContentSamples.js';
 import { MAJOR_ANALOGY_DRILLS } from './majorAnalogyData.js';
 import { MAJOR_DEFINITION_DRILLS } from './majorDefinitionData.js';
+import { V023_ANALOGY_DRILLS, V023_ARGUMENT_DRILLS, V023_DEFINITION_DRILLS } from './v023SubjectData.js';
 import { PROVIDED_ANALOGY_DRILLS } from './providedAnalogyData.js';
 import { PROVIDED_ANALOGY_DRILLS as PROVIDED_ANALOGY_GROUP2_DRILLS } from './providedAnalogyGroup2Data.js';
 
@@ -721,7 +722,7 @@ function makeAnalyticalQuestion(): PracticeQuestion {
   });
 }
 
-interface ArgumentDrill {
+export interface ArgumentDrill extends ReviewedContent {
   id: string;
   kind: '削弱' | '加强';
   material: string;
@@ -733,6 +734,7 @@ interface ArgumentDrill {
 }
 
 const ARGUMENT_DRILLS: ArgumentDrill[] = [
+  ...V023_ARGUMENT_DRILLS,
   {
     id: 'arg_01',
     kind: '削弱',
@@ -927,7 +929,7 @@ export function generateLogicReasoningBatch(
       correctText: item.correct,
       distractors: item.distractors,
       formula: item.formula,
-      explanation: item.explanation,
+      explanation: item.explanation + formatContentSources(item),
     });
   };
 
@@ -1546,6 +1548,7 @@ export const ANALOGY_DRILLS: AnalogyDrill[] = [
     analysis: '桃李借代学生，桑梓借代家乡。巾帼指代女子，须眉指代男子，杏林指代医学界（杏坛才指教育界）。',
   },
   ...ANALOGY_EXPANSION_DRILLS,
+  ...V023_ANALOGY_DRILLS,
 ];
 
 /** User handout items awaiting independent review, kept out of normal practice batches. */
@@ -1614,6 +1617,7 @@ export interface DefinitionDrill extends ReviewedContent {
 }
 
 export const DEFINITION_DRILLS: DefinitionDrill[] = [
+  ...V023_DEFINITION_DRILLS,
   ...MAJOR_DEFINITION_DRILLS,
   ...SAMPLE_DEFINITION_DRILLS,
   {

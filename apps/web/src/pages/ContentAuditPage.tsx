@@ -35,9 +35,9 @@ interface AuditRow {
   sources?: ContentSource[];
 }
 
-const words: AuditRow[] = IDIOM_LIBRARY.filter((entry) => entry.id.startsWith('sample_word_') || entry.id.startsWith('major_word_')).map((word) => ({
+const words: AuditRow[] = IDIOM_LIBRARY.filter((entry) => /^(sample|major|v023)_word_/.test(entry.id)).map((word) => ({
   id: word.id, title: word.word,
-  identity: word.id.startsWith('major_') ? '词典扩展词' : '用法精编样板',
+  identity: word.id.startsWith('sample_') ? '用法精编样板' : '词典扩展词',
   notes: [word.explanation, word.collocation, word.distinction, word.exampleSentence].filter((text): text is string => Boolean(text)),
   excerpts: word.dictionaryExcerpts, review: word.review, sources: word.sourceRefs,
 }));
@@ -71,11 +71,14 @@ const politicalRows: AuditRow[] = POLITICAL_COMBO_DRILLS.filter((item) => item.i
   answer: item.options[item.answerIndex], options: item.options, analysis: item.analysis,
   review: item.review, sources: item.sourceRefs,
 }));
-const newContextRows = contextRows.filter((item) => item.id.startsWith('quality_ctx_'));
-const freshRows = [...newContextRows, ...pairRows.filter((item) => item.id.startsWith('quality_pair_')), ...commonRows, ...politicalRows];
+const newContextRows = contextRows.filter(item => /^(v023_context|major_v023_ctx)_/.test(item.id));
+const newPairs = pairRows.filter(item => /^v023_(?:linked_)?pair_/.test(item.id));
+const previousRows = [...contextRows.filter(item => item.id.startsWith('quality_ctx_')), ...pairRows.filter(item => item.id.startsWith('quality_pair_')), ...commonRows, ...politicalRows];
+const freshRows = [...newContextRows, ...newPairs];
 const pendingRows = [...contextRows, ...analogyRows].filter((item) => item.review?.status === 'pending');
 const groups = {
   fresh: { label: '本轮精编', rows: freshRows },
+  previous: { label: '上轮精编', rows: previousRows },
   words: { label: '扩展词', rows: words },
   practice: { label: '逻辑填空', rows: contextRows.filter((item) => item.review?.status !== 'pending') },
   pairs: { label: '辨析', rows: pairRows },
@@ -100,7 +103,7 @@ export function ContentAuditPage({ onBack, onPractice }: ContentAuditPageProps) 
     <div className="ios-nav-bar">
       <button type="button" className="ios-back-btn" onClick={onBack}><ChevronLeft size={20} /> 言语</button>
       <span style={{ fontSize: 16, fontWeight: 700 }}>内容核验</span>
-      <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>12 月 9 日</span>
+      <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>内容来源</span>
     </div>
     <div className="card" style={{ padding: 14, display: 'grid', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
@@ -109,9 +112,9 @@ export function ContentAuditPage({ onBack, onPractice }: ContentAuditPageProps) 
       </div>
       <details style={{ fontSize: 12, lineHeight: 1.7, color: 'var(--text-secondary)' }}>
         <summary style={{ cursor: 'pointer', color: 'var(--accent)' }}>查看来源与审核范围</summary>
-        <p>本轮复核日期为 2026 年 12 月 9 日。新增 {newContextRows.length} 道原创语境题、{pairRows.filter((item) => item.id.startsWith('quality_pair_')).length} 组辨析阅读、{commonRows.length} 道法律题及 {politicalRows.length} 道政治组合。题目逐项说明判据，辨析保留词义交叠及当前语境的适用条件。</p>
+        <p>本轮增加 {newContextRows.filter(item => item.id.startsWith('v023_context_')).length} 道原创语境题、{newContextRows.filter(item => item.id.startsWith('major_v023_ctx_')).length} 道公开回忆资料题和 {newPairs.length} 组辨析。公开资料题保留参考答案，逐项判据可以回查原解析。</p>
         <p>两份类比题本的 {analogyRows.length} 道去重新题已逐题复核，{analogyReviewed} 道完成本批复核，{PENDING_ANALOGY_DRILLS.length} 道因分类口径、词义或答案竞争留待核实。待核类比及 {PENDING_IDIOM_CONTEXT_DRILLS.length} 道待核逻辑填空均已隔离，常规练习使用可练题库。</p>
-        <p>词库已有 1300 个词典扩展和 200 个用法精编样板。公开回忆资料题保留来源、参考答案及原解析身份。辨析共 {pairRows.length} 组，逐条可查看例句与依据。</p>
+        <p>本轮增加 {words.filter(item => item.id.startsWith('v023_word_')).length} 个词典词条，部分词条附公开题卷语境。辨析共 {pairRows.length} 组，逐条可查看对照例句与来源。</p>
         <p>词库及逻辑填空中，{reviewTotals.reviewed} 条附独立复核记录，{reviewTotals.pending} 道参考答案待核，{reviewTotals.unreviewed} 条尚未附独立复核记录。该统计仅覆盖词库与逻辑填空。其他科目的本批记录可在下方查看。</p>
       </details>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>

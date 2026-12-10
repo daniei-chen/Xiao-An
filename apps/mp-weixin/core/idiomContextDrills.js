@@ -14,6 +14,8 @@ const verbalSampleDrills_js_1 = require("./verbalSampleDrills.js");
 const majorContextData_js_1 = require("./majorContextData.js");
 const legacyContextReviewData_js_1 = require("./legacyContextReviewData.js");
 const verbalQuality_js_1 = require("./verbalQuality.js");
+const v023VerbalQuality_js_1 = require("./v023VerbalQuality.js");
+const v023VerbalSourceData_js_1 = require("./v023VerbalSourceData.js");
 /**
  * Hand-crafted Civil Service Exam (国考 / 省考) Logic Fill-in-the-Blank drills.
  * Tests real sentence-context reasoning, collocation/object boundaries, semantic weight,
@@ -1494,6 +1496,8 @@ const ALL_CONTEXT_DRILLS = [
     ...verbalSampleDrills_js_1.SAMPLE_CONTEXT_DRILLS,
     ...majorContextData_js_1.MAJOR_CONTEXT_DRILLS,
     ...verbalQuality_js_1.QUALITY_CONTEXT_DRILLS,
+    ...v023VerbalQuality_js_1.V023_CONTEXT_DRILLS,
+    ...v023VerbalSourceData_js_1.V023_SOURCED_CONTEXT_DRILLS,
 ];
 /** Public recalled answers still awaiting independent verification. */
 exports.PENDING_IDIOM_CONTEXT_DRILLS = ALL_CONTEXT_DRILLS

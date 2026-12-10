@@ -10,6 +10,7 @@ const contentReview_js_1 = require("./contentReview.js");
 const politicalContentSamples_js_1 = require("./politicalContentSamples.js");
 const majorPoliticalData_js_1 = require("./majorPoliticalData.js");
 const subjectQuality_js_1 = require("./subjectQuality.js");
+const v023PoliticalData_js_1 = require("./v023PoliticalData.js");
 const cognitive_js_1 = require("./cognitive.js");
 exports.THEORY_PACK_VERSION = '2026.12.w5';
 /**
@@ -1421,6 +1422,7 @@ exports.POLITICAL_COMBO_DRILLS = [
     ...theoryComboExpansion_js_1.POLITICAL_COMBO_EXPANSION,
     ...majorPoliticalData_js_1.MAJOR_POLITICAL_COMBOS,
     ...subjectQuality_js_1.QUALITY_POLITICAL_COMBOS,
+    ...v023PoliticalData_js_1.V023_POLITICAL_COMBOS,
 ];
 function buildPoliticalComboBatch(count = exports.POLITICAL_COMBO_DRILLS.length) {
     if (!Number.isInteger(count) || count <= 0) {

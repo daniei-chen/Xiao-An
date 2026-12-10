@@ -9,6 +9,8 @@ import { SAMPLE_CONTEXT_DRILLS } from './verbalSampleDrills.js';
 import { MAJOR_CONTEXT_DRILLS } from './majorContextData.js';
 import { LEGACY_CONTEXT_REVIEW } from './legacyContextReviewData.js';
 import { QUALITY_CONTEXT_DRILLS } from './verbalQuality.js';
+import { V023_CONTEXT_DRILLS } from './v023VerbalQuality.js';
+import { V023_SOURCED_CONTEXT_DRILLS } from './v023VerbalSourceData.js';
 
 export type IdiomContextTag =
   | '安徽真题'
@@ -1559,6 +1561,8 @@ const ALL_CONTEXT_DRILLS: IdiomContextDrill[] = [
   ...SAMPLE_CONTEXT_DRILLS,
   ...MAJOR_CONTEXT_DRILLS,
   ...QUALITY_CONTEXT_DRILLS,
+  ...V023_CONTEXT_DRILLS,
+  ...V023_SOURCED_CONTEXT_DRILLS,
 ];
 
 /** Public recalled answers still awaiting independent verification. */

@@ -12,6 +12,7 @@ const contentReview_js_1 = require("./contentReview.js");
 const subjectContentSamples_js_1 = require("./subjectContentSamples.js");
 const majorAnalogyData_js_1 = require("./majorAnalogyData.js");
 const majorDefinitionData_js_1 = require("./majorDefinitionData.js");
+const v023SubjectData_js_1 = require("./v023SubjectData.js");
 const providedAnalogyData_js_1 = require("./providedAnalogyData.js");
 const providedAnalogyGroup2Data_js_1 = require("./providedAnalogyGroup2Data.js");
 exports.GRAPHIC_RULE_LABELS = {
@@ -587,6 +588,7 @@ function makeAnalyticalQuestion() {
     });
 }
 const ARGUMENT_DRILLS = [
+    ...v023SubjectData_js_1.V023_ARGUMENT_DRILLS,
     {
         id: 'arg_01',
         kind: '削弱',
@@ -776,7 +778,7 @@ function generateLogicReasoningBatch(count = 10, subTopic = 'all') {
             correctText: item.correct,
             distractors: item.distractors,
             formula: item.formula,
-            explanation: item.explanation,
+            explanation: item.explanation + (0, contentReview_js_1.formatContentSources)(item),
         });
     };
     const makeOne = (topic) => {
@@ -1361,6 +1363,7 @@ exports.ANALOGY_DRILLS = [
         analysis: '桃李借代学生，桑梓借代家乡。巾帼指代女子，须眉指代男子，杏林指代医学界（杏坛才指教育界）。',
     },
     ...judgmentExpansion_js_1.ANALOGY_EXPANSION_DRILLS,
+    ...v023SubjectData_js_1.V023_ANALOGY_DRILLS,
 ];
 /** User handout items awaiting independent review, kept out of normal practice batches. */
 exports.PENDING_ANALOGY_DRILLS = exports.ANALOGY_DRILLS.filter((drill) => drill.review?.status === 'pending');
@@ -1402,6 +1405,7 @@ function buildAnalogyBatch(count = 15, topic = 'all') {
     });
 }
 exports.DEFINITION_DRILLS = [
+    ...v023SubjectData_js_1.V023_DEFINITION_DRILLS,
     ...majorDefinitionData_js_1.MAJOR_DEFINITION_DRILLS,
     ...subjectContentSamples_js_1.SAMPLE_DEFINITION_DRILLS,
     {

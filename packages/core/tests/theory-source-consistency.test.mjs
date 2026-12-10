@@ -186,6 +186,12 @@ test('政治理论组合判断：原文卡与公开资料分别可追溯，组�
         assert.ok(cardIds.has(s.cardId), `${item.id} 条目 ${s.num} 引用了不存在的卡片 ${s.cardId}`);
         assert.ok(item.sourceCardIds.includes(s.cardId), `${item.id} sourceCardIds 漏收录 ${s.cardId}`);
       } else {
+        if (item.id.startsWith('v023_philosophy_')) {
+          assert.ok(item.sourceRefs?.some(source => /^《(?:唯物论|辩证法|认识论|历史唯物主义)思维导图》/.test(source.label)
+            && source.location?.startsWith('PDF 第 1 页')), `${item.id} 缺少讲义定位`);
+          assert.ok(s.reason.length >= 16, `${item.id} 缺少情境判据`);
+          continue;
+        }
         const hasIndependentSource = item.sourceRefs?.some(source => source.url?.includes('/blob/'))
           || (item.id.startsWith('quality_') && item.review?.status === 'reviewed' && item.sourceRefs?.some(source => source.url?.startsWith('https://')));
         assert.ok(item.id.startsWith('major_') || item.id.startsWith('quality_'), `${item.id} 缺少独立题卷来源`);

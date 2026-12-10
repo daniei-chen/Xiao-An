@@ -64,7 +64,7 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
 
   const restartNewSet = () => {
     triggerHaptic('light');
-    setDaSet(generateDataAnalysisSet());
+    setDaSet(initialSet ?? generateDataAnalysisSet());
     setQIdx(0);
     setAnswers({});
     setFinishedRecord(null);
@@ -95,7 +95,7 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 18 }}>
             <button type="button" className="btn btn-primary btn-pill" style={{ padding: '12px', fontSize: 14 }} onClick={restartNewSet}>
-              <RotateCcw size={15} /> 换一篇新材料
+              <RotateCcw size={15} /> {initialSet ? '重做本组' : '换一篇新材料'}
             </button>
             <button type="button" className="btn btn-tonal btn-pill" style={{ padding: '12px', fontSize: 14 }} onClick={onBack}>
               返回资料库

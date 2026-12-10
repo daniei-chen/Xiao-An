@@ -728,6 +728,7 @@ export const App: React.FC = () => {
             onToggleMastered={store.toggleMistakeMastered}
             onSetMistakeCauseTag={store.setMistakeCauseTag}
             onRecordMistakeRetryOutcome={store.recordMistakeRetryOutcome}
+            storageWarning={store.storageWarning}
             onDeleteMistake={store.deleteMistake}
             onClearMastered={store.clearMasteredMistakes}
             onAddMockExam={store.addMockExam}

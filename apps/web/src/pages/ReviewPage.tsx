@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import {
   MistakeCauseTag,
+  GradeResult,
   MistakeItem,
   MockExamEntry,
   ModuleCategory,
@@ -27,6 +28,13 @@ import {
   PracticeRecord,
   SyncPayload,
   UserPreferences,
+  COMMON_SENSE_TOPICS,
+  COMMON_SENSE_DRILLS,
+  PRACTICE_ANALOGY_DRILLS,
+  buildCommonSenseBatch,
+  buildAnalogyBatch,
+  buildRelatedIdiomBatch,
+  idiomDrillToPracticeQuestion,
   computeDailyTrends,
   computeDualSubjectTrends,
   computeHeatmap28Days,
@@ -45,6 +53,8 @@ import { StudyPosterModal } from '../components/StudyPosterModal';
 import { TrendChart } from '../components/TrendChart';
 import { computeDaysUntil } from '../utils/examPresets';
 import { registerBackHandler } from '../utils/nativeBridge';
+import { usePracticeDraft } from '../utils/practiceDraft';
+import { scrollPageToTop } from '../utils/scroll';
 
 interface ReviewPageProps {
   payload: SyncPayload;
@@ -52,7 +62,7 @@ interface ReviewPageProps {
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onToggleMastered: (id: string) => void;
   onSetMistakeCauseTag?: (id: string, causeTag?: MistakeCauseTag) => void;
-  onRecordMistakeRetryOutcome?: (id: string, correct: boolean) => void;
+  onRecordMistakeRetryOutcome?: (id: string, correct: boolean, retryId: string, createdAt: number) => void;
   onDeleteMistake: (id: string) => void;
   onClearMastered: () => void;
   onAddMockExam: (entry: MockExamEntry) => void;
@@ -62,10 +72,36 @@ interface ReviewPageProps {
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
   onOpenCognitiveRadar?: () => void;
+  storageWarning?: string | null;
   initialSection?: 'overview' | 'mistakes' | 'history';
 }
 
 type CategoryFilter = 'all' | ModuleCategory;
+const MISTAKE_PAGE_SIZE = 8;
+
+interface ReviewRound {
+  id: string;
+  createdAt: number;
+  title: string;
+  questions: PracticeQuestion[];
+  mistakeIds: string[];
+  results: GradeResult[];
+  elapsedMs: number;
+}
+
+function isReviewRound(value: unknown): value is ReviewRound {
+  if (!value || typeof value !== 'object') return false;
+  const round = value as ReviewRound;
+  return typeof round.id === 'string' && round.id.startsWith('retry_')
+    && Number.isFinite(round.createdAt) && typeof round.title === 'string'
+    && Number.isFinite(round.elapsedMs) && round.elapsedMs >= 0
+    && Array.isArray(round.questions) && round.questions.length > 0 && round.questions.length <= 15
+    && round.questions.every(question => question && typeof question.id === 'string' && typeof question.prompt === 'string')
+    && Array.isArray(round.mistakeIds) && (round.mistakeIds.length === 0 || round.mistakeIds.length === round.questions.length)
+    && round.mistakeIds.every(id => typeof id === 'string')
+    && Array.isArray(round.results) && round.results.length <= round.questions.length
+    && round.results.every(result => result && typeof result.correct === 'boolean' && typeof result.expectedDisplay === 'string' && typeof result.userAnswer === 'string');
+}
 
 function formatMistakeSrsBadge(m: MistakeItem, nowMs: number): { label: string; color: string; bg: string } {
   if (m.mastered) {
@@ -160,6 +196,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   onCompleteSession,
   onMistake,
   onOpenCognitiveRadar,
+  storageWarning,
   initialSection,
 }) => {
   const [section, setSection] = useState<'overview' | 'mistakes' | 'history'>(initialSection ?? 'overview');
@@ -173,6 +210,11 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   const [mistakeStatus, setMistakeStatus] = useState<'active' | 'uncertain' | 'mastered' | 'all'>('active');
   const [mistakeCat, setMistakeCat] = useState<CategoryFilter>('all');
   const [mistakeSubType, setMistakeSubType] = useState<string>('all');
+  const [mistakeQuery, setMistakeQuery] = useState('');
+  const [mistakeCause, setMistakeCause] = useState('all');
+  const [mistakeDue, setMistakeDue] = useState<'all' | 'due' | 'later'>('all');
+  const [mistakePage, setMistakePage] = useState(0);
+  const [expandedMistake, setExpandedMistake] = useState<string | null>(null);
 
   // History filter
   const [historyCat, setHistoryCat] = useState<CategoryFilter>('all');
@@ -186,9 +228,9 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   const [mockVerbalAcc, setMockVerbalAcc] = useState('');
   const [mockNote, setMockNote] = useState('');
 
-  const [retryQuestions, setRetryQuestions] = useState<PracticeQuestion[] | null>(null);
-  const [retryTitle, setRetryTitle] = useState<string>('错题专项重练');
-  const retryTargetsRef = useRef<{ mistakeId: string; snapshotId?: string; prompt: string }[]>([]);
+  const retryDraft = usePracticeDraft('mistake-review', isReviewRound);
+  const [retryRound, setRetryRound] = useState<ReviewRound | null>(null);
+  const activeRetry = useRef<ReviewRound | null>(null);
   const [exportToast, setExportToast] = useState('');
   const [posterOpen, setPosterOpen] = useState(false);
 
@@ -274,10 +316,38 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
     return Array.from(map.values()).sort((a, b) => b.count - a.count);
   }, [catScopedMistakes]);
 
-  const filteredMistakes = useMemo(() => {
-    if (mistakeSubType === 'all') return catScopedMistakes;
-    return catScopedMistakes.filter((m) => m.subType === mistakeSubType);
-  }, [catScopedMistakes, mistakeSubType]);
+  const nowMs = Date.now();
+  const causeOptions = useMemo(() => [...new Set(catScopedMistakes.flatMap(item => item.causeTag ? [item.causeTag] : []))], [catScopedMistakes]);
+  const search = mistakeQuery.trim().toLowerCase();
+  const filteredMistakes = catScopedMistakes.filter(item => {
+    if (mistakeSubType !== 'all' && item.subType !== mistakeSubType) return false;
+    if (mistakeCause !== 'all' && (item.causeTag ?? 'untagged') !== mistakeCause) return false;
+    if (mistakeDue !== 'all' && (item.mastered || (mistakeDue === 'due') !== (!item.nextReviewAt || item.nextReviewAt <= nowMs))) return false;
+    return !search || `${item.prompt} ${item.expectedAnswer} ${item.materialText ?? ''}`.toLowerCase().includes(search);
+  });
+  const mistakePageCount = Math.max(1, Math.ceil(filteredMistakes.length / MISTAKE_PAGE_SIZE));
+  const currentMistakePage = Math.min(mistakePage, mistakePageCount - 1);
+
+  useEffect(() => {
+    setMistakePage(0);
+    setExpandedMistake(null);
+  }, [mistakeStatus, mistakeCat, mistakeSubType, mistakeCause, mistakeDue, search]);
+
+  const seedMistake = filteredMistakes.find(item => item.id === expandedMistake);
+  const related = useMemo(() => {
+    if (!seedMistake?.questionSnapshot) return [];
+    const snapshot = seedMistake.questionSnapshot;
+    const ids = new Set(payload.mistakes.flatMap(item => item.questionSnapshot ? [item.questionSnapshot.id] : []));
+    const prompts = new Set(payload.mistakes.map(item => item.prompt));
+    if (snapshot.subType === 'idiom_context') {
+      return buildRelatedIdiomBatch([snapshot.id], 5, [...ids]).map(idiomDrillToPracticeQuestion);
+    }
+    const analogy = snapshot.category === 'judgment' && PRACTICE_ANALOGY_DRILLS.find(item => item.id === snapshot.id);
+    const commonTopic = snapshot.category === 'common_sense' && COMMON_SENSE_TOPICS.find(topic => topic === snapshot.subType);
+    const pool = analogy ? buildAnalogyBatch(PRACTICE_ANALOGY_DRILLS.length, analogy.topic)
+      : commonTopic ? buildCommonSenseBatch(commonTopic, COMMON_SENSE_DRILLS.length) : [];
+    return pool.filter(item => !ids.has(item.id) && !prompts.has(item.prompt)).slice(0, 5);
+  }, [expandedMistake, seedMistake, payload.mistakes]);
 
   // Unified Practice + Cognitive History grouped by day
   const groupedHistory = useMemo(() => {
@@ -333,7 +403,6 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
     return groups;
   }, [payload.records, payload.cognitiveScores, historyCat]);
 
-  const nowMs = Date.now();
   const dueRetryableMistakes = useMemo(
     () =>
       payload.mistakes.filter(
@@ -353,13 +422,57 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   const launchRetryForMistakes = (items: MistakeItem[], title: string) => {
     const valid = items.filter((m) => m.questionSnapshot).slice(0, 15);
     if (valid.length === 0) return;
-    retryTargetsRef.current = valid.map((m) => ({
-      mistakeId: m.id,
-      snapshotId: m.questionSnapshot?.id,
-      prompt: m.prompt,
-    }));
-    setRetryTitle(title);
-    setRetryQuestions(valid.map((m) => m.questionSnapshot!));
+    startRound(valid.map(item => item.questionSnapshot!), title, valid.map(item => item.id));
+  };
+
+  const startRound = (questions: PracticeQuestion[], title: string, mistakeIds: string[] = []) => {
+    const round = { id: uid('retry'), createdAt: Date.now(), title, questions, mistakeIds, results: [], elapsedMs: 0 };
+    retryDraft.save(round);
+    activeRetry.current = round;
+    setRetryRound(round);
+    scrollPageToTop();
+  };
+
+  const applyResult = (round: ReviewRound, index: number) => {
+    const result = round.results[index];
+    const originalId = round.mistakeIds[index];
+    if (originalId) {
+      onRecordMistakeRetryOutcome?.(originalId, result.correct, round.id, round.createdAt);
+      return;
+    }
+    if (result.correct) return;
+    const question = round.questions[index];
+    onMistake?.({
+      id: `${round.id}:${index}`, timestamp: round.createdAt, category: question.category,
+      subType: question.subType, subTypeLabel: question.subTypeLabel, prompt: question.prompt,
+      materialText: question.materialText, userAnswer: result.userAnswer, expectedAnswer: result.expectedDisplay,
+      formula: question.formula, explanation: question.explanation, mastered: false, questionSnapshot: question,
+    });
+  };
+
+  const recordRetry = (round: ReviewRound) => {
+    if (!round.results.length) return;
+    const first = round.questions[0];
+    onCompleteSession({
+      id: round.id, timestamp: round.createdAt, category: first.category, subType: first.subType,
+      subTypeLabel: `${round.title}${round.results.length < round.questions.length ? ' · 部分完成' : ''}`,
+      totalCount: round.results.length, correctCount: round.results.filter(result => result.correct).length,
+      durationMs: round.elapsedMs, evaluationKind: 'objective',
+    }, []);
+  };
+
+  const resumeRetry = () => {
+    const saved = retryDraft.saved;
+    if (!saved) return;
+    saved.results.forEach((_, index) => applyResult(saved, index));
+    recordRetry(saved);
+    if (saved.results.length === saved.questions.length) {
+      retryDraft.clear();
+      return;
+    }
+    activeRetry.current = saved;
+    setRetryRound(saved);
+    scrollPageToTop();
   };
 
   const startFilteredRetry = () => {
@@ -374,11 +487,12 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   };
 
   const startDueRetry = () => {
+    if (retryDraft.saved) { setSection('mistakes'); return; }
     launchRetryForMistakes(dueRetryableMistakes, '今日到期错题重刷');
   };
 
   const handleExportMistakes = () => {
-    const source = filteredMistakes.length > 0 ? filteredMistakes : payload.mistakes;
+    const source = filteredMistakes;
     if (source.length === 0) return;
     const md = formatMistakesForExport(source);
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
@@ -393,7 +507,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   };
 
   const handleExportAnkiTsv = () => {
-    const source = filteredMistakes.length > 0 ? filteredMistakes : payload.mistakes;
+    const source = filteredMistakes;
     if (source.length === 0) return;
     const rows = source.map((m) => {
       const front = `[${m.subTypeLabel}] ${m.prompt.replace(/[\r\n\t]+/g, ' ')}`;
@@ -417,39 +531,34 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
     }
   };
 
-  if (retryQuestions) {
+  if (retryRound) {
     return (
+      <>
+      {retryDraft.warning ? <div role="status" className="card">{retryDraft.warning}</div> : null}
       <PracticeRunner
-        title={retryTitle}
-        questions={retryQuestions}
+        key={retryRound.id}
+        title={retryRound.title}
+        questions={retryRound.questions}
+        initialResults={retryRound.results}
+        initialElapsedMs={retryRound.elapsedMs}
         preferences={preferences}
         onUpdatePrefs={onUpdatePrefs}
         onOpenScratchpad={onOpenScratchpad}
         onOpenCheatsheet={onOpenCheatsheet}
-        onRestart={startFilteredRetry}
-        onComplete={(record, failedMistakes) => {
-          const targets = retryTargetsRef.current;
-          if (targets.length > 0 && onRecordMistakeRetryOutcome) {
-            const failedIds = new Set(failedMistakes.map((fm) => fm.questionSnapshot?.id).filter(Boolean));
-            const failedPrompts = new Set(failedMistakes.map((fm) => fm.prompt));
-            for (const target of targets) {
-              const isFailed =
-                (target.snapshotId ? failedIds.has(target.snapshotId) : false) ||
-                failedPrompts.has(target.prompt);
-              onRecordMistakeRetryOutcome(target.mistakeId, !isFailed);
-            }
-            retryTargetsRef.current = [];
-            onCompleteSession(record, []);
-            return;
-          }
-          onCompleteSession(record, failedMistakes);
+        onRestart={() => setRetryRound(null)}
+        onAnswer={(index, result, elapsedMs) => {
+          const active = activeRetry.current;
+          if (!active || index !== active.results.length) return;
+          const next = { ...active, elapsedMs, results: [...active.results, result] };
+          activeRetry.current = next;
+          retryDraft.save(next);
+          applyResult(next, index);
+          recordRetry(next);
         }}
-        onMistake={retryTargetsRef.current.length > 0 ? undefined : onMistake}
-        onExit={() => {
-          retryTargetsRef.current = [];
-          setRetryQuestions(null);
-        }}
+        onComplete={() => retryDraft.clear()}
+        onExit={() => setRetryRound(null)}
       />
+      </>
     );
   }
 
@@ -743,7 +852,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         <>
           <div className="card" style={{ padding: 13, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="pill-scroll tabular">
-              {CATEGORY_META.filter((c) => c.id !== 'cognitive').map((c) => {
+                {CATEGORY_META.filter((c) => c.id !== 'cognitive').map((c) => {
                 const cnt = activeCountByCat[c.id] || 0;
                 const active = mistakeCat === c.id;
                 return (
@@ -755,6 +864,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                     onClick={() => {
                       setMistakeCat(c.id);
                       setMistakeSubType('all');
+                      setMistakeCause('all');
                     }}
                   >
                     {c.label}
@@ -794,6 +904,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                 onChange={(s) => {
                   setMistakeStatus(s);
                   setMistakeSubType('all');
+                  setMistakeCause('all');
                 }}
                 style={{ flex: 1 }}
                 options={[
@@ -815,6 +926,29 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
               ) : null}
             </div>
 
+            <input className="input-field" aria-label="搜索错题" placeholder="搜索题干、材料或答案" value={mistakeQuery} onChange={event => setMistakeQuery(event.target.value)} />
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <select className="input-field" aria-label="按错因筛选" value={mistakeCause} onChange={event => setMistakeCause(event.target.value)} style={{ flex: 1, minWidth: 0 }}>
+                <option value="all">全部错因</option>
+                <option value="untagged">未标错因</option>
+                {causeOptions.map(cause => <option key={cause} value={cause}>{cause}</option>)}
+              </select>
+              <select className="input-field" aria-label="按到期状态筛选" value={mistakeDue} onChange={event => setMistakeDue(event.target.value as typeof mistakeDue)} style={{ flex: 1, minWidth: 0 }}>
+                <option value="all">全部到期状态</option>
+                <option value="due">今日到期</option>
+                <option value="later">尚未到期</option>
+              </select>
+            </div>
+
+            {storageWarning || retryDraft.warning ? <div role="status" style={{ fontSize: 12 }}>{storageWarning || retryDraft.warning}</div> : null}
+            {retryDraft.saved ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-primary btn-pill" onClick={resumeRetry}>
+                  继续重练（{retryDraft.saved.results.length}/{retryDraft.saved.questions.length}）
+                </button>
+                <button type="button" className="chip" onClick={retryDraft.clear}>结束该轮</button>
+              </div>
+            ) : null}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {dueRetryableMistakes.length > 0 ? (
                 <button
@@ -822,8 +956,9 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                   className="btn btn-primary btn-pill"
                   style={{ flex: 1, minWidth: 160, padding: '11px 14px', fontSize: 13 }}
                   onClick={startDueRetry}
+                  disabled={Boolean(retryDraft.saved)}
                 >
-                  <Play size={13} /> 今日到期重刷（{dueRetryableMistakes.length} 题）
+                  <Play size={13} /> 今日到期重刷（{Math.min(15, dueRetryableMistakes.length)} 题）
                 </button>
               ) : null}
               {retryableInFilter.length > 0 ? (
@@ -832,12 +967,13 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                   className="btn btn-tonal btn-pill"
                   style={{ flex: 1, minWidth: 140, padding: '11px 14px', fontSize: 13 }}
                   onClick={startFilteredRetry}
+                  disabled={Boolean(retryDraft.saved)}
                 >
                   <Play size={13} /> 按当前筛选重练（{retryableInFilter.length} 题）
                 </button>
               ) : null}
             </div>
-            {payload.mistakes.length > 0 ? (
+            {filteredMistakes.length > 0 ? (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button type="button" className="chip" style={{ fontSize: 11, padding: '5px 10px' }} onClick={handlePrintA4Sheet}>
                   打印 A4 错题卷 (PDF)
@@ -857,8 +993,9 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
               </div>
             ) : (
               <div className="tablet-2col" style={{ gap: 10 }}>
-                {filteredMistakes.slice(0, 60).map((m) => {
+                {filteredMistakes.slice(currentMistakePage * MISTAKE_PAGE_SIZE, (currentMistakePage + 1) * MISTAKE_PAGE_SIZE).map((m) => {
                   const srs = formatMistakeSrsBadge(m, nowMs);
+                  const expanded = expandedMistake === m.id;
                   return (
                   <div key={m.id} className="surface-pill" style={{ padding: 14, borderRadius: 18 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -913,13 +1050,25 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                         </button>
                       </div>
                     </div>
-                    <div style={{ fontSize: 16, fontWeight: 700, marginTop: 8 }}>{m.prompt}</div>
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      className="subject-list-toggle"
+                      onClick={() => setExpandedMistake(expanded ? null : m.id)}
+                      style={{ marginTop: 8, padding: 0, border: 0, background: 'transparent', color: 'var(--text)', textAlign: 'left', fontSize: 14, fontWeight: 700, width: '100%', overflowWrap: 'anywhere', cursor: 'pointer' }}
+                    >
+                      <span style={expanded ? undefined : { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{m.prompt}</span>
+                      <span style={{ color: 'var(--accent)', fontSize: 12 }}>{expanded ? '收起' : '展开题目与解析'}</span>
+                    </button>
+                    {expanded ? <>
+                    {m.materialText ? <p style={{ fontSize: 12, whiteSpace: 'pre-wrap' }}>{m.materialText}</p> : null}
+                    {m.questionSnapshot?.options ? <ol style={{ fontSize: 12, paddingInlineStart: 20 }}>{m.questionSnapshot.options.map(option => <li key={option.id}>{option.label}</li>)}</ol> : null}
                     <div className="tabular" style={{ fontSize: 12.5, marginTop: 5 }}>
                       <span style={{ color: m.uncertain ? 'var(--accent)' : 'var(--bad)' }}>{m.uncertain ? '待巩固' : '错填'}　{m.userAnswer}</span>
                       {' ｜ '}
                       <span style={{ color: 'var(--good)', fontWeight: 700 }}>正解：{m.expectedAnswer}</span>
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.5 }}>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                       {m.explanation}
                     </div>
                     {onSetMistakeCauseTag ? (
@@ -940,11 +1089,23 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                         })}
                       </div>
                     ) : null}
+                    {m.questionSnapshot ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                      <button type="button" className="chip" disabled={Boolean(retryDraft.saved)} onClick={() => launchRetryForMistakes([m], '原题重练')}>重练原题</button>
+                      {related.length > 0 ? <button type="button" className="chip" disabled={Boolean(retryDraft.saved)} onClick={() => startRound(related, `同考点补练 · ${m.questionSnapshot?.formula || m.subTypeLabel}`)}>同考点补练（{related.length} 题）</button> : null}
+                    </div> : null}
+                    </> : null}
                   </div>
                   );
                 })}
               </div>
             )}
+            {mistakePageCount > 1 ? (
+              <nav className="subject-pagination" aria-label="错题分页">
+                <button type="button" className="btn btn-tonal btn-pill" disabled={currentMistakePage === 0} onClick={() => { setMistakePage(currentMistakePage - 1); setExpandedMistake(null); }}>上一页</button>
+                <span className="tabular" aria-live="polite">{currentMistakePage + 1} / {mistakePageCount}</span>
+                <button type="button" className="btn btn-tonal btn-pill" disabled={currentMistakePage + 1 >= mistakePageCount} onClick={() => { setMistakePage(currentMistakePage + 1); setExpandedMistake(null); }}>下一页</button>
+              </nav>
+            ) : null}
           </div>
         </>
       )}

@@ -10,7 +10,10 @@ const verbalReadingSamples_js_1 = require("./verbalReadingSamples.js");
 const majorReadingData_js_1 = require("./majorReadingData.js");
 const majorConfusableData_js_1 = require("./majorConfusableData.js");
 const verbalQuality_js_1 = require("./verbalQuality.js");
+const v023VerbalQuality_js_1 = require("./v023VerbalQuality.js");
+const v023VerbalSourceData_js_1 = require("./v023VerbalSourceData.js");
 exports.READING_FRAGMENT_DRILLS = [
+    ...v023VerbalSourceData_js_1.V023_READING_DRILLS,
     ...majorReadingData_js_1.MAJOR_READING_DRILLS,
     ...verbalReadingSamples_js_1.SAMPLE_READING_DRILLS,
     {
@@ -258,6 +261,8 @@ function readingFragmentToPracticeQuestion(drill) {
     };
 }
 exports.CONFUSABLE_WORD_PAIRS = [
+    ...v023VerbalQuality_js_1.V023_CONFUSABLE_PAIRS,
+    ...v023VerbalSourceData_js_1.V023_LINKED_PAIRS,
     ...verbalQuality_js_1.QUALITY_CONFUSABLE_PAIRS,
     ...majorConfusableData_js_1.MAJOR_CONFUSABLE_PAIRS,
     ...verbalReadingSamples_js_1.SAMPLE_CONFUSABLE_PAIRS,

@@ -23,10 +23,13 @@ export const VerbalCorpusPage: React.FC<VerbalCorpusPageProps> = ({ onBack, onPr
   const [selectedWord, setSelectedWord] = useState<string | null>(null);
 
   const rows = useMemo(() => VERBAL_FREQUENCY_INDEX.filter((row) =>
-    (deferredQuery ? row.word.includes(deferredQuery) : row.questionCount >= 3) &&
+    (deferredQuery ? row.word.includes(deferredQuery) : scope === 'national' || row.questionCount >= 3) &&
     (scope === 'all' || row.nationalCount > 0)
   ).sort((left, right) => {
-    if (scope === 'national' && sort === 'questionCount') return right.nationalCount - left.nationalCount || right.questionCount - left.questionCount;
+    if (scope === 'national') {
+      const field = sort === 'questionCount' ? 'nationalCount' : 'nationalAnswerCount';
+      return right[field] - left[field] || right.nationalCount - left.nationalCount || left.word.localeCompare(right.word, 'zh-CN');
+    }
     return right[sort] - left[sort] || right.questionCount - left.questionCount;
   }), [deferredQuery, scope, sort]);
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
@@ -57,7 +60,7 @@ export const VerbalCorpusPage: React.FC<VerbalCorpusPageProps> = ({ onBack, onPr
           <p>国考及 31 个省级地区的公开回忆资料样本。同词同题计一次，同题跨卷去重。默认展示至少出现 3 题的 {VERBAL_CORPUS_META.recurrentWordCount.toLocaleString()} 个词形，搜索可查全部 {VERBAL_CORPUS_META.wordCount.toLocaleString()} 个词形。</p>
           <p>{VERBAL_CORPUS_META.note}</p>
           <p>国考 {VERBAL_CORPUS_META.nationalPaperCount} 套、{VERBAL_CORPUS_META.nationalQuestions} 道去重题。省考包括分级与专项职位卷，排除市考。筛除 {VERBAL_CORPUS_META.excludedQuestions} 条选项不完整或格式不符的出现记录。</p>
-          <p>“选项出现”含正确项与干扰项。“参考答案”依据公开题库答案。“国考出现”只统计有国考来源的去重题。筛选国考时，参考答案频次仍按整个样本统计。频次用于安排学习顺序，不能解释为下次考试概率。</p>
+          <p>“选项出现”含正确项与干扰项。筛选国考后，出现次数、参考答案和题源详情均按国考卷计算。所选范围内的同题有答案缺失或冲突时，该题只计选项出现。</p>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', textAlign: 'left', fontSize: 12 }}>
               <caption style={{ textAlign: 'left', fontWeight: 700 }}>每年词语选项样本</caption>
@@ -79,7 +82,7 @@ export const VerbalCorpusPage: React.FC<VerbalCorpusPageProps> = ({ onBack, onPr
             排序
             <select className="input-field" value={sort} onChange={(event) => { setSort(event.target.value as typeof sort); setPage(0); setSelectedWord(null); }} style={{ fontSize: 12, width: 'auto' }}>
               <option value="questionCount">{scope === 'national' ? '国考出现' : '选项出现'}</option>
-              <option value="answerCount">全样本参考答案</option>
+              <option value="answerCount">{scope === 'national' ? '国考参考答案' : '全样本参考答案'}</option>
             </select>
           </label>
         </div>
@@ -93,7 +96,7 @@ export const VerbalCorpusPage: React.FC<VerbalCorpusPageProps> = ({ onBack, onPr
           <div key={row.word} className="card" style={{ padding: 12, borderRadius: 18, display: 'grid', gap: 10 }}>
             <button type="button" aria-expanded={expanded} onClick={() => setSelectedWord(expanded ? null : row.word)} style={{ background: 'transparent', border: 0, padding: 0, color: 'var(--text)', textAlign: 'left', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
               <strong style={{ fontSize: 16 }}>{row.word}</strong>
-              <span style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.7 }}>选项 {row.questionCount} 题 · 参考答案 {row.answerCount} 题 · 国考 {row.nationalCount} 题</span>
+              <span style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.7 }}>选项 {scope === 'national' ? row.nationalCount : row.questionCount} 题 · 参考答案 {scope === 'national' ? row.nationalAnswerCount : row.answerCount} 题</span>
               <span style={{ fontSize: 12, color: 'var(--accent)' }}>{expanded ? '收起' : '看辨析与题源'}</span>
             </button>
             {expanded ? (
@@ -104,7 +107,7 @@ export const VerbalCorpusPage: React.FC<VerbalCorpusPageProps> = ({ onBack, onPr
                   {clarity.distinction ? <div style={{ color: 'var(--accent)' }}>{clarity.distinction}</div> : null}
                 </> : <div style={{ color: 'var(--text-secondary)' }}>此词已纳入频次统计，释义与辨析尚待编审。</div>}
                 <div style={{ fontSize: 12, fontWeight: 700 }}>来源示例，使用言语模块内题序</div>
-                <Suspense fallback={<span role="status">正在读取本词题源…</span>}><VerbalWordSources key={row.word} word={row.word} /></Suspense>
+                <Suspense fallback={<span role="status">正在读取本词题源…</span>}><VerbalWordSources key={row.word} word={row.word} scope={scope} /></Suspense>
               </div>
             ) : null}
           </div>

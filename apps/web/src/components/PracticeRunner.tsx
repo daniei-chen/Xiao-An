@@ -50,6 +50,9 @@ interface PracticeRunnerProps {
   onOpenCheatsheet: () => void;
   onRestart: () => void;
   onComplete: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
+  initialResults?: GradeResult[];
+  initialElapsedMs?: number;
+  onAnswer?: (index: number, result: GradeResult, elapsedMs: number) => void;
   /**
    * 答错时**立即**落库的单条回调（可选）。
    * 为什么需要：答错瞬间 toast 就说「小岸已记入错题本」，但此前错题要等整轮结束
@@ -90,6 +93,9 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
   onOpenCheatsheet,
   onRestart,
   onComplete,
+  initialResults,
+  initialElapsedMs = 0,
+  onAnswer,
   onMistake,
   onExit,
 }) => {
@@ -123,13 +129,13 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
   }, [questions]);
 
   useEffect(() => {
-    startTimeRef.current = Date.now();
-    setStep(0);
+    startTimeRef.current = Date.now() - initialElapsedMs;
+    setStep(initialResults?.length ?? 0);
     setInputValue('');
-    setElapsedMs(0);
+    setElapsedMs(initialElapsedMs);
     setFinished(false);
     setCompletedRecord(null);
-    setLogs([]);
+    setLogs(initialResults?.map((result, index) => ({ question: activeQuestions[index], result })) ?? []);
     setStreak(0);
     setToast(null);
     lastSubmittedStepRef.current = -1;
@@ -139,7 +145,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
         window.clearTimeout(toastTimerRef.current);
       }
     };
-  }, [activeQuestions, nBack]);
+  }, [activeQuestions, initialElapsedMs, initialResults, nBack]);
 
   const lastSubmittedStepRef = useRef<number>(-1);
   const lastWholeSecRef = useRef<number>(0);
@@ -281,6 +287,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
     const logItem = { question: answerTarget, result: res };
     const nextLogs = [...logs, logItem];
     setLogs(nextLogs);
+    onAnswer?.(targetAnswerIdx, res, Date.now() - startTimeRef.current);
 
     // 答错当场落库：toast 此时已经承诺「已记入错题本」，落库必须跟上，
     // 否则用户中途退出这一轮错题就丢了。整轮结束时按 emittedLogsRef 去重，不会重复添加。

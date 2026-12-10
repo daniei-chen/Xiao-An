@@ -5,10 +5,11 @@ import { formatContentSources, type ReviewedContent } from './contentReview.js';
 import { SAMPLE_COMMON_SENSE_DRILLS } from './subjectContentSamples.js';
 import { MAJOR_COMMON_DRILLS } from './majorCommonData.js';
 import { QUALITY_COMMON_DRILLS } from './subjectQuality.js';
+import { V023_COMMON_SUPPLEMENT, V023_ECONOMICS_DRILLS, V023_ECONOMICS_PDF_DRILLS } from './v023SubjectData.js';
 
-export type CommonSenseTopic = '法律' | '历史人文' | '科技地理' | '哲学';
+export type CommonSenseTopic = '法律' | '历史人文' | '科技地理' | '哲学' | '经济';
 
-export const COMMON_SENSE_TOPICS: CommonSenseTopic[] = ['法律', '历史人文', '科技地理', '哲学'];
+export const COMMON_SENSE_TOPICS: CommonSenseTopic[] = ['法律', '历史人文', '科技地理', '哲学', '经济'];
 
 export interface CommonSenseDrill extends ReviewedContent {
   id: string;
@@ -21,6 +22,9 @@ export interface CommonSenseDrill extends ReviewedContent {
 }
 
 export const COMMON_SENSE_DRILLS: CommonSenseDrill[] = [
+  ...V023_ECONOMICS_DRILLS,
+  ...V023_ECONOMICS_PDF_DRILLS,
+  ...V023_COMMON_SUPPLEMENT,
   ...MAJOR_COMMON_DRILLS,
   ...SAMPLE_COMMON_SENSE_DRILLS,
   ...QUALITY_COMMON_DRILLS,
