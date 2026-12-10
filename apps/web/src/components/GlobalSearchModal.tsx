@@ -44,6 +44,65 @@ interface SearchIndexEntry {
 }
 
 const HOT_KEYWORDS = ['新质生产力', '容斥', '不以为然', '综合查一次', '十五五', '红线'];
+const SEARCH_HISTORY_KEY = 'xiaoan_search_history_v1';
+
+function loadSearchHistory(): string[] {
+  try {
+    const raw = localStorage.getItem(SEARCH_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string').slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSearchHistoryItem(list: string[], q: string): string[] {
+  const clean = q.trim();
+  if (!clean || clean.length < 2) return list;
+  const next = [clean, ...list.filter((x) => x !== clean)].slice(0, 8);
+  try {
+    localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
+  }
+  return next;
+}
+
+function renderHighlighted(text: string, q: string): React.ReactNode {
+  const cleanQ = q.trim();
+  if (!cleanQ) return text;
+  const lowerText = text.toLowerCase();
+  const idx = lowerText.indexOf(cleanQ.toLowerCase());
+  if (idx === -1) return text;
+  const before = text.slice(0, idx);
+  const hit = text.slice(idx, idx + cleanQ.length);
+  const after = text.slice(idx + cleanQ.length);
+  return (
+    <>
+      {before}
+      <mark style={{ background: 'rgba(255, 204, 0, 0.35)', color: 'inherit', borderRadius: 6, padding: '0 2px' }}>
+        {hit}
+      </mark>
+      {after}
+    </>
+  );
+}
+
+function matchesQueryExtended(haystack: string, q: string): boolean {
+  const terms = q.split(/\s+/).filter(Boolean);
+  if (terms.length > 1) {
+    return terms.every((t) => haystack.includes(t));
+  }
+  if (haystack.includes(q)) return true;
+  if (/^[a-z0-9]{2,10}$/.test(q)) {
+    const asciiOnly = haystack.replace(/[^a-z0-9\s]/g, ' ');
+    const words = asciiOnly.split(/\s+/).filter(Boolean);
+    const initials = words.map((w) => w[0]).join('');
+    if (initials.includes(q)) return true;
+  }
+  return false;
+}
 
 let cachedCompiledIndex: SearchIndexEntry[] | null = null;
 let loadingIndexPromise: Promise<SearchIndexEntry[]> | null = null;
@@ -86,6 +145,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<SearchScope>('all');
   const [activeIdx, setActiveIdx] = useState(0);
+  const [history, setHistory] = useState<string[]>(() => loadSearchHistory());
   const [compiledEntries, setCompiledEntries] = useState<SearchIndexEntry[]>(() => cachedCompiledIndex ?? []);
   const [indexLoading, setIndexLoading] = useState<boolean>(() => !cachedCompiledIndex);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -93,6 +153,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const activeIdxRef = useRef(0);
 
   const runAction = (spec: SearchActionSpec) => {
+    setHistory((prev) => saveSearchHistoryItem(prev, query));
     onClose();
     if (spec.kind === 'cheatsheet') {
       onOpenCheatsheet();
@@ -209,7 +270,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     const scored: { entry: SearchIndexEntry; rank: number }[] = [];
     for (const entry of pool) {
       if (scope !== 'all' && entry.scope !== scope) continue;
-      if (!entry.haystack.includes(q)) continue;
+      if (!matchesQueryExtended(entry.haystack, q)) continue;
       const lowerTitle = entry.title.toLowerCase();
       const rank = lowerTitle === q ? 0 : lowerTitle.startsWith(q) ? 1 : lowerTitle.includes(q) ? 2 : 3;
       scored.push({ entry, rank });
@@ -350,6 +411,41 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
                 热门检索词 · 点击直达对应知识点
               </div>
+              {history.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>最近搜索历史</span>
+                    <button
+                      type="button"
+                      className="chip"
+                      style={{ fontSize: 11, padding: '2px 8px' }}
+                      onClick={() => {
+                        setHistory([]);
+                        try {
+                          localStorage.removeItem(SEARCH_HISTORY_KEY);
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                    >
+                      清空历史
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {history.map((h) => (
+                      <button
+                        key={h}
+                        type="button"
+                        className="chip"
+                        style={{ fontSize: 12, padding: '4px 10px' }}
+                        onClick={() => setQuery(h)}
+                      >
+                        {h}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {HOT_KEYWORDS.map((kw) => (
                   <button
@@ -417,7 +513,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                     >
                       {item.badge}
                     </span>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{item.title}</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{renderHighlighted(item.title, query)}</span>
                   </div>
                   <div
                     style={{
@@ -429,7 +525,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {item.snippet}
+                    {renderHighlighted(item.snippet, query)}
                   </div>
                 </div>
                 <ChevronRight size={15} color="var(--text-muted)" style={{ flexShrink: 0 }} />

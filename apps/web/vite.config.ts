@@ -29,13 +29,17 @@ export default defineConfig({
           ) {
             return 'data-idiom-context';
           }
-          if (normId.includes('/readingFragments.')) {
+          if (normId.includes('/readingFragments.') || normId.includes('/verbalReadingV020.')) {
             return 'data-reading-fragments';
           }
           if (normId.includes('/searchIndex.generated.json')) {
             return 'data-search-index';
           }
-          if (normId.includes('/verbalCorpus.') || normId.includes('/verbal-corpus.json')) {
+          if (
+            normId.includes('/verbalCorpus.') ||
+            normId.includes('/verbal-corpus.json') ||
+            normId.includes('/verbalAnalytics.')
+          ) {
             return 'data-verbal-corpus';
           }
           if (normId.includes('/markLecture.')) {
@@ -47,7 +51,10 @@ export default defineConfig({
           ) {
             return 'data-shenlun';
           }
-          if (normId.includes('/packages/core/') && normId.includes('/theory.')) {
+          if (
+            normId.includes('/packages/core/') &&
+            (normId.includes('/theory.') || normId.includes('/theoryV020Data.'))
+          ) {
             return 'data-theory';
           }
           if (
@@ -67,7 +74,9 @@ export default defineConfig({
           }
           if (
             normId.includes('/packages/core/') &&
-            (normId.includes('/commonSense.') || normId.includes('/commonSenseCards.'))
+            (normId.includes('/commonSense.') ||
+              normId.includes('/commonSenseCards.') ||
+              normId.includes('/commonSenseV020Cards.'))
           ) {
             return 'data-common-sense';
           }

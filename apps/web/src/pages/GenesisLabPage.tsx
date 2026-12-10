@@ -20,6 +20,7 @@ import {
   CustomClozeNote,
   DATA_CHART_FINDER_SETS,
   ESSAY_BUILDER_BLOCKS,
+  GraphClusterId,
   KNOWLEDGE_GRAPH_EDGES,
   KNOWLEDGE_GRAPH_NODES,
   LAW_SCENARIO_DRILLS,
@@ -89,6 +90,7 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
   const [lawAns, setLawAns] = useState<number | null>(null);
   const [hotspots, setHotspots] = useState<HotspotItem[]>([]);
   const [hotVer, setHotVer] = useState('内置月报');
+  const [graphCluster, setGraphCluster] = useState<'all' | GraphClusterId>('all');
   const [hotAnsMap, setHotAnsMap] = useState<Record<string, number>>({});
 
   // 5. Knowledge Graph + Pitfall Museum + Shenlun Multi-Province
@@ -587,7 +589,27 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
           {gmSub === 'graph' && (
             <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                点击图谱任意节点，透视政治理论、经济、法律与申论之间的政策脉络关联（共 {KNOWLEDGE_GRAPH_NODES.length} 节点）
+                点击图谱任意节点，透视政治理论、经济、法律与申论之间的政策脉络关联（共 {KNOWLEDGE_GRAPH_NODES.length} 节点 · {KNOWLEDGE_GRAPH_EDGES.length} 连边）
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {([
+                  { id: 'all', label: '全部簇' },
+                  { id: 'politics', label: '政治纲领' },
+                  { id: 'economy', label: '经济体制' },
+                  { id: 'law', label: '法治执法' },
+                  { id: 'governance', label: '基层治理' },
+                  { id: 'shenlun', label: '申论立意' },
+                ] as const).map((cl) => (
+                  <button
+                    key={cl.id}
+                    type="button"
+                    className={`chip ${graphCluster === cl.id ? 'active' : ''}`}
+                    style={{ fontSize: 11, padding: '4px 10px' }}
+                    onClick={() => setGraphCluster(cl.id)}
+                  >
+                    {cl.label}
+                  </button>
+                ))}
               </div>
               <svg viewBox="0 0 100 100" style={{ width: '100%', maxHeight: 320, background: 'var(--surface)', borderRadius: 14 }}>
                 {KNOWLEDGE_GRAPH_EDGES.map((e, i) => {
@@ -595,6 +617,7 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
                   const b = KNOWLEDGE_GRAPH_NODES.find((n) => n.id === e.to);
                   if (!a || !b) return null;
                   const hi = a.id === selectedNode.id || b.id === selectedNode.id;
+                  const visible = graphCluster === 'all' || a.cluster === graphCluster || b.cluster === graphCluster;
                   return (
                     <line
                       key={i}
@@ -603,14 +626,16 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
                       x2={b.x}
                       y2={b.y}
                       stroke={hi ? 'var(--accent)' : 'var(--border-strong)'}
+                      strokeOpacity={visible ? 1 : 0.2}
                       strokeWidth={hi ? '0.8' : '0.35'}
                     />
                   );
                 })}
                 {KNOWLEDGE_GRAPH_NODES.map((n) => {
                   const active = n.id === selectedNode.id;
+                  const highlightedCluster = graphCluster === 'all' || n.cluster === graphCluster;
                   return (
-                    <g key={n.id} style={{ cursor: 'pointer' }} onClick={() => setSelectedNodeId(n.id)}>
+                    <g key={n.id} style={{ cursor: 'pointer', opacity: highlightedCluster ? 1 : 0.3 }} onClick={() => setSelectedNodeId(n.id)}>
                       <circle cx={n.x} cy={n.y} r={active ? 4.2 : 3} fill={active ? 'var(--accent)' : 'var(--surface-elevated)'} stroke="var(--accent)" strokeWidth="0.6" />
                       <text x={n.x} y={n.y + 5.6} textAnchor="middle" fontSize="2.7" fontWeight={active ? '700' : '500'} fill="var(--text)">
                         {n.label}

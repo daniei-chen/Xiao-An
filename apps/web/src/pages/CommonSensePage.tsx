@@ -13,10 +13,13 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  ALL_COMMON_SENSE_MEMORY_CARD_COUNT,
   COMMON_SENSE_COMPARE_CARDS,
   COMMON_SENSE_DRILLS,
   COMMON_SENSE_TIMELINE_CARDS,
   COMMON_SENSE_TOPICS,
+  COMMON_SENSE_V020_CARDS,
+  CommonSenseQuickDomain,
   CommonSenseTopic,
   CompareDomain,
   MistakeItem,
@@ -70,9 +73,10 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
   );
   const [browsePage, setBrowsePage] = useState(0);
   const [detailId, setDetailId] = useState<string | null>(initialDetailId ?? null);
-  const [cardKind, setCardKind] = useState<'timeline' | 'compare'>('timeline');
+  const [cardKind, setCardKind] = useState<'timeline' | 'compare' | 'quick'>('timeline');
   const [cardEraFilter, setCardEraFilter] = useState<'全部' | TimelineEra>('全部');
   const [cardDomainFilter, setCardDomainFilter] = useState<'全部' | CompareDomain>('全部');
+  const [cardQuickFilter, setCardQuickFilter] = useState<'全部' | CommonSenseQuickDomain>('全部');
   const [cardQuery, setCardQuery] = useState('');
   const [cardPage, setCardPage] = useState(0);
 
@@ -448,7 +452,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
                 <span className="home-module__title">时间轴与对比卡</span>
               </span>
               <span className="home-module__right">
-                <span className="home-module__meta tabular">{COMMON_SENSE_TIMELINE_CARDS.length + COMMON_SENSE_COMPARE_CARDS.length} 张</span>
+                <span className="home-module__meta tabular">{ALL_COMMON_SENSE_MEMORY_CARD_COUNT} 张</span>
                 <ChevronRight size={16} aria-hidden="true" />
               </span>
             </button>
@@ -466,7 +470,17 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
           if (!cq) return true;
           return `${c.domain} ${c.title} ${c.leftLabel} ${c.leftDetail} ${c.rightLabel} ${c.rightDetail} ${c.distinctionTip}`.toLowerCase().includes(cq);
         });
-        const activeListLen = cardKind === 'timeline' ? filteredTimeline.length : filteredCompare.length;
+        const filteredQuick = COMMON_SENSE_V020_CARDS.filter((c) => {
+          if (cardQuickFilter !== '全部' && c.domain !== cardQuickFilter) return false;
+          if (!cq) return true;
+          return `${c.domain} ${c.title} ${c.coreRule} ${c.trapWarning}`.toLowerCase().includes(cq);
+        });
+        const activeListLen =
+          cardKind === 'timeline'
+            ? filteredTimeline.length
+            : cardKind === 'compare'
+              ? filteredCompare.length
+              : filteredQuick.length;
         const cardsPageCount = Math.max(1, Math.ceil(activeListLen / 10));
         const safeCardPage = Math.min(cardPage, cardsPageCount - 1);
 
@@ -479,15 +493,22 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
                 setCardPage(0);
               }}
               options={[
-                { id: 'timeline', label: `历史时间轴 (${COMMON_SENSE_TIMELINE_CARDS.length})` },
-                { id: 'compare', label: `高频对比卡 (${COMMON_SENSE_COMPARE_CARDS.length})` },
+                { id: 'timeline', label: `时间轴 (${COMMON_SENSE_TIMELINE_CARDS.length})` },
+                { id: 'compare', label: `高频对比 (${COMMON_SENSE_COMPARE_CARDS.length})` },
+                { id: 'quick', label: `速记卡 (${COMMON_SENSE_V020_CARDS.length})` },
               ]}
             />
             <input
               type="search"
               className="input-field"
-              aria-label="检索时间轴或对比卡"
-              placeholder={cardKind === 'timeline' ? '搜索年份、历史事件、科技突破、修宪要点…' : '搜索对比概念（如：行政拘留、抵押、GDP、诗经）…'}
+              aria-label="检索时间轴、对比卡或高频速记卡"
+              placeholder={
+                cardKind === 'timeline'
+                  ? '搜索年份、历史事件、科技突破、修宪要点…'
+                  : cardKind === 'compare'
+                    ? '搜索对比概念（如：行政拘留、抵押、GDP、诗经）…'
+                    : '搜索法条年龄、公务员处分、航天代号、物理光学…'
+              }
               value={cardQuery}
               onChange={(e) => {
                 setCardQuery(e.target.value);
@@ -533,7 +554,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
                   {filteredTimeline.length === 0 ? <p className="subject-stats">没有匹配的时间轴词条，试试其他关键词。</p> : null}
                 </div>
               </>
-            ) : (
+            ) : cardKind === 'compare' ? (
               <>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {(['全部', '法律', '历史', '地理', '科技', '经济', '文史'] as const).map((dom) => (
@@ -577,6 +598,43 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
                     </article>
                   ))}
                   {filteredCompare.length === 0 ? <p className="subject-stats">没有匹配的对比卡，试试其他关键词。</p> : null}
+                </div>
+              </>
+            ) : (
+              <>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {(['全部', '宪法行政', '民法刑法', '党史国情', '地理科技', '文史经济'] as const).map((dom) => (
+                    <button
+                      key={dom}
+                      type="button"
+                      className={`chip ${cardQuickFilter === dom ? 'active' : ''}`}
+                      style={{ fontSize: 12, padding: '5px 10px' }}
+                      onClick={() => {
+                        setCardQuickFilter(dom);
+                        setCardPage(0);
+                      }}
+                    >
+                      {dom}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {filteredQuick.slice(safeCardPage * 10, safeCardPage * 10 + 10).map((c) => (
+                    <article key={c.id} className="card" style={{ padding: 14, borderRadius: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '2px 8px', borderRadius: 999 }}>
+                          {c.domain}
+                        </span>
+                        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>160卡扩容新增</span>
+                      </div>
+                      <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', lineHeight: 1.4 }}>{c.title}</div>
+                      <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{c.coreRule}</div>
+                      <div style={{ fontSize: 12, color: 'var(--bad)', background: 'rgba(255, 59, 48, 0.08)', padding: '6px 10px', borderRadius: 14, lineHeight: 1.5 }}>
+                        <strong>坑点预警：</strong>{c.trapWarning}
+                      </div>
+                    </article>
+                  ))}
+                  {filteredQuick.length === 0 ? <p className="subject-stats">没有匹配的高频速记卡。</p> : null}
                 </div>
               </>
             )}

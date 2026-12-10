@@ -22,6 +22,8 @@ import {
   PoliticalTheoryCard,
   PracticeRecord,
   THEORY_PACK_VERSION,
+  THEORY_RED_BLUE_CARDS,
+  THEORY_TO_LECTURE_LINK,
   TheoryMemoryState,
   computeTheorySummary,
   pickTodayTheoryCard,
@@ -82,9 +84,12 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
   onMistake,
   onBack,
 }) => {
-  const [section, setSection] = useState<'lecture' | 'combo' | 'cards'>(
+  const [section, setSection] = useState<'lecture' | 'combo' | 'cards' | 'redblue'>(
     initialLectureTopicId ? 'lecture' : initialCardId ? 'cards' : initialSection ?? 'lecture'
   );
+  const [rbTag, setRbTag] = useState<string>('全部');
+  const [rbFlipIds, setRbFlipIds] = useState<Set<string>>(() => new Set());
+  const [rbTargetLectureTopic, setRbTargetLectureTopic] = useState<string | undefined>(initialLectureTopicId);
   const [cards, setCards] = useState<PoliticalTheoryCard[]>(POLITICAL_THEORY_CARDS);
   const [packVersion, setPackVersion] = useState<string>(THEORY_PACK_VERSION);
   const [syncState, setSyncState] = useState<'local' | 'syncing' | 'synced'>('local');
@@ -614,14 +619,15 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
         </button>
       </div>
 
-      {/* Top Segmented Switch: Mark Lecture Blue Cloze / Combo Judgment / Curated Articles */}
+      {/* Top Segmented Switch: Mark Lecture Blue Cloze / Combo Judgment / Curated Articles / 80 Red-Blue */}
       <SegmentedControl
         value={section}
-        onChange={(v) => setSection(v as 'lecture' | 'combo' | 'cards')}
+        onChange={(v) => setSection(v as 'lecture' | 'combo' | 'cards' | 'redblue')}
         options={[
-          { id: 'lecture', label: '马克讲义' },
-          { id: 'combo', label: `组合判断 (${POLITICAL_COMBO_DRILLS.length}题)` },
-          { id: 'cards', label: `原文卡 (${cards.length}篇)` },
+          { id: 'lecture', label: '讲义55' },
+          { id: 'combo', label: `组合 (${POLITICAL_COMBO_DRILLS.length})` },
+          { id: 'cards', label: `原文 (${cards.length})` },
+          { id: 'redblue', label: `红蓝 (${THEORY_RED_BLUE_CARDS.length})` },
         ]}
       />
 
@@ -636,7 +642,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
           <MarkLectureReader
             lectureProgress={lectureProgress}
             soundEnabled={soundEnabled}
-            initialTopicId={initialLectureTopicId}
+            initialTopicId={rbTargetLectureTopic ?? initialLectureTopicId}
             onUpdateLectureProgress={(topicId, revealedCount, totalBlanks, mastered) =>
               onUpdateLectureProgress?.(topicId, revealedCount, totalBlanks, mastered)
             }
@@ -658,6 +664,75 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
             onMistake={onMistake}
           />
         </Suspense>
+      ) : section === 'redblue' ? (
+        <>
+          <div className="card card-blue" style={{ padding: 14, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>
+              政治理论 {THEORY_RED_BLUE_CARDS.length} 组「红蓝一字之差」精辨
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              点开卡片对比准确表述与命题偷换坑，每张均支持一键跳至马克讲义对应原文专题。
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {['全部', '新质生产力与经济', '中国式现代化与改革', '民主法治与民生', '生态安全与外交', '党建政绩与马哲政经'].map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  className={`chip ${rbTag === tag ? 'chip--active' : ''}`}
+                  style={{ fontSize: 12, padding: '5px 10px' }}
+                  onClick={() => setRbTag(tag)}
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="tablet-2col" style={{ gap: 10 }}>
+            {THEORY_RED_BLUE_CARDS.filter((item) => rbTag === '全部' || item.topicTag === rbTag).map((item) => {
+              const revealed = rbFlipIds.has(item.id);
+              return (
+                <div key={item.id} className="card" style={{ padding: 14, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <span className="chip" style={{ fontSize: 11, padding: '3px 8px' }}>{item.topicTag}</span>
+                    <button
+                      type="button"
+                      className="chip chip--active"
+                      style={{ fontSize: 11, padding: '3px 8px' }}
+                      onClick={() => {
+                        triggerHaptic('light');
+                        setRbTargetLectureTopic(item.lectureTopicId);
+                        setSection('lecture');
+                      }}
+                    >
+                      跳讲义 {item.lectureTopicId}
+                    </button>
+                  </div>
+                  <strong style={{ fontSize: 14, color: 'var(--text)' }}>{item.concept}</strong>
+                  <div style={{ fontSize: 12, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '8px 10px', borderRadius: 14, lineHeight: 1.5 }}>
+                    <strong>蓝字正解：</strong>{item.blueAccurate}
+                  </div>
+                  <button
+                    type="button"
+                    className="card"
+                    style={{ padding: '8px 10px', borderRadius: 14, textAlign: 'left', background: 'rgba(255,59,48,0.08)', border: 'none' }}
+                    onClick={() => {
+                      setRbFlipIds((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(item.id)) next.delete(item.id);
+                        else next.add(item.id);
+                        return next;
+                      });
+                    }}
+                  >
+                    <div style={{ fontSize: 12, color: 'var(--bad)', lineHeight: 1.5 }}>
+                      {revealed ? `红字坑：${item.redTrap}（焦点：${item.highlightDiff}）` : '点击展开常见偷换红字坑与命题焦点'}
+                    </div>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </>
       ) : (
         <>
           {/* Calm Overview + Today's 1-Card Recommendation */}
@@ -854,6 +929,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
 
                 <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                   出处：{card.sourceName}
+                  {(THEORY_TO_LECTURE_LINK[card.id]?.length ?? 0) > 0 && ` · 关联讲义 ${THEORY_TO_LECTURE_LINK[card.id].join('/')}`}
                 </div>
               </div>
             );

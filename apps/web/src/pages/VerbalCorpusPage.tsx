@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useDeferredValue, useMemo, useState } from 'react';
 import { ChevronLeft, Search } from 'lucide-react';
 import {
+  computeVerbalCorpusAnalytics,
   lookupWordClarity,
 } from '@xingce/core';
 import { VERBAL_CORPUS_META, VERBAL_FREQUENCY_INDEX } from '../data/verbalFrequencyIndex';
@@ -21,6 +22,9 @@ export const VerbalCorpusPage: React.FC<VerbalCorpusPageProps> = ({ onBack, onPr
   const [sort, setSort] = useState<'questionCount' | 'answerCount'>('questionCount');
   const [page, setPage] = useState(0);
   const [selectedWord, setSelectedWord] = useState<string | null>(null);
+  const [showAnalytics, setShowAnalytics] = useState(false);
+  const [analyticsDim, setAnalyticsDim] = useState<'rising' | 'cooling' | 'traps' | 'core' | 'national'>('rising');
+  const analytics = useMemo(() => computeVerbalCorpusAnalytics(10), []);
 
   const rows = useMemo(() => VERBAL_FREQUENCY_INDEX.filter((row) =>
     (deferredQuery ? row.word.includes(deferredQuery) : scope === 'national' || row.questionCount >= 3) &&
@@ -87,6 +91,87 @@ export const VerbalCorpusPage: React.FC<VerbalCorpusPageProps> = ({ onBack, onPr
           </label>
         </div>
         <div role="status" style={{ fontSize: 12, color: 'var(--text-secondary)' }}>找到 {rows.length.toLocaleString()} 个词形</div>
+      </div>
+
+      <div className="card" style={{ padding: 14, borderRadius: 24, display: 'grid', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
+              十年真题多维透视（近 5 年对比前 5 年题次比 {analytics.recentVsEarlyRatioPct}%）
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+              实算升温词 / 降温词 / 高频陪跑干扰词 / 高命中核心词 / 国考偏重词
+            </div>
+          </div>
+          <button
+            type="button"
+            className="chip chip--active"
+            style={{ fontSize: 12, padding: '6px 12px' }}
+            onClick={() => setShowAnalytics((v) => !v)}
+          >
+            {showAnalytics ? '收起透视' : '展开多维透视'}
+          </button>
+        </div>
+        {showAnalytics && (
+          <>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {([
+                { id: 'rising', label: '近年升温词' },
+                { id: 'cooling', label: '十年降温词' },
+                { id: 'traps', label: '高频陪跑干扰词' },
+                { id: 'core', label: '高命中答案词' },
+                { id: 'national', label: '国考高频词' },
+              ] as const).map((dim) => (
+                <button
+                  key={dim.id}
+                  type="button"
+                  className={`chip ${analyticsDim === dim.id ? 'chip--active' : ''}`}
+                  style={{ fontSize: 12, padding: '5px 10px' }}
+                  onClick={() => setAnalyticsDim(dim.id)}
+                >
+                  {dim.label}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
+              {(analyticsDim === 'rising' ? analytics.risingWords : analyticsDim === 'cooling' ? analytics.coolingWords : []).map((w) => (
+                <button
+                  key={w.word}
+                  type="button"
+                  className="card"
+                  style={{ padding: 10, borderRadius: 14, textAlign: 'left', display: 'grid', gap: 4 }}
+                  onClick={() => { setQuery(w.word); setPage(0); setSelectedWord(w.word); }}
+                >
+                  <strong style={{ fontSize: 14, color: 'var(--text)' }}>{w.word}</strong>
+                  <span className="tabular" style={{ fontSize: 11, color: w.delta >= 0 ? 'var(--good)' : 'var(--bad)', fontWeight: 700 }}>
+                    17–21年 {w.earlyCount}次 → 22–26年 {w.recentCount}次 ({w.delta >= 0 ? `+${w.delta}` : w.delta})
+                  </span>
+                </button>
+              ))}
+              {(analyticsDim === 'traps'
+                ? analytics.highDistractorTraps
+                : analyticsDim === 'core'
+                  ? analytics.highHitCoreWords
+                  : analyticsDim === 'national'
+                    ? analytics.nationalPreferredWords
+                    : []
+              ).map((w) => (
+                <button
+                  key={w.word}
+                  type="button"
+                  className="card"
+                  style={{ padding: 10, borderRadius: 14, textAlign: 'left', display: 'grid', gap: 4 }}
+                  onClick={() => { setQuery(w.word); setPage(0); setSelectedWord(w.word); }}
+                >
+                  <strong style={{ fontSize: 14, color: 'var(--text)' }}>{w.word}</strong>
+                  <span className="tabular" style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                    出现{w.questionCount} · 答案{w.answerCount} ({w.answerRatePct}%) · 国考{w.nationalCount}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
       </div>
 
       {rows.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE).map((row) => {

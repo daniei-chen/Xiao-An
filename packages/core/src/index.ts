@@ -49,3 +49,7 @@ export * from './dataAnalysisV020Sets.js';
 export * from './estimationCoach.js';
 export * from './quantV020Templates.js';
 export * from './shenlunV020Coach.js';
+export * from './verbalAnalytics.js';
+export * from './verbalReadingV020.js';
+export * from './theoryV020Data.js';
+export * from './commonSenseV020Cards.js';

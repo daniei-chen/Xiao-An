@@ -13,8 +13,13 @@ import {
   MistakeItem,
   PracticeRecord,
   READING_FRAGMENT_DRILLS,
+  READING_MICRO_SKILL_GUIDES,
+  READING_V020_MICRO_DRILLS,
   ReadingFragmentDrill,
+  ReadingMicroDrill,
+  ReadingMicroSkill,
   buildReadingFragmentBatch,
+  buildReadingV020Batch,
   readingFragmentToPracticeQuestion,
 } from '@xingce/core';
 import { XiaoAnMascotFx, pickXiaoAnReactionLine, pickXiaoAnSettlementLine } from './XiaoAnMascotFx';
@@ -53,6 +58,12 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
   const [logs, setLogs] = useState<FragmentLog[]>([]);
   const [streak, setStreak] = useState(0);
   const [done, setDone] = useState(false);
+  const [microSkill, setMicroSkill] = useState<'全部' | ReadingMicroSkill>('全部');
+  const [microDrills, setMicroDrills] = useState<ReadingMicroDrill[] | null>(null);
+  const [microIdx, setMicroIdx] = useState(0);
+  const [microPicked, setMicroPicked] = useState<number | null>(null);
+  const [microHits, setMicroHits] = useState(0);
+  const [microDone, setMicroDone] = useState(false);
   const startedAtRef = useRef<number>(Date.now());
   const sessionLoggedRef = useRef(false);
   const progress = useChoiceProgress('reading', 'idioms', (record, mistakes) => {
@@ -175,6 +186,108 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
   }, []);
 
   // Setup Screen
+  if (!drills && microDrills) {
+    const mCur = microDrills[microIdx];
+    return (
+      <div className="app-shell app-shell--no-tab subject-page">
+        <div className="ios-nav-bar subject-nav">
+          <button type="button" className="ios-back-btn" onClick={() => setMicroDrills(null)}>
+            <ChevronLeft size={20} /> 返回阅读
+          </button>
+          <span className="subject-nav__title">五大微技定位（{microDrills.length}题）</span>
+          <span className="tabular" style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
+            {microDone ? '完成' : `${microIdx + 1}/${microDrills.length}`}
+          </span>
+        </div>
+        {microDone ? (
+          <div className="card" style={{ padding: 20, borderRadius: 24, textAlign: 'center', display: 'grid', gap: 12 }}>
+            <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--accent)' }}>
+              定位命中 {microHits} / {microDrills.length}
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+              结合信号词定位核心句，排除背景干扰与以偏概全！
+            </div>
+            <button type="button" className="btn btn-primary btn-pill" onClick={() => setMicroDrills(null)}>
+              返回题量选择
+            </button>
+          </div>
+        ) : mCur ? (
+          <div className="card" style={{ padding: 16, borderRadius: 24, display: 'grid', gap: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span className="chip chip--active" style={{ fontSize: 11, padding: '4px 10px' }}>
+                {mCur.skill} · 信号词「{mCur.signalWord}」
+              </span>
+            </div>
+            <div style={{ fontSize: 14, lineHeight: 1.7, color: 'var(--text)' }}>{mCur.passage}</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>{mCur.prompt}</div>
+            <div style={{ display: 'grid', gap: 8 }}>
+              {mCur.options.map((opt, oi) => {
+                const answered = microPicked !== null;
+                const isAns = oi === mCur.answerIndex;
+                const isSel = microPicked === oi;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    disabled={answered}
+                    className="card"
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 14,
+                      textAlign: 'left',
+                      fontSize: 13,
+                      lineHeight: 1.5,
+                      border: answered
+                        ? `1.5px solid ${isAns ? 'var(--good)' : isSel ? 'var(--bad)' : 'var(--border)'}`
+                        : '1px solid var(--border)',
+                    }}
+                    onClick={() => {
+                      setMicroPicked(oi);
+                      if (oi === mCur.answerIndex) {
+                        setMicroHits((h) => h + 1);
+                        playCorrectSound(soundEnabled, 1);
+                        triggerHaptic('success');
+                      } else {
+                        playWrongSound(soundEnabled);
+                        triggerHaptic('error');
+                      }
+                    }}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+            {microPicked !== null && (
+              <div className="card card-blue" style={{ padding: 12, borderRadius: 14, display: 'grid', gap: 6 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
+                  核心主旨句：{mCur.coreSentence}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  {mCur.analysis}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-pill"
+                  style={{ padding: '8px 14px', fontSize: 13 }}
+                  onClick={() => {
+                    if (microIdx + 1 >= microDrills.length) setMicroDone(true);
+                    else {
+                      setMicroIdx((i) => i + 1);
+                      setMicroPicked(null);
+                    }
+                  }}
+                >
+                  {microIdx + 1 >= microDrills.length ? '查看结算' : '下一题'}
+                </button>
+              </div>
+            )}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   if (!drills) {
     return (
       <div className="app-shell app-shell--no-tab subject-page">
@@ -214,6 +327,50 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
               ))}
             </div>
           </fieldset>
+        </section>
+
+        <section className="card" style={{ padding: 14, borderRadius: 24, display: 'grid', gap: 10 }} aria-label="五大阅读微技 60 题定位专练">
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
+              五大阅读微技 · {READING_V020_MICRO_DRILLS.length} 道核心句定位专练
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+              专治抓不住主旨句与被背景带偏：先识信号词，再三秒定位核心句
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {(['全部', ...READING_MICRO_SKILL_GUIDES.map((g) => g.skill)] as const).map((sk) => (
+              <button
+                key={sk}
+                type="button"
+                className={`chip ${microSkill === sk ? 'chip--active' : ''}`}
+                style={{ fontSize: 12, padding: '5px 10px' }}
+                onClick={() => setMicroSkill(sk)}
+              >
+                {sk}
+              </button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {[5, 10, 12].map((cnt) => (
+              <button
+                key={cnt}
+                type="button"
+                className="btn btn-primary btn-pill"
+                style={{ fontSize: 12, padding: '7px 14px' }}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setMicroDrills(buildReadingV020Batch(cnt, microSkill));
+                  setMicroIdx(0);
+                  setMicroPicked(null);
+                  setMicroHits(0);
+                  setMicroDone(false);
+                }}
+              >
+                练 {cnt} 题微技定位
+              </button>
+            ))}
+          </div>
         </section>
       </div>
     );

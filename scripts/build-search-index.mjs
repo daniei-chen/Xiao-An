@@ -7,7 +7,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ANALOGY_DRILLS,
+  COMMON_SENSE_COMPARE_CARDS,
   COMMON_SENSE_DRILLS,
+  COMMON_SENSE_TIMELINE_CARDS,
+  COMMON_SENSE_V020_CARDS,
   CONFUSABLE_WORD_PAIRS,
   CORE_FORMULAS,
   DEFINITION_DRILLS,
@@ -18,9 +21,17 @@ import {
   MARK_LECTURE_PARTS,
   POLITICAL_COMBO_DRILLS,
   POLITICAL_THEORY_CARDS,
+  QUANT_TEMPLATE_TOPICS,
   READING_FRAGMENT_DRILLS,
+  READING_V020_MICRO_DRILLS,
+  SHENLUN_16SET_HIGH_RISK_CASES,
+  SHENLUN_DIALECTICAL_ESSAYS,
+  SHENLUN_DOC_20_CHECKLIST,
   SHENLUN_EXAM_REDLINES,
+  SHENLUN_SUPERORDINATE_DRILLS,
   SHENLUN_WORKSHOP_ITEMS,
+  THEORY_RED_BLUE_CARDS,
+  VERBAL_WORD_FREQUENCIES,
 } from '../packages/core/dist/esm/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -247,6 +258,139 @@ export function buildSearchIndexPayload() {
         kind: 'route',
         route: { view: 'common_sense', initialTopic: cs.topic, initialDetailId: cs.id },
       },
+    });
+  }
+
+  for (const tl of COMMON_SENSE_TIMELINE_CARDS) {
+    entries.push({
+      k: `cstl_${tl.id}`,
+      s: 'common_sense',
+      b: `时间轴 · ${tl.era}`,
+      t: `${tl.year} ${tl.event}`,
+      n: clip(tl.significance, 96),
+      h: clip(tl.examPoint, 90).toLowerCase(),
+      a: { kind: 'route', route: { view: 'common_sense' } },
+    });
+  }
+
+  for (const cmp of COMMON_SENSE_COMPARE_CARDS) {
+    entries.push({
+      k: `cscmp_${cmp.id}`,
+      s: 'common_sense',
+      b: `高频对比 · ${cmp.domain}`,
+      t: cmp.title,
+      n: clip(cmp.distinctionTip, 96),
+      h: clip(`${cmp.leftLabel} ${cmp.rightLabel}`, 90).toLowerCase(),
+      a: { kind: 'route', route: { view: 'common_sense' } },
+    });
+  }
+
+  for (const card of COMMON_SENSE_V020_CARDS) {
+    entries.push({
+      k: `csv2_${card.id}`,
+      s: 'common_sense',
+      b: `常识速记 · ${card.domain}`,
+      t: card.title,
+      n: clip(card.coreRule, 96),
+      h: clip(card.trapWarning, 90).toLowerCase(),
+      a: { kind: 'route', route: { view: 'common_sense' } },
+    });
+  }
+
+  for (const qt of QUANT_TEMPLATE_TOPICS) {
+    entries.push({
+      k: `qt_${qt.id}`,
+      s: 'formula',
+      b: '数量母题专项',
+      t: qt.label,
+      n: clip(`${qt.formula} · ${qt.trick}`, 96),
+      h: `${qt.label} ${qt.formula} ${qt.trick}`.toLowerCase(),
+      a: { kind: 'route', route: { view: 'quant_templates', initialTopic: qt.id } },
+    });
+  }
+
+  for (const rb of THEORY_RED_BLUE_CARDS) {
+    entries.push({
+      k: `trb_${rb.id}`,
+      s: 'theory',
+      b: `红蓝辨析 · ${rb.topicTag}`,
+      t: rb.concept,
+      n: clip(rb.blueAccurate, 96),
+      h: clip(`${rb.redTrap} ${rb.highlightDiff}`, 100).toLowerCase(),
+      a: { kind: 'route', route: { view: 'theory', initialLectureTopicId: rb.lectureTopicId } },
+    });
+  }
+
+  for (const rd of READING_V020_MICRO_DRILLS) {
+    entries.push({
+      k: `rd2_${rd.id}`,
+      s: 'verbal',
+      b: `阅读微技 · ${rd.skill}`,
+      t: `${rd.signalWord}｜${clip(rd.coreSentence, 48)}`,
+      n: clip(rd.options[rd.answerIndex] ?? '', 96),
+      h: clip(`${rd.passage} ${rd.analysis}`, 100).toLowerCase(),
+      a: { kind: 'route', route: { view: 'idioms', initialMode: 'reading' } },
+    });
+  }
+
+  for (const vc of VERBAL_WORD_FREQUENCIES) {
+    if (vc.questionCount < 3) continue;
+    entries.push({
+      k: `vc_${vc.word}`,
+      s: 'verbal',
+      b: `十年词频 · 共${vc.questionCount}题`,
+      t: vc.word,
+      n: `十年真题出现 ${vc.questionCount} 次（参考答案 ${vc.answerCount} 次 / 国考 ${vc.nationalCount} 次）`,
+      h: vc.word.toLowerCase(),
+      a: { kind: 'route', route: { view: 'idioms', initialMode: 'context' } },
+    });
+  }
+
+  for (const sc of SHENLUN_16SET_HIGH_RISK_CASES) {
+    entries.push({
+      k: `slc_${sc.id}`,
+      s: 'shenlun',
+      b: `真题病历 · ${sc.rootCauseTag}`,
+      t: `${sc.setCode} ${sc.paperName} ${sc.questionNo}`,
+      n: clip(sc.symptomSummary, 96),
+      h: clip(sc.fixRule, 90).toLowerCase(),
+      a: { kind: 'route', route: { view: 'shenlun', initialTab: 'redlines' } },
+    });
+  }
+
+  for (const sup of SHENLUN_SUPERORDINATE_DRILLS) {
+    entries.push({
+      k: `slsup_${sup.id}`,
+      s: 'shenlun',
+      b: `上位词 · ${sup.domain}`,
+      t: `${sup.heading4to6} ← ${clip(sup.naiveCopy, 24)}`,
+      n: clip(sup.materialCue, 96),
+      h: clip(sup.reason, 90).toLowerCase(),
+      a: { kind: 'route', route: { view: 'shenlun', initialTab: 'redlines' } },
+    });
+  }
+
+  for (const doc20 of SHENLUN_DOC_20_CHECKLIST) {
+    entries.push({
+      k: `sldoc_${doc20.id}`,
+      s: 'shenlun',
+      b: `公文清单 · ${doc20.category}`,
+      t: doc20.name,
+      n: clip(doc20.redlineTrap, 96),
+      h: doc20.name.toLowerCase(),
+      a: { kind: 'route', route: { view: 'shenlun', initialTab: 'formats' } },
+    });
+  }
+
+  for (const de of SHENLUN_DIALECTICAL_ESSAYS) {
+    entries.push({
+      k: `slde_${de.id}`,
+      s: 'shenlun',
+      b: '大作文辩证立意',
+      t: de.title,
+      n: clip(de.centralThesis, 96),
+      h: clip(`${de.dim1} ${de.dim2} ${de.dim3}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'shenlun', initialTab: 'redlines' } },
     });
   }
 
