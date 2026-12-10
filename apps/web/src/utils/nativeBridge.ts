@@ -23,6 +23,11 @@ interface XingceNativeBridge {
   cancelApkDownload?: () => void;
   installDownloadedApk?: () => void;
   openExternalUrl?: (url: string) => void;
+  syncFocusTimerNotification?: (title: string, subtitle: string, remainingSec: number, running: boolean) => void;
+  stopFocusTimerNotification?: () => void;
+  setAmbientAudioFocus?: (active: boolean) => void;
+  updateWidgetSnapshot?: (json: string) => boolean;
+  consumeSharedText?: () => string | null;
 }
 
 declare global {
@@ -30,6 +35,7 @@ declare global {
     XingceNative?: XingceNativeBridge;
     __xingceHandleBack?: () => boolean;
     __xiaoanDownloadEvent?: (ev: ApkDownloadProgressEvent) => void;
+    __xiaoanSharedText?: (text: string) => void;
   }
 }
 
@@ -413,4 +419,57 @@ export function dispatchNativeBack(): boolean {
 
 if (typeof window !== 'undefined') {
   window.__xingceHandleBack = dispatchNativeBack;
+}
+
+export function syncNativeFocusNotification(
+  title: string,
+  subtitle: string,
+  remainingSec: number,
+  running: boolean
+): void {
+  try {
+    window.XingceNative?.syncFocusTimerNotification?.(title, subtitle, Math.max(0, Math.round(remainingSec)), running);
+  } catch {
+    // ignore unsupported environments
+  }
+}
+
+export function stopNativeFocusNotification(): void {
+  try {
+    window.XingceNative?.stopFocusTimerNotification?.();
+  } catch {
+    // ignore
+  }
+}
+
+export function setNativeAmbientAudioFocus(active: boolean): void {
+  try {
+    window.XingceNative?.setAmbientAudioFocus?.(active);
+  } catch {
+    // ignore
+  }
+}
+
+export interface WidgetSnapshotInput {
+  examName: string;
+  daysLeft: number;
+  todayCount: number;
+  rescueCount: number;
+  rescueItems: string[];
+}
+
+export function syncNativeWidgetSnapshot(snapshot: WidgetSnapshotInput): void {
+  try {
+    window.XingceNative?.updateWidgetSnapshot?.(JSON.stringify(snapshot));
+  } catch {
+    // ignore
+  }
+}
+
+export function consumeNativeSharedText(): string | null {
+  try {
+    return window.XingceNative?.consumeSharedText?.() ?? null;
+  } catch {
+    return null;
+  }
 }

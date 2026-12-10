@@ -6,7 +6,13 @@ import {
   FocusSession,
   uid,
 } from '@xingce/core';
-import { triggerHaptic, vibrateStageAlert } from '../utils/nativeBridge';
+import {
+  setNativeAmbientAudioFocus,
+  stopNativeFocusNotification,
+  syncNativeFocusNotification,
+  triggerHaptic,
+  vibrateStageAlert,
+} from '../utils/nativeBridge';
 import { AmbientController, AmbientProfile, playStageChime } from '../utils/sound';
 
 const TIMER_STORAGE_KEY = 'xiaoan_focus_timer_state_v1';
@@ -401,8 +407,10 @@ export function useFocusTimer(
   useEffect(() => {
     if (!ambientCtrlRef.current) ambientCtrlRef.current = new AmbientController();
     ambientCtrlRef.current.start(ambient, ambientSecondary, ambientVolumeRef.current);
+    setNativeAmbientAudioFocus(ambient !== 'off' || ambientSecondary !== 'off');
     return () => {
       ambientCtrlRef.current?.stop();
+      setNativeAmbientAudioFocus(false);
     };
   }, [ambient, ambientSecondary]);
 
@@ -962,6 +970,27 @@ export function useFocusTimer(
       flashHud('计时不足 10 秒，已重置');
     }
   }, [saveSessionOnce, flashHud]);
+
+  const remainQuarter = Math.floor(state.remainSec / 15);
+  const stageRemainQuarter = Math.floor(state.stageRemainSec / 15);
+
+  useEffect(() => {
+    if (state.running) {
+      syncNativeFocusNotification(activeLabelRef.current, '单项专注计时 · 切屏不中断', state.remainSec, true);
+      return;
+    }
+    if (state.timelineRunning) {
+      const stage = state.stages[state.stageIdx];
+      syncNativeFocusNotification(
+        stage ? `分段 · ${stage.label}` : '模考分段计时',
+        stage?.tip || '按真卷顺序推进',
+        state.stageRemainSec,
+        true
+      );
+      return;
+    }
+    stopNativeFocusNotification();
+  }, [state.running, state.timelineRunning, state.focusMode, state.stageIdx, remainQuarter, stageRemainQuarter]);
 
   const isAnyRunning = state.running || state.timelineRunning;
   const liveBadgeText = state.running

@@ -40,6 +40,7 @@ import { CupertinoDatePicker } from '../components/CupertinoDatePicker';
 import { SegmentedControl } from '../components/SegmentedControl';
 import {
   AccountUser,
+  CloudSnapshotMeta,
   ReaderFontScale,
   readerFontScalePatch,
   resolveReaderFontScale,
@@ -85,6 +86,9 @@ interface ProfilePageProps {
   onChangeAccountPassword: (input: { currentPassword: string; newPassword: string }) => Promise<{ ok: boolean; message: string }>;
   onResetAccountPassword: (input: { username: string; inviteCode: string; newPassword: string }) => Promise<{ ok: boolean; message: string }>;
   onSyncAccountNow: () => Promise<{ ok: boolean; message: string }>;
+  onListCloudSnapshots?: () => Promise<CloudSnapshotMeta[]>;
+  onCreateCloudSnapshot?: (label: string) => Promise<{ ok: boolean; message: string }>;
+  onRestoreCloudSnapshot?: (snapshotId: string) => Promise<{ ok: boolean; message: string }>;
   onOpenCheatsheet: () => void;
   onImportJson: (text: string) => { ok: boolean; summary?: string };
   onClearRecords: () => void;
@@ -155,6 +159,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   checkingUpdate,
   onCheckUpdate,
   onOpenUpdateModal,
+  onListCloudSnapshots,
+  onCreateCloudSnapshot,
+  onRestoreCloudSnapshot,
 }) => {
   const { preferences } = payload;
   const profile = payload.profile ?? DEFAULT_PROFILE;
@@ -1230,6 +1237,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               <BackupSection
                 payload={payload}
                 localStats={localStats}
+                isSignedIn={Boolean(authUser)}
+                onListCloudSnapshots={onListCloudSnapshots}
+                onCreateCloudSnapshot={onCreateCloudSnapshot}
+                onRestoreCloudSnapshot={onRestoreCloudSnapshot}
                 onImportJson={onImportJson}
                 onClearRecords={onClearRecords}
               />

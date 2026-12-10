@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.60"><img src="https://img.shields.io/badge/最新版本-v0.0.60-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.60" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/最新版本-v0.1.0-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.1.0" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -31,6 +31,10 @@
 </div>
 
 ---
+
+## v0.1.0 五里程碑收官版（原生深耕 · 云同步 v2 · 全维度 QA）
+
+v0.1.0 / `versionCode 40` 为 v0.1.0 五里程碑演进路线图 Wave 5–6 正式收官版，APK 大小为 `11,894,690 B`，SHA-256 为 `200a8b382b669fc804efdf13ae722c11fcd08bc3218d7e15ff1fbca408abff89`（沿用原签名）：新增 Android 原生 WAL SQLite 学习库（自动迁移旧存档并保留空值墓碑）、`FocusTimerService` 静默前台倒计时状态栏与系统音频焦点协调、`2×1` 考期与 `4×2` FSRS 桌面小组件及 `ACTION_SEND` 系统文本分享导入；服务端上线 `POST /api/account/sync/v2`（gzip 压缩与 9 分桶增量）与最多保留 5 份的「云端时光机」一键回滚快照；平板分屏新增全局 `?` 快捷键浮层（`Ctrl/Cmd+K` / `Alt+1~5` / `Alt+S` / `Esc`）；完成 10,000 次生成器 Fuzz、5,000 错题高压压测、无头 Chrome CDP 端到端测试及 Android 15 模拟器从 `v0.0.60` 覆盖安装实测。APK 需更新到 0.1.0 才能获得 Android 原生 SQLite 存档、前台专注计时通知、桌面 2×1/4×2 小组件、系统文本分享导入、云同步 v2 时光机快照与平板快捷键支持。网页版打开即可使用。[完整发布说明](releases/release-notes-v0.1.0.md)
 
 ## v0.0.60 语料与文科深度扩容
 

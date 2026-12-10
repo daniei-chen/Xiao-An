@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, Clock3, Moon, PanelLeftClose, PanelLeftOpen, PenTool, Sun } from 'lucide-react';
+import { BookOpen, Clock3, Keyboard, Moon, PanelLeftClose, PanelLeftOpen, PenTool, Sun } from 'lucide-react';
 import { ThemeMode, UserProfile } from '@xingce/core';
 import { AvatarBadge } from './AvatarBadge';
 import { PillTabItem } from './SlidingPillTabBar';
@@ -19,6 +19,7 @@ interface TabletSidebarProps<T extends string> {
   onOpenScratchpad: () => void;
   onOpenCheatsheet: () => void;
   onToggleTheme: () => void;
+  onOpenShortcuts?: () => void;
 }
 
 const SLOT_STEP = 48; // 44px button height + 4px vertical gap
@@ -43,6 +44,7 @@ export function TabletSidebar<T extends string>({
   onOpenScratchpad,
   onOpenCheatsheet,
   onToggleTheme,
+  onOpenShortcuts,
 }: TabletSidebarProps<T>) {
   const navRef = useRef<HTMLElement>(null);
   const activeIndex = Math.max(0, tabs.findIndex((t) => t.id === activeTab));
@@ -313,6 +315,18 @@ export function TabletSidebar<T extends string>({
           {theme === 'dark' ? <Sun size={17} strokeWidth={2} /> : <Moon size={17} strokeWidth={2} />}
           <span className="tablet-tool-label">{theme === 'dark' ? '亮白模式' : '纯黑模式'}</span>
         </button>
+        {onOpenShortcuts ? (
+          <button
+            type="button"
+            className="tablet-tool-item"
+            onClick={onOpenShortcuts}
+            title="键盘与分屏快捷键 (?)"
+            aria-label="快捷键说明"
+          >
+            <Keyboard size={17} strokeWidth={2} />
+            <span className="tablet-tool-label">快捷键 (?)</span>
+          </button>
+        ) : null}
       </div>
     </aside>
   );

@@ -1,8 +1,14 @@
 package com.xingce.assistant;
 
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -58,6 +64,9 @@ public class MainActivity extends BridgeActivity {
     private volatile Thread activeDownloadThread = null;
     private volatile File latestDownloadedApk = null;
     private volatile File pendingInstallApk = null;
+    private volatile String pendingSharedText = null;
+    private AudioFocusRequest activeAudioFocusRequest = null;
+    private final AudioManager.OnAudioFocusChangeListener audioFocusListener = focusChange -> {};
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -108,6 +117,39 @@ public class MainActivity extends BridgeActivity {
                 );
             }
         });
+
+        captureSharedText(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        captureSharedText(intent);
+    }
+
+    private void captureSharedText(Intent intent) {
+        if (intent == null) return;
+        if (!Intent.ACTION_SEND.equals(intent.getAction())) return;
+        String mime = intent.getType();
+        if (mime != null && !mime.startsWith("text/")) return;
+        String shared = intent.getStringExtra(Intent.EXTRA_TEXT);
+        if (shared == null) return;
+        String trimmed = shared.trim();
+        if (trimmed.isEmpty()) return;
+        if (trimmed.length() > 4000) {
+            trimmed = trimmed.substring(0, 4000);
+        }
+        pendingSharedText = trimmed;
+        final String js = "(function(){ if (window.__xiaoanSharedText) window.__xiaoanSharedText(" +
+            JSONObject.quote(trimmed) +
+            "); })();";
+        runOnUiThread(() -> {
+            WebView webView = bridge != null ? bridge.getWebView() : null;
+            if (webView != null) {
+                webView.evaluateJavascript(js, null);
+            }
+        });
     }
 
     @Override
@@ -125,7 +167,42 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onDestroy() {
         downloadCancelFlag.set(true);
+        abandonNativeAudioFocus();
         super.onDestroy();
+    }
+
+    private void requestNativeAudioFocus() {
+        try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (activeAudioFocusRequest == null) {
+                    AudioAttributes attrs = new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build();
+                    activeAudioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                        .setAudioAttributes(attrs)
+                        .setOnAudioFocusChangeListener(audioFocusListener)
+                        .build();
+                }
+                am.requestAudioFocus(activeAudioFocusRequest);
+            } else {
+                am.requestAudioFocus(audioFocusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void abandonNativeAudioFocus() {
+        try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && activeAudioFocusRequest != null) {
+                am.abandonAudioFocusRequest(activeAudioFocusRequest);
+            } else {
+                am.abandonAudioFocus(audioFocusListener);
+            }
+        } catch (Throwable ignored) {}
     }
 
     private void applySystemBarTheme(boolean dark) {
@@ -676,22 +753,97 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public String readLearningStorage(String key) {
             if (!isLearningStorageKey(key)) return null;
-            return getSharedPreferences("xiaoan_learning_storage_v1", Context.MODE_PRIVATE).getString(key, null);
+            LearningStorageDbHelper db = LearningStorageDbHelper.getInstance(MainActivity.this);
+            String fromDb = db.getValue(key);
+            if (fromDb != null) return fromDb;
+            String legacy = getSharedPreferences("xiaoan_learning_storage_v1", Context.MODE_PRIVATE).getString(key, null);
+            if (legacy != null) {
+                db.putValue(key, legacy);
+            }
+            return legacy;
         }
 
         @JavascriptInterface
         public boolean writeLearningStorage(String key, String value) {
             if (!isLearningStorageKey(key) || value == null) return false;
-            return getSharedPreferences("xiaoan_learning_storage_v1", Context.MODE_PRIVATE)
-                .edit().putString(key, value).commit();
+            boolean dbOk = LearningStorageDbHelper.getInstance(MainActivity.this).putValue(key, value);
+            boolean prefsOk = true;
+            if (value.length() <= 1_500_000) {
+                prefsOk = getSharedPreferences("xiaoan_learning_storage_v1", Context.MODE_PRIVATE)
+                    .edit().putString(key, value).commit();
+            }
+            return dbOk || prefsOk;
         }
 
         @JavascriptInterface
         public boolean removeLearningStorage(String key) {
             if (!isLearningStorageKey(key)) return false;
-            // A cleared value must also override an older WebView copy after process death.
-            return getSharedPreferences("xiaoan_learning_storage_v1", Context.MODE_PRIVATE)
+            // A cleared tombstone ("") must be kept in both SQLite and SharedPreferences.
+            boolean dbOk = LearningStorageDbHelper.getInstance(MainActivity.this).putValue(key, "");
+            boolean prefsOk = getSharedPreferences("xiaoan_learning_storage_v1", Context.MODE_PRIVATE)
                 .edit().putString(key, "").commit();
+            return dbOk || prefsOk;
+        }
+
+        @JavascriptInterface
+        public void syncFocusTimerNotification(String title, String subtitle, int remainingSec, boolean running) {
+            try {
+                Intent svc = new Intent(MainActivity.this, FocusTimerService.class);
+                svc.setAction(FocusTimerService.ACTION_SYNC);
+                svc.putExtra(FocusTimerService.EXTRA_TITLE, title == null ? "" : title);
+                svc.putExtra(FocusTimerService.EXTRA_SUBTITLE, subtitle == null ? "" : subtitle);
+                svc.putExtra(FocusTimerService.EXTRA_REMAINING_SEC, Math.max(0, remainingSec));
+                svc.putExtra(FocusTimerService.EXTRA_RUNNING, running);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(svc);
+                } else {
+                    startService(svc);
+                }
+            } catch (Throwable ignored) {}
+        }
+
+        @JavascriptInterface
+        public void stopFocusTimerNotification() {
+            try {
+                stopService(new Intent(MainActivity.this, FocusTimerService.class));
+            } catch (Throwable ignored) {}
+        }
+
+        @JavascriptInterface
+        public void setAmbientAudioFocus(boolean active) {
+            if (active) {
+                requestNativeAudioFocus();
+            } else {
+                abandonNativeAudioFocus();
+            }
+        }
+
+        @JavascriptInterface
+        public boolean updateWidgetSnapshot(String json) {
+            if (json == null || json.length() > 32_768) return false;
+            try {
+                SharedPreferences prefs = getSharedPreferences(XiaoAnCompactWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+                prefs.edit().putString(XiaoAnCompactWidgetProvider.KEY_SNAPSHOT, json).apply();
+                AppWidgetManager mgr = AppWidgetManager.getInstance(MainActivity.this);
+                int[] compactIds = mgr.getAppWidgetIds(new ComponentName(MainActivity.this, XiaoAnCompactWidgetProvider.class));
+                for (int id : compactIds) {
+                    XiaoAnCompactWidgetProvider.updateWidget(MainActivity.this, mgr, id);
+                }
+                int[] rescueIds = mgr.getAppWidgetIds(new ComponentName(MainActivity.this, XiaoAnRescueWidgetProvider.class));
+                for (int id : rescueIds) {
+                    XiaoAnRescueWidgetProvider.updateWidget(MainActivity.this, mgr, id);
+                }
+                return true;
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public String consumeSharedText() {
+            String cur = pendingSharedText;
+            pendingSharedText = null;
+            return cur;
         }
 
         @JavascriptInterface

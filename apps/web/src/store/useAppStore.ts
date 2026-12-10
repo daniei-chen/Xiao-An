@@ -27,7 +27,12 @@ import {
   sanitizeImportedPayload,
   uid,
 } from '@xingce/core';
-import { getOfficialPortalOrigin, isRunningInCapacitor, syncNativeTheme } from '../utils/nativeBridge';
+import {
+  getOfficialPortalOrigin,
+  isRunningInCapacitor,
+  syncNativeTheme,
+  syncNativeWidgetSnapshot,
+} from '../utils/nativeBridge';
 import { APP_VERSION, APP_VERSION_CODE } from '../utils/version.generated';
 import { readLearningStorage, writeLearningStorage } from '../utils/learningStorage';
 
@@ -60,6 +65,15 @@ export interface AccountUser {
   wechatBound?: boolean;
   createdAt?: number;
   updatedAt?: number;
+}
+
+export interface CloudSnapshotMeta {
+  id: string;
+  label: string;
+  sizeBytes: number;
+  createdAt: number;
+  recordCount: number;
+  mistakeCount: number;
 }
 
 /**
@@ -283,6 +297,38 @@ export function useAppStore() {
       setStorageWarning(exceedsSyncCapacity(payload, `{"payload":${data}}`) ? SYNC_CAPACITY_WARNING : null);
     } catch {
       setStorageWarning('本机存储空间不足或处于无痕模式，建议尽快在「我的 → 本地备份」导出 JSON 备份以免进度丢失。');
+    }
+
+    if (isRunningInCapacitor()) {
+      try {
+        const todayStart = new Date();
+        todayStart.setHours(0, 0, 0, 0);
+        const startMs = todayStart.getTime();
+        const todayCount = (payload.records ?? []).reduce(
+          (sum, r) => (r.timestamp >= startMs ? sum + Math.max(0, r.totalCount || 0) : sum),
+          0
+        );
+        const examDateMs = payload.preferences.targetExamDate
+          ? new Date(`${payload.preferences.targetExamDate}T09:00:00`).getTime()
+          : NaN;
+        const daysLeft = Number.isFinite(examDateMs)
+          ? Math.max(0, Math.ceil((examDateMs - Date.now()) / 86_400_000))
+          : -1;
+        const pendingMistakes = (payload.mistakes ?? []).filter((m) => !m.mastered);
+        const rescueItems = pendingMistakes.slice(0, 3).map((m) => {
+          const title = (m.prompt || m.subTypeLabel || '待攻错题').replace(/\s+/g, ' ').trim();
+          return title.length > 26 ? `${title.slice(0, 25)}…` : title;
+        });
+        syncNativeWidgetSnapshot({
+          examName: payload.preferences.targetExamName || '省考冲刺',
+          daysLeft,
+          todayCount,
+          rescueCount: pendingMistakes.length,
+          rescueItems,
+        });
+      } catch {
+        // ignore widget serialization issues
+      }
     }
   }, [payload]);
 
@@ -973,7 +1019,7 @@ export function useAppStore() {
         setSyncMessage('正在与云端无损合并…');
       }
       try {
-        const res = await fetch(`${base}/api/account/sync`, {
+        let res = await fetch(`${base}/api/account/sync/v2`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -982,6 +1028,17 @@ export function useAppStore() {
           },
           body,
         });
+        if (res.status === 404 || res.status === 405) {
+          res = await fetch(`${base}/api/account/sync`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${authToken}`,
+              ...CLIENT_VERSION_HEADERS,
+            },
+            body,
+          });
+        }
         const data = (await res.json()) as {
           ok: boolean;
           user?: AccountUser;
@@ -1027,6 +1084,84 @@ export function useAppStore() {
       }
     },
     [authToken, persistAuth, applyAuthenticatedPayload]
+  );
+
+  const listCloudSnapshots = useCallback(async (): Promise<CloudSnapshotMeta[]> => {
+    if (!authToken) return [];
+    const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
+    if (!base) return [];
+    try {
+      const res = await fetch(`${base}/api/account/snapshots`, {
+        headers: { Authorization: `Bearer ${authToken}`, ...CLIENT_VERSION_HEADERS },
+      });
+      if (!res.ok) return [];
+      const data = (await res.json()) as { ok?: boolean; snapshots?: CloudSnapshotMeta[] };
+      return data.ok && Array.isArray(data.snapshots) ? data.snapshots : [];
+    } catch {
+      return [];
+    }
+  }, [authToken]);
+
+  const createCloudSnapshot = useCallback(
+    async (label: string): Promise<{ ok: boolean; message: string }> => {
+      if (!authToken) return { ok: false, message: '请先登录云端账号' };
+      const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
+      if (!base) return { ok: false, message: '未配置服务器地址' };
+      try {
+        const res = await fetch(`${base}/api/account/sync/v2`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+            ...CLIENT_VERSION_HEADERS,
+          },
+          body: JSON.stringify({
+            payload: payloadRef.current,
+            createSnapshot: true,
+            snapshotLabel: label.trim() || `手动快照 (${new Date().toLocaleTimeString()})`,
+          }),
+        });
+        const data = (await res.json()) as { ok: boolean; user?: AccountUser; payload?: SyncPayload; error?: string };
+        if (!res.ok || !data.ok || !data.payload) {
+          return { ok: false, message: data.error || `保存快照失败 (${res.status})` };
+        }
+        if (data.user) {
+          applyAuthenticatedPayload(authToken, data.user, data.payload);
+        }
+        return { ok: true, message: '已留存云端快照（最多保留最近 5 份）' };
+      } catch {
+        return { ok: false, message: '连接服务器失败，请检查网络' };
+      }
+    },
+    [authToken, applyAuthenticatedPayload]
+  );
+
+  const restoreCloudSnapshot = useCallback(
+    async (snapshotId: string): Promise<{ ok: boolean; message: string }> => {
+      if (!authToken) return { ok: false, message: '请先登录云端账号' };
+      const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
+      if (!base) return { ok: false, message: '未配置服务器地址' };
+      try {
+        const res = await fetch(`${base}/api/account/snapshots/restore`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+            ...CLIENT_VERSION_HEADERS,
+          },
+          body: JSON.stringify({ snapshotId }),
+        });
+        const data = (await res.json()) as { ok: boolean; user?: AccountUser; payload?: SyncPayload; error?: string };
+        if (!res.ok || !data.ok || !data.payload) {
+          return { ok: false, message: data.error || `恢复快照失败 (${res.status})` };
+        }
+        applyAuthenticatedPayload(authToken, data.user ?? authUser!, data.payload);
+        return { ok: true, message: '已恢复选定云端快照（恢复前状态已自动备份）' };
+      } catch {
+        return { ok: false, message: '连接服务器失败，请检查网络' };
+      }
+    },
+    [authToken, authUser, applyAuthenticatedPayload]
   );
 
   const logoutAccount = useCallback(async () => {
@@ -1384,8 +1519,12 @@ export function useAppStore() {
     logoutAccount,
     deleteAccount,
     changeAccountPassword,
+    onResetAccountPassword: resetAccountPassword,
     resetAccountPassword,
     syncAccountNow,
+    listCloudSnapshots,
+    createCloudSnapshot,
+    restoreCloudSnapshot,
     recordLastActivity,
     addPracticeRecord,
     addMistakes,

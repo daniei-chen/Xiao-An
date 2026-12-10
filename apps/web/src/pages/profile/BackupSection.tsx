@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Copy, Database, Download, Trash2, Upload, X } from 'lucide-react';
+import { Cloud, Copy, Database, Download, RotateCcw, Trash2, Upload, X } from 'lucide-react';
 import { SyncPayload } from '@xingce/core';
+import { CloudSnapshotMeta } from '../../store/useAppStore';
 import { registerBackHandler } from '../../utils/nativeBridge';
 
 interface LocalBackupStats {
@@ -14,6 +15,10 @@ interface LocalBackupStats {
 interface BackupSectionProps {
   payload: SyncPayload;
   localStats: LocalBackupStats;
+  isSignedIn?: boolean;
+  onListCloudSnapshots?: () => Promise<CloudSnapshotMeta[]>;
+  onCreateCloudSnapshot?: (label: string) => Promise<{ ok: boolean; message: string }>;
+  onRestoreCloudSnapshot?: (snapshotId: string) => Promise<{ ok: boolean; message: string }>;
   onImportJson: (text: string) => { ok: boolean; summary?: string };
   onClearRecords: () => void;
 }
@@ -24,6 +29,10 @@ interface BackupSectionProps {
 export const BackupSection: React.FC<BackupSectionProps> = ({
   payload,
   localStats,
+  isSignedIn = false,
+  onListCloudSnapshots,
+  onCreateCloudSnapshot,
+  onRestoreCloudSnapshot,
   onImportJson,
   onClearRecords,
 }) => {
@@ -31,6 +40,25 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
   const [backupMsg, setBackupMsg] = useState<string>('');
   const [jsonSheetOpen, setJsonSheetOpen] = useState<boolean>(false);
   const [pasteJsonText, setPasteJsonText] = useState<string>('');
+  const [cloudSnapshots, setCloudSnapshots] = useState<CloudSnapshotMeta[]>([]);
+  const [cloudLoading, setCloudLoading] = useState(false);
+
+  const refreshCloudSnapshots = async () => {
+    if (!isSignedIn || !onListCloudSnapshots) return;
+    setCloudLoading(true);
+    try {
+      const list = await onListCloudSnapshots();
+      setCloudSnapshots(list);
+    } finally {
+      setCloudLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isSignedIn && onListCloudSnapshots) {
+      void refreshCloudSnapshots();
+    }
+  }, [isSignedIn]);
 
   useEffect(() => {
     if (!jsonSheetOpen) return;
@@ -183,6 +211,104 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
           <Trash2 size={15} /> 清空并同步到云端
         </button>
       </div>
+
+      {isSignedIn && onListCloudSnapshots ? (
+        <>
+          <div className="section-label">云端时光机（最近 5 份快照）</div>
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Cloud size={16} color="var(--accent)" />
+                <span style={{ fontSize: 14, fontWeight: 600 }}>历史版本可一键回滚</span>
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  type="button"
+                  className="chip"
+                  style={{ fontSize: 12, padding: '5px 10px' }}
+                  disabled={cloudLoading}
+                  onClick={() => void refreshCloudSnapshots()}
+                >
+                  {cloudLoading ? '读取中…' : '刷新'}
+                </button>
+                {onCreateCloudSnapshot ? (
+                  <button
+                    type="button"
+                    className="chip chip--active"
+                    style={{ fontSize: 12, padding: '5px 10px' }}
+                    disabled={cloudLoading}
+                    onClick={async () => {
+                      setCloudLoading(true);
+                      try {
+                        const res = await onCreateCloudSnapshot('手动留存快照');
+                        setBackupMsg(res.message);
+                        await refreshCloudSnapshots();
+                      } finally {
+                        setCloudLoading(false);
+                      }
+                    }}
+                  >
+                    立即留存快照
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            {cloudSnapshots.length === 0 ? (
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+                暂无历史云端快照；每次内容变化同步或点击上方「立即留存快照」会自动保留最近 5 份。
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {cloudSnapshots.map((snap) => (
+                  <div
+                    key={snap.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '10px 12px',
+                      borderRadius: 14,
+                      background: 'var(--surface-alt)',
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{snap.label}</div>
+                      <div className="tabular" style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                        {new Date(snap.createdAt).toLocaleString('zh-CN')} · {snap.recordCount} 轮记录 · {snap.mistakeCount} 条错题
+                      </div>
+                    </div>
+                    {onRestoreCloudSnapshot ? (
+                      <button
+                        type="button"
+                        className="btn btn-tonal btn-pill"
+                        style={{ padding: '6px 12px', fontSize: 12, flexShrink: 0 }}
+                        disabled={cloudLoading}
+                        onClick={async () => {
+                          if (!window.confirm(`确定恢复快照「${snap.label}」吗？恢复前当前状态会自动另存为保护快照。`)) {
+                            return;
+                          }
+                          setCloudLoading(true);
+                          try {
+                            const res = await onRestoreCloudSnapshot(snap.id);
+                            setBackupMsg(res.message);
+                            await refreshCloudSnapshots();
+                          } finally {
+                            setCloudLoading(false);
+                          }
+                        }}
+                      >
+                        <RotateCcw size={12} /> 恢复
+                      </button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      ) : null}
 
       {jsonSheetOpen ? (
         <div className="modal-backdrop" onClick={() => setJsonSheetOpen(false)}>

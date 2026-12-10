@@ -11,11 +11,13 @@ import {
   IconReview,
 } from './components/TabIcons';
 import { useFocusTimer } from './hooks/useFocusTimer';
+import { useViewport } from './hooks/useViewport';
 import { PracticeHome, PracticeRoute, SiteAnnouncement } from './pages/PracticeHome';
 import { useAppStore } from './store/useAppStore';
 import {
   UpdateCheckResult,
   checkRemoteRelease,
+  consumeNativeSharedText,
   getIgnoredUpdateVersion,
   getOfficialPortalOrigin,
   isRunningInCapacitor,
@@ -46,6 +48,9 @@ const FirstAidModal = lazy(() =>
 );
 const UpdateModal = lazy(() =>
   import('./components/UpdateModal').then((m) => ({ default: m.UpdateModal }))
+);
+const ShortcutHelpModal = lazy(() =>
+  import('./components/ShortcutHelpModal').then((m) => ({ default: m.ShortcutHelpModal }))
 );
 const BasicCalcPage = lazy(() =>
   import('./pages/BasicCalcPage').then((m) => ({ default: m.BasicCalcPage }))
@@ -181,6 +186,9 @@ export const App: React.FC = () => {
   const [firstAidOpen, setFirstAidOpen] = useState(false);
   const [scratchSplitActive, setScratchSplitActive] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(loadInitialSidebarCollapsed);
+  const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
+  const [sharedText, setSharedText] = useState<string | null>(null);
+  const viewport = useViewport();
   const [exitToast, setExitToast] = useState(false);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
@@ -299,16 +307,80 @@ export const App: React.FC = () => {
     }
   };
 
-  // Keyboard shortcut Ctrl+K / Cmd+K opens cross-subject spotlight search
+  // Global keyboard shortcuts: Ctrl/Cmd+K search, ? shortcut help, Alt+1..5 tabs, Alt+S scratchpad
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditing =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSearchOpen((v) => !v);
+        return;
+      }
+      if (e.key === 'Escape' && shortcutHelpOpen) {
+        e.preventDefault();
+        setShortcutHelpOpen(false);
+        return;
+      }
+      if (isEditing) return;
+
+      if (e.key === '?') {
+        e.preventDefault();
+        setShortcutHelpOpen((v) => !v);
+        return;
+      }
+      if (e.altKey) {
+        const lower = e.key.toLowerCase();
+        if (lower === 's') {
+          e.preventDefault();
+          setScratchpadOpen((v) => !v);
+          return;
+        }
+        const tabMap: Record<string, MainTab> = {
+          '1': 'practice',
+          '2': 'focus',
+          '3': 'plan',
+          '4': 'review',
+          '5': 'profile',
+        };
+        if (tabMap[lower]) {
+          e.preventDefault();
+          setActiveTab(tabMap[lower]);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
+  }, [shortcutHelpOpen]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute(
+      'data-wide-tablet',
+      viewport.isWideTablet ? 'true' : 'false'
+    );
+  }, [viewport.isWideTablet]);
+
+  useEffect(() => {
+    const initialShared = consumeNativeSharedText();
+    if (initialShared) {
+      setSharedText(initialShared);
+    }
+    window.__xiaoanSharedText = (incoming: string) => {
+      if (incoming && incoming.trim()) {
+        setSharedText(incoming.trim());
+      }
+    };
+    return () => {
+      if (window.__xiaoanSharedText) {
+        delete window.__xiaoanSharedText;
+      }
+    };
   }, []);
 
   // Squeeze-split layout body class when tablet split scratchpad is active
@@ -348,6 +420,10 @@ export const App: React.FC = () => {
   // Root Android hardware back-button handler (LIFO: subpages & modals override this first)
   useEffect(() => {
     return registerBackHandler(() => {
+      if (shortcutHelpOpen) {
+        setShortcutHelpOpen(false);
+        return true;
+      }
       if (updateModalOpen) {
         if (!updateResult?.release?.forceUpdate) {
           setUpdateModalOpen(false);
@@ -479,6 +555,7 @@ export const App: React.FC = () => {
               theme: store.resolvedTheme === 'dark' ? 'light' : 'dark',
             });
           }}
+          onOpenShortcuts={() => setShortcutHelpOpen(true)}
         />
       )}
       {activeTab === 'practice' && (
@@ -808,6 +885,9 @@ export const App: React.FC = () => {
             onChangeAccountPassword={store.changeAccountPassword}
             onResetAccountPassword={store.resetAccountPassword}
             onSyncAccountNow={() => store.syncAccountNow(false)}
+            onListCloudSnapshots={store.listCloudSnapshots}
+            onCreateCloudSnapshot={store.createCloudSnapshot}
+            onRestoreCloudSnapshot={store.restoreCloudSnapshot}
             onOpenCheatsheet={() => setCheatsheetOpen(true)}
             onImportJson={store.importPayloadJson}
             onClearRecords={store.clearLocalRecords}
@@ -886,6 +966,78 @@ export const App: React.FC = () => {
             }}
           />
         </Suspense>
+      ) : null}
+
+      {shortcutHelpOpen ? (
+        <Suspense fallback={null}>
+          <ShortcutHelpModal open={shortcutHelpOpen} onClose={() => setShortcutHelpOpen(false)} />
+        </Suspense>
+      ) : null}
+
+      {sharedText ? (
+        <div
+          className="card anim-pop"
+          style={{
+            position: 'fixed',
+            left: '50%',
+            bottom: 'calc(84px + var(--safe-bottom))',
+            transform: 'translateX(-50%)',
+            width: 'min(92vw, 440px)',
+            zIndex: 90,
+            padding: 14,
+            borderRadius: 18,
+            boxShadow: 'var(--shadow-floating)',
+            border: '1px solid var(--accent)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>收到外部系统分享文本</div>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5, maxHeight: 72, overflow: 'hidden' }}>
+            {sharedText.length > 120 ? `${sharedText.slice(0, 120)}…` : sharedText}
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="chip chip--active"
+              style={{ fontSize: 12, padding: '5px 10px' }}
+              onClick={() => {
+                const line = sharedText.trim();
+                const word = line.split(/[\s：:，,。；;]/)[0]?.slice(0, 12) || '摘录词条';
+                store.addCustomIdiom({
+                  word,
+                  explanation: line.length > 14 ? line.slice(0, 180) : `${line}（外部分享摘录）`,
+                });
+                setSharedText(null);
+                setActiveTab('practice');
+                handleNavigate({ view: 'idioms', initialMode: 'cards' });
+              }}
+            >
+              收入自定义词条
+            </button>
+            <button
+              type="button"
+              className="chip"
+              style={{ fontSize: 12, padding: '5px 10px' }}
+              onClick={() => {
+                setSharedText(null);
+                setActiveTab('practice');
+                handleNavigate({ view: 'shenlun', initialTab: 'workshop' });
+              }}
+            >
+              去申论工坊
+            </button>
+            <button
+              type="button"
+              className="chip"
+              style={{ fontSize: 12, padding: '5px 10px' }}
+              onClick={() => setSharedText(null)}
+            >
+              忽略
+            </button>
+          </div>
+        </div>
       ) : null}
 
       {updateModalOpen && updateResult?.release && updateResult.portalOrigin ? (

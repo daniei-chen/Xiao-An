@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 import {
   DEFAULT_PROFILE,
   POLITICAL_THEORY_CARDS,
@@ -503,6 +504,15 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
         detail TEXT,
         created_at INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS sync_snapshots (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        label TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL,
+        payload_json TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_sync_snapshots_user ON sync_snapshots(user_id, created_at DESC);
     `);
     // 旧库升级：补列（已存在则忽略）
     for (const ddl of [
@@ -603,6 +613,19 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
     const deleteUserStmt = db.prepare('DELETE FROM users WHERE id = ?');
     const deleteUserSessionsStmt = db.prepare('DELETE FROM user_sessions WHERE user_id = ?');
     const deleteUserPayloadStmt = db.prepare('DELETE FROM sync_profiles WHERE sync_key = ?');
+    const insertSnapshotStmt = db.prepare(`
+      INSERT INTO sync_snapshots (id, user_id, label, size_bytes, payload_json, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `);
+    const listSnapshotsStmt = db.prepare(`
+      SELECT id, user_id, label, size_bytes, payload_json, created_at
+      FROM sync_snapshots WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?
+    `);
+    const getSnapshotStmt = db.prepare(
+      'SELECT id, user_id, label, size_bytes, payload_json, created_at FROM sync_snapshots WHERE id = ? AND user_id = ?'
+    );
+    const deleteSnapshotByIdStmt = db.prepare('DELETE FROM sync_snapshots WHERE id = ?');
+    const deleteUserSnapshotsStmt = db.prepare('DELETE FROM sync_snapshots WHERE user_id = ?');
     // ===== 管理后台：用户（含云端数据概况）、反馈处理、统计 =====
     const listUsersAdminStmt = db.prepare(`
       SELECT u.id, u.username, u.nickname, u.auth_provider, u.invite_code, u.compliant,
@@ -817,7 +840,63 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
       deleteUser(userId) {
         deleteUserSessionsStmt.run(userId);
         deleteUserPayloadStmt.run(`user:${userId}`);
+        deleteUserSnapshotsStmt.run(userId);
         return Number(deleteUserStmt.run(userId).changes) === 1;
+      },
+      saveSyncSnapshot(userId, label, payloadObj) {
+        const serialized = JSON.stringify(payloadObj);
+        const id = `snap_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
+        const createdAt = Date.now();
+        const sizeBytes = Buffer.byteLength(serialized, 'utf8');
+        insertSnapshotStmt.run(id, userId, String(label || '云端备份').slice(0, 64), sizeBytes, serialized, createdAt);
+        const all = listSnapshotsStmt.all(userId, 50);
+        for (const extra of all.slice(5)) {
+          deleteSnapshotByIdStmt.run(extra.id);
+        }
+        return {
+          id,
+          label: String(label || '云端备份').slice(0, 64),
+          sizeBytes,
+          createdAt,
+          recordCount: Array.isArray(payloadObj?.records) ? payloadObj.records.length : 0,
+          mistakeCount: Array.isArray(payloadObj?.mistakes) ? payloadObj.mistakes.length : 0,
+        };
+      },
+      listSyncSnapshots(userId, limit = 10) {
+        return listSnapshotsStmt.all(userId, Math.min(20, Math.max(1, Number(limit) || 10))).map((row) => {
+          let recordCount = 0;
+          let mistakeCount = 0;
+          try {
+            const p = JSON.parse(row.payload_json);
+            recordCount = Array.isArray(p?.records) ? p.records.length : 0;
+            mistakeCount = Array.isArray(p?.mistakes) ? p.mistakes.length : 0;
+          } catch {
+            // ignore parse error
+          }
+          return {
+            id: row.id,
+            label: row.label,
+            sizeBytes: row.size_bytes,
+            createdAt: row.created_at,
+            recordCount,
+            mistakeCount,
+          };
+        });
+      },
+      getSyncSnapshot(userId, snapshotId) {
+        const row = getSnapshotStmt.get(snapshotId, userId);
+        if (!row) return null;
+        try {
+          return {
+            id: row.id,
+            label: row.label,
+            sizeBytes: row.size_bytes,
+            createdAt: row.created_at,
+            payload: JSON.parse(row.payload_json),
+          };
+        } catch {
+          return null;
+        }
       },
       listUsersAdmin(limit = 200) {
         return listUsersAdminStmt.all(limit).map((row) => ({
@@ -1017,10 +1096,12 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
   const invitesJsonPath = path.join(dataDir, 'invite_codes.json');
   const studyCheersJsonPath = path.join(dataDir, 'study_cheers.json');
   const auditLogsJsonPath = path.join(dataDir, 'admin_audit_logs.json');
+  const snapshotsJsonPath = path.join(dataDir, 'sync_snapshots.json');
   const map = new Map();
   const usersMap = new Map();
   const sessionsMap = new Map();
   const invitesMap = new Map();
+  const snapshotsMap = new Map();
   let feedbackList = [];
   let studyCheersList = [];
   let auditLogsList = [];
@@ -1124,6 +1205,16 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
       auditLogsList = [];
     }
   }
+  if (fs.existsSync(snapshotsJsonPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(snapshotsJsonPath, 'utf8'));
+      for (const [k, v] of Object.entries(parsed || {})) {
+        if (Array.isArray(v)) snapshotsMap.set(k, v);
+      }
+    } catch {
+      // start fresh
+    }
+  }
   const flushFile = (targetPath, obj) => {
     const tmp = `${targetPath}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(obj), 'utf8');
@@ -1137,6 +1228,7 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
   const flushMeta = () => flushFile(metaJsonPath, storeMeta);
   const flushCheers = () => flushFile(studyCheersJsonPath, studyCheersList);
   const flushAuditLogs = () => flushFile(auditLogsJsonPath, auditLogsList);
+  const flushSnapshots = () => flushFile(snapshotsJsonPath, Object.fromEntries(snapshotsMap.entries()));
 
   return {
     engine: 'json',
@@ -1332,12 +1424,58 @@ function createProfileStore(dataDir, dbPath, storeEngine) {
       flushSessions();
       map.delete(`user:${userId}`);
       flush();
+      if (snapshotsMap.delete(userId)) flushSnapshots();
       const removed = usersMap.delete(userId);
       // 必须落盘：只删内存 usersMap 的话 users.json 里账号还在，
       // 进程一重启（JSON 引擎每次启动都从 users.json 重载）账号就复活——
       // 用户以为注销了，实际还能用原密码登录。三个调用点（自助注销 / 邀请码回滚 / 管理员删除）都走这里。
       if (removed) flushUsers();
       return removed;
+    },
+    saveSyncSnapshot(userId, label, payloadObj) {
+      const serialized = JSON.stringify(payloadObj);
+      const entry = {
+        id: `snap_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
+        label: String(label || '云端备份').slice(0, 64),
+        sizeBytes: Buffer.byteLength(serialized, 'utf8'),
+        createdAt: Date.now(),
+        payload: JSON.parse(serialized),
+      };
+      const cur = snapshotsMap.get(userId) || [];
+      const next = [entry, ...cur].slice(0, 5);
+      snapshotsMap.set(userId, next);
+      flushSnapshots();
+      return {
+        id: entry.id,
+        label: entry.label,
+        sizeBytes: entry.sizeBytes,
+        createdAt: entry.createdAt,
+        recordCount: Array.isArray(payloadObj?.records) ? payloadObj.records.length : 0,
+        mistakeCount: Array.isArray(payloadObj?.mistakes) ? payloadObj.mistakes.length : 0,
+      };
+    },
+    listSyncSnapshots(userId, limit = 10) {
+      const cur = snapshotsMap.get(userId) || [];
+      return cur.slice(0, Math.min(20, Math.max(1, Number(limit) || 10))).map((item) => ({
+        id: item.id,
+        label: item.label,
+        sizeBytes: item.sizeBytes,
+        createdAt: item.createdAt,
+        recordCount: Array.isArray(item.payload?.records) ? item.payload.records.length : 0,
+        mistakeCount: Array.isArray(item.payload?.mistakes) ? item.payload.mistakes.length : 0,
+      }));
+    },
+    getSyncSnapshot(userId, snapshotId) {
+      const cur = snapshotsMap.get(userId) || [];
+      const found = cur.find((s) => s.id === snapshotId);
+      if (!found) return null;
+      return {
+        id: found.id,
+        label: found.label,
+        sizeBytes: found.sizeBytes,
+        createdAt: found.createdAt,
+        payload: found.payload,
+      };
     },
     listUsersAdmin(limit = 200) {
       return [...usersMap.values()]
@@ -1693,10 +1831,55 @@ function sendJson(res, status, data, extraHeaders = {}) {
     'X-Content-Type-Options': 'nosniff',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, HEAD, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Key, X-Admin-Token, Authorization, X-App-Version, X-App-Version-Code',
+    'Access-Control-Allow-Headers': 'Content-Type, Content-Encoding, X-Sync-Key, X-Admin-Token, Authorization, X-App-Version, X-App-Version-Code',
     ...extraHeaders,
   });
   res.end(JSON.stringify(data));
+}
+
+const SYNC_BUCKETS = [
+  'records',
+  'mistakes',
+  'idiomProgress',
+  'planTodos',
+  'focusSessions',
+  'theoryProgress',
+  'lectureProgress',
+  'preferences',
+  'profile',
+];
+
+function computeSyncBucketHashes(payload) {
+  const out = {};
+  for (const key of SYNC_BUCKETS) {
+    const val = payload && Object.prototype.hasOwnProperty.call(payload, key) ? payload[key] : null;
+    out[key] = crypto.createHash('sha256').update(JSON.stringify(val)).digest('hex').slice(0, 12);
+  }
+  return out;
+}
+
+function sendCompressedJson(req, res, status, data, extraHeaders = {}) {
+  const raw = JSON.stringify(data);
+  const acceptGzip = String(req?.headers?.['accept-encoding'] || '').toLowerCase().includes('gzip');
+  const headers = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-cache',
+    'X-Content-Type-Options': 'nosniff',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, HEAD, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Content-Encoding, X-Sync-Key, X-Admin-Token, Authorization, X-App-Version, X-App-Version-Code',
+    'Vary': 'Accept-Encoding',
+    ...extraHeaders,
+  };
+  if (acceptGzip && Buffer.byteLength(raw, 'utf8') >= 512) {
+    const gz = zlib.gzipSync(raw);
+    headers['Content-Encoding'] = 'gzip';
+    res.writeHead(status, headers);
+    res.end(gz);
+    return;
+  }
+  res.writeHead(status, headers);
+  res.end(raw);
 }
 
 function extractBearerToken(req) {
@@ -1729,7 +1912,12 @@ function readJsonBody(req, limitBytes = 4 * 1024 * 1024) {
     });
     req.on('end', () => {
       try {
-        const raw = Buffer.concat(chunks).toString('utf8');
+        let buf = Buffer.concat(chunks);
+        const enc = String(req.headers?.['content-encoding'] || '').toLowerCase();
+        if (enc.includes('gzip') && buf.length > 0) {
+          buf = zlib.gunzipSync(buf, { maxOutputLength: 8 * 1024 * 1024 });
+        }
+        const raw = buf.toString('utf8');
         resolve(raw ? JSON.parse(raw) : {});
       } catch {
         reject(new Error('Invalid JSON'));
@@ -2685,6 +2873,128 @@ export function createSyncServer(options = {}) {
           });
         } catch (err) {
           sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '云同步失败' });
+        }
+        return;
+      }
+
+      // ===== 云同步 v2：分桶哈希增量同步 + gzip 压缩 + 最近 5 份云端时光机快照 =====
+      if (pathname === '/api/account/sync/v2' && req.method === 'POST') {
+        const token = extractBearerToken(req);
+        let user = store.resolveSession(token);
+        if (!user) {
+          sendJson(res, 401, { ok: false, error: '登录态已失效，请重新登录' });
+          return;
+        }
+        try {
+          const body = await readJsonBody(req);
+          const incoming = body.payload || createEmptyPayload();
+          if (incoming.profile && Number(incoming.profile.updatedAt || 0) > Number(user.updated_at || 0)) {
+            const patch = {
+              nickname: sanitizeNickname(incoming.profile.nickname, user.nickname),
+              avatar_preset: sanitizeAvatarPreset(incoming.profile.avatarPreset),
+            };
+            const cleanAvatar = sanitizeAvatarUrl(incoming.profile.avatarUrl);
+            if (cleanAvatar !== null) {
+              patch.avatar_url = cleanAvatar ?? null;
+            }
+            user = store.updateUserProfile(user.id, patch) || user;
+          }
+          const key = userSyncKey(user.id);
+          const existing = store.get(key) ?? createEmptyPayload();
+          const prevHashes = computeSyncBucketHashes(existing);
+          const { payload: merged, dropped } = mergeSyncPayloadsWithStats(existing, incoming);
+          const finalPayload = syncProfileIntoPayload(user, merged);
+          store.set(key, finalPayload);
+          const nextHashes = computeSyncBucketHashes(finalPayload);
+          const clientHashes = body.bucketHashes && typeof body.bucketHashes === 'object' ? body.bucketHashes : null;
+          const changedBuckets = SYNC_BUCKETS.filter((b) => !clientHashes || clientHashes[b] !== nextHashes[b]);
+          const storeChanged = SYNC_BUCKETS.some((b) => prevHashes[b] !== nextHashes[b]);
+          const hasMeaningfulExisting =
+            Array.isArray(existing.records) && existing.records.length > 0 ||
+            Array.isArray(existing.mistakes) && existing.mistakes.length > 0 ||
+            Object.keys(existing.idiomProgress || {}).length > 0;
+          if (body.createSnapshot === true || (storeChanged && hasMeaningfulExisting)) {
+            const label = typeof body.snapshotLabel === 'string' && body.snapshotLabel.trim()
+              ? body.snapshotLabel.trim()
+              : `自动快照 (${new Date().toLocaleDateString('zh-CN')})`;
+            store.saveSyncSnapshot(user.id, label, finalPayload);
+          }
+          const cv = extractClientVersion(req, body);
+          store.touchUserClientVersion(user.id, cv.appVersion, cv.versionCode, Date.now());
+          const deltaPayload = body.deltaOnly
+            ? Object.fromEntries(changedBuckets.map((b) => [b, finalPayload[b]]))
+            : undefined;
+          const responseData = {
+            ok: true,
+            user: publicUserView(user),
+            bucketHashes: nextHashes,
+            changedBuckets,
+            snapshotCount: store.listSyncSnapshots(user.id, 5).length,
+            syncedAt: Date.now(),
+            dropped,
+          };
+          if (body.deltaOnly) {
+            responseData.deltaPayload = deltaPayload;
+          } else {
+            responseData.payload = finalPayload;
+          }
+          sendCompressedJson(req, res, 200, responseData);
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '云同步 v2 失败' });
+        }
+        return;
+      }
+
+      if (pathname === '/api/account/snapshots' && req.method === 'GET') {
+        const token = extractBearerToken(req);
+        const user = store.resolveSession(token);
+        if (!user) {
+          sendJson(res, 401, { ok: false, error: '登录态已失效，请重新登录' });
+          return;
+        }
+        sendJson(res, 200, {
+          ok: true,
+          snapshots: store.listSyncSnapshots(user.id, 10),
+        });
+        return;
+      }
+
+      if (pathname === '/api/account/snapshots/restore' && req.method === 'POST') {
+        const token = extractBearerToken(req);
+        const user = store.resolveSession(token);
+        if (!user) {
+          sendJson(res, 401, { ok: false, error: '登录态已失效，请重新登录' });
+          return;
+        }
+        try {
+          const body = await readJsonBody(req, 64 * 1024);
+          const snapshotId = String(body.snapshotId || '').trim();
+          if (!snapshotId) {
+            sendJson(res, 400, { ok: false, error: '缺少 snapshotId' });
+            return;
+          }
+          const snap = store.getSyncSnapshot(user.id, snapshotId);
+          if (!snap || !snap.payload) {
+            sendJson(res, 404, { ok: false, error: '云端快照不存在或无权访问' });
+            return;
+          }
+          const key = userSyncKey(user.id);
+          const current = store.get(key);
+          if (current) {
+            store.saveSyncSnapshot(user.id, '回滚前自动保护快照', current);
+          }
+          const restored = syncProfileIntoPayload(user, { ...snap.payload, updatedAt: Date.now() });
+          store.set(key, restored);
+          sendCompressedJson(req, res, 200, {
+            ok: true,
+            user: publicUserView(user),
+            restoredId: snap.id,
+            payload: restored,
+            snapshots: store.listSyncSnapshots(user.id, 5),
+            syncedAt: Date.now(),
+          });
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : '恢复云端快照失败' });
         }
         return;
       }

@@ -2667,5 +2667,158 @@ test('Project Genesis 服务端端点：/api/content/hotspots 与 /api/ota/manif
   }
 });
 
+for (const engine of ['sqlite', 'json']) {
+  test(`v0.1.0 [${engine}] 云同步 v2（gzip 请求/响应 + 分桶增量 + 最多 5 份时光机快照恢复）`, async () => {
+    const zlib = await import('node:zlib');
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), `xiaoan-sync-v2-${engine}-`));
+    const adminToken = 'sync_v2_admin_secret_token_32chars_ok';
+    const created = createSyncServer({
+      dataDir: tmpDir,
+      dbPath: path.join(tmpDir, 'xingce.sqlite'),
+      storeEngine: engine,
+      adminToken,
+      accessLog: false,
+    });
+    await new Promise((resolve) => created.server.listen(0, '127.0.0.1', resolve));
+    const baseUrl = `http://127.0.0.1:${created.server.address().port}`;
+
+    try {
+      const invRes = await fetch(`${baseUrl}/api/admin/invites`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+        body: JSON.stringify({ count: 1, maxUses: 5, note: 'v010 sync v2' }),
+      });
+      const invJson = await invRes.json();
+      const inviteCode = invJson.codes[0].code;
+
+      const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: 'syncv2_user',
+          password: 'Password123!',
+          inviteCode,
+          nickname: '同步测试员',
+        }),
+      });
+      const reg = await regRes.json();
+      assert.equal(reg.ok, true);
+      const token = reg.token;
+
+      // 1. Gzip compressed POST to /api/account/sync/v2
+      const firstPayload = {
+        ...reg.payload,
+        updatedAt: Date.now(),
+        records: Array.from({ length: 8 }, (_, idx) => ({
+          id: `r_v2_${idx}`,
+          timestamp: Date.now() - idx * 1000,
+          category: 'idiom',
+          subType: 'context',
+          subTypeLabel: '逻辑填空',
+          totalCount: 10,
+          correctCount: 9,
+          durationMs: 120000,
+        })),
+      };
+      const gzReq = zlib.gzipSync(
+        Buffer.from(
+          JSON.stringify({
+            payload: firstPayload,
+            createSnapshot: true,
+            snapshotLabel: '里程碑初始快照',
+          }),
+          'utf8'
+        )
+      );
+      const v2Res = await fetch(`${baseUrl}/api/account/sync/v2`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Encoding': 'gzip',
+          'Accept-Encoding': 'gzip',
+          Authorization: `Bearer ${token}`,
+        },
+        body: gzReq,
+      });
+      assert.equal(v2Res.status, 200);
+      const v2 = await v2Res.json();
+      assert.equal(v2.ok, true);
+      assert.equal(v2.payload.records.length, 8);
+      assert.ok(v2.bucketHashes && typeof v2.bucketHashes.records === 'string');
+
+      // 2. Push 6 additional snapshots -> verify auto-prune keeps at most 5
+      for (let i = 1; i <= 6; i++) {
+        await new Promise((r) => setTimeout(r, 8));
+        const p = {
+          ...v2.payload,
+          updatedAt: Date.now(),
+          records: [
+            ...v2.payload.records,
+            {
+              id: `r_snap_${i}`,
+              timestamp: Date.now(),
+              category: 'quant_tpl',
+              subType: 'travel',
+              subTypeLabel: '行程问题',
+              totalCount: 5,
+              correctCount: 5,
+              durationMs: 60000,
+            },
+          ],
+        };
+        const r = await fetch(`${baseUrl}/api/account/sync/v2`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ payload: p, createSnapshot: true, snapshotLabel: `快照#${i}` }),
+        });
+        assert.equal(r.status, 200);
+      }
+
+      const listRes = await fetch(`${baseUrl}/api/account/snapshots`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const list = await listRes.json();
+      assert.equal(list.ok, true);
+      assert.equal(list.snapshots.length, 5, '云端时光机必须最多保留 5 份历史快照');
+
+      // 3. Delta-only check: when bucketHashes match, changedBuckets is empty
+      const deltaRes = await fetch(`${baseUrl}/api/account/sync/v2`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          payload: v2.payload,
+          bucketHashes: list.snapshots.length ? (await (await fetch(`${baseUrl}/api/account/sync/v2`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ payload: v2.payload }),
+          })).json()).bucketHashes : {},
+          deltaOnly: true,
+        }),
+      });
+      const delta = await deltaRes.json();
+      assert.equal(delta.ok, true);
+      assert.deepEqual(delta.changedBuckets, []);
+
+      // 4. Restore the oldest of the 5 retained snapshots
+      const oldest = list.snapshots[list.snapshots.length - 1];
+      const restoreRes = await fetch(`${baseUrl}/api/account/snapshots/restore`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ snapshotId: oldest.id }),
+      });
+      const restored = await restoreRes.json();
+      assert.equal(restored.ok, true);
+      assert.equal(restored.restoredId, oldest.id);
+      assert.equal(restored.payload.records.length, oldest.recordCount);
+    } finally {
+      created.server.closeAllConnections?.();
+      await new Promise((resolve) => created.server.close(resolve));
+      created.db?.close?.();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+}
+
+
 
 
