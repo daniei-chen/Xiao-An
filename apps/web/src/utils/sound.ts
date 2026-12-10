@@ -268,10 +268,13 @@ export type AmbientProfile =
 export class AmbientController {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private primaryLayerGain: GainNode | null = null;
+  private secondaryLayerGain: GainNode | null = null;
   private srcs: AudioBufferSourceNode[] = [];
   private lfos: OscillatorNode[] = [];
   private tickTimer: number | null = null;
   private volume = 0.7;
+  private mixRatio = 0.5;
   private visibilityHandler: (() => void) | null = null;
 
   stop() {
@@ -300,6 +303,8 @@ export class AmbientController {
     }
     this.srcs = [];
     this.masterGain = null;
+    this.primaryLayerGain = null;
+    this.secondaryLayerGain = null;
     if (this.ctx) {
       this.ctx.close().catch(() => {});
       this.ctx = null;
@@ -318,11 +323,33 @@ export class AmbientController {
     }
   }
 
+  setMixRatio(ratio: number) {
+    const clamped = Math.max(0.15, Math.min(0.85, Number.isFinite(ratio) ? ratio : 0.5));
+    this.mixRatio = clamped;
+    const pScale = 1.25 - clamped * 0.6;
+    const sScale = 0.35 + clamped * 0.75;
+    if (this.ctx && this.primaryLayerGain) {
+      try {
+        this.primaryLayerGain.gain.setTargetAtTime(0.24 * pScale, this.ctx.currentTime, 0.05);
+      } catch {
+        this.primaryLayerGain.gain.value = 0.24 * pScale;
+      }
+    }
+    if (this.ctx && this.secondaryLayerGain) {
+      try {
+        this.secondaryLayerGain.gain.setTargetAtTime(0.24 * sScale, this.ctx.currentTime, 0.05);
+      } catch {
+        this.secondaryLayerGain.gain.value = 0.24 * sScale;
+      }
+    }
+  }
+
   private createNoiseLayer(
     ctx: AudioContext,
     masterGain: GainNode,
     profile: Exclude<AmbientProfile, 'off' | 'tick'>,
-    layerScale: number
+    layerScale: number,
+    layerIndex: number
   ) {
     const bufferSize = ctx.sampleRate * 4;
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
@@ -370,6 +397,8 @@ export class AmbientController {
 
     const gain = ctx.createGain();
     gain.gain.value = 0.24 * layerScale;
+    if (layerIndex === 0) this.primaryLayerGain = gain;
+    else this.secondaryLayerGain = gain;
 
     if (profile === 'ocean' || profile === 'forest') {
       const lfo = ctx.createOscillator();
@@ -392,10 +421,12 @@ export class AmbientController {
   start(
     primary: AmbientProfile,
     secondary: AmbientProfile = 'off',
-    volume: number = this.volume
+    volume: number = this.volume,
+    mixRatio: number = this.mixRatio
   ) {
     this.stop();
     this.volume = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.7));
+    this.mixRatio = Math.max(0.15, Math.min(0.85, Number.isFinite(mixRatio) ? mixRatio : 0.5));
     const activeProfiles = [primary, secondary].filter(
       (p, idx, arr): p is Exclude<AmbientProfile, 'off'> => p !== 'off' && arr.indexOf(p) === idx
     );
@@ -426,7 +457,11 @@ export class AmbientController {
 
       const isDual = activeProfiles.length > 1;
       activeProfiles.forEach((profile, idx) => {
-        const layerScale = isDual ? (idx === 0 ? 0.88 : 0.65) : 1;
+        const layerScale = isDual
+          ? idx === 0
+            ? 1.25 - this.mixRatio * 0.6
+            : 0.35 + this.mixRatio * 0.75
+          : 1;
         if (profile === 'tick') {
           this.tickTimer = window.setInterval(() => {
             if (!this.ctx || !this.masterGain) return;
@@ -447,7 +482,7 @@ export class AmbientController {
           }, 1000);
           return;
         }
-        this.createNoiseLayer(ctx, masterGain, profile, layerScale);
+        this.createNoiseLayer(ctx, masterGain, profile, layerScale, idx);
       });
     } catch {
       this.stop();

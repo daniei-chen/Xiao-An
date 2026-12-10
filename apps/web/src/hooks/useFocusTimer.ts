@@ -308,6 +308,11 @@ export interface FocusTimerController {
   setAmbientSecondary: (profile: AmbientProfile) => void;
   ambientVolume: number;
   setAmbientVolume: (volume: number) => void;
+  ambientMixRatio: number;
+  setAmbientMixRatio: (ratio: number) => void;
+  pomodoroLoop: boolean;
+  setPomodoroLoop: (next: boolean | ((prev: boolean) => boolean)) => void;
+  pomodoroPhase: 'focus' | 'break';
   hud: string | null;
   isAnyRunning: boolean;
   liveBadgeText: string | null;
@@ -355,6 +360,16 @@ export function useFocusTimer(
       return 0.7;
     }
   });
+  const [ambientMixRatio, setAmbientMixRatio] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('xiaoan_ambient_mix_v1'));
+      return Number.isFinite(saved) && saved >= 0.15 && saved <= 0.85 ? saved : 0.5;
+    } catch {
+      return 0.5;
+    }
+  });
+  const [pomodoroLoop, setPomodoroLoop] = useState(false);
+  const [pomodoroPhase, setPomodoroPhase] = useState<'focus' | 'break'>('focus');
   const [hud, setHud] = useState<string | null>(null);
   const [timelineElapsed, setTimelineElapsed] = useState<number>(() => {
     const init = loadPersistedState();
@@ -379,6 +394,12 @@ export function useFocusTimer(
   stateRef.current = state;
   const ambientVolumeRef = useRef(ambientVolume);
   ambientVolumeRef.current = ambientVolume;
+  const ambientMixRatioRef = useRef(ambientMixRatio);
+  ambientMixRatioRef.current = ambientMixRatio;
+  const pomodoroLoopRef = useRef(pomodoroLoop);
+  pomodoroLoopRef.current = pomodoroLoop;
+  const pomodoroPhaseRef = useRef(pomodoroPhase);
+  pomodoroPhaseRef.current = pomodoroPhase;
 
   const flashHud = useCallback((text: string) => {
     if (hudTimerRef.current !== null) window.clearTimeout(hudTimerRef.current);
@@ -406,13 +427,22 @@ export function useFocusTimer(
   // Ambient soundscape controller stays alive across tab switches
   useEffect(() => {
     if (!ambientCtrlRef.current) ambientCtrlRef.current = new AmbientController();
-    ambientCtrlRef.current.start(ambient, ambientSecondary, ambientVolumeRef.current);
+    ambientCtrlRef.current.start(ambient, ambientSecondary, ambientVolumeRef.current, ambientMixRatioRef.current);
     setNativeAmbientAudioFocus(ambient !== 'off' || ambientSecondary !== 'off');
     return () => {
       ambientCtrlRef.current?.stop();
       setNativeAmbientAudioFocus(false);
     };
   }, [ambient, ambientSecondary]);
+
+  useEffect(() => {
+    ambientCtrlRef.current?.setMixRatio(ambientMixRatio);
+    try {
+      localStorage.setItem('xiaoan_ambient_mix_v1', String(ambientMixRatio));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [ambientMixRatio]);
 
   useEffect(() => {
     ambientCtrlRef.current?.setVolume(ambientVolume);
@@ -547,6 +577,20 @@ export function useFocusTimer(
             onCompletePlanRef.current?.(cur.linkedPlanId);
             setState((prev) => ({ ...prev, linkedPlanId: null, linkedPlanTitle: null }));
             flashHud(`专注完成！已自动勾选「${cur.linkedPlanTitle || '关联计划'}」`);
+          } else if (pomodoroLoopRef.current) {
+            const nextIsBreak = pomodoroPhaseRef.current === 'focus';
+            const nextPhase = nextIsBreak ? 'break' : 'focus';
+            const nextSec = nextIsBreak ? 5 * 60 : 25 * 60;
+            setPomodoroPhase(nextPhase);
+            setState((prev) => ({
+              ...prev,
+              totalSec: nextSec,
+              remainSec: nextSec,
+              running: true,
+              singleEndAt: Date.now() + nextSec * 1000,
+              singleRunId: uid('foc'),
+            }));
+            flashHud(nextIsBreak ? '25分钟专注达标，自动切入 5 分钟休息' : '休息结束，自动开启下一轮 25 分钟番茄专注');
           } else {
             flashHud(`专注完成！已记录 ${Math.max(1, Math.round(cur.totalSec / 60))} 分钟`);
           }
@@ -1021,6 +1065,11 @@ export function useFocusTimer(
     setAmbientSecondary,
     ambientVolume,
     setAmbientVolume,
+    ambientMixRatio,
+    setAmbientMixRatio,
+    pomodoroLoop,
+    setPomodoroLoop,
+    pomodoroPhase,
     hud,
     isAnyRunning,
     liveBadgeText,

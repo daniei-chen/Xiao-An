@@ -77,6 +77,11 @@ export const FocusPage: React.FC<FocusPageProps> = ({
     setAmbientSecondary,
     ambientVolume,
     setAmbientVolume,
+    ambientMixRatio,
+    setAmbientMixRatio,
+    pomodoroLoop,
+    setPomodoroLoop,
+    pomodoroPhase,
     hud,
     linkedPlanTitle,
     clearLinkedPlan,
@@ -132,6 +137,22 @@ export const FocusPage: React.FC<FocusPageProps> = ({
       ? currentAmbient.label
       : currentSecondaryAmbient.label;
   const totalFocusMins = Math.max(1, Math.round(totalSec / 60));
+  const last14FocusDays = useMemo(() => {
+    const out: { label: string; mins: number }[] = [];
+    const now = new Date();
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(now.getTime() - i * 86_400_000);
+      d.setHours(0, 0, 0, 0);
+      const start = d.getTime();
+      const end = start + 86_400_000;
+      const secs = sessions
+        .filter((s) => s.timestamp >= start && s.timestamp < end)
+        .reduce((sum, s) => sum + (s.actualSeconds || 0), 0);
+      out.push({ label: `${d.getMonth() + 1}/${d.getDate()}`, mins: Math.round(secs / 60) });
+    }
+    return out;
+  }, [sessions]);
+  const max14FocusMins = Math.max(25, ...last14FocusDays.map((x) => x.mins));
 
   return (
     <div className="app-shell">
@@ -377,23 +398,34 @@ export const FocusPage: React.FC<FocusPageProps> = ({
         ) : null}
 
         {/* Clickable Soundscape Selector Pill */}
-        <button
-          type="button"
-          onClick={() => setAmbientSheetOpen(true)}
-          className="chip"
-          style={{
-            marginTop: 14,
-            padding: '6px 13px',
-            fontSize: 12,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-          }}
-        >
-          <Headphones size={13} color="var(--accent)" />
-          <span>音色：{ambientSummaryLabel}</span>
-          <ChevronDown size={13} />
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginTop: 14 }}>
+          <button
+            type="button"
+            onClick={() => setAmbientSheetOpen(true)}
+            className="chip"
+            style={{
+              padding: '6px 13px',
+              fontSize: 12,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <Headphones size={13} color="var(--accent)" />
+            <span>音色：{ambientSummaryLabel}</span>
+            <ChevronDown size={13} />
+          </button>
+          {!isTimeline && (
+            <button
+              type="button"
+              className={`chip ${pomodoroLoop ? 'chip--active' : ''}`}
+              style={{ padding: '6px 12px', fontSize: 12 }}
+              onClick={() => setPomodoroLoop((v: boolean) => !v)}
+            >
+              {pomodoroLoop ? `25/5 循环中 · ${pomodoroPhase === 'focus' ? '专注期' : '休息期'}` : '25/5 番茄循环'}
+            </button>
+          )}
+        </div>
 
         {/* Controls */}
         <div style={{ display: 'flex', gap: 11, marginTop: 16, alignItems: 'center' }}>
@@ -558,6 +590,37 @@ export const FocusPage: React.FC<FocusPageProps> = ({
         </div>
       ) : null}
 
+      {/* 14-day Focus Bar Chart */}
+      <div className="card" style={{ padding: 14, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)' }}>近 14 天专注分布</span>
+          <span className="tabular" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+            14天累计 {last14FocusDays.reduce((s, d) => s + d.mins, 0)}m
+          </span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(14, 1fr)', gap: 4, alignItems: 'end', height: 64 }}>
+          {last14FocusDays.map((day, idx) => {
+            const hPct = day.mins > 0 ? Math.max(10, Math.round((day.mins / max14FocusMins) * 100)) : 6;
+            return (
+              <div key={idx} title={`${day.label}：${day.mins}m`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%', gap: 3 }}>
+                <div
+                  style={{
+                    width: '100%',
+                    height: `${hPct}%`,
+                    borderRadius: 6,
+                    background: day.mins > 0 ? 'var(--accent)' : 'var(--surface-alt)',
+                  }}
+                />
+              </div>
+            );
+          })}
+        </div>
+        <div className="tabular" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text-muted)' }}>
+          <span>{last14FocusDays[0]?.label}</span>
+          <span>今天 {last14FocusDays[last14FocusDays.length - 1]?.mins ?? 0}m</span>
+        </div>
+      </div>
+
       {/* Recent Focus Logs (shown only when sessions exist) */}
       {sessions.length > 0 ? (
         <div className="card">
@@ -704,6 +767,34 @@ export const FocusPage: React.FC<FocusPageProps> = ({
                 {Math.round(ambientVolume * 100)}%
               </span>
             </div>
+
+            {ambient !== 'off' && ambientSecondary !== 'off' && ambient !== ambientSecondary ? (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  background: 'var(--surface)',
+                  borderRadius: 14,
+                  padding: '10px 12px',
+                  marginBottom: 12,
+                }}
+              >
+                <span style={{ fontSize: 12, fontWeight: 600 }}>混音比例</span>
+                <input
+                  type="range"
+                  min={15}
+                  max={85}
+                  value={Math.round(ambientMixRatio * 100)}
+                  onChange={(e) => setAmbientMixRatio(Number(e.target.value) / 100)}
+                  aria-label="主辅声场混音比例"
+                  style={{ flex: 1, accentColor: 'var(--accent)', cursor: 'pointer' }}
+                />
+                <span className="tabular" style={{ fontSize: 11, color: 'var(--text-secondary)', minWidth: 64, textAlign: 'right' }}>
+                  {Math.round((1 - ambientMixRatio) * 100)}/{Math.round(ambientMixRatio * 100)}
+                </span>
+              </div>
+            ) : null}
 
             {/* Primary vs Secondary Layer Tabs */}
             <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>

@@ -47,6 +47,7 @@ export const OfflineCacheSection: React.FC = () => {
   const [downloadingGroup, setDownloadingGroup] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [statusMsg, setStatusMsg] = useState<string>('');
+  const [quotaInfo, setQuotaInfo] = useState<{ usageMb: number; quotaMb: number } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const inspectCache = useCallback(async (targetManifest: OfflineManifest | null) => {
@@ -85,6 +86,19 @@ export const OfflineCacheSection: React.FC = () => {
 
   useEffect(() => {
     void loadManifest();
+    const est = typeof navigator !== 'undefined' ? navigator.storage?.estimate : undefined;
+    if (typeof est === 'function') {
+      est.call(navigator.storage)
+        .then((res) => {
+          if (typeof res.usage === 'number' && typeof res.quota === 'number' && res.quota > 0) {
+            setQuotaInfo({
+              usageMb: Number((res.usage / (1024 * 1024)).toFixed(1)),
+              quotaMb: Math.round(res.quota / (1024 * 1024)),
+            });
+          }
+        })
+        .catch(() => {});
+    }
     return () => {
       abortRef.current?.abort();
     };
@@ -251,6 +265,13 @@ export const OfflineCacheSection: React.FC = () => {
           />
         </div>
 
+        {quotaInfo ? (
+          <div className="tabular" style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+            <span>浏览器持久化配额（storage.estimate）</span>
+            <span>已用 {quotaInfo.usageMb} MB / 总配额 {quotaInfo.quotaMb} MB</span>
+          </div>
+        ) : null}
+
         {progress ? (
           <div className="tabular" style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 600 }}>
             正在缓存：{progress.done} / {progress.total} 个分包…
@@ -324,19 +345,29 @@ export const OfflineCacheSection: React.FC = () => {
                   </div>
                 </div>
                 {done ? (
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      fontSize: 12,
-                      fontWeight: 700,
-                      color: 'var(--good)',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <CheckCircle2 size={14} /> 已缓存
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: 'var(--good)',
+                      }}
+                    >
+                      <CheckCircle2 size={14} /> 已校验
+                    </span>
+                    <button
+                      type="button"
+                      className="chip"
+                      style={{ fontSize: 11, padding: '4px 8px' }}
+                      disabled={downloadingGroup !== null}
+                      onClick={() => void downloadFiles(g.id, g.files)}
+                    >
+                      复检更新
+                    </button>
+                  </div>
                 ) : (
                   <button
                     type="button"

@@ -33,7 +33,10 @@ import {
   computeReviewSummary,
   computeWeaknessRanking,
   computeWeeklyGrowthSnapshot,
+  computeWeeklyStudyReport,
+  formatMistakesCsv,
   formatMistakesForExport,
+  formatWeeklyReportMarkdown,
   getMistakeCauseTags,
   readCheckIn,
   uid,
@@ -238,6 +241,9 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   const [mistakePage, setMistakePage] = useState(0);
   const [expandedMistake, setExpandedMistake] = useState<string | null>(null);
   const [transferSubject, setTransferSubject] = useState<'all' | TransferSubject>('all');
+  const [batchMode, setBatchMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const weeklyProReport = useMemo(() => computeWeeklyStudyReport(payload), [payload]);
 
   // History filter
   const [historyCat, setHistoryCat] = useState<CategoryFilter>('all');
@@ -752,6 +758,59 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                     ))}
                   </div>
                 ) : null}
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingTop: 6, borderTop: '1px solid var(--border)' }}>
+                  <button
+                    type="button"
+                    className="chip chip--active"
+                    style={{ fontSize: 11, padding: '5px 10px' }}
+                    onClick={() => {
+                      const md = formatWeeklyReportMarkdown(weeklyProReport);
+                      navigator.clipboard?.writeText(md).then(() => {
+                        setExportToast('已复制本周 Markdown 学习周报');
+                        window.setTimeout(() => setExportToast(''), 2200);
+                      }).catch(() => {
+                        setExportToast('复制失败，请使用下方下载按钮');
+                        window.setTimeout(() => setExportToast(''), 2200);
+                      });
+                    }}
+                  >
+                    复制 Markdown 周报
+                  </button>
+                  <button
+                    type="button"
+                    className="chip"
+                    style={{ fontSize: 11, padding: '5px 10px' }}
+                    onClick={() => {
+                      const md = formatWeeklyReportMarkdown(weeklyProReport);
+                      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `xiaoan-weekly-report-${new Date().toISOString().slice(0, 10)}.md`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                  >
+                    下载周报 .md
+                  </button>
+                  <button
+                    type="button"
+                    className="chip"
+                    style={{ fontSize: 11, padding: '5px 10px' }}
+                    onClick={() => {
+                      const csv = formatMistakesCsv(payload.mistakes);
+                      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `xiaoan-mistakes-${new Date().toISOString().slice(0, 10)}.csv`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                  >
+                    导出全部错题 .csv
+                  </button>
+                </div>
               </div>
             )}
             {chartTab === 'trend' && (
@@ -1044,12 +1103,82 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
               ) : null}
             </div>
             {filteredMistakes.length > 0 ? (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                 <button type="button" className="chip" style={{ fontSize: 11, padding: '5px 10px' }} onClick={handlePrintA4Sheet}>
                   打印 A4 错题卷 (PDF)
                 </button>
                 <button type="button" className="chip" style={{ fontSize: 11, padding: '5px 10px' }} onClick={handleExportAnkiTsv}>
                   导出 Anki 卡组 (.tsv)
+                </button>
+                <button
+                  type="button"
+                  className={`chip ${batchMode ? 'chip--active' : ''}`}
+                  style={{ fontSize: 11, padding: '5px 10px' }}
+                  onClick={() => {
+                    setBatchMode((v) => !v);
+                    setSelectedIds(new Set());
+                  }}
+                >
+                  {batchMode ? `退出批量 (${selectedIds.size})` : '批量管理错题'}
+                </button>
+              </div>
+            ) : null}
+            {batchMode && filteredMistakes.length > 0 ? (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '8px 10px', borderRadius: 14, background: 'var(--surface-alt)' }}>
+                <button
+                  type="button"
+                  className="chip"
+                  style={{ fontSize: 11, padding: '4px 9px' }}
+                  onClick={() => {
+                    const pageSlice = filteredMistakes.slice(currentMistakePage * MISTAKE_PAGE_SIZE, (currentMistakePage + 1) * MISTAKE_PAGE_SIZE);
+                    setSelectedIds(new Set(pageSlice.map((x) => x.id)));
+                  }}
+                >
+                  全选本页
+                </button>
+                <button
+                  type="button"
+                  className="chip chip--active"
+                  style={{ fontSize: 11, padding: '4px 9px' }}
+                  disabled={selectedIds.size === 0}
+                  onClick={() => {
+                    selectedIds.forEach((id) => {
+                      const item = payload.mistakes.find((m) => m.id === id);
+                      if (item && !item.mastered) onToggleMastered(id);
+                    });
+                    setSelectedIds(new Set());
+                  }}
+                >
+                  批量标为已掌握 ({selectedIds.size})
+                </button>
+                {onMistake ? (
+                  <button
+                    type="button"
+                    className="chip"
+                    style={{ fontSize: 11, padding: '4px 9px' }}
+                    disabled={selectedIds.size === 0}
+                    onClick={() => {
+                      selectedIds.forEach((id) => {
+                        const item = payload.mistakes.find((m) => m.id === id);
+                        if (item) onMistake({ ...item, uncertain: true });
+                      });
+                      setSelectedIds(new Set());
+                    }}
+                  >
+                    批量标「蒙对/不稳」(入FSRS)
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="chip"
+                  style={{ fontSize: 11, padding: '4px 9px', color: 'var(--bad)' }}
+                  disabled={selectedIds.size === 0}
+                  onClick={() => {
+                    selectedIds.forEach((id) => onDeleteMistake(id));
+                    setSelectedIds(new Set());
+                  }}
+                >
+                  批量删除
                 </button>
               </div>
             ) : null}
@@ -1070,6 +1199,21 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                   <div key={m.id} className="surface-pill" style={{ padding: 14, borderRadius: 18 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        {batchMode ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`选择错题 ${m.subTypeLabel}`}
+                            checked={selectedIds.has(m.id)}
+                            onChange={(e) => {
+                              setSelectedIds((prev) => {
+                                const next = new Set(prev);
+                                if (e.target.checked) next.add(m.id);
+                                else next.delete(m.id);
+                                return next;
+                              });
+                            }}
+                          />
+                        ) : null}
                         <span
                           style={{
                             fontSize: 10.5,

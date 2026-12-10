@@ -464,6 +464,8 @@ export function useAppStore() {
 
   const addMistakes = useCallback((items: MistakeItem[]) => {
     if (items.length === 0) return;
+    const now = Date.now();
+    const uncertainIds = items.filter((i) => i.uncertain).map((i) => i.id);
     setPayload((prev) => {
       const existing = new Map(prev.mistakes.map(item => [item.id, item]));
       const incoming = new Map(items.map(item => {
@@ -476,10 +478,24 @@ export function useAppStore() {
       }));
       return {
         ...prev,
-        updatedAt: Date.now(),
+        updatedAt: now,
         mistakes: [...incoming.values(), ...prev.mistakes.filter(item => !incoming.has(item.id))],
       };
     });
+    if (uncertainIds.length > 0) {
+      void import('@xingce/core')
+        .then(({ scheduleFsrsCard }) => {
+          setPayload((prev) => {
+            const nextFsrs = { ...(prev.fsrsStates ?? {}) };
+            for (const id of uncertainIds) {
+              const cardId = `mistake:${id}`;
+              nextFsrs[cardId] = scheduleFsrsCard(nextFsrs[cardId] ?? null, 2, now, cardId);
+            }
+            return { ...prev, updatedAt: Date.now(), fsrsStates: nextFsrs };
+          });
+        })
+        .catch(() => {});
+    }
   }, []);
 
   const toggleMistakeMastered = useCallback((id: string) => {

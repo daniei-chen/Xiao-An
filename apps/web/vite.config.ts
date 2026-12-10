@@ -69,7 +69,10 @@ export default defineConfig({
           if (normId.includes('/packages/core/') && normId.includes('/transferEngine.')) {
             return 'data-transfer-engine';
           }
-          if (normId.includes('/packages/core/') && normId.includes('/fsrsPro.')) {
+          if (
+            normId.includes('/packages/core/') &&
+            (normId.includes('/fsrsPro.') || normId.includes('/weeklyReport.'))
+          ) {
             return 'data-v020-engines';
           }
           if (
