@@ -59,7 +59,8 @@ const checkOnly = process.argv.includes('--check');
 const current = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : null;
 
 if (checkOnly) {
-  if (current !== next) {
+  // Git on Windows can check out the generated source with CRLF.
+  if (current?.replace(/\r\n/g, '\n') !== next) {
     console.error(
       `[gen-version] ❌ ${path.relative(rootDir, outPath)} 与 version.json 不一致，请运行 node scripts/gen-version.mjs`
     );

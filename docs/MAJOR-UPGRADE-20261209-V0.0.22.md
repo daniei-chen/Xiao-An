@@ -96,4 +96,12 @@ v0.0.21 已经完成正式发布。本轮从其发布回执开始，优先解决
 - Node v22.23.3 服务端 31/31 通过，十年语料 `--check` 通过。
 - APK 大小为 9,376,617 B，SHA-256 为 `94a696b384a6dda691b16547d20915666a9dcad1a9c1eeec9984f5b1312b0f31`，签名摘要保持 `029ce0db5bff74afea2efcc10dff0f1b80a55d874dcf63b6dfde0ceba18d1c0b`。
 - 版本切换后的首轮门禁发现 README 下载徽标仍指向 v0.0.21，更新徽标后重新执行完整门禁通过。
-- GitHub、生产与完整下载验收由本轮后续阶段完成后补写。APK 需更新到 0.0.22 才能看到随包新题。
+
+## 2026-12-10 正式发布回执
+
+- `v0.0.22` 已在 GitHub 和官网发布，Tag 与生产源码提交为 `ba76f0eeb9c23cf6d98f5d131d446a68adb195f4`。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.22)
+- 官网、网页版、健康与更新接口均返回 HTTP 200。`apkReady=true`、`releaseMismatch=false`、`strictMode=true`、`storageEngine=sqlite`。官网与 GitHub 的 APK 下载大小及 SHA-256 均与本地验签清单一致。
+- 线上浏览器复测六类练习及 23 组布局，运行时异常为 0。320px 下内容核验共 48 条，语境精练显示 24 题，抽取的 20 题均来自本轮精编。
+- Android 15 模拟器从 v0.0.21 覆盖升级后保留旧学习记录和未完成练习，强制结束应用后可续做，结算成绩只记录一次。
+- 生产 SQLite 快照通过完整性校验，旧版 APK 与 Web、core 已在隔离目录核对恢复。回退与版本基线见 [开发规范](DEVELOPMENT.md)。
+- APK 需更新到 0.0.22 才能看到随包新题，网页版打开即可使用。

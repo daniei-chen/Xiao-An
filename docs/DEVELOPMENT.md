@@ -9,25 +9,33 @@
 
 | 维度 | 当前值 |
 |---|---|
-| 权威版本源 | 根目录 [`version.json`](../version.json)：**`v0.0.22`** / `versionCode: 32`（已构建，发布进行中） |
-| 发布基线 | 线上 v0.0.21 / `56f85ff`；本轮用户已授权发布 v0.0.22；开发分支为 `work/v0.0.22-mature` |
+| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.0.22`** / `versionCode: 32` |
+| 发布基线 | 官网与 GitHub 已发布 v0.0.22，Tag 与生产源码提交为 `ba76f0eeb9c23cf6d98f5d131d446a68adb195f4` |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
 | 自动化门禁 | `npm test` 共 **251 项**，含来源、旧快照判分、续做、同步与原生存档回归 |
 | Node 22 服务端门禁 | `npm run test:server:node22` 共 **31 项** |
 | 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，v0.0.22 本地实测 `152,510 B` |
-| 当前开发分支 | `work/v0.0.22-mature`，发布完成后同步到 `main` |
+| 发布分支 | `work/v0.0.22-mature` 已快进合入 `main`，发布回执随 `main` 更新 |
 | 当前正式内容 | **2500 个**学习词条 + **1617 道**正式逻辑填空与 **20 道**待核资料 + **553 组**辨析 + **413 道**片段阅读 + **526 道**类比（508 可练、18 待核）+ **600 道**定义 + **1083 道**常识 + **204 道**政治组合判断 |
 | APK 构建核验 | v0.0.22 / versionCode 32，`9,376,617 B`，SHA-256 `94a696b384a6dda691b16547d20915666a9dcad1a9c1eeec9984f5b1312b0f31`，签名沿用原证书 |
 
-### v0.0.22 发布构建验收
+### v0.0.22 发布与线上验收
 
 本轮计划与审核边界见 [v0.0.22 升级计划](MAJOR-UPGRADE-20261209-V0.0.22.md)。本地候选增加 24 道带语境判据的逻辑填空、12 组辨析阅读、8 道法律专项、4 道政治组合和用户题本去重后的 62 道类比，其中 44 道完成本批逐题复核，18 道待核类比与 20 道待核逻辑填空不进入常规组卷。词库原始义项、语境线索、选项判据、题目快照和来源定位分别保存，避免把孤立释义写成排除解析。
 
 内容核验页固定分页为每页 8 条，窄屏题干折叠最多三行，解析与来源进入条目后按需展开。语境精练实际显示 24 道，320px 定向启动 20 题时全部来自新增语境题。FSRS 抢救与雷达保留，首页不重新加入顶部任务卡或高频直达卡。
 
-发布门禁为 `npm test` 251/251、Node 22 服务端 31/31、`node scripts/build-verbal-corpus.mjs --check` 通过，Web 首屏 gzip 152,510 B。浏览器覆盖常识、类比、定义、阅读、政治、逻辑填空、错题即时保存、中途返回、完整快照、成绩防重、按需解析和 320/390/1080px 浅深色入口。APK 为 versionCode 32，SHA-256 与签名记录见版本基线表。
+发布门禁为 `npm test` 251/251、Node v22.23.3 服务端 31/31、`node scripts/build-verbal-corpus.mjs --check` 通过，Web 首屏 gzip 152,510 B。线上浏览器通过常识、类比、定义、阅读、政治和逻辑填空练习，验证了即时保存、续做、原题与选项顺序、成绩防重和按需解析。320、390、1080px 浅深色专项入口共 18 组检查，连同 5 个展开解析页面共 23 组布局均通过，运行时异常为 0。
 
-2026-12-10 用户已授权发布。GitHub 与生产发布完成后，在本文和工作区 `DEV_LOG.md` 补写发布提交、回退位置及线上验收状态。APK 需更新到 0.0.22 才能获得随包新题，网页版随生产部署更新。
+官网首页、`/download`、`/app/`、`/api/health` 与 `/api/release` 均返回 HTTP 200。健康接口返回 `apkReady=true`、`releaseMismatch=false`、`strictMode=true`、`storageEngine=sqlite`。官网直链与 GitHub 直链均完整下载并复算了 APK 摘要。APK 内 69 个 Web 文件与发布构建逐项一致，`androidScheme` 为 `http`。[GitHub Release v0.0.22](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.22)
+
+Android 15 模拟器以官网 APK 从 v0.0.21 覆盖升级至 v0.0.22，保留了个人词条、成绩、错题和未完成练习的题目与选项顺序。新版答错后强制结束应用，重启可从已答 2/5 续做，结算保留一条 3/5 成绩。
+
+生产回退包位于 `/opt/xiaoan/.release-backups/v0.0.21-pre-20261210-v0.0.22/pre-release.tar.gz`，目录清单确认已排除 `server/data`。在隔离目录使用 `--strip-components=1` 解包，恢复的 v0.0.21 APK 摘要通过，Web 与 core 文件和线上保留的旧产物逐项相同。独立 SQLite 快照 `/opt/xiaoan-backups/xingce-pre-v022-20261210-082730.sqlite` 通过 `integrity_check`，部署前后主库文件 inode 一致。
+
+首次生产载荷缺少验收脚本，部署在切换前退出。补入脚本并校对归档文件列表后完成部署。发布回执阶段发现 Windows Git 的 CRLF 工作树会触发版本校验误报，`gen-version.mjs --check` 统一换行后再比较，已实测错误的版本代码与缺失生成文件仍然报错。
+
+APK 需更新到 0.0.22 才能看到随包新题，网页版打开即可使用。
 
 ### v0.0.21 发布验收
 
