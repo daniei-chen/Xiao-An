@@ -76,6 +76,10 @@ interface ReviewPageProps {
   onOpenCognitiveRadar?: () => void;
   storageWarning?: string | null;
   initialSection?: 'overview' | 'mistakes' | 'history';
+  initialMistakeId?: string | null;
+  initialMistakeQuery?: string;
+  onClearInitialMistake?: () => void;
+  onCompactMastered?: () => void;
 }
 
 type CategoryFilter = 'all' | ModuleCategory;
@@ -218,13 +222,34 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   onOpenCognitiveRadar,
   storageWarning,
   initialSection,
+  initialMistakeId,
+  initialMistakeQuery,
+  onClearInitialMistake,
+  onCompactMastered,
 }) => {
   const [section, setSection] = useState<'overview' | 'mistakes' | 'history'>(initialSection ?? 'overview');
   const [chartTab, setChartTab] = useState<'weekly' | 'trend' | 'heatmap' | 'weakness' | 'mocks'>('weekly');
+  const pendingExpandMistakeIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (initialSection) setSection(initialSection);
   }, [initialSection]);
+
+  useEffect(() => {
+    if (!initialMistakeId) return;
+    const target = payload.mistakes.find((m) => m.id === initialMistakeId);
+    pendingExpandMistakeIdRef.current = initialMistakeId;
+    setSection('mistakes');
+    setMistakeStatus(target?.mastered ? 'all' : 'active');
+    setMistakeCat('all');
+    setMistakeSubType('all');
+    setMistakeCause('all');
+    setMistakeDue('all');
+    setMistakeQuery(initialMistakeQuery ?? target?.prompt.slice(0, 16) ?? '');
+    setMistakePage(0);
+    setExpandedMistake(initialMistakeId);
+    onClearInitialMistake?.();
+  }, [initialMistakeId, initialMistakeQuery, payload.mistakes, onClearInitialMistake]);
 
   // Mistake filters (status -> category -> subType)
   const [mistakeStatus, setMistakeStatus] = useState<'active' | 'uncertain' | 'mastered' | 'all'>('active');
@@ -351,7 +376,12 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
 
   useEffect(() => {
     setMistakePage(0);
-    setExpandedMistake(null);
+    if (pendingExpandMistakeIdRef.current) {
+      setExpandedMistake(pendingExpandMistakeIdRef.current);
+      pendingExpandMistakeIdRef.current = null;
+    } else {
+      setExpandedMistake(null);
+    }
   }, [mistakeStatus, mistakeCat, mistakeSubType, mistakeCause, mistakeDue, search]);
 
   const seedMistake = filteredMistakes.find(item => item.id === expandedMistake);
@@ -439,8 +469,12 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         .slice(0, 15),
     [filteredMistakes]
   );
-  const transferPlan = section === 'mistakes' ? buildIdiomTransferPlan(payload.mistakes, nowMs) : undefined;
+  const transferPlan = (section === 'mistakes' || section === 'overview') ? buildIdiomTransferPlan(payload.mistakes, nowMs) : undefined;
   const dueTransfer = retryDraft.saved ? [] : transferPlan?.queue.slice(0, 5) ?? [];
+  const overviewDueMistakes = payload.mistakes.filter((m) => !m.mastered && (!m.nextReviewAt || m.nextReviewAt <= nowMs)).length;
+  const overviewDueTransfer = transferPlan?.queue.length ?? 0;
+  const overviewDueTotal = overviewDueMistakes + overviewDueTransfer;
+  const compactableMasteredCount = payload.mistakes.filter((m) => m.mastered && m.questionSnapshot).length;
   const nextTransferDueAt = transferPlan?.nextDueAt;
   useEffect(() => {
     if (nextTransferDueAt === undefined) return;
@@ -684,9 +718,15 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
             >
               <div>
                 <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent)' }}>FSRS-5 临界抢救 &amp; 六科分数预测</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>查看 24h 学习节律、Top-3 提分处方与 90 秒遗忘抢救</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                  {overviewDueTotal > 0
+                    ? `到期错题 ${overviewDueMistakes} · 隔天复测 ${overviewDueTransfer} · 查看 24h 节律与抢救队列`
+                    : '查看 24h 学习节律、Top-3 提分处方与 90 秒遗忘抢救'}
+                </div>
               </div>
-              <span className="chip active" style={{ fontSize: 11, padding: '4px 10px' }}>打开雷达</span>
+              <span className="chip active tabular" style={{ fontSize: 11, padding: '4px 10px', flexShrink: 0 }}>
+                {overviewDueTotal > 0 ? `待复 ${overviewDueTotal}` : '打开雷达'}
+              </span>
             </button>
           ) : null}
 
@@ -947,6 +987,20 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                   { id: 'all', label: '全部' },
                 ]}
               />
+              {compactableMasteredCount > 0 && onCompactMastered ? (
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ padding: '8px 10px', fontSize: 12, color: 'var(--accent)', borderRadius: 14, boxShadow: 'none' }}
+                  onClick={() => {
+                    onCompactMastered();
+                    setExportToast(`已精简 ${compactableMasteredCount} 条已掌握错题快照，保留统计与防重记录`);
+                    window.setTimeout(() => setExportToast(''), 2800);
+                  }}
+                >
+                  精简快照 ({compactableMasteredCount})
+                </button>
+              ) : null}
               {masteredCount > 0 ? (
                 <button
                   type="button"

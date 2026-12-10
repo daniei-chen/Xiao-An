@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, RotateCcw, Search, Star, X } from 'lucide-react';
+import { Check, Flame, RotateCcw, Search, Star, X } from 'lucide-react';
 import { CORE_FORMULAS, EXAM_TRAPS, PERCENT_FRACTIONS, POWER_TABLE, shuffleArray } from '@xingce/core';
 import { registerBackHandler } from '../utils/nativeBridge';
 import { SegmentedControl } from './SegmentedControl';
@@ -19,6 +19,7 @@ function loadPinnedFormulaIds(): string[] {
 interface CheatsheetModalProps {
   open: boolean;
   onClose: () => void;
+  onOpenFirstAid?: () => void;
 }
 
 interface FlashCardItem {
@@ -81,7 +82,7 @@ function buildFlashDeck(kind: 'pct' | 'pow' | 'formula'): FlashCardItem[] {
   );
 }
 
-export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose }) => {
+export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose, onOpenFirstAid }) => {
   const [tab, setTab] = useState<'flash' | 'pct' | 'pow' | 'formula' | 'traps'>('flash');
   const [deckKind, setDeckKind] = useState<'pct' | 'pow' | 'formula'>('pct');
   const [deck, setDeck] = useState<FlashCardItem[]>(() => buildFlashDeck('pct'));
@@ -145,14 +146,26 @@ export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose 
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="modal-grabber" />
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 14 }}>
           <div>
             <div style={{ fontSize: 16, fontWeight: 700, letterSpacing: '-0.02em' }}>高频速查与闪卡</div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 1 }}>3D 抽背 · 百化分 · 数量母题 · 全局秒搜</div>
           </div>
-          <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={onClose}>
-            <X size={15} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+            {onOpenFirstAid ? (
+              <button
+                type="button"
+                className="btn btn-tonal btn-pill"
+                style={{ fontSize: 12, padding: '6px 10px' }}
+                onClick={onOpenFirstAid}
+              >
+                <Flame size={13} /> 考前急救包
+              </button>
+            ) : null}
+            <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={onClose} aria-label="关闭速查">
+              <X size={15} />
+            </button>
+          </div>
         </div>
 
         <SegmentedControl

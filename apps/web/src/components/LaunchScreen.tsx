@@ -4,16 +4,30 @@ interface LaunchScreenProps {
   onFinish: () => void;
 }
 
+const SESSION_SPLASH_KEY = 'xiaoan_splash_seen_v1';
+
 export const LaunchScreen: React.FC<LaunchScreenProps> = ({ onFinish }) => {
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const alreadySeen = (() => {
+      try {
+        return sessionStorage.getItem(SESSION_SPLASH_KEY) === '1';
+      } catch {
+        return false;
+      }
+    })();
+    if (alreadySeen || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       onFinish();
       return;
     }
-    const exitTimer = window.setTimeout(() => setLeaving(true), 840);
-    const doneTimer = window.setTimeout(onFinish, 1160);
+    try {
+      sessionStorage.setItem(SESSION_SPLASH_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+    const exitTimer = window.setTimeout(() => setLeaving(true), 480);
+    const doneTimer = window.setTimeout(onFinish, 720);
     return () => {
       window.clearTimeout(exitTimer);
       window.clearTimeout(doneTimer);

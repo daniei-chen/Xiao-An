@@ -11,6 +11,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 const versionPath = path.join(rootDir, 'version.json');
 const outPath = path.join(rootDir, 'apps', 'web', 'src', 'utils', 'version.generated.ts');
+const swPath = path.join(rootDir, 'apps', 'web', 'public', 'sw.js');
+const SW_CACHE_RE = /const CACHE_NAME = '([^']+)';/;
 
 function fail(message) {
   console.error(`[gen-version] ❌ ${message}`);
@@ -53,10 +55,17 @@ function render({ version, versionCode }) {
   ].join('\n');
 }
 
+function expectedSwCacheName({ version, versionCode }) {
+  return `xiaoan-web-assets-v${version}-${versionCode}`;
+}
+
 const authority = readAuthority();
 const next = render(authority);
+const expectedCache = expectedSwCacheName(authority);
 const checkOnly = process.argv.includes('--check');
 const current = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : null;
+const swCurrent = fs.existsSync(swPath) ? fs.readFileSync(swPath, 'utf8') : null;
+const swMatch = swCurrent?.match(SW_CACHE_RE) ?? null;
 
 if (checkOnly) {
   // Git on Windows can check out the generated source with CRLF.
@@ -66,17 +75,36 @@ if (checkOnly) {
     );
     process.exit(1);
   }
-  console.log('[gen-version] ✅ version.generated.ts 与 version.json 一致');
+  if (!swMatch || swMatch[1] !== expectedCache) {
+    console.error(
+      `[gen-version] ❌ ${path.relative(rootDir, swPath)} 的 CACHE_NAME (${swMatch?.[1] ?? '缺失'}) 与 version.json (${expectedCache}) 不一致，请运行 node scripts/gen-version.mjs`
+    );
+    process.exit(1);
+  }
+  console.log('[gen-version] ✅ version.generated.ts 与 sw.js CACHE_NAME 均与 version.json 一致');
   process.exit(0);
 }
 
-if (current === next) {
+let updatedCount = 0;
+if (current?.replace(/\r\n/g, '\n') !== next) {
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, next, 'utf8');
+  updatedCount += 1;
+  console.log(
+    `[gen-version] ✅ 已生成 ${path.relative(rootDir, outPath)} → v${authority.version}（versionCode ${authority.versionCode}）`
+  );
+}
+
+if (!swCurrent || !swMatch) {
+  fail(`${path.relative(rootDir, swPath)} 缺少 const CACHE_NAME = '...'; 声明`);
+}
+if (swMatch[1] !== expectedCache) {
+  const swNext = swCurrent.replace(SW_CACHE_RE, `const CACHE_NAME = '${expectedCache}';`);
+  fs.writeFileSync(swPath, swNext, 'utf8');
+  updatedCount += 1;
+  console.log(`[gen-version] ✅ 已同步 ${path.relative(rootDir, swPath)} CACHE_NAME → ${expectedCache}`);
+}
+
+if (updatedCount === 0) {
   console.log(`[gen-version] ✅ 已是 v${authority.version}（versionCode ${authority.versionCode}），无需改动`);
-  process.exit(0);
 }
-
-fs.mkdirSync(path.dirname(outPath), { recursive: true });
-fs.writeFileSync(outPath, next, 'utf8');
-console.log(
-  `[gen-version] ✅ 已生成 ${path.relative(rootDir, outPath)} → v${authority.version}（versionCode ${authority.versionCode}）`
-);

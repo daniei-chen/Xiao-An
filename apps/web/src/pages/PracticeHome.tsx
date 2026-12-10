@@ -38,11 +38,19 @@ export type PracticeRoute =
   | { view: 'cognitive'; initialGameId?: CognitiveGameId }
   | { view: 'number_series' }
   | { view: 'warmup' }
-  | { view: 'idioms'; initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable'; initialRoundSize?: number; initialScope?: StudyQueueScope }
+  | {
+      view: 'idioms';
+      initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'library';
+      initialRoundSize?: number;
+      initialScope?: StudyQueueScope;
+      initialWordId?: string;
+      initialConfusableQuery?: string;
+      initialContextWords?: string[];
+    }
   | { view: 'theory'; initialCardId?: string; initialSection?: 'lecture' | 'combo' | 'cards' }
   | { view: 'shenlun'; initialTab?: ShenlunTab; initialPaper?: AnhuiPaperId }
   | { view: 'judgment'; initialMode?: 'hub' | 'graphic' | 'logic' | 'analogy' | 'definition' }
-  | { view: 'common_sense'; initialTopic?: CommonSenseTopic | 'all' }
+  | { view: 'common_sense'; initialTopic?: CommonSenseTopic | 'all'; initialDetailId?: string }
   | { view: 'micro_mock' }
   | { view: 'genesis_lab' }
   | { view: 'cognitive_radar' };
@@ -65,17 +73,15 @@ interface PracticeHomeProps {
   targetExamDate?: string;
   lastActivity?: LastActivityHint;
   liveFocusBadge?: string | null;
+  urgentRescueCount?: number;
   announcement?: SiteAnnouncement | null;
   onDismissAnnouncement?: () => void;
-  onChangeMinutesBudget: (mins: 3 | 5 | 10) => void;
   onUpdateExamTarget: (name: string, date: string) => void;
   onToggleTheme: () => void;
   onOpenCheatsheet: () => void;
   onOpenScratchpad: () => void;
   onOpenSearch?: () => void;
-  onOpenFirstAid?: () => void;
   onJumpFocus: () => void;
-  onJumpMistakes: () => void;
   onNavigate: (route: PracticeRoute) => void;
 }
 
@@ -169,6 +175,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
   targetExamName,
   targetExamDate,
   liveFocusBadge,
+  urgentRescueCount,
   announcement,
   onDismissAnnouncement,
   onUpdateExamTarget,
@@ -177,7 +184,6 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
   onOpenScratchpad,
   onOpenSearch,
   onJumpFocus,
-  onJumpMistakes,
   onNavigate,
 }) => {
   const [quantOpen, setQuantOpen] = useState(false);
@@ -308,7 +314,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     {
       id: 'cognitive_radar',
       title: 'FSRS 抢救 & 雷达',
-      meta: '记忆',
+      meta: urgentRescueCount && urgentRescueCount > 0 ? `待复 ${urgentRescueCount}` : '记忆',
       tint: '#2563EB',
       icon: <IconHomeRadar />,
       action: () => {
@@ -444,19 +450,9 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
     <div className="app-shell">
       {/* Compact Header Strip */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '2px 2px 0' }}>
-        <div
-          className="top-bar-eyebrow tablet-date-strip tabular"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-            marginBottom: 0,
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <span>{dateEyebrow}</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, justifyContent: 'flex-end' }}>
+        <div className="top-bar-eyebrow home-eyebrow tablet-date-strip tabular">
+          <span style={{ whiteSpace: 'nowrap' }}>{dateEyebrow}</span>
+          <div className="home-eyebrow__actions">
             {onOpenSearch ? (
               <button
                 type="button"

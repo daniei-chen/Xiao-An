@@ -344,6 +344,30 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
     scrollPageToTop(false);
   };
 
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyHandlerRef.current = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (phase !== 'practice' || !current) return;
+    const activeTag = document.activeElement?.tagName;
+    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+    if (document.querySelector('.modal-backdrop')) return;
+    const choiceMap: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3, A: 0, B: 1, C: 2, D: 3 };
+    const mapped = choiceMap[e.key.toUpperCase()];
+    if (mapped !== undefined && pickedIndexRef.current === null && mapped < current.options.length) {
+      e.preventDefault();
+      handlePick(mapped);
+    } else if ((e.key === 'Enter' || e.key === ' ') && pickedIndexRef.current !== null) {
+      e.preventDefault();
+      handleNext();
+    }
+  };
+
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, []);
+
   if (phase === 'setup') {
     return (
       <div className="app-shell app-shell--no-tab subject-page context-runner">

@@ -9,15 +9,23 @@
 
 | 维度 | 当前值 |
 |---|---|
-| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.0.24`** / `versionCode: 34` |
-| 发布基线 | 官网与 GitHub 已发布 v0.0.24，Tag 与生产源码提交为 `6205374e6418b745763a8d35406dbfcb12587867` |
+| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.0.25`** / `versionCode: 35` |
+| 发布基线 | v0.0.25 / versionCode 35 同步发布中（上一线上版 v0.0.24 源码为 `6205374e6418b745763a8d35406dbfcb12587867`） |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
-| 自动化门禁 | `npm test` 共 **262 项**，含来源、旧快照判分、续做、同步与原生存档回归 |
+| 自动化门禁 | `npm test` 共 **263 项**，含来源、旧快照判分、续做、同步、快照精简与原生存档回归 |
 | Node 22 服务端门禁 | `npm run test:server:node22` 共 **31 项** |
-| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，v0.0.24 发布构建实测 `153,118 B` |
-| 发布分支 | `work/v0.0.24-specialized` 已快进合入 `main`，正式发布回执随 `main` 更新 |
+| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，v0.0.25 构建实测 `153,704 B` |
+| 发布分支 | `main` |
 | 当前正式内容 | **4,040 个**学习词条、**1,837 道**正式逻辑填空、**633 组**辨析、**453 道**片段阅读、**523 道**可练类比、**640 道**定义、**1,193 道**常识、**229 道**政治组合判断、**35 道**固定材料资料题。另有 18 道类比与 20 道逻辑填空待核 |
-| APK 构建核验 | v0.0.24 / versionCode 34，`9,924,200 B`，SHA-256 `c5054787a61937e6eebd43ee634d2d3616e0e09d690efbe8706665d6f3843fa4`，签名沿用原证书 |
+| APK 构建核验 | v0.0.25 / versionCode 35，`9,927,875 B`，SHA-256 `0d822cea1abeb22b4a7db90088be7e31757c803d22d181b3d770947c4b2155b2`，签名沿用原证书 |
+
+### v0.0.25 体验闭环、跨科直达与快照瘦身
+
+- 递增版本至 `v0.0.25` / `versionCode 35`，同步更新 `releases/release-notes-v0.0.25.md`、`server/releases.json`、`server/portal/` 与 `README.md`。
+- 修复全局 `.chip--active` 样式缺失、320px 首页眉行拥挤、雷达图边缘文字裁切与 FSRS 空队列占位，并将 `FirstAidModal` 接回速查弹窗、雷达页及全局搜索。
+- 全局搜索补齐逻辑填空与片段阅读索引、键盘上下键/回车选搜，以及成语、易混词、常识卡片和错题的直达定位；同时为逻辑填空、片段阅读与政治组合判断练习器补齐 `1–4` / `A–D` / `Enter` / `Space` 快捷键（避让输入框与弹窗）。
+- `MistakeItem` 新增 `snapshotCompacted` 标记与 `compactMasteredMistakes`，支持一键精简已掌握错题的重型题目快照，并在 `mergeMistakes` 保留防重与复测统计同时兼容旧客户端。
+- `scripts/gen-version.mjs` 同步生成并校验 `apps/web/public/sw.js` 的 `CACHE_NAME`（`xiaoan-web-assets-v0.0.25-35`），`LaunchScreen` 改为同会话去重并缩短过渡等待。
 
 ### 2026-12-10 开发资料整理
 

@@ -1229,3 +1229,132 @@ test('planTodos 多端合并：新增保留、更新时间新者胜出、软删�
   assert.equal(byId.get('p_remote_new')?.title, '平板新增申论');
   assert.deepEqual(migratePayload({ ...createEmptyPayload(), planTodos: undefined }).planTodos, []);
 });
+
+test('mergeSyncPayloads: 已掌握错题精简快照合并契约（保留防重与统计，兼容旧客户端）', () => {
+  const sampleSnapshot = {
+    id: 'q-snap-1',
+    category: 'idioms',
+    subType: 'idiom_context',
+    subTypeLabel: '逻辑填空',
+    prompt: '填入横线处最恰当的一项',
+    answerType: 'choice',
+    expectedValue: 'A',
+    options: [
+      { id: 'A', label: '实事求是' },
+      { id: 'B', label: '循序渐进' },
+    ],
+    formula: '真题来源',
+    explanation: '详细解析文本',
+  };
+
+  // 1) 已掌握且已精简快照的本地记录，与仍带快照的远端记录合并 → 丢弃快照并保留统计/复测记录
+  const compactedLocal = createEmptyPayload();
+  compactedLocal.mistakes = [
+    {
+      id: 'm_compact',
+      timestamp: 1_730_000_000_000,
+      category: 'idioms',
+      subType: 'idiom_context',
+      subTypeLabel: '逻辑填空',
+      prompt: '测试题干',
+      userAnswer: 'B',
+      expectedAnswer: 'A',
+      formula: '真题来源',
+      explanation: '详细解析文本',
+      mastered: true,
+      snapshotCompacted: true,
+      causeTag: '语境误判',
+      reviewCount: 2,
+      reviewUpdatedAt: 1_730_000_500_000,
+      transferAttempts: [{ questionId: 't_1', answeredAt: 1_730_000_400_000, correct: true }],
+    },
+    // 2) 未标 snapshotCompacted 的旧客户端记录（无快照），与带快照的远端合并 → 仍保留远端快照
+    {
+      id: 'm_old_client',
+      timestamp: 1_730_000_100_000,
+      category: 'idioms',
+      subType: 'idiom_context',
+      subTypeLabel: '逻辑填空',
+      prompt: '旧客户端题干',
+      userAnswer: 'B',
+      expectedAnswer: 'A',
+      formula: '真题来源',
+      explanation: '解析',
+      mastered: true,
+    },
+  ];
+
+  const remote = createEmptyPayload();
+  remote.mistakes = [
+    {
+      id: 'm_compact',
+      timestamp: 1_730_000_000_000,
+      category: 'idioms',
+      subType: 'idiom_context',
+      subTypeLabel: '逻辑填空',
+      prompt: '测试题干',
+      userAnswer: 'B',
+      expectedAnswer: 'A',
+      formula: '真题来源',
+      explanation: '详细解析文本',
+      mastered: true,
+      questionSnapshot: sampleSnapshot,
+    },
+    {
+      id: 'm_old_client',
+      timestamp: 1_730_000_100_000,
+      category: 'idioms',
+      subType: 'idiom_context',
+      subTypeLabel: '逻辑填空',
+      prompt: '旧客户端题干',
+      userAnswer: 'B',
+      expectedAnswer: 'A',
+      formula: '真题来源',
+      explanation: '解析',
+      mastered: true,
+      questionSnapshot: sampleSnapshot,
+    },
+  ];
+
+  const merged = mergeSyncPayloads(compactedLocal, remote);
+  const byId = new Map(merged.mistakes.map((item) => [item.id, item]));
+  const compacted = byId.get('m_compact');
+  assert.ok(compacted);
+  assert.equal(compacted.questionSnapshot, undefined);
+  assert.equal(compacted.snapshotCompacted, true);
+  assert.equal(compacted.mastered, true);
+  assert.equal(compacted.prompt, '测试题干');
+  assert.equal(compacted.expectedAnswer, 'A');
+  assert.equal(compacted.causeTag, '语境误判');
+  assert.equal(compacted.transferAttempts?.length, 1);
+
+  const oldClient = byId.get('m_old_client');
+  assert.ok(oldClient);
+  assert.equal(oldClient.questionSnapshot?.id, 'q-snap-1');
+  assert.equal(oldClient.snapshotCompacted, undefined);
+
+  // 3) 若后续取消已掌握（mastered: false 且 reviewUpdatedAt 更新），应清除 snapshotCompacted 标记
+  const reopened = createEmptyPayload();
+  reopened.mistakes = [
+    {
+      id: 'm_compact',
+      timestamp: 1_730_000_000_000,
+      category: 'idioms',
+      subType: 'idiom_context',
+      subTypeLabel: '逻辑填空',
+      prompt: '测试题干',
+      userAnswer: 'B',
+      expectedAnswer: 'A',
+      formula: '真题来源',
+      explanation: '详细解析文本',
+      mastered: false,
+      reviewCount: 0,
+      reviewUpdatedAt: 1_730_001_000_000,
+    },
+  ];
+  const mergedReopened = mergeSyncPayloads(compactedLocal, reopened);
+  const itemReopened = mergedReopened.mistakes.find((item) => item.id === 'm_compact');
+  assert.ok(itemReopened);
+  assert.equal(itemReopened.mastered, false);
+  assert.equal(itemReopened.snapshotCompacted, undefined);
+});

@@ -8,10 +8,12 @@ import {
   DEFINITION_DRILLS,
   EXAM_TRAPS,
   FORMAL_TERM_PAIRS,
+  IDIOM_CONTEXT_DRILLS,
   IdiomEntry,
   MistakeItem,
   POLITICAL_COMBO_DRILLS,
   POLITICAL_THEORY_CARDS,
+  READING_FRAGMENT_DRILLS,
   SHENLUN_EXAM_REDLINES,
   getAllIdioms,
 } from '@xingce/core';
@@ -26,7 +28,8 @@ interface GlobalSearchModalProps {
   onNavigatePractice: (route: PracticeRoute) => void;
   onToggleTheme?: () => void;
   onOpenCheatsheet: () => void;
-  onJumpMistakes: () => void;
+  onOpenFirstAid?: () => void;
+  onJumpMistakes: (opts?: { mistakeId?: string; query?: string }) => void;
 }
 
 type SearchScope = 'all' | 'verbal' | 'judgment' | 'common_sense' | 'theory' | 'shenlun' | 'formula' | 'mistake';
@@ -51,11 +54,20 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   onNavigatePractice,
   onToggleTheme,
   onOpenCheatsheet,
+  onOpenFirstAid,
   onJumpMistakes,
 }) => {
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<SearchScope>('all');
+  const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<SearchIndexEntry[]>([]);
+  const activeIdxRef = useRef(0);
+
+  useEffect(() => {
+    setActiveIdx(0);
+    activeIdxRef.current = 0;
+  }, [query, scope]);
 
   useEffect(() => {
     if (!open) return;
@@ -66,7 +78,30 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      const list = resultsRef.current;
+      if (list.length === 0) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        const next = (activeIdxRef.current + 1) % list.length;
+        activeIdxRef.current = next;
+        setActiveIdx(next);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        const next = (activeIdxRef.current - 1 + list.length) % list.length;
+        activeIdxRef.current = next;
+        setActiveIdx(next);
+      } else if (e.key === 'Enter') {
+        const picked = list[activeIdxRef.current];
+        if (picked) {
+          e.preventDefault();
+          triggerHaptic('light');
+          picked.action();
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
     const unreg = registerBackHandler(() => {
@@ -122,7 +157,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         haystack: `${p.left} ${p.right} ${p.focus} ${p.quickTip} ${p.miniExample}`.toLowerCase(),
         action: () => {
           onClose();
-          onNavigatePractice({ view: 'idioms', initialMode: 'confusable' });
+          onNavigatePractice({ view: 'idioms', initialMode: 'confusable', initialConfusableQuery: p.left });
         },
       });
     }
@@ -137,7 +172,40 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         haystack: `${w.word} ${w.explanation} ${w.collocation ?? ''} ${w.distinction ?? ''}`.toLowerCase(),
         action: () => {
           onClose();
-          onNavigatePractice({ view: 'idioms', initialMode: 'hub' });
+          onNavigatePractice({ view: 'idioms', initialMode: 'library', initialWordId: w.id });
+        },
+      });
+    }
+
+    for (const d of IDIOM_CONTEXT_DRILLS) {
+      const answerText = d.options[d.answerIndex] ?? '';
+      const words = answerText.split(/\s+/).filter(Boolean);
+      out.push({
+        key: `ctx_${d.id}`,
+        scope: 'verbal',
+        badge: `逻辑填空 · ${d.tag}`,
+        title: answerText || d.tag,
+        snippet: d.sentence,
+        haystack: `${d.sentence} ${d.options.join(' ')} ${d.tag} ${d.analysis}`.toLowerCase(),
+        action: () => {
+          onClose();
+          onNavigatePractice({ view: 'idioms', initialMode: 'context', initialContextWords: words });
+        },
+      });
+    }
+
+    for (const r of READING_FRAGMENT_DRILLS) {
+      const title = r.passage.slice(0, 28) + (r.passage.length > 28 ? '…' : '');
+      out.push({
+        key: `rd_${r.id}`,
+        scope: 'verbal',
+        badge: `片段阅读 · ${r.questionType}`,
+        title,
+        snippet: r.analysis,
+        haystack: `${r.questionType} ${r.passage} ${r.options.join(' ')} ${r.analysis}`.toLowerCase(),
+        action: () => {
+          onClose();
+          onNavigatePractice({ view: 'idioms', initialMode: 'reading' });
         },
       });
     }
@@ -242,7 +310,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         haystack: `${cs.topic} ${cs.question} ${cs.rule} ${cs.analysis} ${cs.options[cs.answerIndex]}`.toLowerCase(),
         action: () => {
           onClose();
-          onNavigatePractice({ view: 'common_sense', initialTopic: cs.topic });
+          onNavigatePractice({ view: 'common_sense', initialTopic: cs.topic, initialDetailId: cs.id });
         },
       });
     }
@@ -261,7 +329,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         haystack: `${m.subTypeLabel} ${m.prompt} ${m.expectedAnswer} ${m.causeTag ?? ''} ${m.formula}`.toLowerCase(),
         action: () => {
           onClose();
-          onJumpMistakes();
+          onJumpMistakes({ mistakeId: m.id, query: m.prompt.slice(0, 16) });
         },
       })),
     [mistakes, onClose, onJumpMistakes]
@@ -282,6 +350,10 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     scored.sort((a, b) => a.rank - b.rank);
     return scored.slice(0, 30).map((s) => s.entry);
   }, [query, scope, mistakeEntries, staticEntries]);
+
+  resultsRef.current = results;
+  const clampedActiveIdx = results.length > 0 ? Math.min(activeIdx, results.length - 1) : 0;
+  activeIdxRef.current = clampedActiveIdx;
 
   if (!open) return null;
 
@@ -388,6 +460,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                   { label: '高频易混成语辨析', fn: () => onNavigatePractice({ view: 'idioms', initialMode: 'confusable' }) },
                   { label: '硬核小题实验室', fn: () => onNavigatePractice({ view: 'genesis_lab' }) },
                   { label: 'FSRS 抢救雷达', fn: () => onNavigatePractice({ view: 'cognitive_radar' }) },
+                  ...(onOpenFirstAid ? [{ label: '考前 5 分钟急救包', fn: onOpenFirstAid }] : []),
                   ...(onToggleTheme ? [{ label: '切换深/浅主题', fn: onToggleTheme }] : []),
                 ].map((cmd) => (
                   <button
@@ -430,10 +503,14 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               未找到匹配「{query}」的条目，试试换个关键词或切换上方分类
             </div>
           ) : (
-            results.map((item) => (
+            results.map((item, idx) => (
               <button
                 key={item.key}
                 type="button"
+                onMouseEnter={() => {
+                  activeIdxRef.current = idx;
+                  setActiveIdx(idx);
+                }}
                 onClick={() => {
                   triggerHaptic('light');
                   item.action();
@@ -441,7 +518,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                 style={{
                   textAlign: 'left',
                   background: 'var(--surface)',
-                  border: '1px solid var(--border)',
+                  border: idx === clampedActiveIdx ? '1px solid var(--accent)' : '1px solid var(--border)',
                   borderRadius: 14,
                   padding: '10px 12px',
                   cursor: 'pointer',

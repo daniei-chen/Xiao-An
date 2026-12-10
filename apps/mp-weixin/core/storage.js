@@ -616,7 +616,7 @@ function mergeMistakesWithDropped(a, b, maxItems) {
                     }
                 }
             }
-            map.set(m.id, {
+            const mergedItem = {
                 ...prev,
                 ...m,
                 ...(transferAttempts.size > 0 ? { transferAttempts: [...transferAttempts.values()] } : {}),
@@ -633,7 +633,15 @@ function mergeMistakesWithDropped(a, b, maxItems) {
                     lastRetryAt: latestReview.lastRetryAt,
                     reviewUpdatedAt: latestReview.reviewUpdatedAt,
                 } : {}),
-            });
+            };
+            if (mergedItem.mastered && (prev.snapshotCompacted || m.snapshotCompacted)) {
+                delete mergedItem.questionSnapshot;
+                mergedItem.snapshotCompacted = true;
+            }
+            else if (!mergedItem.mastered) {
+                delete mergedItem.snapshotCompacted;
+            }
+            map.set(m.id, mergedItem);
         }
     }
     const all = Array.from(map.values()).sort((x, y) => y.timestamp - x.timestamp);

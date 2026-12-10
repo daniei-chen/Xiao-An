@@ -494,6 +494,25 @@ export function useAppStore() {
     }));
   }, []);
 
+  const compactMasteredMistakes = useCallback(() => {
+    setPayload((prev) => {
+      let changed = false;
+      const now = Date.now();
+      const mistakes = prev.mistakes.map((m) => {
+        if (!m.mastered || !m.questionSnapshot) return m;
+        changed = true;
+        const { questionSnapshot: _drop, ...rest } = m;
+        return {
+          ...rest,
+          snapshotCompacted: true,
+          reviewUpdatedAt: Math.max(m.reviewUpdatedAt ?? 0, now),
+        };
+      });
+      if (!changed) return prev;
+      return { ...prev, updatedAt: now, mistakes };
+    });
+  }, []);
+
   const addFocusSession = useCallback((session: FocusSession) => {
     setPayload((prev) => {
       // Secondary idempotent deduplication guard
@@ -1375,6 +1394,7 @@ export function useAppStore() {
     recordMistakeRetryOutcome,
     deleteMistake,
     clearMasteredMistakes,
+    compactMasteredMistakes,
     addFocusSession,
     addCognitiveScore,
     addMockExam,

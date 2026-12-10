@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.24"><img src="https://img.shields.io/badge/最新版本-v0.0.24-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.24" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.25"><img src="https://img.shields.io/badge/最新版本-v0.0.25-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.0.25" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -32,9 +32,13 @@
 
 ---
 
+## v0.0.25 体验闭环、跨科直达与快照瘦身
+
+v0.0.25 / `versionCode 35` 已完成构建与门禁核验，APK 大小为 `9,927,875 B`，SHA-256 为 `0d822cea1abeb22b4a7db90088be7e31757c803d22d181b3d770947c4b2155b2`（沿用历史签名）。全局搜索补齐逻辑填空与片段阅读索引、键盘上下键/回车选搜，以及成语、易混词、常识卡片与错题单条直达定位；考前 5 分钟急救包接入速查弹窗、雷达页与全局搜索；修复 `.chip--active` 全局高亮、320px 首页眉行拥挤、雷达图边缘文字裁切与 FSRS 空队列占位；已掌握错题支持一键精简题目快照，多端同步保留防重与复测统计；Service Worker 缓存桶改为随版本号自动生成与清理。APK 需更新到 0.0.25 才能获得本版体验优化与快照精简功能，网页版打开即可使用。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.25) · [完整发布说明](releases/release-notes-v0.0.25.md)
+
 ## v0.0.24 考点精练与隔天复测
 
-v0.0.24 / `versionCode 34` 已发布到 GitHub 与生产环境。内容含 4,040 个学习词条、1,837 道正式逻辑填空、633 组辨析和 20 个可复测考点。Android 15 模拟器已完成从 v0.0.23 的线上应用内更新、覆盖升级、离线存档读取与续做核验。APK 为 `9,924,200 B`，SHA-256 为 `c5054787a61937e6eebd43ee634d2d3616e0e09d690efbe8706665d6f3843fa4`。APK 需更新到 0.0.24 才能看到随包新题与词条。 [GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.0.24) · [迭代与验收记录](docs/MAJOR-UPGRADE-20261210-V0.0.24.md)
+v0.0.24 / `versionCode 34` 已发布到 GitHub 与生产环境。内容含 4,040 个学习词条、1,837 道正式逻辑填空、633 组辨析和 20 个可复测考点。Android 15 模拟器已完成从 v0.0.23 的线上应用内更新、覆盖升级、离线存档读取与续做核验。APK 为 `9,924,200 B`，SHA-256 为 `c5054787a61937e6eebd43ee634d2d3616e0e09d690efbe8706665d6f3843fa4`。APK 需更新到 0.0.24 才能看到随包新题与词条。 [完整发布说明](releases/release-notes-v0.0.24.md) · [迭代与验收记录](docs/MAJOR-UPGRADE-20261210-V0.0.24.md)
 
 ## v0.0.23 题库扩充与错题复盘
 
@@ -219,7 +223,7 @@ Xiao-An/
 ### 直接使用（无需配置环境）
 - **访问官网与扫码下载**：[https://kaogong.art/download](https://kaogong.art/download)
 - **GitHub Releases 下载 APK**：[GitHub Releases 下载 APK](https://github.com/daniei-chen/Xiao-An/releases)（应用内更新包含 SHA-256 校验，历史版本用户可覆盖升级）
-- **v0.0.24 更新要求**。APK 更新到 v0.0.24 才能获得随包新题、词条与隔天复测，网页版打开即可使用。
+- **v0.0.25 更新要求**。APK 更新到 v0.0.25 才能获得本版体验优化与快照精简功能，网页版打开即可使用。
 - **浏览器 / iPad 免安装在线刷题**：[https://kaogong.art/app/](https://kaogong.art/app/)
 
 ### 本地开发与自行构建
@@ -237,7 +241,7 @@ git clone https://github.com/daniei-chen/Xiao-An.git
 cd Xiao-An
 npm install
 
-# 2. 运行全量门禁（262 项测试，含 core、排版、对比度、服务端与版本校验）
+# 2. 运行全量门禁（263 项测试，含 core、排版、对比度、服务端与版本校验）
 npm test
 
 # 3. 构建 Web 生产包并启动本地全栈服务（官网 / + 在线版 /app/ + 发布接口）

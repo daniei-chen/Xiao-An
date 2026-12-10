@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ChevronLeft,
+  ChevronRight,
   Clock3,
   Eye,
   Flame,
@@ -10,7 +11,9 @@ import {
 } from 'lucide-react';
 import {
   FsrsRating,
+  PracticeRecord,
   SyncPayload,
+  buildIdiomTransferPlan,
   computeCircadianRhythm,
   computeScorePrediction,
   computeUrgentRescueQueue,
@@ -21,12 +24,46 @@ import { triggerHaptic, registerBackHandler } from '../utils/nativeBridge';
 interface CognitiveRadarPageProps {
   payload: SyncPayload;
   onSaveFsrsState: (state: ReturnType<typeof scheduleFsrsCard>) => void;
+  onOpenMistakes?: () => void;
+  onOpenFirstAid?: () => void;
   onBack: () => void;
+}
+
+const QUANT_CATS = new Set(['basic_calc', 'data_analysis', 'one_table', 'number_series', 'quant_templates']);
+const VERBAL_CATS = new Set(['idioms', 'common_sense', 'theory', 'shenlun']);
+const CIRCADIAN_SLOTS = [
+  { label: '清晨', hoursHint: '05–08时', test: (h: number) => h >= 5 && h < 8 },
+  { label: '上午', hoursHint: '08–12时', test: (h: number) => h >= 8 && h < 12 },
+  { label: '午间', hoursHint: '12–14时', test: (h: number) => h >= 12 && h < 14 },
+  { label: '下午', hoursHint: '14–18时', test: (h: number) => h >= 14 && h < 18 },
+  { label: '晚间', hoursHint: '18–22时', test: (h: number) => h >= 18 && h < 22 },
+  { label: '深夜', hoursHint: '22–05时', test: (h: number) => h >= 22 || h < 5 },
+];
+
+function findBestSlotLabel(records: PracticeRecord[], cats: Set<string>): string {
+  const scored = CIRCADIAN_SLOTS.map((slot) => {
+    const list = records.filter((r) => cats.has(r.category) && slot.test(new Date(r.timestamp).getHours()));
+    const questions = list.reduce((s, r) => s + r.totalCount, 0);
+    const correct = list.reduce((s, r) => s + r.correctCount, 0);
+    return {
+      label: slot.label,
+      hoursHint: slot.hoursHint,
+      questions,
+      acc: questions > 0 ? Math.round((correct / questions) * 100) : 0,
+    };
+  })
+    .filter((s) => s.questions >= 3)
+    .sort((a, b) => b.acc - a.acc || b.questions - a.questions);
+  if (scored.length === 0) return '样本积累中';
+  const top = scored[0];
+  return `${top.label} (${top.hoursHint}) · ${top.acc}%`;
 }
 
 export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   payload,
   onSaveFsrsState,
+  onOpenMistakes,
+  onOpenFirstAid,
   onBack,
 }) => {
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -62,6 +99,19 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
     [payload.records, payload.focusSessions]
   );
 
+  const dueMistakesCount = useMemo(
+    () => payload.mistakes.filter((m) => !m.mastered && (!m.nextReviewAt || m.nextReviewAt <= nowMs)).length,
+    [payload.mistakes, nowMs]
+  );
+
+  const dueTransferCount = useMemo(
+    () => buildIdiomTransferPlan(payload.mistakes, nowMs).queue.length,
+    [payload.mistakes, nowMs]
+  );
+
+  const quantBestSlot = useMemo(() => findBestSlotLabel(payload.records, QUANT_CATS), [payload.records]);
+  const verbalBestSlot = useMemo(() => findBestSlotLabel(payload.records, VERBAL_CATS), [payload.records]);
+
   const topCard = rescueQueue[0];
 
   const handleRateCard = (rating: FsrsRating) => {
@@ -81,13 +131,17 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
     const maxR = 78;
     return prediction.axes.map((ax, i) => {
       const angle = (Math.PI * 2 * i) / 6 - Math.PI / 2;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
       const ratio = Math.max(0.15, Math.min(1, ax.score / 100));
+      const textAnchor: 'start' | 'middle' | 'end' = cos > 0.25 ? 'start' : cos < -0.25 ? 'end' : 'middle';
       return {
         ...ax,
-        x: cx + Math.cos(angle) * maxR * ratio,
-        y: cy + Math.sin(angle) * maxR * ratio,
-        lx: cx + Math.cos(angle) * (maxR + 22),
-        ly: cy + Math.sin(angle) * (maxR + 18),
+        x: cx + cos * maxR * ratio,
+        y: cy + sin * maxR * ratio,
+        lx: cx + cos * (maxR + (Math.abs(cos) > 0.25 ? 10 : 0)),
+        ly: cy + sin * (maxR + (Math.abs(cos) > 0.25 ? 8 : 16)),
+        textAnchor,
       };
     });
   }, [prediction]);
@@ -108,7 +162,21 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
         <span style={{ fontSize: 16, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <Activity size={16} color="var(--accent)" /> FSRS-5 抢救 &amp; 分数预测
         </span>
-        <span style={{ width: 48 }} />
+        {onOpenFirstAid ? (
+          <button
+            type="button"
+            className="btn"
+            style={{ background: 'transparent', color: 'var(--accent)', padding: '4px 6px', fontSize: 13, boxShadow: 'none' }}
+            onClick={() => {
+              triggerHaptic('light');
+              onOpenFirstAid();
+            }}
+          >
+            急救包
+          </button>
+        ) : (
+          <span style={{ width: 48 }} />
+        )}
       </div>
 
       {/* 1. FSRS-5 90-Second Rescue Card */}
@@ -165,6 +233,50 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
               </div>
             )}
           </>
+        ) : (
+          <div style={{ background: 'var(--surface-elevated)', padding: 14, borderRadius: 14, border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>当前没有到达遗忘临界线的卡片</div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              保持当前节奏即可；新的练习记录和错题会自动进入 FSRS 记忆调度。
+            </div>
+            {onOpenMistakes ? (
+              <button
+                type="button"
+                className="btn btn-tonal btn-pill"
+                style={{ alignSelf: 'flex-start', padding: '8px 14px', fontSize: 13 }}
+                onClick={onOpenMistakes}
+              >
+                去复盘错题本 <ChevronRight size={14} />
+              </button>
+            ) : null}
+          </div>
+        )}
+
+        {onOpenMistakes && (dueMistakesCount > 0 || dueTransferCount > 0) ? (
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 8,
+              padding: '8px 12px',
+              borderRadius: 14,
+              background: 'var(--surface-elevated)',
+              border: '1px solid var(--border)',
+            }}
+          >
+            <span className="tabular" style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 600 }}>
+              复盘联动：到期错题 {dueMistakesCount} · 新题复测 {dueTransferCount}
+            </span>
+            <button
+              type="button"
+              className="btn btn-tonal btn-pill"
+              style={{ padding: '5px 11px', fontSize: 12, flexShrink: 0 }}
+              onClick={onOpenMistakes}
+            >
+              去处理
+            </button>
+          </div>
         ) : null}
       </div>
 
@@ -178,7 +290,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
             </span>
           </div>
 
-          <svg viewBox="0 0 240 220" style={{ width: '100%', maxWidth: 260 }}>
+          <svg viewBox="-30 0 300 220" style={{ width: '100%', maxWidth: 300 }}>
             {[0.4, 0.7, 1].map((scale) => (
               <circle key={scale} cx="120" cy="110" r={78 * scale} fill="none" stroke="var(--border-strong)" strokeDasharray="3 3" />
             ))}
@@ -186,7 +298,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
             {radarPoints.map((p) => (
               <g key={p.id}>
                 <circle cx={p.x} cy={p.y} r="3.5" fill="var(--accent)" />
-                <text x={p.lx} y={p.ly} textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--text)">
+                <text x={p.lx} y={p.ly} textAnchor={p.textAnchor} dominantBaseline="central" fontSize="10" fontWeight="700" fill="var(--text)">
                   {p.label} {p.score}%
                 </text>
               </g>
@@ -233,6 +345,17 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
               </div>
             </div>
           ))}
+        </div>
+
+        <div className="tabular" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <div className="surface-pill" style={{ padding: '8px 10px', borderRadius: 14 }}>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>理科速算最佳时段</div>
+            <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{quantBestSlot}</div>
+          </div>
+          <div className="surface-pill" style={{ padding: '8px 10px', borderRadius: 14 }}>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>文科记忆最佳时段</div>
+            <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{verbalBestSlot}</div>
+          </div>
         </div>
 
         <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5, display: 'flex', alignItems: 'center', gap: 6 }}>

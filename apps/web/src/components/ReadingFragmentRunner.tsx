@@ -148,6 +148,32 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
     }
   };
 
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyHandlerRef.current = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!drills || drills.length === 0 || done) return;
+    const activeTag = document.activeElement?.tagName;
+    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+    if (document.querySelector('.modal-backdrop')) return;
+    const cur = drills[idx];
+    if (!cur) return;
+    const choiceMap: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3, A: 0, B: 1, C: 2, D: 3 };
+    const mapped = choiceMap[e.key.toUpperCase()];
+    if (mapped !== undefined && pickedIndex === null && mapped < cur.options.length) {
+      e.preventDefault();
+      handlePick(mapped);
+    } else if ((e.key === 'Enter' || e.key === ' ') && pickedIndex !== null) {
+      e.preventDefault();
+      handleNext();
+    }
+  };
+
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, []);
+
   // Setup Screen
   if (!drills) {
     return (

@@ -189,6 +189,8 @@ export interface MistakeItem {
   explanation: string;
   mastered: boolean;
   questionSnapshot?: PracticeQuestion;
+  /** Marks that a mastered mistake intentionally dropped its heavy questionSnapshot to save sync space. */
+  snapshotCompacted?: boolean;
   causeTag?: MistakeCauseTag;
   reviewCount?: number;
   /** Most recent scheduled review round applied to this mistake. */

@@ -78,9 +78,12 @@ interface IdiomStudyPageProps {
   xp: number;
   bestStreak: number;
   soundEnabled: boolean;
-  initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable';
+  initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'library';
   initialRoundSize?: number;
   initialScope?: StudyQueueScope;
+  initialWordId?: string;
+  initialConfusableQuery?: string;
+  initialContextWords?: string[];
   onToggleSound: () => void;
   onRecordOutcome: (
     idiomId: string,
@@ -145,6 +148,9 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   initialMode = 'hub',
   initialRoundSize,
   initialScope,
+  initialWordId,
+  initialConfusableQuery,
+  initialContextWords,
   onToggleSound,
   onRecordOutcome,
   onAddCustomIdiom,
@@ -155,12 +161,12 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   onBack,
 }) => {
   const [view, setView] = useState<'hub' | 'memory' | 'library' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'sentence' | 'summary' | 'corpus' | 'audit'>(
-    initialMode === 'context' || initialMode === 'reading' || initialMode === 'confusable' ? initialMode : 'hub'
+    initialMode === 'context' || initialMode === 'reading' || initialMode === 'confusable' || initialMode === 'library' ? initialMode : 'hub'
   );
-  const [confusableQuery, setConfusableQuery] = useState('');
+  const [confusableQuery, setConfusableQuery] = useState(initialConfusableQuery ?? '');
   const [confusablePage, setConfusablePage] = useState(0);
   const [contextInitialTag, setContextInitialTag] = useState<'all' | IdiomContextTag>('all');
-  const [contextInitialWords, setContextInitialWords] = useState<string[] | undefined>();
+  const [contextInitialWords, setContextInitialWords] = useState<string[] | undefined>(initialContextWords);
   const contextOriginRef = useRef<'hub' | 'library' | 'confusable'>('hub');
   const [revealedConfusable, setRevealedConfusable] = useState<Set<string>>(() => new Set());
   const [verbalChoiceQs, setVerbalChoiceQs] = useState<PracticeQuestion[] | null>(null);
@@ -252,6 +258,26 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   }, []);
 
   const allIdioms = useMemo(() => getAllIdioms(customIdioms), [customIdioms]);
+
+  useEffect(() => {
+    if (initialMode === 'library' && initialWordId) {
+      const target = allIdioms.find((e) => e.id === initialWordId);
+      if (target) {
+        setView('library');
+        setSearchQuery(target.word);
+        setLibraryPage(0);
+        setInspectIdiom(target);
+      }
+    } else if (initialMode === 'confusable' && initialConfusableQuery) {
+      setView('confusable');
+      setConfusableQuery(initialConfusableQuery);
+      setConfusablePage(0);
+    } else if (initialMode === 'context' && initialContextWords?.length) {
+      setView('context');
+      setContextInitialWords(initialContextWords);
+      setContextInitialTag('all');
+    }
+  }, [initialMode, initialWordId, initialConfusableQuery, initialContextWords, allIdioms]);
 
   /**
    * 统一在页面这一层归一：老存档里改名前的旧 id（视如敝履 / 百家齐放）必须与当前 id 视为同一条，

@@ -34,6 +34,7 @@ interface CommonSensePageProps {
   preferences: UserPreferences;
   records: PracticeRecord[];
   initialTopic?: CommonSenseTopic | 'all';
+  initialDetailId?: string;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onOpenScratchpad: () => void;
   onOpenCheatsheet: () => void;
@@ -46,6 +47,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
   preferences,
   records,
   initialTopic = 'all',
+  initialDetailId,
   onUpdatePrefs,
   onOpenScratchpad,
   onOpenCheatsheet,
@@ -56,9 +58,19 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
   const [topic, setTopic] = useState<CommonSenseTopic | 'all'>(initialTopic);
   const [batchSize, setBatchSize] = useState<number>(15);
   const [browseQuery, setBrowseQuery] = useState('');
-  const [view, setView] = useState<'hub' | 'practice' | 'browse'>(initialTopic === 'all' ? 'hub' : 'practice');
+  const [view, setView] = useState<'hub' | 'practice' | 'browse'>(
+    initialDetailId ? 'browse' : initialTopic === 'all' ? 'hub' : 'practice'
+  );
   const [browsePage, setBrowsePage] = useState(0);
-  const [detailId, setDetailId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(initialDetailId ?? null);
+
+  useEffect(() => {
+    if (!initialDetailId) return;
+    setTopic(initialTopic ?? 'all');
+    setBrowseQuery('');
+    setView('browse');
+    setDetailId(initialDetailId);
+  }, [initialDetailId, initialTopic]);
 
   const [questions, setQuestions] = useState<PracticeQuestion[] | null>(null);
   const [index, setIndex] = useState(0);

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LastActivityHint, PlanTodoItem, PracticeQuestion, generateDailyWarmupBatch } from '@xingce/core';
 import { PracticeDraftScope } from './utils/practiceDraft';
 import { SlidingPillTabBar } from './components/SlidingPillTabBar';
@@ -172,6 +172,7 @@ export const App: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<MainTab>('practice');
   const [reviewInitialSection, setReviewInitialSection] = useState<'overview' | 'mistakes' | 'history'>('overview');
+  const [reviewInitialMistake, setReviewInitialMistake] = useState<{ id: string; query?: string } | null>(null);
   const [practiceRoute, setPracticeRoute] = useState<PracticeRoute>({ view: 'home' });
   const [warmupQuestions, setWarmupQuestions] = useState<PracticeQuestion[]>([]);
   const [scratchpadOpen, setScratchpadOpen] = useState(false);
@@ -208,6 +209,35 @@ export const App: React.FC = () => {
   const localTodayQuestions = store.payload.records
     .filter((r) => r.timestamp >= todayStartMs && r.totalCount > 0)
     .reduce((acc, r) => acc + r.totalCount, 0);
+
+  const urgentRescueCount = useMemo(() => {
+    const now = Date.now();
+    const countedIds = new Set<string>();
+    let total = 0;
+    for (const m of store.payload.mistakes) {
+      if (m.mastered) continue;
+      const cardId = `mistake:${m.id}`;
+      const dueAt = store.payload.fsrsStates?.[cardId]?.dueAt ?? m.nextReviewAt ?? m.timestamp;
+      if (dueAt <= now) {
+        countedIds.add(cardId);
+        total += 1;
+      }
+    }
+    for (const [id, st] of Object.entries(store.payload.idiomProgress ?? {})) {
+      if (st.slashed) continue;
+      const cardId = `idiom:${id}`;
+      const dueAt = store.payload.fsrsStates?.[cardId]?.dueAt ?? st.nextReviewAt;
+      if (dueAt <= now) {
+        countedIds.add(cardId);
+        total += 1;
+      }
+    }
+    for (const [cardId, fs] of Object.entries(store.payload.fsrsStates ?? {})) {
+      if (countedIds.has(cardId)) continue;
+      if (fs.dueAt <= now) total += 1;
+    }
+    return total;
+  }, [store.payload.mistakes, store.payload.idiomProgress, store.payload.fsrsStates]);
 
   useEffect(() => {
     if (!resolvedServerBaseUrl) return;
@@ -324,6 +354,14 @@ export const App: React.FC = () => {
         }
         return true;
       }
+      if (searchOpen) {
+        setSearchOpen(false);
+        return true;
+      }
+      if (firstAidOpen) {
+        setFirstAidOpen(false);
+        return true;
+      }
       if (scratchpadOpen) {
         setScratchpadOpen(false);
         return true;
@@ -349,7 +387,7 @@ export const App: React.FC = () => {
       window.setTimeout(() => setExitToast(false), 1800);
       return true;
     });
-  }, [updateModalOpen, updateResult, scratchpadOpen, cheatsheetOpen, activeTab, practiceRoute.view]);
+  }, [updateModalOpen, updateResult, searchOpen, firstAidOpen, scratchpadOpen, cheatsheetOpen, activeTab, practiceRoute.view]);
 
   const handleNavigate = (route: PracticeRoute) => {
     triggerHaptic('light');
@@ -452,11 +490,9 @@ export const App: React.FC = () => {
               targetExamDate={store.payload.preferences.targetExamDate}
               lastActivity={store.payload.preferences.lastActivity}
               liveFocusBadge={focusTimer.liveBadgeText}
+              urgentRescueCount={urgentRescueCount}
               announcement={siteAnnouncement}
               onDismissAnnouncement={dismissSiteAnnouncement}
-              onChangeMinutesBudget={(dailyMinutesBudget) =>
-                store.updatePreferences({ dailyMinutesBudget })
-              }
               onUpdateExamTarget={(targetExamName, targetExamDate) =>
                 store.updatePreferences({ targetExamName, targetExamDate })
               }
@@ -469,14 +505,7 @@ export const App: React.FC = () => {
               onOpenCheatsheet={() => setCheatsheetOpen(true)}
               onOpenScratchpad={() => setScratchpadOpen(true)}
               onOpenSearch={() => setSearchOpen(true)}
-              onOpenFirstAid={() => setFirstAidOpen(true)}
               onJumpFocus={jumpToFocusTab}
-              onJumpMistakes={() => {
-                triggerHaptic('light');
-                setReviewInitialSection('mistakes');
-                setActiveTab('review');
-                scrollPageToTop(false);
-              }}
               onNavigate={handleNavigate}
             />
           )}
@@ -490,6 +519,9 @@ export const App: React.FC = () => {
               initialMode={practiceRoute.initialMode}
               initialRoundSize={practiceRoute.initialRoundSize}
               initialScope={practiceRoute.initialScope}
+              initialWordId={practiceRoute.initialWordId}
+              initialConfusableQuery={practiceRoute.initialConfusableQuery}
+              initialContextWords={practiceRoute.initialContextWords}
               onToggleSound={() =>
                 store.updatePreferences({ soundEnabled: !store.payload.preferences.soundEnabled })
               }
@@ -632,6 +664,7 @@ export const App: React.FC = () => {
               preferences={store.payload.preferences}
               records={store.payload.records}
               initialTopic={practiceRoute.initialTopic}
+              initialDetailId={practiceRoute.initialDetailId}
               onUpdatePrefs={store.updatePreferences}
               onOpenScratchpad={() => setScratchpadOpen(true)}
               onOpenCheatsheet={() => setCheatsheetOpen(true)}
@@ -676,6 +709,12 @@ export const App: React.FC = () => {
             <CognitiveRadarPage
               payload={store.payload}
               onSaveFsrsState={store.saveFsrsState}
+              onOpenMistakes={() => {
+                setReviewInitialSection('mistakes');
+                setActiveTab('review');
+                scrollPageToTop(false);
+              }}
+              onOpenFirstAid={() => setFirstAidOpen(true)}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -724,6 +763,9 @@ export const App: React.FC = () => {
             payload={store.payload}
             preferences={store.payload.preferences}
             initialSection={reviewInitialSection}
+            initialMistakeId={reviewInitialMistake?.id ?? null}
+            initialMistakeQuery={reviewInitialMistake?.query}
+            onClearInitialMistake={() => setReviewInitialMistake(null)}
             onUpdatePrefs={store.updatePreferences}
             onToggleMastered={store.toggleMistakeMastered}
             onSetMistakeCauseTag={store.setMistakeCauseTag}
@@ -731,6 +773,7 @@ export const App: React.FC = () => {
             storageWarning={store.storageWarning}
             onDeleteMistake={store.deleteMistake}
             onClearMastered={store.clearMasteredMistakes}
+            onCompactMastered={store.compactMasteredMistakes}
             onAddMockExam={store.addMockExam}
             onDeleteMockExam={store.deleteMockExam}
             onOpenScratchpad={() => setScratchpadOpen(true)}
@@ -799,7 +842,14 @@ export const App: React.FC = () => {
 
       {cheatsheetOpen ? (
         <Suspense fallback={null}>
-          <CheatsheetModal open={cheatsheetOpen} onClose={() => setCheatsheetOpen(false)} />
+          <CheatsheetModal
+            open={cheatsheetOpen}
+            onClose={() => setCheatsheetOpen(false)}
+            onOpenFirstAid={() => {
+              setCheatsheetOpen(false);
+              setFirstAidOpen(true);
+            }}
+          />
         </Suspense>
       ) : null}
 
@@ -826,8 +876,10 @@ export const App: React.FC = () => {
               })
             }
             onOpenCheatsheet={() => setCheatsheetOpen(true)}
-            onJumpMistakes={() => {
+            onOpenFirstAid={() => setFirstAidOpen(true)}
+            onJumpMistakes={(opts) => {
               setReviewInitialSection('mistakes');
+              setReviewInitialMistake(opts?.mistakeId ? { id: opts.mistakeId, query: opts.query } : null);
               setActiveTab('review');
             }}
           />
