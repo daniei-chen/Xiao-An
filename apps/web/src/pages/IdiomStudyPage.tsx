@@ -1865,13 +1865,13 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
     const entries = [
       { title: '逻辑填空', meta: `${CONTENT_STATS.logicFillDrills} 题`, target: 'context' as const, tint: '#007AFF', Icon: Sparkles },
       { title: '词语记忆', meta: `${summary.totalCount} 词`, target: 'memory' as const, tint: '#5856D6', Icon: Layers },
-      { title: '易混词辨析', meta: `${CONTENT_STATS.confusablePairs} 组`, target: 'confusable' as const, tint: '#FF9500', Icon: Lightbulb },
-      { title: '片段阅读', meta: `${CONTENT_STATS.readingFragments} 题`, target: 'reading' as const, tint: '#34C759', Icon: BookOpen },
-      { title: '语句表达', meta: `${CONTENT_STATS.verbalSentenceDrills} 题`, target: 'sentence' as const, tint: '#FF2D55', Icon: ArrowRight },
+      { title: '易混词辨析', meta: `${CONTENT_STATS.confusablePairs} 组`, target: 'confusable' as const, tint: '#7C3AED', Icon: Lightbulb },
+      { title: '片段阅读', meta: `${CONTENT_STATS.readingFragments} 题`, target: 'reading' as const, tint: '#2563EB', Icon: BookOpen },
+      { title: '语句表达', meta: `${CONTENT_STATS.verbalSentenceDrills} 题`, target: 'sentence' as const, tint: '#4F46E5', Icon: ArrowRight },
       { title: '双词微差快判', meta: '40 题', target: 'pair_nuance' as const, tint: '#0EA5E9', Icon: Zap },
-      { title: '主旨结构快刷', meta: '32 题', target: 'reading_structure' as const, tint: '#10B981', Icon: Layers },
-      { title: '十年真题词频', meta: '2017—2026', target: 'corpus' as const, tint: '#AF52DE', Icon: Search },
-      { title: '成语与实词词库', meta: `${IDIOM_GROUPS.length} 组`, target: 'library' as const, tint: '#00A6A6', Icon: BookOpen },
+      { title: '主旨结构快刷', meta: '32 题', target: 'reading_structure' as const, tint: '#6366F1', Icon: Layers },
+      { title: '十年真题词频', meta: '2017—2026', target: 'corpus' as const, tint: '#8B5CF6', Icon: Search },
+      { title: '成语与实词词库', meta: `${IDIOM_GROUPS.length} 组`, target: 'library' as const, tint: '#6D28D9', Icon: BookOpen },
     ];
     return (
       <div className="app-shell app-shell--no-tab subject-page">

@@ -718,10 +718,10 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
     { id: 'feature_trigger' as const, title: '特征图 3 秒反应', meta: '24 题', tint: '#0EA5E9', Icon: Zap },
     { id: 'spatial' as const, title: '空间重构', meta: `${SPATIAL_NET_TYPES.length + 1} 类展开/三视图`, tint: '#AF52DE', Icon: Box },
     { id: 'logic' as const, title: '逻辑判断', meta: `${LOGIC_SUBTOPICS.length + LOGIC_PRO_TOPICS.length} 类题型`, tint: '#5856D6', Icon: Compass },
-    { id: 'analogy' as const, title: '类比推理', meta: `${PRACTICE_ANALOGY_DRILLS.length} 题`, tint: '#FF9500', Icon: Sparkles },
-    { id: 'analogy_secondary' as const, title: '类比二级辨析', meta: '36 题', tint: '#F59E0B', Icon: Zap },
-    { id: 'definition' as const, title: '定义判断', meta: `${DEFINITION_DRILLS.length} 题`, tint: '#34C759', Icon: BookOpen },
-    { id: 'def_component' as const, title: '定义成分高亮', meta: '24 题', tint: '#10B981', Icon: Sparkles },
+    { id: 'analogy' as const, title: '类比推理', meta: `${PRACTICE_ANALOGY_DRILLS.length} 题`, tint: '#2563EB', Icon: Sparkles },
+    { id: 'analogy_secondary' as const, title: '类比二级辨析', meta: '36 题', tint: '#6366F1', Icon: Zap },
+    { id: 'definition' as const, title: '定义判断', meta: `${DEFINITION_DRILLS.length} 题`, tint: '#5856D6', Icon: BookOpen },
+    { id: 'def_component' as const, title: '定义成分高亮', meta: '24 题', tint: '#7C3AED', Icon: Sparkles },
   ];
   const activeMode = modes.find((item) => item.id === mode);
 

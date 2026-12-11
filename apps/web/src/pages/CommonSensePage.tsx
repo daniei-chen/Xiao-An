@@ -469,7 +469,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
             {[{ label: '综合练习', value: 'all' as const }, ...COMMON_SENSE_TOPICS.map((value) => ({ label: value, value }))].map((item) => (
               <button key={item.value} type="button" className="home-module" onClick={() => openPractice(item.value)}>
                 <span className="home-module__left">
-                  <span className="home-module__icon" style={{ background: '#FF2D55' }} aria-hidden="true"><Globe2 size={16} /></span>
+                  <span className="home-module__icon" style={{ background: '#4F46E5' }} aria-hidden="true"><Globe2 size={16} /></span>
                   <span className="home-module__title">{item.label}</span>
                 </span>
                 <span className="home-module__right">
@@ -480,7 +480,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
             ))}
             <button type="button" className="home-module" onClick={() => { setTopic('all'); setBrowsePage(0); setView('browse'); }}>
               <span className="home-module__left">
-                <span className="home-module__icon" style={{ background: '#FF9500' }} aria-hidden="true"><BookOpen size={16} /></span>
+                <span className="home-module__icon" style={{ background: '#7C3AED' }} aria-hidden="true"><BookOpen size={16} /></span>
                 <span className="home-module__title">考点速查</span>
               </span>
               <span className="home-module__right"><span className="home-module__meta">{COMMON_SENSE_DRILLS.length} 条</span><ChevronRight size={16} aria-hidden="true" /></span>
