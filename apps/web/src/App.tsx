@@ -131,16 +131,20 @@ function loadInitialSidebarCollapsed(): boolean {
 }
 
 function resolveSubjectTheme(activeTab: string, view: PracticeRoute['view']): string | null {
+  if (activeTab === 'focus') return 'focus';
+  if (activeTab === 'review') return 'review';
   if (activeTab !== 'practice') return null;
   switch (view) {
     case 'basic_calc':
-    case 'data_analysis':
-    case 'quant_templates':
-    case 'one_table':
     case 'number_series':
     case 'warmup':
     case 'cognitive':
       return 'calc';
+    case 'data_analysis':
+    case 'one_table':
+      return 'data';
+    case 'quant_templates':
+      return 'quant';
     case 'idioms':
       return 'verbal';
     case 'judgment':

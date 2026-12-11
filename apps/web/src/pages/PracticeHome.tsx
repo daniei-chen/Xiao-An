@@ -260,7 +260,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       id: 'judgment',
       title: '判断推理',
       meta: '6 类',
-      tint: '#0EA5E9',
+      tint: '#7C3AED',
       icon: <IconHomeJudgment />,
       action: () => {
         triggerHaptic('light');
@@ -304,7 +304,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       id: 'genesis_lab',
       title: '硬核小题实验室',
       meta: '专项',
-      tint: '#AF52DE',
+      tint: '#A21CAF',
       icon: <IconHomeLab />,
       action: () => {
         triggerHaptic('light');
@@ -315,7 +315,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       id: 'cognitive_radar',
       title: 'FSRS 抢救 & 雷达',
       meta: urgentRescueCount && urgentRescueCount > 0 ? `待复 ${urgentRescueCount}` : '记忆',
-      tint: '#2563EB',
+      tint: '#0E7490',
       icon: <IconHomeRadar />,
       action: () => {
         triggerHaptic('light');

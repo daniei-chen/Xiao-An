@@ -192,7 +192,7 @@ export const ShenlunFormatBugView: React.FC<ShenlunFormatBugViewProps> = ({
           style={{
             padding: 14,
             borderRadius: 18,
-            borderLeft: `4px solid ${evaluation.passed ? 'var(--good)' : 'var(--bad)'}`,
+            border: `1px solid ${evaluation.passed ? 'var(--good)' : 'var(--bad)'}`,
             display: 'flex',
             flexDirection: 'column',
             gap: 8,
