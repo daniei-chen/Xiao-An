@@ -353,7 +353,39 @@ async function run() {
     await assertNoOverflow('判断特征图 3 秒反应');
     await backToHome();
 
-    // 5. 行测速算 (确保百化分紧接基础计算，绝不恢复高频专项直达卡片)
+    // 4b. 判断推理 -> 翻译推理 3 秒换算 -> 开启限时挑战倒计时条
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('判断推理'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('翻译推理 3 秒换算')))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('翻译推理 3 秒换算'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('开始极速微专练')))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('开始极速微专练'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('限时挑战') || b.textContent.includes('限时 ')))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('限时挑战') || b.textContent.includes('限时 '));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('.micro-timed-track'))`)
+    );
+    await assertNoOverflow('翻译推理限时挑战');
+    await backToHome();
+
+    // 5. 行测速算 (确保百化分紧接基础计算) -> 资料分析 -> 不动笔 10 秒速判
     await client.eval(`(() => {
       const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('行测速算'));
       if (btn) btn.click();
@@ -363,6 +395,21 @@ async function run() {
     );
     const hasRemovedCard = await client.eval(`document.body.innerText.includes('高频专项直达（一键 10 题）')`);
     assert.equal(hasRemovedCard, false, '行测速算页不得重新出现高频专项直达卡片');
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(el => el.textContent.includes('13 专项训练'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('不动笔 10 秒速判')))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('不动笔 10 秒速判'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('.micro-table'))`)
+    );
+    await assertNoOverflow('资料不动笔 10 秒速判');
     await backToHome();
 
     // 6. 申论宝库 -> 切换「工坊」检查 50 题格子纸工坊
@@ -405,7 +452,32 @@ async function run() {
     await assertNoOverflow('申论公文格式找茬');
     await backToHome();
 
-    // 7. 政治理论 -> 红蓝 -> 单手闪卡翻面
+    // 6b. 申论宝库 -> 安徽 -> 材料提炼小标题 (30 题)
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('申论宝库'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.trim() === '安徽'))`)
+    );
+    await client.eval(`(() => {
+      const tab = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '安徽');
+      if (tab) tab.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('材料提炼小标题')))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('材料提炼小标题'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.querySelectorAll('.micro-option').length === 3`)
+    );
+    await assertNoOverflow('申论材料提炼小标题');
+    await backToHome();
+
+    // 7. 政治理论 -> 红蓝 -> 单手闪卡翻面 -> 随身磨耳朵
     await client.eval(`(() => {
       const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('政治理论'));
       if (btn) btn.click();
@@ -432,6 +504,25 @@ async function run() {
       client.eval(`document.body.innerText.includes('已翻面')`)
     );
     await assertNoOverflow('单手闪卡流');
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('磨耳朵'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('.audio-player-card'))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('开始磨耳朵'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('暂停朗读')`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('暂停朗读'));
+      if (btn) btn.click();
+    })()`);
+    await assertNoOverflow('随身磨耳朵模式');
     await backToHome();
 
     // 7b. FSRS 雷达 -> 3 分钟碎片混刷 -> 排除划线 + 单题配速胶囊

@@ -86,7 +86,9 @@ export default defineConfig({
             normId.includes('/packages/core/') &&
             (normId.includes('/v030VerbalJudgmentMicro.') ||
               normId.includes('/v030ScienceHumanitiesMicro.') ||
-              normId.includes('/v030MicroHub.'))
+              normId.includes('/v030MicroHub.') ||
+              normId.includes('/v040ExamMicro.') ||
+              normId.includes('/v040MasteryDiagnostics.'))
           ) {
             return 'data-v030-drills';
           }

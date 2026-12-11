@@ -12,6 +12,7 @@ import {
   PresentationMode,
   TruncationTier,
   UserPreferences,
+  buildDataMentalJudgeBatch,
   buildDataQuickPitfallBatch,
   buildFixedDataAnalysisSet,
   generateDataAnalysisBatch,
@@ -70,7 +71,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   const [microRunner, setMicroRunner] = useState<{
     title: string;
     subType: string;
-    mode: 'pitfall' | 'trunc_all' | 'trunc_wide' | 'trunc_narrow';
+    mode: 'pitfall' | 'mental_judge' | 'trunc_all' | 'trunc_wide' | 'trunc_narrow';
     items: MicroDrillItem[];
   } | null>(null);
   const [configuringType, setConfiguringType] = useState<DataAnalysisType | null>(null);
@@ -131,6 +132,25 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
     });
   };
 
+  const launchMentalJudge = () => {
+    const batch = buildDataMentalJudgeBatch('all', 10);
+    setMicroRunner({
+      title: '不动笔 10 秒速判',
+      subType: 'data_mental_judge',
+      mode: 'mental_judge',
+      items: batch.map((d) => ({
+        id: d.id,
+        tagLabel: d.judgeKind,
+        prompt: d.prompt,
+        miniTable: d.miniTable,
+        options: d.options,
+        answerIndex: d.answerIndex,
+        oneLineVerdict: d.oneLineVerdict,
+        detailExplanation: d.explanation,
+      })),
+    });
+  };
+
   const launchTruncationDrill = (tier: TruncationTier | 'all') => {
     const batch = generateTruncationStrategyBatch(tier, 10);
     const label =
@@ -166,6 +186,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
         onMistake={onMistake}
         onRestart={() => {
           if (microRunner.mode === 'pitfall') launchQuickPitfall();
+          else if (microRunner.mode === 'mental_judge') launchMentalJudge();
           else if (microRunner.mode === 'trunc_wide') launchTruncationDrill('wide');
           else if (microRunner.mode === 'trunc_narrow') launchTruncationDrill('narrow');
           else launchTruncationDrill('all');
@@ -367,6 +388,14 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
         <strong>5 秒微表找坑</strong>
         <span className="home-module__right">
           <span className="home-module__meta">时间/单位/主体 · 30 题</span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </span>
+      </button>
+
+      <button type="button" className="home-module" onClick={launchMentalJudge}>
+        <strong>不动笔 10 秒速判</strong>
+        <span className="home-module__right">
+          <span className="home-module__meta">两期比重/间隔/混合/列式 · 32 题</span>
           <ChevronRight size={16} aria-hidden="true" />
         </span>
       </button>

@@ -47,6 +47,7 @@ import {
   ShenlunExamRedline,
   buildDocFormatQuizBatch,
   buildFormalTermSpeedBatch,
+  buildShenlunSubheadingBatch,
   buildSuperordinateBatch,
   computeShenlunSpaceBudget,
 } from '@xingce/core';
@@ -339,6 +340,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
   // =========================================================================
   const [formatBugOpen, setFormatBugOpen] = useState(false);
   const [formalTermItems, setFormalTermItems] = useState<MicroDrillItem[] | null>(null);
+  const [subheadingItems, setSubheadingItems] = useState<MicroDrillItem[] | null>(null);
   const [termFlashItems, setTermFlashItems] = useState<QuickFlashcardItem[] | null>(null);
 
   const startFormalTermSpeed = () => {
@@ -349,6 +351,23 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
         id: d.id,
         tagLabel: d.scene,
         prompt: d.prompt,
+        options: d.options,
+        answerIndex: d.answerIndex,
+        oneLineVerdict: d.oneLineVerdict,
+        detailExplanation: d.explanation,
+      }))
+    );
+  };
+
+  const startSubheadingSpeed = () => {
+    triggerHaptic('light');
+    const batch = buildShenlunSubheadingBatch('all', 10);
+    setSubheadingItems(
+      batch.map((d) => ({
+        id: d.id,
+        tagLabel: `小标题 · ${d.theme}`,
+        prompt: d.prompt,
+        highlightSegments: d.segments,
         options: d.options,
         answerIndex: d.answerIndex,
         oneLineVerdict: d.oneLineVerdict,
@@ -379,6 +398,24 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
         onCompleteSession={(rec) => onSavePracticeRecord?.(rec)}
         onRestart={startFormalTermSpeed}
         onExit={() => setFormalTermItems(null)}
+      />
+    );
+  }
+
+  if (subheadingItems) {
+    return (
+      <MicroDrillRunner
+        title="材料提炼小标题"
+        backLabel="申论"
+        category="shenlun"
+        subType="shenlun_subheading_speed"
+        items={subheadingItems}
+        soundEnabled={soundEnabled}
+        defaultFastFlow
+        onToggleSound={onToggleSound}
+        onCompleteSession={(rec) => onSavePracticeRecord?.(rec)}
+        onRestart={startSubheadingSpeed}
+        onExit={() => setSubheadingItems(null)}
       />
     );
   }
@@ -1360,6 +1397,14 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                 onClick={startFormalTermSpeed}
               >
                 <Zap size={12} /> 5 秒快选 (10 题)
+              </button>
+              <button
+                type="button"
+                className="chip"
+                style={{ fontSize: 12, padding: '4px 10px' }}
+                onClick={startSubheadingSpeed}
+              >
+                <Sparkles size={12} /> 材料提炼小标题 (30 题)
               </button>
             </div>
           </div>

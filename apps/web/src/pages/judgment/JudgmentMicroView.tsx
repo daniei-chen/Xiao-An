@@ -2,17 +2,26 @@ import React, { useState } from 'react';
 import { ChevronLeft, Volume2, VolumeX, Zap } from 'lucide-react';
 import {
   AnalogySecondaryAxis,
+  ArgumentPkKind,
+  LogicTranslationKind,
   MistakeItem,
   PracticeRecord,
   buildAnalogySecondaryBatch,
+  buildArgumentPkMicroBatch,
   buildDefinitionComponentBatch,
   buildGraphicFeatureTriggerBatch,
+  buildLogicTranslationMicroBatch,
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../../components/MicroDrillRunner';
 import { triggerHaptic } from '../../utils/nativeBridge';
 import { scrollPageToTop } from '../../utils/scroll';
 
-export type JudgmentMicroMode = 'feature_trigger' | 'analogy_secondary' | 'def_component';
+export type JudgmentMicroMode =
+  | 'feature_trigger'
+  | 'analogy_secondary'
+  | 'def_component'
+  | 'logic_translation'
+  | 'argument_pk';
 
 interface JudgmentMicroViewProps {
   mode: JudgmentMicroMode;
@@ -33,6 +42,23 @@ const ANALOGY_AXES: { id: AnalogySecondaryAxis | 'all'; label: string }[] = [
   { id: '功能主次', label: '功能主次' },
 ];
 
+const LOGIC_RULE_KINDS: { id: LogicTranslationKind | 'all'; label: string }[] = [
+  { id: 'all', label: '全部 5 类 (40题)' },
+  { id: '前推后(如果就)', label: '如果就' },
+  { id: '后推前(只有才)', label: '只有才' },
+  { id: '除非否则', label: '除非否则' },
+  { id: '逆否与摩根定律', label: '摩根与矛盾' },
+  { id: '递推与且或否', label: '递推且或' },
+];
+
+const ARGUMENT_PK_KINDS: { id: ArgumentPkKind | 'all'; label: string }[] = [
+  { id: 'all', label: '全部 4 类 (36题)' },
+  { id: '削弱·否论点 vs 另有他因', label: '否论点/他因' },
+  { id: '削弱·拆桥 vs 举反例', label: '拆桥/反例' },
+  { id: '加强·搭桥 vs 补论据', label: '搭桥/补论据' },
+  { id: '因果倒置 vs 对比实验', label: '因果倒置' },
+];
+
 export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
   mode,
   soundEnabled,
@@ -42,6 +68,8 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
   onBack,
 }) => {
   const [axis, setAxis] = useState<AnalogySecondaryAxis | 'all'>('all');
+  const [logicKind, setLogicKind] = useState<LogicTranslationKind | 'all'>('all');
+  const [pkKind, setPkKind] = useState<ArgumentPkKind | 'all'>('all');
   const [roundSize, setRoundSize] = useState<number>(mode === 'def_component' ? 8 : 10);
   const [activeItems, setActiveItems] = useState<MicroDrillItem[] | null>(null);
 
@@ -50,7 +78,11 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
       ? '特征图 3 秒反应'
       : mode === 'analogy_secondary'
         ? '类比二级辨析'
-        : '定义成分高亮';
+        : mode === 'logic_translation'
+          ? '翻译推理 3 秒换算'
+          : mode === 'argument_pk'
+            ? '削弱加强力度 PK'
+            : '定义成分高亮';
 
   const startRound = () => {
     triggerHaptic('light');
@@ -75,6 +107,34 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
           id: d.id,
           tagLabel: `${d.axis} · ${d.primaryRelation}`,
           prompt: `题干：${d.stem}`,
+          options: d.options,
+          answerIndex: d.answerIndex,
+          oneLineVerdict: d.oneLineVerdict,
+          detailExplanation: d.explanation,
+        }))
+      );
+    } else if (mode === 'logic_translation') {
+      const batch = buildLogicTranslationMicroBatch(logicKind, roundSize);
+      setActiveItems(
+        batch.map((d) => ({
+          id: d.id,
+          tagLabel: d.ruleKind,
+          prompt: d.prompt,
+          highlightSegments: d.segments,
+          options: d.options,
+          answerIndex: d.answerIndex,
+          oneLineVerdict: d.oneLineVerdict,
+          detailExplanation: d.explanation,
+        }))
+      );
+    } else if (mode === 'argument_pk') {
+      const batch = buildArgumentPkMicroBatch(pkKind, roundSize);
+      setActiveItems(
+        batch.map((d) => ({
+          id: d.id,
+          tagLabel: d.pkKind,
+          prompt: d.prompt,
+          highlightSegments: d.segments,
           options: d.options,
           answerIndex: d.answerIndex,
           oneLineVerdict: d.oneLineVerdict,
@@ -148,8 +208,50 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
             ? '见到日字/田字/端点/对称轴等高辨识图形，3 秒内反射锁定首要考点。'
             : mode === 'analogy_secondary'
               ? '专攻一级关系相同时的二级杀招：必然/或然、自然/人工、语法、主体与主次功能。'
-              : '先用四色要素拆「主体 / 条件 / 方式 / 结果」，判题后再对照避坑细节。'}
+              : mode === 'logic_translation'
+                ? '专练前推后、只有才、除非否则、摩根定律与连锁递推条件反射，杜绝犹豫绕弯。'
+                : mode === 'argument_pk'
+                  ? '直给论点与高纠结双选对比，训练否论点/他因/拆桥/搭桥/因果倒置最强力度秒判。'
+                  : '先用四色要素拆「主体 / 条件 / 方式 / 结果」，判题后再对照避坑细节。'}
         </p>
+
+        {mode === 'logic_translation' ? (
+          <fieldset className="subject-fieldset">
+            <legend>规则分项</legend>
+            <div className="subject-options">
+              {LOGIC_RULE_KINDS.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  className={`chip ${logicKind === a.id ? 'active' : ''}`}
+                  aria-pressed={logicKind === a.id}
+                  onClick={() => setLogicKind(a.id)}
+                >
+                  {a.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
+
+        {mode === 'argument_pk' ? (
+          <fieldset className="subject-fieldset">
+            <legend>力度题型</legend>
+            <div className="subject-options">
+              {ARGUMENT_PK_KINDS.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  className={`chip ${pkKind === a.id ? 'active' : ''}`}
+                  aria-pressed={pkKind === a.id}
+                  onClick={() => setPkKind(a.id)}
+                >
+                  {a.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
 
         {mode === 'analogy_secondary' ? (
           <fieldset className="subject-fieldset">

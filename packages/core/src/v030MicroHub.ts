@@ -22,6 +22,12 @@ import {
   buildQuantEyeBatch,
   generateTruncationStrategyBatch,
 } from './v030ScienceHumanitiesMicro.js';
+import {
+  buildArgumentPkMicroBatch,
+  buildDataMentalJudgeBatch,
+  buildLogicTranslationMicroBatch,
+  buildShenlunSubheadingBatch,
+} from './v040ExamMicro.js';
 
 export type UnifiedMicroHighlightRole =
   | 'plain'
@@ -198,6 +204,66 @@ function fromOneWordDiff(
   }));
 }
 
+function fromLogicTranslation(perCount: number): UnifiedMicroDrill[] {
+  return buildLogicTranslationMicroBatch('all', perCount).map((d) => ({
+    id: d.id,
+    sourceModule: '翻译推理 3 秒换算',
+    category: 'judgment',
+    tagLabel: d.ruleKind,
+    prompt: d.prompt,
+    highlightSegments: d.segments,
+    options: d.options,
+    answerIndex: d.answerIndex,
+    oneLineVerdict: d.oneLineVerdict,
+    detailExplanation: d.explanation,
+  }));
+}
+
+function fromArgumentPk(perCount: number): UnifiedMicroDrill[] {
+  return buildArgumentPkMicroBatch('all', perCount).map((d) => ({
+    id: d.id,
+    sourceModule: '削弱加强力度 PK',
+    category: 'judgment',
+    tagLabel: d.pkKind,
+    prompt: d.prompt,
+    highlightSegments: d.segments,
+    options: d.options,
+    answerIndex: d.answerIndex,
+    oneLineVerdict: d.oneLineVerdict,
+    detailExplanation: d.explanation,
+  }));
+}
+
+function fromDataMentalJudge(perCount: number): UnifiedMicroDrill[] {
+  return buildDataMentalJudgeBatch('all', perCount).map((d) => ({
+    id: d.id,
+    sourceModule: '不动笔 10 秒速判',
+    category: 'data_analysis',
+    tagLabel: `资料 · ${d.judgeKind}`,
+    prompt: d.prompt,
+    miniTable: d.miniTable,
+    options: d.options,
+    answerIndex: d.answerIndex,
+    oneLineVerdict: d.oneLineVerdict,
+    detailExplanation: d.explanation,
+  }));
+}
+
+function fromShenlunSubheading(perCount: number): UnifiedMicroDrill[] {
+  return buildShenlunSubheadingBatch('all', perCount).map((d) => ({
+    id: d.id,
+    sourceModule: '材料提炼小标题',
+    category: 'shenlun',
+    tagLabel: `申论 · ${d.theme}`,
+    prompt: d.prompt,
+    highlightSegments: d.segments,
+    options: d.options,
+    answerIndex: d.answerIndex,
+    oneLineVerdict: d.oneLineVerdict,
+    detailExplanation: d.explanation,
+  }));
+}
+
 export function buildFragmentMixBatch(count = 10): UnifiedMicroDrill[] {
   if (!Number.isInteger(count) || count < 0) {
     throw new Error(`buildFragmentMixBatch: count 必须是 ≥0 的整数，实际收到 ${count}`);
@@ -215,6 +281,10 @@ export function buildFragmentMixBatch(count = 10): UnifiedMicroDrill[] {
     fromTruncation(sliceEach),
     fromQuantEye(sliceEach),
     fromOneWordDiff('all', sliceEach),
+    fromLogicTranslation(sliceEach),
+    fromArgumentPk(sliceEach),
+    fromDataMentalJudge(sliceEach),
+    fromShenlunSubheading(sliceEach),
   ]);
 
   const interleaved: UnifiedMicroDrill[] = [];
@@ -267,6 +337,8 @@ export function recommendTargetedMicroDrill(
     } else if (cat === 'judgment') {
       if (/graphic|spatial|图推|空间/.test(sub)) bucket = 'graphic_feature';
       else if (/def|定义/.test(sub)) bucket = 'def_component';
+      else if (/translation|翻译|规则/.test(sub)) bucket = 'logic_translation';
+      else if (/logic|削弱|加强|论证|因果/.test(sub)) bucket = 'argument_pk';
       else bucket = 'analogy_secondary';
     } else if (cat === 'basic_calc' || cat === 'number_series') {
       bucket = 'quant_eye';
@@ -274,6 +346,8 @@ export function recommendTargetedMicroDrill(
       bucket = 'theory_diff';
     } else if (cat === 'common_sense') {
       bucket = 'cs_diff';
+    } else if (cat === 'shenlun') {
+      bucket = 'shenlun_subheading';
     } else {
       bucket = 'fragment_mix';
     }
@@ -333,6 +407,36 @@ export function recommendTargetedMicroDrill(
         mistakeCount: topCount,
         category: 'judgment',
         items: fromDefComponent(count),
+      };
+    case 'logic_translation':
+      return {
+        targetKey: topKey,
+        title: '翻译推理 3 秒换算',
+        badge: '翻译快反',
+        reason: `未掌握错题中形式逻辑规则占 ${topCount} 道，强化逆否、摩根与除非否则条件反射。`,
+        mistakeCount: topCount,
+        category: 'judgment',
+        items: fromLogicTranslation(count),
+      };
+    case 'argument_pk':
+      return {
+        targetKey: topKey,
+        title: '削弱加强力度 PK',
+        badge: '论证二选一',
+        reason: `未掌握错题中削弱/加强论证占 ${topCount} 道，拆桥/他因/因果倒置高对比速判。`,
+        mistakeCount: topCount,
+        category: 'judgment',
+        items: fromArgumentPk(count),
+      };
+    case 'shenlun_subheading':
+      return {
+        targetKey: topKey,
+        title: '材料提炼小标题',
+        badge: '申论总括',
+        reason: `未掌握错题中申论提炼占 ${topCount} 道，专治照抄口语与拔高空话失分。`,
+        mistakeCount: topCount,
+        category: 'shenlun',
+        items: fromShenlunSubheading(count),
       };
     case 'analogy_secondary':
       return {

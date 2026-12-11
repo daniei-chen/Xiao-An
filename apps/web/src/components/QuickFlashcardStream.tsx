@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, Eye, RotateCcw, Sparkles } from 'lucide-react';
+import { Check, ChevronLeft, Eye, Headphones, RotateCcw, Sparkles } from 'lucide-react';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
+import { AudioStudyPlayer } from './AudioStudyPlayer';
 
 export interface QuickFlashcardItem {
   id: string;
@@ -30,6 +31,7 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
   const [knownCount, setKnownCount] = useState(0);
   const [vagueIds, setVagueIds] = useState<string[]>([]);
   const [dragX, setDragX] = useState(0);
+  const [audioMode, setAudioMode] = useState(false);
   const startXRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -42,11 +44,12 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
   }, [items]);
 
   useEffect(() => {
+    if (audioMode) return;
     return registerBackHandler(() => {
       onBack();
       return true;
     });
-  }, [onBack]);
+  }, [audioMode, onBack]);
 
   const finished = deck.length === 0 || cursor >= deck.length;
   const current = !finished ? deck[cursor] : null;
@@ -71,7 +74,7 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (finished) return;
+      if (audioMode || finished) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.code === 'Space') {
@@ -88,6 +91,17 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   });
+
+  if (audioMode) {
+    return (
+      <AudioStudyPlayer
+        title={title}
+        backLabel="闪卡"
+        items={items}
+        onBack={() => setAudioMode(false)}
+      />
+    );
+  }
 
   if (finished) {
     const vagueItems = deck.filter((d) => vagueIds.includes(d.id));
@@ -165,9 +179,17 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
           <ChevronLeft size={20} /> {backLabel}
         </button>
         <span className="subject-nav__title tabular">{title} · {cursor + 1}/{deck.length}</span>
-        <span className="chip" style={{ fontSize: 12, padding: '4px 10px' }}>
-          秒懂 {knownCount}
-        </span>
+        <button
+          type="button"
+          className="chip chip--active"
+          style={{ fontSize: 12, padding: '4px 10px' }}
+          onClick={() => {
+            triggerHaptic('light');
+            setAudioMode(true);
+          }}
+        >
+          <Headphones size={12} /> 磨耳朵
+        </button>
       </div>
 
       <div style={{ height: 6, borderRadius: 999, background: 'var(--border)', overflow: 'hidden' }}>

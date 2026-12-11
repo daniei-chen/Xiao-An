@@ -57,3 +57,5 @@ export * from './weeklyReport.js';
 export * from './v030VerbalJudgmentMicro.js';
 export * from './v030ScienceHumanitiesMicro.js';
 export * from './v030MicroHub.js';
+export * from './v040ExamMicro.js';
+export * from './v040MasteryDiagnostics.js';

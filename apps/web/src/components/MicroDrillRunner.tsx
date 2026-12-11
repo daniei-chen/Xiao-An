@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ChevronLeft,
+  Clock3,
   Flame,
+  PenTool,
   RotateCcw,
   Volume2,
   VolumeX,
@@ -16,7 +18,11 @@ import type {
   PracticeQuestion,
   PracticeRecord,
 } from '@xingce/core';
-import { uid } from '@xingce/core';
+import {
+  classifyReactionLog,
+  summarizeReactionDistribution,
+  uid,
+} from '@xingce/core';
 import { GraphicReasoningSvg } from './GraphicReasoningSvg';
 import { SettlementRing } from './SettlementRing';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
@@ -79,12 +85,27 @@ interface MicroLog {
   item: MicroDrillItem;
   pickedIndex: number;
   correct: boolean;
+  elapsedSec: number;
+  elimClicks: number;
 }
 
 const FAST_FLOW_KEY = 'xiaoan_fast_flow_v1';
 const PACE_SEC_KEY = 'xiaoan_pace_sec_v1';
+const TIMED_CHALLENGE_KEY = 'xiaoan_timed_challenge_v1';
 const PACE_CYCLE = [30, 45, 15, 0] as const;
+const TIMED_CYCLE = [0, 10, 5] as const;
 const LETTERS = ['A', 'B', 'C', 'D'] as const;
+
+function loadTimedSec(): number {
+  try {
+    const raw = localStorage.getItem(TIMED_CHALLENGE_KEY);
+    if (raw === null) return 0;
+    const n = Number(raw);
+    return (TIMED_CYCLE as readonly number[]).includes(n) ? n : 0;
+  } catch {
+    return 0;
+  }
+}
 
 function loadPaceSec(): number {
   try {
@@ -219,12 +240,16 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
   const [durationMs, setDurationMs] = useState(0);
   const [fastFlow, setFastFlow] = useState<boolean>(() => loadFastFlow(defaultFastFlow));
   const [paceSec, setPaceSec] = useState<number>(() => loadPaceSec());
+  const [timedSec, setTimedSec] = useState<number>(() => loadTimedSec());
   const [elapsedSec, setElapsedSec] = useState(0);
   const [qElapsedSec, setQElapsedSec] = useState(0);
   const [eliminated, setEliminated] = useState<Set<number>>(() => new Set());
+  const [sideSketchOpen, setSideSketchOpen] = useState(false);
+  const [sideNote, setSideNote] = useState('');
 
   const startedAtRef = useRef<number>(Date.now());
   const qStartedAtRef = useRef<number>(Date.now());
+  const elimClicksRef = useRef<number>(0);
   const roundIdRef = useRef<string>(uid('micro'));
   const autoTimerRef = useRef<number | null>(null);
   const settledRef = useRef(false);
@@ -258,6 +283,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
 
   useEffect(() => {
     setEliminated(new Set());
+    elimClicksRef.current = 0;
     qStartedAtRef.current = Date.now();
     setQElapsedSec(0);
   }, [cursor]);
@@ -283,8 +309,20 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
     }
   };
 
+  const cycleTimedSec = () => {
+    const idx = (TIMED_CYCLE as readonly number[]).indexOf(timedSec);
+    const next = TIMED_CYCLE[(idx + 1) % TIMED_CYCLE.length];
+    setTimedSec(next);
+    try {
+      localStorage.setItem(TIMED_CHALLENGE_KEY, String(next));
+    } catch {
+      // ignore storage quota errors
+    }
+  };
+
   const toggleEliminate = (optIdx: number) => {
     if (picked !== null) return;
+    elimClicksRef.current += 1;
     triggerHaptic('light');
     setEliminated((prev) => {
       const next = new Set(prev);
@@ -375,7 +413,17 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
     if (!current || picked !== null || done) return;
     setPicked(optIdx);
     const correct = optIdx === current.answerIndex;
-    const nextLogs = [...logs, { item: current, pickedIndex: optIdx, correct }];
+    const spent = Math.max(1, Math.round((Date.now() - qStartedAtRef.current) / 1000));
+    const nextLogs = [
+      ...logs,
+      {
+        item: current,
+        pickedIndex: optIdx,
+        correct,
+        elapsedSec: spent,
+        elimClicks: elimClicksRef.current,
+      },
+    ];
     setLogs(nextLogs);
 
     if (correct) {
@@ -421,12 +469,60 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
   }, []);
 
   const wrongLogs = useMemo(() => logs.filter((l) => !l.correct), [logs]);
+  const paceThreshold = timedSec > 0 ? timedSec : paceSec;
+  const reactionSummary = useMemo(
+    () =>
+      summarizeReactionDistribution(
+        logs.map((l) => ({
+          itemId: l.item.id,
+          correct: l.correct,
+          elapsedSec: l.elapsedSec,
+          elimClicks: l.elimClicks,
+          paceLimitSec: paceThreshold,
+        }))
+      ),
+    [logs, paceThreshold]
+  );
+  const pseudoMasteredLogs = useMemo(
+    () =>
+      logs.filter(
+        (l) =>
+          classifyReactionLog({
+            itemId: l.item.id,
+            correct: l.correct,
+            elapsedSec: l.elapsedSec,
+            elimClicks: l.elimClicks,
+            paceLimitSec: paceThreshold,
+          }).pseudoMastered
+      ),
+    [logs, paceThreshold]
+  );
+
+  const launchSubsetRetry = (subset: MicroLog[]) => {
+    if (subset.length === 0) return;
+    clearAutoTimer();
+    setActiveItems(subset.map((w) => w.item));
+    setCursor(0);
+    setPicked(null);
+    setLogs([]);
+    setStreak(0);
+    setBestStreak(0);
+    setDone(false);
+    startedAtRef.current = Date.now();
+    qStartedAtRef.current = Date.now();
+    elimClicksRef.current = 0;
+    roundIdRef.current = uid('micro');
+    settledRef.current = false;
+  };
 
   if (done) {
     const total = logs.length;
     const correctCount = logs.filter((l) => l.correct).length;
     const acc = total > 0 ? Math.round((correctCount / total) * 100) : 0;
     const avgSec = total > 0 ? (durationMs / 1000 / total).toFixed(1) : '0.0';
+    const flashPct = total > 0 ? Math.round((reactionSummary.flashCount / total) * 100) : 0;
+    const steadyPct = total > 0 ? Math.round((reactionSummary.steadyCount / total) * 100) : 0;
+    const hesitantPct = Math.max(0, 100 - flashPct - steadyPct);
     return (
       <div className="app-shell app-shell--no-tab subject-page" style={{ gap: 14 }}>
         <div className="ios-nav-bar subject-nav">
@@ -461,28 +557,42 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
             </div>
           </div>
 
+          {total > 0 ? (
+            <div style={{ width: '100%', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: 'var(--text-secondary)' }}>
+                <span style={{ fontWeight: 700 }}>考场反应耗时分布</span>
+                <span className="tabular">
+                  秒杀 {reactionSummary.flashCount} · 稳健 {reactionSummary.steadyCount} · 纠结 {reactionSummary.hesitantCount}
+                  {pseudoMasteredLogs.length > 0 ? ` · 伪掌握 ${pseudoMasteredLogs.length}` : ''}
+                </span>
+              </div>
+              <div className="micro-reaction-bar" aria-label="反应耗时分布条">
+                {flashPct > 0 ? <span className="micro-reaction-seg--flash" style={{ width: `${flashPct}%` }} /> : null}
+                {steadyPct > 0 ? <span className="micro-reaction-seg--steady" style={{ width: `${steadyPct}%` }} /> : null}
+                {hesitantPct > 0 ? <span className="micro-reaction-seg--hesitant" style={{ width: `${hesitantPct}%` }} /> : null}
+              </div>
+            </div>
+          ) : null}
+
           <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', width: '100%', marginTop: 4 }}>
             {wrongLogs.length > 0 ? (
               <button
                 type="button"
                 className="btn btn-tonal btn-pill"
                 style={{ color: 'var(--bad)' }}
-                onClick={() => {
-                  const wrongOnly = wrongLogs.map((w) => w.item);
-                  clearAutoTimer();
-                  setActiveItems(wrongOnly);
-                  setCursor(0);
-                  setPicked(null);
-                  setLogs([]);
-                  setStreak(0);
-                  setBestStreak(0);
-                  setDone(false);
-                  startedAtRef.current = Date.now();
-                  roundIdRef.current = uid('micro');
-                  settledRef.current = false;
-                }}
+                onClick={() => launchSubsetRetry(wrongLogs)}
               >
                 <RotateCcw size={14} /> 只重刷 {wrongLogs.length} 道错题
+              </button>
+            ) : null}
+            {pseudoMasteredLogs.length > 0 ? (
+              <button
+                type="button"
+                className="btn btn-tonal btn-pill"
+                style={{ color: 'var(--warn)' }}
+                onClick={() => launchSubsetRetry(pseudoMasteredLogs)}
+              >
+                <Clock3 size={14} /> 重刷 {pseudoMasteredLogs.length} 道慢题/纠结题
               </button>
             ) : null}
             <button type="button" className="btn btn-primary btn-pill" onClick={onRestart}>
@@ -551,7 +661,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
       </div>
 
       <div className="micro-bar tabular">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <strong style={{ color: 'var(--text)' }}>
             {cursor + 1} / {activeItems.length}
           </strong>
@@ -564,27 +674,65 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
           >
             {paceSec > 0 ? `本题 ${qElapsedSec}/${paceSec}s` : '配速关'}
           </button>
+          <button
+            type="button"
+            className={`micro-pace-pill ${timedSec > 0 ? 'opt-elim-btn--active' : ''}`}
+            onClick={cycleTimedSec}
+            title="点击切换限时挑战（关 / 10s / 5s）"
+          >
+            <Clock3 size={11} /> {timedSec > 0 ? `限时 ${timedSec}s` : '限时挑战'}
+          </button>
           {streak >= 2 ? (
             <span key={streak} className="context-streak micro-streak-pop" style={{ fontSize: 12, fontWeight: 700 }}>
               <Flame size={13} /> ×{streak}
             </span>
           ) : null}
         </div>
-        <button
-          type="button"
-          className={`chip ${fastFlow ? 'chip--active' : ''}`}
-          style={{ padding: '4px 10px', fontSize: 11 }}
-          onClick={toggleFastFlow}
-          aria-pressed={fastFlow}
-        >
-          <Zap size={12} /> 极速流 {fastFlow ? '开' : '关'}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <button
+            type="button"
+            className={`chip ${sideSketchOpen ? 'chip--active' : ''}`}
+            style={{ padding: '4px 10px', fontSize: 11 }}
+            onClick={() => setSideSketchOpen((v) => !v)}
+            title="打开分屏速记草稿"
+          >
+            <PenTool size={12} /> 草稿
+          </button>
+          <button
+            type="button"
+            className={`chip ${fastFlow ? 'chip--active' : ''}`}
+            style={{ padding: '4px 10px', fontSize: 11 }}
+            onClick={toggleFastFlow}
+            aria-pressed={fastFlow}
+          >
+            <Zap size={12} /> 极速流 {fastFlow ? '开' : '关'}
+          </button>
+        </div>
       </div>
 
       <div className="micro-progress-track" aria-hidden="true">
         <div className="micro-progress-fill" style={{ width: `${pct}%` }} />
       </div>
 
+      {timedSec > 0 && !answered ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div className="micro-timed-track" aria-label="考场限时挑战倒计时">
+            <div
+              className={`micro-timed-fill ${qElapsedSec >= timedSec ? 'micro-timed-fill--warn' : ''}`}
+              style={{
+                width: `${Math.max(0, Math.min(100, Math.round(((timedSec - qElapsedSec) / timedSec) * 100)))}%`,
+              }}
+            />
+          </div>
+          {qElapsedSec >= timedSec ? (
+            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--warn)' }}>
+              已超 {timedSec}s 限时（仍可作答，答对后将归入慢题/伪掌握复刷）
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className={sideSketchOpen ? 'micro-workbench micro-workbench--split' : 'micro-workbench'}>
       <div key={current.id} className="micro-card micro-card--enter">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <span className="chip" style={{ fontSize: 11, padding: '4px 10px' }}>
@@ -733,6 +881,28 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
             </div>
           </>
         ) : null}
+      </div>
+      {sideSketchOpen ? (
+        <aside className="card micro-side-pane" aria-label="分屏速记草稿与口诀">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <strong style={{ fontSize: 13 }}>随手草稿 &amp; 秒杀口诀</strong>
+            <button type="button" className="chip" style={{ fontSize: 11, padding: '2px 8px' }} onClick={() => setSideNote('')}>
+              清空
+            </button>
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            1/3=33.3% · 1/6=16.7% · 1/7=14.3% · 1/8=12.5% · 1/9=11.1% · 1/11=9.1% · 1/12=8.3% · 只有才(后推前) · 除非否则(否后推前)
+          </div>
+          <textarea
+            className="input-field"
+            value={sideNote}
+            onChange={(e) => setSideNote(e.target.value)}
+            placeholder="在此写临时列式、A→B、数字推演…"
+            rows={5}
+            style={{ fontSize: 13, lineHeight: 1.5, resize: 'vertical' }}
+          />
+        </aside>
+      ) : null}
       </div>
     </div>
   );

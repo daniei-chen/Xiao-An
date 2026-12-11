@@ -8,12 +8,14 @@ import { fileURLToPath } from 'node:url';
 import {
   ANALOGY_DRILLS,
   ANALOGY_SECONDARY_DRILLS,
+  ARGUMENT_PK_MICRO_DRILLS,
   COMMON_SENSE_COMPARE_CARDS,
   COMMON_SENSE_DRILLS,
   COMMON_SENSE_TIMELINE_CARDS,
   COMMON_SENSE_V020_CARDS,
   CONFUSABLE_WORD_PAIRS,
   CORE_FORMULAS,
+  DATA_MENTAL_JUDGE_DRILLS,
   DATA_QUICK_PITFALL_DRILLS,
   DEFINITION_COMPONENT_DRILLS,
   DEFINITION_DRILLS,
@@ -22,6 +24,7 @@ import {
   GRAPHIC_FEATURE_TRIGGER_DRILLS,
   IDIOM_CONTEXT_DRILLS,
   IDIOM_LIBRARY,
+  LOGIC_TRANSLATION_MICRO_DRILLS,
   MARK_LECTURE_PARTS,
   ONE_WORD_DIFF_DRILLS,
   POLITICAL_COMBO_DRILLS,
@@ -36,6 +39,7 @@ import {
   SHENLUN_DOC_20_CHECKLIST,
   SHENLUN_EXAM_REDLINES,
   SHENLUN_FORMAT_BUG_CASES,
+  SHENLUN_SUBHEADING_DRILLS,
   SHENLUN_SUPERORDINATE_DRILLS,
   SHENLUN_WORKSHOP_ITEMS,
   THEORY_RED_BLUE_CARDS,
@@ -514,6 +518,54 @@ export function buildSearchIndexPayload() {
       n: clip(fb.sceneHint, 96),
       h: clip(fb.segments.map((sg) => `${sg.label} ${sg.text}`).join(' '), 120).toLowerCase(),
       a: { kind: 'route', route: { view: 'shenlun', initialTab: 'formats' } },
+    });
+  }
+
+  for (const d of LOGIC_TRANSLATION_MICRO_DRILLS) {
+    entries.push({
+      k: `ltm_${d.id}`,
+      s: 'judgment',
+      b: `逻辑翻译 · ${d.ruleKind}`,
+      t: clip(d.prompt, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.explanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'judgment', initialMode: 'logic_translation' } },
+    });
+  }
+
+  for (const d of ARGUMENT_PK_MICRO_DRILLS) {
+    entries.push({
+      k: `apk_${d.id}`,
+      s: 'judgment',
+      b: `力度 PK · ${d.pkKind}`,
+      t: clip(d.prompt, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.explanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'judgment', initialMode: 'argument_pk' } },
+    });
+  }
+
+  for (const d of DATA_MENTAL_JUDGE_DRILLS) {
+    entries.push({
+      k: `dmj_${d.id}`,
+      s: 'formula',
+      b: `不动笔速判 · ${d.judgeKind}`,
+      t: clip(d.prompt, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.explanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'data_analysis' } },
+    });
+  }
+
+  for (const d of SHENLUN_SUBHEADING_DRILLS) {
+    entries.push({
+      k: `shs_${d.id}`,
+      s: 'shenlun',
+      b: `申论小标题 · ${d.theme}`,
+      t: clip(d.prompt, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.explanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'shenlun', initialTab: 'anhui' } },
     });
   }
 

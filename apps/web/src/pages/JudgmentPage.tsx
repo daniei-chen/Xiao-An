@@ -71,7 +71,9 @@ type JudgmentMode =
   | 'definition'
   | 'feature_trigger'
   | 'analogy_secondary'
-  | 'def_component';
+  | 'def_component'
+  | 'logic_translation'
+  | 'argument_pk';
 
 interface JudgmentPageProps {
   preferences: UserPreferences;
@@ -891,6 +893,8 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
     { id: 'feature_trigger' as const, title: '特征图 3 秒反应', meta: '24 题', tint: '#0EA5E9', Icon: Zap },
     { id: 'spatial' as const, title: '空间重构', meta: `${SPATIAL_NET_TYPES.length + 1} 类展开/三视图`, tint: '#AF52DE', Icon: Box },
     { id: 'logic' as const, title: '逻辑判断', meta: `${LOGIC_SUBTOPICS.length + LOGIC_PRO_TOPICS.length} 类题型`, tint: '#5856D6', Icon: Compass },
+    { id: 'logic_translation' as const, title: '翻译推理 3 秒换算', meta: '40 题', tint: '#0284C7', Icon: Zap },
+    { id: 'argument_pk' as const, title: '削弱加强力度 PK', meta: '36 题', tint: '#7C3AED', Icon: Sparkles },
     { id: 'analogy' as const, title: '类比推理', meta: `${PRACTICE_ANALOGY_DRILLS.length} 题`, tint: '#FF9500', Icon: Sparkles },
     { id: 'analogy_secondary' as const, title: '类比二级辨析', meta: '36 题', tint: '#F59E0B', Icon: Zap },
     { id: 'definition' as const, title: '定义判断', meta: `${DEFINITION_DRILLS.length} 题`, tint: '#34C759', Icon: BookOpen },
@@ -901,7 +905,11 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
   if (
     !inSession &&
     !finishedRecord &&
-    (mode === 'feature_trigger' || mode === 'analogy_secondary' || mode === 'def_component')
+    (mode === 'feature_trigger' ||
+      mode === 'analogy_secondary' ||
+      mode === 'def_component' ||
+      mode === 'logic_translation' ||
+      mode === 'argument_pk')
   ) {
     return (
       <Suspense fallback={<div className="app-shell" role="status">正在载入极速微专练…</div>}>

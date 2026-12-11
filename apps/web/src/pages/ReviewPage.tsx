@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'rea
 import {
   Check,
   Download,
+  Headphones,
   Play,
   Plus,
   Sparkles,
@@ -14,6 +15,7 @@ import {
   MistakeItem,
   MockExamEntry,
   ModuleCategory,
+  PersonalConfusionCard,
   PracticeQuestion,
   PracticeRecord,
   SyncPayload,
@@ -24,6 +26,7 @@ import {
   PRACTICE_ANALOGY_DRILLS,
   buildCommonSenseBatch,
   buildAnalogyBatch,
+  buildPersonalConfusionCards,
   buildRelatedIdiomBatch,
   buildUniversalTransferPlan,
   idiomDrillToPracticeQuestion,
@@ -44,8 +47,10 @@ import {
   uid,
 } from '@xingce/core';
 import { Heatmap28 } from '../components/Heatmap28';
+import { AudioStudyPlayer } from '../components/AudioStudyPlayer';
 import { MicroDrillRunner } from '../components/MicroDrillRunner';
 import { PracticeRunner } from '../components/PracticeRunner';
+import { QuickFlashcardStream } from '../components/QuickFlashcardStream';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { StudyPosterModal } from '../components/StudyPosterModal';
 import { TrendChart } from '../components/TrendChart';
@@ -257,12 +262,17 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   const retryDraft = usePracticeDraft('mistake-review', isReviewRound);
   const [retryRound, setRetryRound] = useState<ReviewRound | null>(null);
   const [targetedMicro, setTargetedMicro] = useState<TargetedMicroRecommendation | null>(null);
+  const [confusionView, setConfusionView] = useState<'flash' | 'audio' | null>(null);
   const activeRetry = useRef<ReviewRound | null>(null);
   const [exportToast, setExportToast] = useState('');
   const [posterOpen, setPosterOpen] = useState(false);
 
   const targetedRec = useMemo(
     () => recommendTargetedMicroDrill(payload.mistakes, 10),
+    [payload.mistakes]
+  );
+  const personalConfusionCards = useMemo<PersonalConfusionCard[]>(
+    () => buildPersonalConfusionCards(payload.mistakes, 24),
     [payload.mistakes]
   );
 
@@ -555,6 +565,28 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
       window.print();
     }
   };
+
+  if (confusionView === 'flash') {
+    return (
+      <QuickFlashcardStream
+        title="高频错因闪卡本"
+        backLabel="错题本"
+        items={personalConfusionCards}
+        onBack={() => setConfusionView(null)}
+      />
+    );
+  }
+
+  if (confusionView === 'audio') {
+    return (
+      <AudioStudyPlayer
+        title="高频错因随身听"
+        backLabel="错题本"
+        items={personalConfusionCards}
+        onBack={() => setConfusionView(null)}
+      />
+    );
+  }
 
   if (targetedMicro) {
     return (
@@ -985,6 +1017,50 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
               <Play size={13} /> 对症练 ({targetedRec.items.length})
             </button>
           </div>
+          {personalConfusionCards.length > 0 ? (
+            <div
+              className="card"
+              style={{
+                padding: '13px 14px',
+                borderRadius: 24,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 10,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <strong style={{ fontSize: 14, color: 'var(--text)' }}>我的高频错因闪卡本</strong>
+                  <span className="chip" style={{ fontSize: 11, padding: '2px 8px' }}>
+                    {personalConfusionCards.length} 张自动聚拢
+                  </span>
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
+                  按未掌握反复错因归拢成专属对照卡，支持单手翻卡与离线三拍磨耳朵。
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                <button
+                  type="button"
+                  className="btn btn-tonal btn-pill"
+                  style={{ padding: '8px 12px', fontSize: 12 }}
+                  onClick={() => setConfusionView('flash')}
+                >
+                  <Sparkles size={13} /> 单手闪卡
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-pill"
+                  style={{ padding: '8px 12px', fontSize: 12 }}
+                  onClick={() => setConfusionView('audio')}
+                >
+                  <Headphones size={13} /> 磨耳朵
+                </button>
+              </div>
+            </div>
+          ) : null}
           <div className="card" style={{ padding: 13, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="pill-scroll tabular">
                 {CATEGORY_META.filter((c) => c.id !== 'cognitive').map((c) => {
