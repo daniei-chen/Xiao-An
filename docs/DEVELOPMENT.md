@@ -9,15 +9,22 @@
 
 | 维度 | 当前值 |
 |---|---|
-| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.4.0`** / `versionCode: 43` |
-| 发布基线 | 官网与 GitHub 已正式发布 v0.4.0，发布源码提交为 `6d28765`（Tag `v0.4.0`），正式发布回执已随 `main` 同步 |
+| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.5.0`** / `versionCode: 44` |
+| 发布基线 | 官网与 GitHub 已正式发布 v0.5.0，发布源码提交为 `0539d05`（Tag `v0.5.0`），正式发布回执已随 `main` 同步 |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
-| 自动化门禁 | `npm test` 共 **326 项**（含 `v030-micro-drills.test.mjs`、`v030-workflow-polish.test.mjs`、`v040-exam-micro.test.mjs`、`v100-unified-engine.test.mjs` 在内的来源、旧快照判分、续做、同步、原生存档、字体/架构/批量守卫及 20,000 次 Fuzz 压测） |
+| 自动化门禁 | `npm test` 共 **331 项**（含 `v030-micro-drills.test.mjs`、`v030-workflow-polish.test.mjs`、`v040-exam-micro.test.mjs`、`v100-unified-engine.test.mjs`、`v050-maturity-engine.test.mjs` 在内的来源、旧快照判分、续做、同步、原生存档、字体/架构/批量守卫及 20,000 次 Fuzz 压测） |
 | Node 22 服务端门禁 | `npm run test:server:node22` 共 **33 项**（含 `sqlite`/`json` 双引擎云同步 v2 gzip、5 快照上限、快照备注与空间统计） |
-| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，当前构建实测 `162,029 B`（离线清单 103 项 / `28.34 MB`，搜索索引 12,970 条，Vite 构建零循环分包警告） |
+| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，当前构建实测 `164,314 B`（离线清单 109 项 / `27.76 MB`，搜索索引 12,970 条 / 6 学科分片，Vite 构建零循环分包警告） |
 | 发布分支 | `main` |
 | 当前正式内容 | **4,410 个**学习词条（221 组）、**1,877 道**正式逻辑填空、**633 组**辨析、**453 道**片段阅读 + **60 道**阅读微技、**523 道**可练类比、**640 道**定义、**1,193 道**常识（含 **160 张**历史时间轴/对比/速记卡）、**229 道**政治组合 + **80 组**红蓝易混辨析、**200 组**申论规范词 + **50 例**错因 + **60 道**上位词概括 + **50 题**格子纸工坊 + **12 份**公文格式找茬 + **30 题**材料提炼小标题、**36 组 180 道**固定材料资料题 + **32 题**不动笔速判 + **24 大**数量母题 + **24 条**图推规律 + **3D 空间 / 6 类逻辑 Pro / 翻译推理 40 题 / 力度 PK 36 题**（全科迁移考点 **209 项**）。另有 18 道类比与 20 道逻辑填空待核 |
-| APK 构建核验 | v0.4.0 / versionCode 43，`12,691,610 B`，SHA-256 `35a8371a06bb717f74e0daea936d37c6a0166af03856cbfcdf3a2e87d7ecc855`，签名沿用原证书 |
+| APK 构建核验 | v0.5.0 / versionCode 44，`12,461,784 B`，SHA-256 `9bcf0a0936bb31c16c2c7b8c754f7cef95fc15c1518dfd468390c44a174a45fe`，签名沿用原证书 |
+
+### v0.5.0 正式发布（100 分成熟打磨版 · 分片搜索、崩溃自救、题目纠错与考前易错手册）
+
+- **分片离线搜索与懒加载**：`scripts/build-search-index.mjs` 将 12,970 条离线检索按 6 大学科（`verbal` / `judgment` / `common_sense` / `theory` / `shenlun` / `formula`）拆分为 `searchIndex.<scope>.generated.json`（做字段去重与 72 字摘要裁剪），`GlobalSearchModal.tsx` 与 `vite.config.ts` 按当前选定作用域按需加载分片，避免 6.4 MB 单体资源首检加载。
+- **全站崩溃自救、SW 热更新、边缘防误触与 NativeTtsHelper**：新建 `AppErrorBoundary.tsx`（含分片错误分类、返回首页、清缓存硬刷新、错误复制与学习存档 JSON 急救导出）；`sw.js` 与 `main.tsx` 支持 `SKIP_WAITING` 与顶部 `.sw-update-bar` 提示；`useUnifiedDrillFeedback.ts` 与 `QuickFlashcardStream.tsx` 增加 `24px` 系统边缘手势安全区与 `10px` 严格方向锁定；Android 原生 `TextToSpeech` 抽离到 `NativeTtsHelper.java` 并接入中文语言包探测与缺包秒回退（`__xiaoanTtsFallback`）。
+- **题目一键纠错、未刷优先队列、15 秒引导与考前手册**：`v050MaturityEngine.ts` 新增 `prioritizeUnseenDrills`、`buildQuestionErrataPayload` 与 `buildPreExamCheatbookMarkdown`，`storage.ts` / `useAppStore.ts` 支持跨端同步 `microSeenIds`（上限 1200）、`onboardingDone` 与 `dailyGoalQuestions`；`QuestionErrataModal.tsx` 全量接入逻辑填空/片段阅读/微专练；`CognitiveRadarPage.tsx` 为零记录新用户提供内联 15 秒每日目标轻引导，`ProfilePage.tsx` 加入 `.sync-status-dot`，`ReviewPage.tsx` 新增「考前 7 天专属易错手册」打印预览与 `.md` 导出。
+- **验收与发布回执**：`npm test` 331/331（含 `v050-maturity-engine.test.mjs` 与真文件变异验证）、`test:server:node22` 33/33、`build-verbal-corpus.mjs --check` 与 `e2e-headless.mjs`（含首次引导、纠错弹窗、分片搜索与考前易错手册弹窗）全部通过；Android 15 模拟器（未连接物理真机）完成 `v0.4.0 → v0.5.0` 不卸载覆盖安装与 `ACTION_SEND` 实测（`FATAL_COUNT=0`）；GitHub Release [v0.5.0](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.5.0) 与生产均已正式上线（源码提交 `0539d05`），`/api/health` 返回 `apkReady=true`、`apkVersion="0.5.0"`、`releaseMismatch=false`、`strictMode=true`、`storageEngine="sqlite"`，`/api/release` 返回 `0.5.0 / 44`，`/app/sw.js` 为 `xiaoan-web-assets-v0.5.0-44`、`/app/offline-manifest.json` 总计 `29,111,016 B`（109 项），双源完整下载 APK 均核验为 `12,461,784 B`、SHA-256 `9bcf0a0936bb31c16c2c7b8c754f7cef95fc15c1518dfd468390c44a174a45fe`。APK 需更新到 0.5.0 才能获得 Android 原生 TTS 缺包秒回退、`24px` 边缘防误触与上述崩溃自救/纠错/未刷队列/考前易错手册的客户端完整更新；网页版打开即可使用。
 
 ### v0.4.0 正式发布（统一 FSRS 引擎 · 3D 闪卡 · 驾驶舱 · 4 频道公考电台 & Android 原生 TTS）
 
