@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.2.0"><img src="https://img.shields.io/badge/最新版本-v0.2.0-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.2.0" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/最新版本-v0.3.0-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.3.0" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -32,9 +32,13 @@
 
 ---
 
+## v0.3.0 碎片小题细耕、极速流与单手闪卡闭环
+
+v0.3.0 / `versionCode 42` 聚焦「小题做紧 · 做细做全 · 工作流闭环与视觉精修」，已同步发布至 GitHub 与生产环境（APK 大小为 `12,587,647 B`，SHA-256 为 `86cf2f42111a94c0ab77dac860956ee5c6846f24e233d820ce46d743a809f7cb`，沿用原签名）：新增 9 类细颗粒微专练（双词微差 40 题、主旨结构三色高亮 32 题、特征图 3 秒反应 24 题、类比二级辨析 36 题、定义成分四色拆解 24 题、资料 5 秒微表找坑 30 题与宽窄差截位分级、数量秒杀题眼 5 法 30 题、政治常识一字之差 48 题）与 12 份申论公文格式找茬（含通关存档与只看未通关）；打通全站 450ms `极速流`、选项排除划线（`.opt-elim-btn` / 右键）、单题配速胶囊、SVG 正确率环与「只重刷错题」；上线政治红蓝/常识卡/申论规范词点击与左右手势「单手闪卡流」，并在 FSRS 雷达接入「3 分钟碎片混刷」、在错题本接入「对症补漏微专练」；全局离线搜索扩至 **12,832 条**且构建零循环分包警告。全量单测 **317/317**、Node 22 服务端 **33/33**、无头 Chrome E2E 零异常零溢出通过。APK 需更新到 0.3.0 才能获得上述细颗粒微专练、极速流与单手闪卡客户端更新，网页版打开即可使用。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.3.0) · [完整发布说明](releases/release-notes-v0.3.0.md)
+
 ## v0.2.0 八波次全科与原生深耕升级
 
-v0.2.0 / `versionCode 41` 已完成 8 波次 / 40 工作包开发，正式发布至 GitHub 与生产环境（源码提交 `11b3e7b`，APK 大小为 `12,401,206 B`，SHA-256 为 `0aa38cf64eeaf2bd71c07ea078eeb70ff4dc21a4d7bed2fd278ac36a80d985f3`，沿用原签名）：新增跨科 FSRS-5 Pro（目标留存率幂律求解、7 类统一抢救、14 天遗忘预测、错题四象限与 90s 冲刺）、`TransferEngine v3`（209 项考点）、3D 六面体真折叠与三视图 / 24 条图推 / 6 类逻辑 Pro、理科 36 组 180 题资料分析 + 4 策略估算法教练 + 24 数量母题 + 速算闪记、申论 16 套真题病历与 50 题格子纸工坊、十年语料多维统计与 60 阅读微技、80 组政治红蓝辨析与 160 张常识卡、12,556 条支持拼音首字母与历史记录的全局搜索 v2、复盘周报 Markdown/UTF-8 BOM CSV 导出、25/5 番茄循环与双轨混音、Android 4 项桌面长按快捷方式、通知停止按钮、前后台 WAL 被动 Checkpoint 与存储监控、服务端云同步快照备注编辑与空间统计。全量单测 **306/306**（含 20,000 次生成器 Fuzz 与 10,000 条记录/错题压测）、Node 22 服务端 **33/33**、12 路径无头 Chrome E2E 零报错通过。APK 需更新到 0.2.0 才能获得上述原生快捷入口与客户端新增能力，网页版打开即可使用。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.2.0) · [完整发布说明](releases/release-notes-v0.2.0.md)
+v0.2.0 / `versionCode 41` 已完成 8 波次 / 40 工作包开发，正式发布至 GitHub 与生产环境（源码提交 `11b3e7b`，APK 大小为 `12,401,206 B`，SHA-256 为 `0aa38cf64eeaf2bd71c07ea078eeb70ff4dc21a4d7bed2fd278ac36a80d985f3`，沿用原签名）：新增跨科 FSRS-5 Pro（目标留存率幂律求解、7 类统一抢救、14 天遗忘预测、错题四象限与 90s 冲刺）、`TransferEngine v3`（209 项考点）、3D 六面体真折叠与三视图 / 24 条图推 / 6 类逻辑 Pro、理科 36 组 180 题资料分析 + 4 策略估算法教练 + 24 数量母题 + 速算闪记、申论 16 套真题病历与 50 题格子纸工坊、十年语料多维统计与 60 阅读微技、80 组政治红蓝辨析与 160 张常识卡、12,556 条支持拼音首字母与历史记录的全局搜索 v2、复盘周报 Markdown/UTF-8 BOM CSV 导出、25/5 番茄循环与双轨混音、Android 4 项桌面长按快捷方式、通知停止按钮、前后台 WAL 被动 Checkpoint 与存储监控、服务端云同步快照备注编辑与空间统计。全量单测 **306/306**（含 20,000 次生成器 Fuzz 与 10,000 条记录/错题压测）、Node 22 服务端 **33/33**、12 路径无头 Chrome E2E 零报错通过。APK 需更新到 0.2.0 才能获得上述原生快捷入口与客户端新增能力，网页版打开即可使用。[完整发布说明](releases/release-notes-v0.2.0.md)
 
 ## v0.1.0 五里程碑收官版（原生深耕 · 云同步 v2 · 全维度 QA）
 
