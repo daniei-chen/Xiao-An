@@ -9,28 +9,24 @@
 
 | 维度 | 当前值 |
 |---|---|
-| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.3.0`** / `versionCode: 42` |
-| 发布基线 | 官网与 GitHub 已正式发布 v0.3.0，发布源码提交为 `71f842a`（Tag `v0.3.0`），正式发布回执已随 `main` 同步 |
+| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.4.0`** / `versionCode: 43` |
+| 发布基线 | 官网与 GitHub 已正式发布 v0.4.0，发布源码提交为 `6d28765`（Tag `v0.4.0`），正式发布回执已随 `main` 同步 |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
 | 自动化门禁 | `npm test` 共 **326 项**（含 `v030-micro-drills.test.mjs`、`v030-workflow-polish.test.mjs`、`v040-exam-micro.test.mjs`、`v100-unified-engine.test.mjs` 在内的来源、旧快照判分、续做、同步、原生存档、字体/架构/批量守卫及 20,000 次 Fuzz 压测） |
 | Node 22 服务端门禁 | `npm run test:server:node22` 共 **33 项**（含 `sqlite`/`json` 双引擎云同步 v2 gzip、5 快照上限、快照备注与空间统计） |
-| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，当前本地构建实测 `162,013 B`（离线清单 103 项 / `28.34 MB`，搜索索引 12,970 条，Vite 构建零循环分包警告） |
+| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，当前构建实测 `162,029 B`（离线清单 103 项 / `28.34 MB`，搜索索引 12,970 条，Vite 构建零循环分包警告） |
 | 发布分支 | `main` |
 | 当前正式内容 | **4,410 个**学习词条（221 组）、**1,877 道**正式逻辑填空、**633 组**辨析、**453 道**片段阅读 + **60 道**阅读微技、**523 道**可练类比、**640 道**定义、**1,193 道**常识（含 **160 张**历史时间轴/对比/速记卡）、**229 道**政治组合 + **80 组**红蓝易混辨析、**200 组**申论规范词 + **50 例**错因 + **60 道**上位词概括 + **50 题**格子纸工坊 + **12 份**公文格式找茬 + **30 题**材料提炼小标题、**36 组 180 道**固定材料资料题 + **32 题**不动笔速判 + **24 大**数量母题 + **24 条**图推规律 + **3D 空间 / 6 类逻辑 Pro / 翻译推理 40 题 / 力度 PK 36 题**（全科迁移考点 **209 项**）。另有 18 道类比与 20 道逻辑填空待核 |
-| APK 构建核验 | v0.3.0 / versionCode 42，`12,587,647 B`，SHA-256 `86cf2f42111a94c0ab77dac860956ee5c6846f24e233d820ce46d743a809f7cb`，签名沿用原证书 |
+| APK 构建核验 | v0.4.0 / versionCode 43，`12,691,610 B`，SHA-256 `35a8371a06bb717f74e0daea936d37c6a0166af03856cbfcdf3a2e87d7ecc855`，签名沿用原证书 |
 
-### v1.0 脱胎换骨架构重构（Phase 1–4 本地提交待检阅）
+### v0.4.0 正式发布（统一 FSRS 引擎 · 3D 闪卡 · 驾驶舱 · 4 频道公考电台 & Android 原生 TTS）
 
 - **统一刷题心流与状态一统（Phase 1）**：`types.ts` 与 `storage.ts` 新增 `AuxiliaryStudyState` / `mergeAuxiliaryState` 并遵守 `resetAt` 水位，将 8 项孤立 `localStorage` 数据无损迁入 `SyncPayload` 与云同步；新建 `v100UnifiedEngine.ts` 与 `useUnifiedDrillFeedback.ts`，将 7 套刷题器及各科页内做题循环统一对齐反应时捕获、左滑排雷、秒杀连击胶囊与 FSRS-5 自动评级写回（`useAppStore.ts` 懒加载保持首屏轻量）。
 - **视觉手感、OLED 纯黑与 3D 闪卡（Phase 2）**：扩展 `theme.css` 纯黑 `[data-theme='dark'][data-oled='1']` 与阅读排版密度 `[data-density]`、`QuickFlashcardStream.tsx` 3D 翻卡倾角滑动与 FSRS 写回，并在 `ProfilePage.tsx` 学习偏好开放配置。
 - **知识联网、3 秒驾驶舱与省时账本（Phase 3）**：`CognitiveRadarPage.tsx` 顶部接入「通勤 3 分钟 / 午休 8 分钟 / 睡前磨耳朵」3 秒驾驶舱与清零徽章；`ReviewPage.tsx` 上线「考场提分 & 省时账本」与错题跨模块联动胶囊；`MarkLectureReader.tsx` 新增节末「3 题秒测本节」、`ShenlunPage.tsx` 规范词支持一键「收进闪卡本」、`App.tsx` 系统分享支持离线匹配词典自动结构化摘录。
-- **4 频道离线电台 × Android 原生 TTS（Phase 4）**：`AudioStudyPlayer.tsx` 支持 4 频道动态切换、睡前定时停止（`10m/20m/30m`）、Web Audio 轻量白噪与 `mediaSession` 锁屏控制；`MainActivity.java` / `nativeBridge.ts` / `speechEngine.ts` 接入 Android SDK 原生 `TextToSpeech`。门禁 `npm test` 326/326、`build:web` 首屏 `162,013 B`（零循环分包）、`test:server:node22` 33/33 与 `e2e-headless.mjs` 全部通过。
-
-### v0.4.0 候选：考场高失分微专练 × 伪掌握诊断 × 随身磨耳朵（本地提交待检阅）
-
-- **4 类 138 题高失分细颗粒微专练**：新增 `v040ExamMicro.ts`（判断「翻译推理 3 秒换算 40 题」与「削弱加强力度 PK 36 题」、资料「不动笔 10 秒速判 32 题」、申论「材料提炼小标题 30 题」），接入 `JudgmentPage.tsx` / `JudgmentMicroView.tsx`、`DataAnalysisPage.tsx`、`ShenlunPage.tsx` 与 `v030MicroHub.ts`（13 路混刷与对症路由器），并全部收入懒分包 `data-v030-drills`；全局检索扩展至 **12,970 条**。
-- **考场反应分布、伪掌握捕获与错因闪卡本**：新增 `v040MasteryDiagnostics.ts`（`classifyReactionLog` / `summarizeReactionDistribution` / `buildPersonalConfusionCards`）；`MicroDrillRunner.tsx` 新增持久化「考场限时挑战（关 / 10s / 5s）」进度条、反应分布三色条与「重刷慢题/纠结题」、以及平板可开关分屏速记草稿；`ReviewPage.tsx` 错题本上线「我的高频错因闪卡本」。
-- **离线三拍「随身磨耳朵」**：新增 `speechEngine.ts` 与 `AudioStudyPlayer.tsx`（播报题干 → `1.5s/2.5s/4.0s` 盲思停顿 → 播报答案解析），直接接入 `QuickFlashcardStream.tsx` 与错因闪卡本；`npm test` 321/321、`test:server:node22` 33/33、`e2e-headless.mjs`（0 异常 0 报错 0 横向溢出）全绿。
+- **4 频道离线电台 × Android 原生 TTS（Phase 4）**：`AudioStudyPlayer.tsx` 支持 4 频道动态切换、睡前定时停止（`10m/20m/30m`）、Web Audio 轻量白噪与 `mediaSession` 锁屏控制；`MainActivity.java` / `nativeBridge.ts` / `speechEngine.ts` 接入 Android SDK 原生 `TextToSpeech`。
+- **考场高失分微专练 × 伪掌握诊断**：`v040ExamMicro.ts` 新增 4 类 138 题高失分微专练（翻译推理 3 秒换算 40 题、削弱加强力度 PK 36 题、资料不动笔 10 秒速判 32 题、申论材料提炼小标题 30 题），`v040MasteryDiagnostics.ts` 与 `MicroDrillRunner.tsx` 新增考场限时挑战（关 / 10s / 5s）、三色反应分布与「伪掌握」捕获、分屏草稿及高频错因闪卡本，离线搜索扩展至 **12,970 条**。
+- **验收与发布回执**：`npm test` 326/326、`test:server:node22` 33/33、`build-verbal-corpus.mjs --check` 与 `e2e-headless.mjs` 16 路径（`390×844` / `1180×820` 零横向溢出）全部通过；GitHub Release [v0.4.0](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.4.0) 与生产均已正式上线（源码提交 `6d28765`），`/api/health` 返回 `apkReady=true`、`apkVersion="0.4.0"`、`releaseMismatch=false`、`strictMode=true`、`storageEngine="sqlite"`，`/api/release` 返回 `0.4.0 / 43`，`/app/sw.js` 为 `xiaoan-web-assets-v0.4.0-43`、`/app/offline-manifest.json` 总计 `29,712,532 B`（103 项），双源完整下载 APK 均核验为 `12,691,610 B`、SHA-256 `35a8371a06bb717f74e0daea936d37c6a0166af03856cbfcdf3a2e87d7ecc855`。本轮未连接物理真机或模拟器实测安装。APK 需更新到 0.4.0 才能获得 Android 原生中文 TTS、全站 FSRS 统一写回、3D 闪卡、4 频道离线公考电台、138 题高失分微专练与云同步数据大一统的客户端完整更新，网页版打开即可使用。
 
 ### v0.3.0 正式发布（碎片小题细耕 · 极速流与单手闪卡闭环）
 
