@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/最新版本-v1.0.0-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v1.0.0" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.4.0"><img src="https://img.shields.io/badge/最新版本-v0.4.0-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.4.0" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -32,9 +32,9 @@
 
 ---
 
-## v1.0.0 全架构升级 · 统一 FSRS 引擎、3D 闪卡、驾驶舱与 4 频道公考电台
+## v0.4.0 全架构升级 · 统一 FSRS 引擎、3D 闪卡、驾驶舱与 4 频道公考电台
 
-v1.0.0 / `versionCode 43` 为全架构深度迭代正式版，已同步发布至 GitHub 与生产环境（APK 大小为 `12,691,663 B`，SHA-256 为 `b1b8f618148402ae9452beff4b7c5f36e9b733ee9f342f453ff8c89fb980b29e`，沿用原签名）：7 套刷题器与判断/常识/数量页内循环统一接入共享引擎（单题反应时、左滑 `>42px` + `×` 排雷划线、Combo 连击与全站 FSRS-5 自动评级写回），讲义薄弱/书签、公文通关、申论工坊草稿、速查置顶与刷题偏好等 8 项本地孤岛状态无损迁入云同步；新增 138 题高失分微专练（翻译推理 3 秒换算 40 题、削弱加强力度 PK 36 题、资料不动笔 10 秒速判 32 题、申论材料提炼小标题 30 题）、限时挑战/三色反应分布/「伪掌握」捕获及离线索引扩至 **12,970 条**；单手闪卡升级 3D 翻面透视、跟手倾角拖拽与 FSRS 写回，「我的 → 学习偏好」新增阅读排版密度（紧凑/舒适/大字）与深色纯黑 OLED 护眼模式；FSRS 雷达顶置「此刻开刷」三切片，复盘页上线「考场提分 & 省时账本」与错题跨模块跳转，讲义节末接入 3 题秒测，申论规范词可一键收进闪卡本，系统分享文本自动离线查 4,410 词典建卡，离线电台升级 4 频道 + 睡前定时 + 轻量白噪伴读 + Android 原生中文 `TextToSpeech`。全量单测 **326/326**、Node 22 服务端 **33/33**、无头 Chrome E2E 零异常零溢出通过。APK 需更新到 1.0.0 才能获得 Android 原生中文 TTS 及上述客户端完整更新，网页版打开即可使用。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v1.0.0) · [完整发布说明](releases/release-notes-v1.0.0.md)
+v0.4.0 / `versionCode 43` 为全架构深度迭代正式版，已同步发布至 GitHub 与生产环境（APK 大小为 `12,691,610 B`，SHA-256 为 `35a8371a06bb717f74e0daea936d37c6a0166af03856cbfcdf3a2e87d7ecc855`，沿用原签名）：7 套刷题器与判断/常识/数量页内循环统一接入共享引擎（单题反应时、左滑 `>42px` + `×` 排雷划线、Combo 连击与全站 FSRS-5 自动评级写回），讲义薄弱/书签、公文通关、申论工坊草稿、速查置顶与刷题偏好等 8 项本地孤岛状态无损迁入云同步；新增 138 题高失分微专练（翻译推理 3 秒换算 40 题、削弱加强力度 PK 36 题、资料不动笔 10 秒速判 32 题、申论材料提炼小标题 30 题）、限时挑战/三色反应分布/「伪掌握」捕获及离线索引扩至 **12,970 条**；单手闪卡升级 3D 翻面透视、跟手倾角拖拽与 FSRS 写回，「我的 → 学习偏好」新增阅读排版密度（紧凑/舒适/大字）与深色纯黑 OLED 护眼模式；FSRS 雷达顶置「此刻开刷」三切片，复盘页上线「考场提分 & 省时账本」与错题跨模块跳转，讲义节末接入 3 题秒测，申论规范词可一键收进闪卡本，系统分享文本自动离线查 4,410 词典建卡，离线电台升级 4 频道 + 睡前定时 + 轻量白噪伴读 + Android 原生中文 `TextToSpeech`。全量单测 **326/326**、Node 22 服务端 **33/33**、无头 Chrome E2E 零异常零溢出通过。APK 需更新到 0.4.0 才能获得 Android 原生中文 TTS 及上述客户端完整更新，网页版打开即可使用。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.4.0) · [完整发布说明](releases/release-notes-v0.4.0.md)
 
 ## v0.3.0 碎片小题细耕、极速流与单手闪卡闭环
 
