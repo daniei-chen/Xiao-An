@@ -9,21 +9,22 @@
 
 | 维度 | 当前值 |
 |---|---|
-| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.2.0`** / `versionCode: 41` |
-| 发布基线 | 官网与 GitHub 已正式发布 v0.2.0，发布源码提交为 `11b3e7b`（Tag `v0.2.0`），正式发布回执已随 `main` 同步 |
+| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.3.0`** / `versionCode: 42` |
+| 发布基线 | 官网与 GitHub 已正式发布 v0.3.0，发布源码提交为 `71f842a`（Tag `v0.3.0`），正式发布回执已随 `main` 同步 |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
 | 自动化门禁 | `npm test` 共 **317 项**（含 `v030-micro-drills.test.mjs`、`v030-workflow-polish.test.mjs` 在内的来源、旧快照判分、续做、同步、原生存档、字体/架构/批量守卫及 20,000 次 Fuzz 压测） |
 | Node 22 服务端门禁 | `npm run test:server:node22` 共 **33 项**（含 `sqlite`/`json` 双引擎云同步 v2 gzip、5 快照上限、快照备注与空间统计） |
-| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，当前本地构建实测 `158,835 B`（离线清单 101 项 / `28.07 MB`，搜索索引 12,832 条，Vite 构建零循环分包警告） |
+| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，当前本地构建实测 `158,823 B`（离线清单 101 项 / `28.07 MB`，搜索索引 12,832 条，Vite 构建零循环分包警告） |
 | 发布分支 | `main` |
-| 当前正式内容 | **4,410 个**学习词条（221 组）、**1,877 道**正式逻辑填空、**633 组**辨析、**453 道**片段阅读 + **60 道**阅读微技、**523 道**可练类比、**640 道**定义、**1,193 道**常识（含 **160 张**历史时间轴/对比/速记卡）、**229 道**政治组合 + **80 组**红蓝易混辨析、**200 组**申论规范词 + **50 例**错因 + **60 道**上位词概括 + **50 题**格子纸工坊、**36 组 180 道**固定材料资料题 + **24 大**数量母题 + **24 条**图推规律 + **3D 空间 / 6 类逻辑 Pro**（全科迁移考点 **209 项**）。另有 18 道类比与 20 道逻辑填空待核 |
-| APK 构建核验 | v0.2.0 / versionCode 41，`12,401,206 B`，SHA-256 `0aa38cf64eeaf2bd71c07ea078eeb70ff4dc21a4d7bed2fd278ac36a80d985f3`，签名沿用原证书 |
+| 当前正式内容 | **4,410 个**学习词条（221 组）、**1,877 道**正式逻辑填空、**633 组**辨析、**453 道**片段阅读 + **60 道**阅读微技、**523 道**可练类比、**640 道**定义、**1,193 道**常识（含 **160 张**历史时间轴/对比/速记卡）、**229 道**政治组合 + **80 组**红蓝易混辨析、**200 组**申论规范词 + **50 例**错因 + **60 道**上位词概括 + **50 题**格子纸工坊 + **12 份**公文格式找茬、**36 组 180 道**固定材料资料题 + **24 大**数量母题 + **24 条**图推规律 + **3D 空间 / 6 类逻辑 Pro** + **9 类细颗粒微专练**（全科迁移考点 **209 项**）。另有 18 道类比与 20 道逻辑填空待核 |
+| APK 构建核验 | v0.3.0 / versionCode 42，`12,587,647 B`，SHA-256 `86cf2f42111a94c0ab77dac860956ee5c6846f24e233d820ce46d743a809f7cb`，签名沿用原证书 |
 
-### v0.3.0 候选：小题做紧 · 做细做全 · 工作流闭环与视觉精修（本地提交待发版）
+### v0.3.0 正式发布（碎片小题细耕 · 极速流与单手闪卡闭环）
 
 - **视觉精修、首页多彩图标与内部蓝紫梯度**：`theme.css` 保持浅色清爽底 `#f6f7f9`、全站 `#ffffff` 纯白浮卡（去除左侧粗边框改用微晕细框）、默认苹果蓝 `#0070e0` 及蓝色底部导航栏；`PracticeHome.tsx` 及各科目 Hub 保留原先多彩图标方块，页面内部交互强调色（按钮/进度条/选中态）通过 `data-subject` 统一收拢到纯粹的「蓝 × 靛 × 紫」多阶梯度；`MicroDrillRunner.tsx` 配备 `450ms` 极速流、单题配速胶囊、`.opt-elim-btn` 排除划线、高亮图例、公共 `SettlementRing.tsx` 进度环与 3 格战报结算，`ShenlunFormatBugView.tsx` 配备公文红头双细线排版、已通关持久化与「只看未通关」筛选。
 - **全主刷对齐 × 单手闪卡流 × 错题对症闭环**：新增 `QuickFlashcardStream.tsx`（点击翻面、`>= 56px` 左右手势滑动与只刷模糊卡）接入政治红蓝、常识卡片与申论规范词；`JudgmentPage.tsx`、`CommonSensePage.tsx`、`QuantTemplatesPage.tsx` 全员接入持久化 `极速流`、排除划线与错题即刻重刷；新增 `v030MicroHub.ts`（`buildFragmentMixBatch` / `recommendTargetedMicroDrill`），在 `CognitiveRadarPage.tsx` 接入「3 分钟碎片混刷」并在 `ReviewPage.tsx` 接入「对症补漏微专练」；`readingFragments.ts` 改为 `import type` 与 `data-verbal-shared` 独立分包消除循环依赖警告，搜索索引扩至 **12,832 条**。
 - **言语 / 判断 / 数资 / 政治常识 / 申论细颗粒微专练**：新增 `v030VerbalJudgmentMicro.ts`（双词微差 40 题、主旨结构三色高亮 32 题、特征图 SVG 3 秒反应 24 题、类比二级辨析 36 题、定义成分四色拆解 24 题）与 `v030ScienceHumanitiesMicro.ts`（资料 5 秒微表找坑 30 题、宽/窄差截位分级生成器、数量题眼 5 法 30 题、政治/常识一字之差 48 题、申论 12 份交互式公文格式找茬 `ShenlunFormatBugView.tsx` 与规范词 5 秒快选），由独立懒分包 `data-v030-drills` 承载；`npm test` 317/317、`test:server:node22` 33/33、`e2e-headless.mjs`（含 `390×844` / `1180×820` 零横向溢出）全绿。
+- **验收与发布回执**：GitHub Release [v0.3.0](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.3.0) 与生产均已正式上线（源码提交 `71f842a`），`/api/health` 返回 `apkReady=true`、`apkVersion="0.3.0"`、`releaseMismatch=false`、`strictMode=true`、`storageEngine="sqlite"`，`/api/release` 返回 `0.3.0 / 42`，`/app/sw.js` 为 `xiaoan-web-assets-v0.3.0-42`、`/app/offline-manifest.json` 总计 `29,437,234 B`（101 项），双源完整下载 APK 均核验为 `12,587,647 B`、SHA-256 `86cf2f42111a94c0ab77dac860956ee5c6846f24e233d820ce46d743a809f7cb`。本轮未连接物理真机或模拟器实测安装。APK 需更新到 0.3.0 才能获得上述新增能力与客户端完整更新，网页版打开即可使用。
 
 ### v0.2.0 Wave 1–8 全科深度升级、Android 原生快捷入口与质量收官
 
