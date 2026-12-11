@@ -260,7 +260,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       id: 'judgment',
       title: '判断推理',
       meta: '6 类',
-      tint: '#7C3AED',
+      tint: '#0EA5E9',
       icon: <IconHomeJudgment />,
       action: () => {
         triggerHaptic('light');
@@ -271,7 +271,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       id: 'common_sense',
       title: '常识判断',
       meta: `${CONTENT_STATS.commonSenseDrills} 题`,
-      tint: '#4F46E5',
+      tint: '#FF2D55',
       icon: <IconHomeCommonSense />,
       action: () => {
         triggerHaptic('light');
@@ -282,7 +282,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       id: 'theory',
       title: '政治理论',
       meta: `${MARK_LECTURE_META.topicCount} 专题`,
-      tint: '#2563EB',
+      tint: '#FF9500',
       icon: <IconHomeTheory />,
       action: () => {
         triggerHaptic('light');
@@ -293,7 +293,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       id: 'shenlun',
       title: '申论宝库',
       meta: '16 类',
-      tint: '#6D28D9',
+      tint: '#34C759',
       icon: <IconHomeShenlun />,
       action: () => {
         triggerHaptic('light');
@@ -304,7 +304,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       id: 'genesis_lab',
       title: '硬核小题实验室',
       meta: '专项',
-      tint: '#8B5CF6',
+      tint: '#AF52DE',
       icon: <IconHomeLab />,
       action: () => {
         triggerHaptic('light');
@@ -315,7 +315,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       id: 'cognitive_radar',
       title: 'FSRS 抢救 & 雷达',
       meta: urgentRescueCount && urgentRescueCount > 0 ? `待复 ${urgentRescueCount}` : '记忆',
-      tint: '#0284C7',
+      tint: '#2563EB',
       icon: <IconHomeRadar />,
       action: () => {
         triggerHaptic('light');
