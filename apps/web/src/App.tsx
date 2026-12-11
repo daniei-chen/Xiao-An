@@ -130,6 +130,37 @@ function loadInitialSidebarCollapsed(): boolean {
   return false;
 }
 
+function resolveSubjectTheme(activeTab: string, view: PracticeRoute['view']): string | null {
+  if (activeTab !== 'practice') return null;
+  switch (view) {
+    case 'basic_calc':
+    case 'data_analysis':
+    case 'quant_templates':
+    case 'one_table':
+    case 'number_series':
+    case 'warmup':
+    case 'cognitive':
+      return 'calc';
+    case 'idioms':
+      return 'verbal';
+    case 'judgment':
+      return 'judgment';
+    case 'common_sense':
+      return 'common_sense';
+    case 'theory':
+      return 'theory';
+    case 'shenlun':
+      return 'shenlun';
+    case 'genesis_lab':
+    case 'micro_mock':
+      return 'lab';
+    case 'cognitive_radar':
+      return 'radar';
+    default:
+      return null;
+  }
+}
+
 function describeRouteActivity(route: PracticeRoute): Omit<LastActivityHint, 'timestamp'> | null {
   switch (route.view) {
     case 'basic_calc':
@@ -437,8 +468,14 @@ export const App: React.FC = () => {
     }
   }, [sidebarCollapsed]);
 
-  // Always snap cleanly to top when switching main tabs or navigating into/out of subpages
+  // Always snap cleanly to top and apply per-subject accent signature when switching views
   useEffect(() => {
+    const subjectTheme = resolveSubjectTheme(activeTab, practiceRoute.view);
+    if (subjectTheme) {
+      document.documentElement.setAttribute('data-subject', subjectTheme);
+    } else {
+      document.documentElement.removeAttribute('data-subject');
+    }
     scrollPageToTop(false);
   }, [activeTab, practiceRoute.view]);
 
