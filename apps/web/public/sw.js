@@ -1,6 +1,6 @@
 // Lightweight offline asset cache for HTTPS Web / iPad PWA installs.
 // Never intercepts /api/* or non-GET requests; Android Capacitor skips registration.
-const CACHE_NAME = 'xiaoan-web-assets-v0.3.0-42';
+const CACHE_NAME = 'xiaoan-web-assets-v1.0.0-43';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
