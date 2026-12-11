@@ -578,10 +578,10 @@ async function run() {
       client.eval(`document.body.innerText.includes('25/5 番茄循环') && document.body.innerText.includes('音色：')`)
     );
 
-    // 10. Bottom tab -> 复盘标签页 (导出全部错题 .csv + 错题本对症补漏微专练)
+    // 10. Bottom tab -> 复盘标签页 (考场提分省时账本 + 导出全部错题 .csv + 错题本对症补漏微专练)
     await switchMobileTab('复盘');
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('导出全部错题 .csv')`)
+      client.eval(`document.body.innerText.includes('考场提分') && document.body.innerText.includes('导出全部错题 .csv')`)
     );
     await client.eval(`(() => {
       const tab = [...document.querySelectorAll('button')].find(b => b.textContent.includes('错题本'));
@@ -591,10 +591,60 @@ async function run() {
       client.eval(`document.body.innerText.includes('对症补漏微专练')`)
     );
 
-    // 11. Bottom tab -> 我的标签页 -> 离线题库缓存 & 本机档案与备份
+    // 10b. 学习页 -> FSRS 抢救 & 雷达 -> 「此刻开刷」3 切片驾驶舱 + 睡前 4 频道公考电台 + 定时停止
+    await switchMobileTab('学习');
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('FSRS'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('此刻开刷') && document.body.innerText.includes('通勤 3 分钟') && document.body.innerText.includes('睡前磨耳朵')`)
+    );
+    await assertNoOverflow('390x844 FSRS驾驶舱');
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('睡前磨耳朵'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('政治红蓝秒判台') && document.body.innerText.includes('白噪伴读') && document.body.innerText.includes('定时关')`)
+    );
+    await assertNoOverflow('390x844 4频道离线电台');
+    await client.eval(`(() => {
+      const ch = [...document.querySelectorAll('button')].find(b => b.textContent.includes('政治红蓝秒判台'));
+      if (ch) ch.click();
+      const timerBtn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('定时关'));
+      if (timerBtn) timerBtn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('定时 10m')`)
+    );
+    await client.eval(`document.querySelector('.ios-back-btn')?.click()`);
+    await new Promise((r) => setTimeout(r, 200));
+    await client.eval(`document.querySelector('.ios-nav-bar button')?.click()`);
+    await new Promise((r) => setTimeout(r, 200));
+
+    // 11. Bottom tab -> 我的标签页 -> 阅读排版密度/OLED护眼 & 离线题库缓存 & 本机档案与备份
     await switchMobileTab('我的');
     await waitUntil(() =>
       client.eval(`document.body.innerText.includes('离线题库缓存') && document.body.innerText.includes('本机档案与备份')`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.profile-entry')].find(el => el.textContent.includes('学习偏好'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('阅读排版密度') && document.body.innerText.includes('深色纯黑 OLED 护眼')`)
+    );
+    await client.eval(`(() => {
+      const compactBtn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '紧凑');
+      if (compactBtn) compactBtn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.documentElement.dataset.density === 'compact'`)
+    );
+    await client.eval(`(document.querySelector('[aria-label="返回我的"]') || document.querySelector('.ios-back-btn'))?.click()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('本机档案与备份')`)
     );
     await client.eval(`(() => {
       const btn = [...document.querySelectorAll('.profile-entry')].find(el => el.textContent.includes('本机档案与备份'));
@@ -603,7 +653,7 @@ async function run() {
     await waitUntil(() =>
       client.eval(`document.body.innerText.includes('纯本地安全存储')`)
     );
-    await client.eval(`(document.querySelector('.ios-back-btn') || document.querySelector('.ios-nav-bar button'))?.click()`);
+    await client.eval(`(document.querySelector('[aria-label="返回我的"]') || document.querySelector('.ios-back-btn') || document.querySelector('.ios-nav-bar button'))?.click()`);
     await new Promise((r) => setTimeout(r, 200));
 
     // 12. Switch to Wide Tablet viewport (1180x820) and test global ? & Esc shortcuts

@@ -7,6 +7,8 @@ import { playCorrectSound, playWrongSound } from '../utils/sound';
 
 interface ShenlunFormatBugViewProps {
   soundEnabled: boolean;
+  passedBugIds?: string[];
+  onPassBugId?: (id: string) => void;
   onBack: () => void;
 }
 
@@ -25,15 +27,24 @@ function loadPassedBugIds(): string[] {
 
 export const ShenlunFormatBugView: React.FC<ShenlunFormatBugViewProps> = ({
   soundEnabled,
+  passedBugIds,
+  onPassBugId,
   onBack,
 }) => {
-  const [passedIds, setPassedIds] = useState<string[]>(() => loadPassedBugIds());
+  const [passedIds, setPassedIds] = useState<string[]>(() =>
+    passedBugIds && passedBugIds.length > 0 ? passedBugIds : loadPassedBugIds()
+  );
   const [onlyUnpassed, setOnlyUnpassed] = useState(false);
   const [caseIdx, setCaseIdx] = useState<number>(() => {
-    const initialPassed = loadPassedBugIds();
+    const initialPassed = passedBugIds && passedBugIds.length > 0 ? passedBugIds : loadPassedBugIds();
     const firstUnpassed = SHENLUN_FORMAT_BUG_CASES.findIndex((c) => !initialPassed.includes(c.id));
     return firstUnpassed >= 0 ? firstUnpassed : 0;
   });
+
+  useEffect(() => {
+    if (!passedBugIds) return;
+    setPassedIds((prev) => Array.from(new Set([...prev, ...passedBugIds])));
+  }, [passedBugIds]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(false);
 
@@ -73,6 +84,7 @@ export const ShenlunFormatBugView: React.FC<ShenlunFormatBugViewProps> = ({
     if (res.passed) {
       playCorrectSound(soundEnabled);
       triggerHaptic('success');
+      onPassBugId?.(cur.id);
       setPassedIds((prev) => {
         if (prev.includes(cur.id)) return prev;
         const next = [...prev, cur.id];

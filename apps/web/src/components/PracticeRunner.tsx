@@ -40,6 +40,7 @@ import {
   pickXiaoAnSettlementLine,
 } from './XiaoAnMascotFx';
 import { useViewport } from '../hooks/useViewport';
+import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
 import { playCorrectSound, playKeyTapSound, playStageChime, playWrongSound } from '../utils/sound';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 
@@ -68,6 +69,7 @@ interface PracticeRunnerProps {
    * 不传则保持旧行为（整轮末一次性落库），向后兼容。
    */
   onMistake?: (mistake: MistakeItem) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
   onExit: () => void;
 }
 
@@ -104,8 +106,10 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
   initialElapsedMs = 0,
   onAnswer,
   onMistake,
+  onRecordFsrs,
   onExit,
 }) => {
+  const feedback = useUnifiedDrillFeedback(onRecordFsrs);
   const [activeQuestions, setActiveQuestions] = useState<PracticeQuestion[]>(questions);
   const [step, setStep] = useState(0);
   const { isTablet, isWideTablet } = useViewport();
@@ -134,6 +138,10 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
   useEffect(() => {
     setActiveQuestions(questions);
   }, [questions]);
+
+  useEffect(() => {
+    feedback.resetForQuestion();
+  }, [step, activeQuestions]);
 
   useEffect(() => {
     startTimeRef.current = Date.now() - initialElapsedMs;
@@ -275,6 +283,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
 
   const handleSubmit = (overrideValue?: string) => {
     if (finished || lastSubmittedStepRef.current === step) return;
+    if (overrideValue !== undefined && feedback.shouldSuppressClickAfterSwipe()) return;
     if (isMemorizeOnly) {
       lastSubmittedStepRef.current = step;
       advanceNext(logs);
@@ -291,6 +300,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
           ? 1.6
           : 1;
     const res = gradeAnswer(answerTarget, raw, tolMul);
+    feedback.commitOutcome(`practice:${answerTarget.category}:${answerTarget.id}`, res.correct);
     const logItem = { question: answerTarget, result: res };
     const nextLogs = [...logs, logItem];
     setLogs(nextLogs);
@@ -1069,17 +1079,26 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
               const graphicOpt = answerTarget.graphicReasoning?.options?.[optIdx];
               const cubeOpt = answerTarget.spatialQuestion?.cubeOptions?.[optIdx];
               const orthoOpt = answerTarget.spatialQuestion?.orthoData?.optionViews?.[optIdx];
-              return (
+              const isElim = feedback.eliminatedIds.has(opt.id);
+              const btnEl = (
                 <button
                   key={opt.id}
                   type="button"
-                  className="btn"
+                  className={`btn${isElim ? ' opt-elim-strike' : ''}`}
+                  {...feedback.bindOptionSwipe(opt.id, false)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    feedback.toggleEliminate(opt.id);
+                  }}
                   style={{
+                    flex: 1,
                     justifyContent: graphicOpt || cubeOpt || orthoOpt ? 'space-between' : isFour ? 'flex-start' : 'space-between',
                     padding: isFour ? '13px 13px' : '14px 16px',
                     borderRadius: 18,
                     fontSize: 16,
                     gap: 10,
+                    opacity: isElim ? 0.44 : 1,
+                    textDecoration: isElim ? 'line-through' : undefined,
                   }}
                   onClick={() => handleSubmit(opt.id)}
                 >
@@ -1109,7 +1128,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
                       ) : orthoOpt ? (
                         <SpatialOrthoBarsSvg bars={orthoOpt} size={58} />
                       ) : (
-                        <span style={{ fontWeight: 700, fontSize: 16.5, color: 'var(--text)' }}>
+                        <span style={{ fontWeight: 700, fontSize: 16, color: 'var(--text)' }}>
                           {cleanVal}
                         </span>
                       )}
@@ -1125,6 +1144,22 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
                     </>
                   )}
                 </button>
+              );
+              if (isFour) return btnEl;
+              return (
+                <div key={opt.id} className="micro-option-row">
+                  {btnEl}
+                  <button
+                    type="button"
+                    className={`opt-elim-btn${isElim ? ' opt-elim-btn--active' : ''}`}
+                    aria-label={isElim ? `取消排除 ${opt.id}` : `排除选项 ${opt.id}`}
+                    aria-pressed={isElim}
+                    title={isElim ? '恢复此项' : '左滑或点击排除'}
+                    onClick={() => feedback.toggleEliminate(opt.id)}
+                  >
+                    ×
+                  </button>
+                </div>
               );
             })}
           </div>

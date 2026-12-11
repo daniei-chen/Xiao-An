@@ -17,6 +17,7 @@ import {
   uid,
 } from '@xingce/core';
 import { triggerHaptic } from '../utils/nativeBridge';
+import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
 import { stableOptionOrder } from '../utils/optionOrder';
 import { playCorrectSound, playStageChime, playWrongSound } from '../utils/sound';
 import { useChoiceProgress } from '../utils/choiceProgress';
@@ -28,6 +29,7 @@ interface PoliticalComboRunnerProps {
   onOpenCard: (cardId: string) => void;
   onSavePracticeRecord: (record: PracticeRecord) => void;
   onMistake?: (item: MistakeItem) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
 }
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
@@ -37,7 +39,9 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
   onOpenCard,
   onSavePracticeRecord,
   onMistake,
+  onRecordFsrs,
 }) => {
+  const feedback = useUnifiedDrillFeedback(onRecordFsrs);
   const [batchSize, setBatchSize] = useState<6 | 12>(12);
   const [idx, setIdx] = useState<number>(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -50,6 +54,10 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
   }, onMistake);
 
   const current = questions[idx] ?? questions[0];
+
+  useEffect(() => {
+    feedback.resetForQuestion();
+  }, [idx, current?.id]);
 
   const displayOptions = useMemo(() => {
     if (!current) return [];
@@ -87,8 +95,10 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
   );
 
   const handleSelectOption = (origIdx: number) => {
-    if (!current || answers[current.id] !== undefined || !progress.answer(idx, `${current.id}_${origIdx}`)) return;
+    if (!current || answers[current.id] !== undefined || feedback.shouldSuppressClickAfterSwipe()) return;
+    if (!progress.answer(idx, `${current.id}_${origIdx}`)) return;
     const right = origIdx === current.answerIndex;
+    feedback.commitOutcome(`theory:${current.id}`, right);
     const nextAnswers = { ...answers, [current.id]: origIdx };
     setAnswers(nextAnswers);
     const nextStreak = right ? streak + 1 : 0;
@@ -329,6 +339,7 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
           {displayOptions.map((opt) => {
             const picked = selectedOrigIdx === opt.origIdx;
             const actualRight = opt.origIdx === current.answerIndex;
+            const isElim = !isAnswered && feedback.eliminatedIds.has(opt.letter);
             let border = 'var(--border)';
             let bg = 'var(--surface-elevated)';
             let fg = 'var(--text)';
@@ -344,30 +355,54 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
               }
             }
             return (
-              <button
-                key={opt.letter}
-                type="button"
-                disabled={isAnswered}
-                onClick={() => handleSelectOption(opt.origIdx)}
-                style={{
-                  border: '1.5px solid',
-                  borderColor: border,
-                  background: bg,
-                  color: fg,
-                  borderRadius: 14,
-                  padding: '11px 12px',
-                  fontSize: 14,
-                  fontWeight: 700,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: isAnswered ? 'default' : 'pointer',
-                }}
-              >
-                <span>{opt.letter}. {opt.label}</span>
-                {isAnswered && actualRight ? <CheckCircle2 size={16} /> : null}
-                {isAnswered && picked && !actualRight ? <XCircle size={16} /> : null}
-              </button>
+              <div key={opt.letter} className="micro-option-row">
+                <button
+                  type="button"
+                  className={isElim ? 'opt-elim-strike' : undefined}
+                  disabled={isAnswered}
+                  onClick={() => handleSelectOption(opt.origIdx)}
+                  {...feedback.bindOptionSwipe(opt.letter, isAnswered)}
+                  onContextMenu={(e) => {
+                    if (!isAnswered) {
+                      e.preventDefault();
+                      feedback.toggleEliminate(opt.letter);
+                    }
+                  }}
+                  style={{
+                    flex: 1,
+                    border: '1.5px solid',
+                    borderColor: border,
+                    background: bg,
+                    color: fg,
+                    borderRadius: 14,
+                    padding: '11px 12px',
+                    fontSize: 14,
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    cursor: isAnswered ? 'default' : 'pointer',
+                    opacity: isElim ? 0.44 : 1,
+                    textDecoration: isElim ? 'line-through' : undefined,
+                  }}
+                >
+                  <span>{opt.letter}. {opt.label}</span>
+                  {isAnswered && actualRight ? <CheckCircle2 size={16} /> : null}
+                  {isAnswered && picked && !actualRight ? <XCircle size={16} /> : null}
+                </button>
+                {!isAnswered ? (
+                  <button
+                    type="button"
+                    className={`opt-elim-btn${isElim ? ' opt-elim-btn--active' : ''}`}
+                    aria-label={isElim ? `取消排除 ${opt.letter}` : `排除选项 ${opt.letter}`}
+                    aria-pressed={isElim}
+                    title={isElim ? '恢复此项' : '左滑或点击排除'}
+                    onClick={() => feedback.toggleEliminate(opt.letter)}
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </div>
             );
           })}
         </div>

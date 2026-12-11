@@ -88,7 +88,8 @@ export default defineConfig({
               normId.includes('/v030ScienceHumanitiesMicro.') ||
               normId.includes('/v030MicroHub.') ||
               normId.includes('/v040ExamMicro.') ||
-              normId.includes('/v040MasteryDiagnostics.'))
+              normId.includes('/v040MasteryDiagnostics.') ||
+              normId.includes('/v100UnifiedEngine.'))
           ) {
             return 'data-v030-drills';
           }

@@ -33,6 +33,8 @@ import { playStageChime } from '../utils/sound';
 interface ShenlunGridWorkshopProps {
   soundEnabled: boolean;
   initialItemId?: string;
+  savedDrafts?: Record<string, string>;
+  onUpdateDraft?: (itemId: string, text: string) => void;
   onSavePracticeRecord?: (record: PracticeRecord) => void;
 }
 
@@ -52,11 +54,16 @@ function loadDraftMap(): Record<string, string> {
 export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
   soundEnabled,
   initialItemId,
+  savedDrafts,
+  onUpdateDraft,
   onSavePracticeRecord,
 }) => {
   const { isTablet } = useViewport();
   const [typeFilter, setTypeFilter] = useState<ShenlunQuestionType | 'all'>('all');
-  const [drafts, setDrafts] = useState<Record<string, string>>(() => loadDraftMap());
+  const [drafts, setDrafts] = useState<Record<string, string>>(() => ({
+    ...loadDraftMap(),
+    ...(savedDrafts ?? {}),
+  }));
   const [activeId, setActiveId] = useState<string | null>(initialItemId ?? null);
   const [paperMode, setPaperMode] = useState<'edit' | 'grid'>('edit');
   const [showReview, setShowReview] = useState(false);
@@ -193,6 +200,7 @@ export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
 
   const setDraftText = (next: string) => {
     setDrafts((prev) => ({ ...prev, [activeItem.id]: next }));
+    onUpdateDraft?.(activeItem.id, next);
   };
 
   const escapePrintHtml = (s: string) =>

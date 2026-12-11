@@ -6,19 +6,24 @@ import {
   Clock3,
   Eye,
   Flame,
+  Headphones,
   Sparkles,
   TrendingUp,
   Zap,
 } from 'lucide-react';
 import {
+  AuxiliaryDrillPrefs,
+  AuxiliaryStudyState,
   DesiredRetention,
   FsrsRating,
   MistakeItem,
   PracticeRecord,
+  SmartRadioChannel,
   SyncPayload,
   UniversalRescueKind,
   UserPreferences,
   buildFragmentMixBatch,
+  buildSmartRadioChannels,
   buildUniversalTransferPlan,
   computeCircadianRhythm,
   computeForgettingForecast,
@@ -26,14 +31,19 @@ import {
   computeScorePrediction,
   computeUniversalRescueQueue,
   normalizeDesiredRetention,
+  recommendTargetedMicroDrill,
   scheduleFsrsCardPro,
 } from '@xingce/core';
+import { AudioStudyPlayer } from '../components/AudioStudyPlayer';
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
+import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
 import { triggerHaptic, registerBackHandler } from '../utils/nativeBridge';
 
 interface CognitiveRadarPageProps {
   payload: SyncPayload;
   onSaveFsrsState: (state: ReturnType<typeof scheduleFsrsCardPro>) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
+  onUpdateAuxiliaryState?: (updater: (prev: AuxiliaryStudyState) => AuxiliaryStudyState) => void;
   onUpdatePrefs?: (patch: Partial<UserPreferences>) => void;
   onOpenMistakes?: () => void;
   onOpenFirstAid?: () => void;
@@ -70,7 +80,9 @@ const RETENTION_OPTIONS: { value: DesiredRetention; label: string }[] = [
   { value: 0.95, label: '95% 高强' },
 ];
 
-function readWeakLectureIds(): string[] {
+function readWeakLectureIds(payload?: SyncPayload): string[] {
+  const fromAux = payload?.auxiliaryState?.lectureWeakIds;
+  if (Array.isArray(fromAux) && fromAux.length > 0) return fromAux;
   try {
     const raw = localStorage.getItem('xiaoan_lecture_weak_v1');
     if (!raw) return [];
@@ -103,6 +115,8 @@ function findBestSlotLabel(records: PracticeRecord[], cats: Set<string>): string
 export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   payload,
   onSaveFsrsState,
+  onRecordFsrs,
+  onUpdateAuxiliaryState,
   onUpdatePrefs,
   onOpenMistakes,
   onOpenFirstAid,
@@ -117,6 +131,8 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   const [sprintRemain, setSprintRemain] = useState(90);
   const [sprintDone, setSprintDone] = useState(0);
   const [fragmentMixItems, setFragmentMixItems] = useState<MicroDrillItem[] | null>(null);
+  const [mixTitle, setMixTitle] = useState('3 分钟碎片混刷');
+  const [radioChannels, setRadioChannels] = useState<SmartRadioChannel[] | null>(null);
   const [extraAssets, setExtraAssets] = useState<{
     commonSenseCards: { id: string; category: string; title: string; subtitle: string; keyPoint: string }[];
     shenlunTerms: { id: string; spoken: string; formal: string; domain?: string }[];
@@ -125,9 +141,51 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
 
   const desiredRetention = normalizeDesiredRetention(payload.preferences?.fsrsDesiredRetention ?? 0.9);
 
-  const startFragmentMix = () => {
+  const startFragmentMix = (customCount = 10, label = '3 分钟碎片混刷') => {
     triggerHaptic('light');
-    setFragmentMixItems(buildFragmentMixBatch(10));
+    setMixTitle(label);
+    setFragmentMixItems(buildFragmentMixBatch(customCount));
+  };
+
+  const startLunchDrill = () => {
+    triggerHaptic('light');
+    const rec = recommendTargetedMicroDrill(payload.mistakes, 12);
+    setMixTitle(`午休 8 分钟 · ${rec.title}`);
+    setFragmentMixItems(rec.items.length > 0 ? rec.items : buildFragmentMixBatch(12));
+  };
+
+  const startBedtimeRadio = () => {
+    triggerHaptic('light');
+    void import('@xingce/core').then((mod) => {
+      const channels = buildSmartRadioChannels(payload, {
+        redBlueCards: (mod.THEORY_RED_BLUE_CARDS ?? []).map((rb) => ({
+          id: rb.id,
+          tag: rb.topicTag,
+          statement: rb.concept,
+          verdict: true,
+          correction: `${rb.blueAccurate}（陷阱：${rb.redTrap}）`,
+        })),
+        commonCards: (mod.COMMON_SENSE_COMPARE_CARDS ?? []).slice(0, 24).map((c) => ({
+          id: c.id,
+          title: c.title,
+          subtitle: c.domain,
+          keyPoint: `${c.leftLabel} vs ${c.rightLabel}：${c.distinctionTip}`,
+        })),
+        shenlunTerms: (mod.FORMAL_TERM_PAIRS ?? []).map((t) => ({
+          id: t.id,
+          spoken: t.casual,
+          formal: t.formal,
+          domain: t.scene,
+        })),
+        confusablePairs: (mod.CONFUSABLE_WORD_PAIRS ?? []).slice(0, 30).map((g) => ({
+          id: g.id,
+          words: [g.left, g.right],
+          diff: g.focus,
+          tip: g.quickTip,
+        })),
+      });
+      setRadioChannels(channels);
+    });
   };
 
   useEffect(() => {
@@ -143,14 +201,14 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
       filterKind === 'shenlun_term' ||
       filterKind === 'lecture_weak' ||
       (payload.shenlunSavedIds?.length ?? 0) > 0 ||
-      readWeakLectureIds().length > 0;
+      readWeakLectureIds(payload).length > 0;
     if (!needExtra) return;
     if (extraAssets.commonSenseCards.length > 0 && extraAssets.shenlunTerms.length > 0) return;
 
     let cancelled = false;
     import('@xingce/core').then((mod) => {
       if (cancelled) return;
-      const weakSet = new Set(readWeakLectureIds());
+      const weakSet = new Set(readWeakLectureIds(payload));
       const csCards = [
         ...(mod.COMMON_SENSE_TIMELINE_CARDS ?? []).slice(0, 20).map((c) => ({
           id: c.id,
@@ -318,16 +376,34 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   const polygonStr = radarPoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
   const maxDailyDue = Math.max(1, ...forecast.dailyForecast.map((d) => d.dueCount));
 
+  if (radioChannels) {
+    return (
+      <AudioStudyPlayer
+        title="睡前 5 分钟磨耳朵"
+        backLabel="雷达"
+        items={radioChannels[0]?.items ?? []}
+        channels={radioChannels}
+        initialChannelId="today_mistakes"
+        onBack={() => setRadioChannels(null)}
+      />
+    );
+  }
+
   if (fragmentMixItems) {
     return (
       <MicroDrillRunner
-        title="3 分钟碎片混刷"
+        title={mixTitle}
         backLabel="雷达"
         category="idioms"
         subType="fragment_mix_10"
         items={fragmentMixItems}
         soundEnabled={Boolean(payload.preferences?.soundEnabled)}
         defaultFastFlow
+        drillPrefs={payload.auxiliaryState?.drillPrefs}
+        onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
+          onUpdateAuxiliaryState?.((prev) => ({ ...prev, drillPrefs: { ...(prev.drillPrefs ?? {}), ...patch } }))
+        }
+        onRecordFsrs={onRecordFsrs}
         onToggleSound={
           onUpdatePrefs
             ? () => onUpdatePrefs({ soundEnabled: !payload.preferences?.soundEnabled })
@@ -335,7 +411,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
         }
         onCompleteSession={(rec, mis) => onCompleteSession?.(rec, mis)}
         onMistake={onMistake}
-        onRestart={startFragmentMix}
+        onRestart={() => startFragmentMix(10, mixTitle)}
         onExit={() => setFragmentMixItems(null)}
       />
     );
@@ -372,6 +448,47 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
         )}
       </div>
 
+      {/* 0. Today 3-Second Flow Cockpit */}
+      <div className="card" style={{ padding: 14, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <strong style={{ fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <Zap size={15} color="var(--accent)" /> 此刻开刷 · 3 秒进入心流
+          </strong>
+          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>免配置直达</span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          <button
+            type="button"
+            className="btn btn-tonal"
+            style={{ padding: '10px 8px', borderRadius: 14, fontSize: 12, flexDirection: 'column', gap: 4 }}
+            onClick={() => startFragmentMix(8, '通勤 3 分钟')}
+          >
+            <strong>通勤 3 分钟</strong>
+            <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 500 }}>8 题极速混刷</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-tonal"
+            style={{ padding: '10px 8px', borderRadius: 14, fontSize: 12, flexDirection: 'column', gap: 4 }}
+            onClick={startLunchDrill}
+          >
+            <strong>午休 8 分钟</strong>
+            <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 500 }}>薄弱专项 12 题</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-tonal"
+            style={{ padding: '10px 8px', borderRadius: 14, fontSize: 12, flexDirection: 'column', gap: 4 }}
+            onClick={startBedtimeRadio}
+          >
+            <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <Headphones size={12} /> 睡前磨耳朵
+            </strong>
+            <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 500 }}>4 频道公考电台</span>
+          </button>
+        </div>
+      </div>
+
       {/* 1. FSRS-5 Pro Universal Rescue + 90s Sprint */}
       <div className="card card-blue" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
@@ -383,7 +500,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
               type="button"
               className="btn btn-primary btn-pill"
               style={{ fontSize: 11, padding: '4px 10px' }}
-              onClick={startFragmentMix}
+              onClick={() => startFragmentMix(10, '3 分钟碎片混刷')}
             >
               <Zap size={12} /> 3 分钟碎片混刷
             </button>
@@ -492,16 +609,16 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
             )}
           </>
         ) : (
-          <div style={{ background: 'var(--surface-elevated)', padding: 14, borderRadius: 14, border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ fontSize: 13, fontWeight: 700 }}>当前筛选下暂无到达临界线的卡片</div>
+          <div className="clear-zero-badge">
+            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--good)' }}>✓ 今日临界抢救已清零</div>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              保持当前节奏即可；新的练习记录、错题、收藏词条与讲义薄弱专题会自动进入 FSRS 调度。
+              当前筛选下没有跌破留存线的条目；新错题、慢题与讲义薄弱专题会自动进入下次 FSRS 调度。
             </div>
             {onOpenMistakes ? (
               <button
                 type="button"
                 className="btn btn-tonal btn-pill"
-                style={{ alignSelf: 'flex-start', padding: '8px 14px', fontSize: 13 }}
+                style={{ padding: '8px 14px', fontSize: 13, marginTop: 4 }}
                 onClick={onOpenMistakes}
               >
                 去复盘错题本 <ChevronRight size={14} />

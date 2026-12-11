@@ -24,6 +24,7 @@ import {
 } from '@xingce/core';
 import { useViewport } from '../hooks/useViewport';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
+import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 
 interface DataAnalysisSetRunnerProps {
@@ -34,6 +35,7 @@ interface DataAnalysisSetRunnerProps {
   onOpenCheatsheet: () => void;
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
   onBack: () => void;
 }
 
@@ -45,8 +47,10 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
   onOpenCheatsheet,
   onCompleteSession,
   onMistake,
+  onRecordFsrs,
   onBack,
 }) => {
+  const feedback = useUnifiedDrillFeedback(onRecordFsrs);
   const { isTablet } = useViewport();
   const [daSet, setDaSet] = useState<DataAnalysisSet>(() => initialSet ?? generateDataAnalysisSet());
   const [qIdx, setQIdx] = useState(0);
@@ -64,12 +68,18 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
     });
   }, [onBack]);
 
+  useEffect(() => {
+    feedback.resetForQuestion();
+  }, [qIdx, daSet.id]);
+
   const restartNewSet = () => {
     triggerHaptic('light');
     setDaSet(initialSet ?? generateDataAnalysisSet());
     setQIdx(0);
     setAnswers({});
     setFinishedRecord(null);
+    feedback.resetForQuestion();
+    feedback.resetCombo();
     recordedMistakesRef.current = [];
     startMsRef.current = Date.now();
   };
@@ -115,10 +125,11 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
   const isCurrentCorrect = answeredCurrent && gradeAnswer(q, chosenId).correct;
 
   const handleSelect = (optId: string) => {
-    if (answeredCurrent) return;
+    if (answeredCurrent || feedback.shouldSuppressClickAfterSwipe()) return;
     const nextAnswers = { ...answers, [qIdx]: optId };
     setAnswers(nextAnswers);
     const res = gradeAnswer(q, optId);
+    feedback.commitOutcome(`da:${q.id}`, res.correct);
     if (res.correct) {
       triggerHaptic('success');
       playCorrectSound(preferences.soundEnabled);
@@ -320,6 +331,7 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
           {(q.options ?? []).map((opt) => {
             const isPicked = chosenId === opt.id;
             const isAns = opt.id === String(q.expectedValue);
+            const isElim = !answeredCurrent && feedback.eliminatedIds.has(opt.id);
             let border = '1px solid var(--border-strong)';
             let bg = 'var(--surface)';
             if (answeredCurrent) {
@@ -332,44 +344,68 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
               }
             }
             return (
-              <button
-                key={opt.id}
-                type="button"
-                disabled={answeredCurrent}
-                onClick={() => handleSelect(opt.id)}
-                style={{
-                  border,
-                  background: bg,
-                  borderRadius: 14,
-                  padding: '12px 14px',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 10,
-                  textAlign: 'left',
-                  cursor: answeredCurrent ? 'default' : 'pointer',
-                }}
-              >
-                <span
+              <div key={opt.id} className="micro-option-row">
+                <button
+                  type="button"
+                  className={isElim ? 'opt-elim-strike' : undefined}
+                  disabled={answeredCurrent}
+                  onClick={() => handleSelect(opt.id)}
+                  {...feedback.bindOptionSwipe(opt.id, answeredCurrent)}
+                  onContextMenu={(e) => {
+                    if (!answeredCurrent) {
+                      e.preventDefault();
+                      feedback.toggleEliminate(opt.id);
+                    }
+                  }}
                   style={{
-                    width: 24,
-                    height: 24,
-                    borderRadius: 999,
-                    background: answeredCurrent && isAns ? 'var(--good)' : 'var(--accent-soft)',
-                    color: answeredCurrent && isAns ? '#ffffff' : 'var(--accent)',
-                    fontSize: 12,
-                    fontWeight: 800,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
+                    flex: 1,
+                    border,
+                    background: bg,
+                    borderRadius: 14,
+                    padding: '12px 14px',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 10,
+                    textAlign: 'left',
+                    cursor: answeredCurrent ? 'default' : 'pointer',
+                    opacity: isElim ? 0.44 : 1,
+                    textDecoration: isElim ? 'line-through' : undefined,
                   }}
                 >
-                  {opt.id}
-                </span>
-                <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', lineHeight: 1.5 }}>
-                  {opt.label}
-                </span>
-              </button>
+                  <span
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 999,
+                      background: answeredCurrent && isAns ? 'var(--good)' : 'var(--accent-soft)',
+                      color: answeredCurrent && isAns ? '#ffffff' : 'var(--accent)',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {opt.id}
+                  </span>
+                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', lineHeight: 1.5 }}>
+                    {opt.label}
+                  </span>
+                </button>
+                {!answeredCurrent ? (
+                  <button
+                    type="button"
+                    className={`opt-elim-btn${isElim ? ' opt-elim-btn--active' : ''}`}
+                    aria-label={isElim ? `取消排除 ${opt.id}` : `排除选项 ${opt.id}`}
+                    aria-pressed={isElim}
+                    title={isElim ? '恢复此项' : '左滑或点击排除'}
+                    onClick={() => feedback.toggleEliminate(opt.id)}
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </div>
             );
           })}
         </div>

@@ -18,6 +18,7 @@ import {
 import {
   ANALOGY_TOPICS,
   AnalogyTopic,
+  AuxiliaryDrillPrefs,
   DEFINITION_DRILLS,
   GRAPHIC_RULE_LABELS,
   GraphicReasoningQuestion,
@@ -51,6 +52,7 @@ import {
   SpatialOrthoGridSvg,
 } from '../components/SpatialCubeSvg';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
+import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import { useChoiceProgress } from '../utils/choiceProgress';
@@ -79,11 +81,14 @@ interface JudgmentPageProps {
   preferences: UserPreferences;
   records: PracticeRecord[];
   initialMode?: JudgmentMode;
+  drillPrefs?: AuxiliaryDrillPrefs;
+  onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onOpenScratchpad: () => void;
   onOpenCheatsheet: () => void;
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
   onBack: () => void;
 }
 
@@ -93,13 +98,17 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
   preferences,
   records,
   initialMode = 'hub',
+  drillPrefs,
+  onUpdateDrillPrefs,
   onUpdatePrefs,
   onOpenScratchpad,
   onOpenCheatsheet,
   onCompleteSession,
   onMistake,
+  onRecordFsrs,
   onBack,
 }) => {
+  const feedback = useUnifiedDrillFeedback(onRecordFsrs);
   const [mode, setMode] = useState<JudgmentMode>(initialMode);
   const [graphicRule, setGraphicRule] = useState<GraphicRuleKind | 'all'>('all');
   const [spatialMode, setSpatialMode] = useState<SpatialNetType | 'ortho_view' | 'all'>('all');
@@ -177,6 +186,7 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
 
   useEffect(() => {
     setEliminated(new Set());
+    feedback.resetForQuestion();
   }, [index, graphicQuestions, choiceQuestions]);
 
   const toggleFastFlow = () => {
@@ -426,9 +436,10 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
     const isCorrect = answered && selectedGraphicIdx === q.answerIndex;
 
     const handleSelectGraphic = (optIdx: number) => {
-      if (answered || !progress.answer(index, OPTION_LETTERS[optIdx])) return;
+      if (answered || feedback.shouldSuppressClickAfterSwipe() || !progress.answer(index, OPTION_LETTERS[optIdx])) return;
       setSelectedGraphicIdx(optIdx);
       const ok = optIdx === q.answerIndex;
+      feedback.commitOutcome(`graphic:${q.id}`, ok);
       if (ok) {
         triggerHaptic('success');
         playCorrectSound(preferences.soundEnabled);
@@ -641,9 +652,10 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
     const isCorrect = answered && gradeAnswer(q, selectedChoiceId).correct;
 
     const handlePickChoice = (optId: string) => {
-      if (answered || !progress.answer(index, optId)) return;
+      if (answered || feedback.shouldSuppressClickAfterSwipe() || !progress.answer(index, optId)) return;
       setSelectedChoiceId(optId);
       const res = gradeAnswer(q, optId);
+      feedback.commitOutcome(`judgment:${q.id}`, res.correct);
       if (res.correct) {
         triggerHaptic('success');
         playCorrectSound(preferences.soundEnabled);
@@ -760,7 +772,7 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
               const orthoOpt = q.spatialQuestion?.orthoData?.optionViews?.[optIdx];
               const isPicked = selectedChoiceId === opt.id;
               const isAns = opt.id === String(q.expectedValue);
-              const isElim = !answered && eliminated.has(opt.id);
+              const isElim = !answered && feedback.eliminatedIds.has(opt.id);
               let border = '1px solid var(--border-strong)';
               let bg = 'var(--surface)';
               if (answered) {
@@ -774,20 +786,16 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
               }
               const toggleElimOpt = () => {
                 if (answered) return;
-                triggerHaptic('light');
-                setEliminated((prev) => {
-                  const next = new Set(prev);
-                  if (next.has(opt.id)) next.delete(opt.id);
-                  else next.add(opt.id);
-                  return next;
-                });
+                feedback.toggleEliminate(opt.id);
               };
               return (
                 <div key={opt.id} className="micro-option-row">
                   <button
                     type="button"
+                    className={isElim ? 'opt-elim-strike' : undefined}
                     disabled={answered}
                     onClick={() => handlePickChoice(opt.id)}
+                    {...feedback.bindOptionSwipe(opt.id, answered)}
                     onContextMenu={(e) => {
                       if (!answered) {
                         e.preventDefault();
@@ -916,6 +924,9 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
         <JudgmentMicroView
           mode={mode}
           soundEnabled={preferences.soundEnabled}
+          drillPrefs={drillPrefs}
+          onUpdateDrillPrefs={onUpdateDrillPrefs}
+          onRecordFsrs={onRecordFsrs}
           onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
           onCompleteSession={onCompleteSession}
           onMistake={onMistake}

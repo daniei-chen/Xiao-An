@@ -16,6 +16,7 @@ interface QuickFlashcardStreamProps {
   title: string;
   backLabel: string;
   items: QuickFlashcardItem[];
+  onRateFsrs?: (cardId: string, known: boolean) => void;
   onBack: () => void;
 }
 
@@ -23,6 +24,7 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
   title,
   backLabel,
   items,
+  onRateFsrs,
   onBack,
 }) => {
   const [deck, setDeck] = useState<QuickFlashcardItem[]>(items);
@@ -57,6 +59,7 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
   const markKnown = () => {
     if (!current) return;
     triggerHaptic('success');
+    onRateFsrs?.(current.id, true);
     setKnownCount((c) => c + 1);
     setFlipped(false);
     setDragX(0);
@@ -66,6 +69,7 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
   const markVague = () => {
     if (!current) return;
     triggerHaptic('light');
+    onRateFsrs?.(current.id, false);
     setVagueIds((prev) => (prev.includes(current.id) ? prev : [...prev, current.id]));
     setFlipped(false);
     setDragX(0);
@@ -196,16 +200,28 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
         <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent)', transition: 'width 180ms ease' }} />
       </div>
 
-      <div className="flash-stage">
+      <div className="flash-stage flashcard-3d-stage">
+        {dragX >= 28 ? (
+          <span className="flashcard-3d-badge flashcard-3d-badge--known">秒懂过关 →</span>
+        ) : null}
+        {dragX <= -28 ? (
+          <span className="flashcard-3d-badge flashcard-3d-badge--vague">← 模糊再背</span>
+        ) : null}
         <div
           role="button"
           tabIndex={0}
-          className="card flash-card"
+          className={`card flash-card flashcard-3d-inner${flipped ? ' flashcard-3d-inner--flipped' : ''}`}
           style={{
             padding: 20,
             borderRadius: 24,
-            transform: `translateX(${dragX}px)`,
-            transition: dragX === 0 ? 'transform 180ms ease' : 'none',
+            transform: `translateX(${dragX}px) rotate(${(dragX * 0.04).toFixed(2)}deg) scale(${flipped ? 1.01 : 1})`,
+            transition: dragX === 0 ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease' : 'none',
+            borderColor:
+              dragX >= 28
+                ? 'var(--good)'
+                : dragX <= -28
+                  ? 'var(--warn)'
+                  : undefined,
             cursor: 'pointer',
             display: 'flex',
             flexDirection: 'column',

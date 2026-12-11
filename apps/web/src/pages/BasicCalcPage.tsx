@@ -29,6 +29,7 @@ import {
 } from '@xingce/core';
 import { PracticeRunner } from '../components/PracticeRunner';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
 import { registerBackHandler } from '../utils/nativeBridge';
 
 interface BasicCalcPageProps {
@@ -42,6 +43,7 @@ interface BasicCalcPageProps {
   onOpenCheatsheet: () => void;
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
   onBack: () => void;
 }
 
@@ -63,6 +65,7 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
   onOpenCheatsheet,
   onCompleteSession,
   onMistake,
+  onRecordFsrs,
   onBack,
 }) => {
   const [selectedType, setSelectedType] = useState<BasicCalcType>(initialType ?? 'two_add_sub');
@@ -222,6 +225,7 @@ export const BasicCalcPage: React.FC<BasicCalcPageProps> = ({
         }
         onComplete={onCompleteSession}
         onMistake={onMistake}
+        onRecordFsrs={onRecordFsrs}
         onExit={() => {
           setActiveTitleOverride(null);
           setQuestions(null);

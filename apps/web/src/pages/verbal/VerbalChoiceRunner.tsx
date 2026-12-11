@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ChevronLeft, XCircle } from 'lucide-react';
 import { MistakeItem, PracticeQuestion, PracticeRecord, evaluatePace, gradeAnswer, uid } from '@xingce/core';
+import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../../hooks/useUnifiedDrillFeedback';
 import { triggerHaptic } from '../../utils/nativeBridge';
 import { playCorrectSound, playWrongSound } from '../../utils/sound';
 
@@ -10,6 +11,7 @@ interface VerbalChoiceRunnerProps {
   subType: string;
   soundEnabled: boolean;
   onComplete: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
   onExit: () => void;
 }
 
@@ -22,14 +24,20 @@ export const VerbalChoiceRunner: React.FC<VerbalChoiceRunnerProps> = ({
   subType,
   soundEnabled,
   onComplete,
+  onRecordFsrs,
   onExit,
 }) => {
+  const feedback = useUnifiedDrillFeedback(onRecordFsrs);
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [rightCount, setRightCount] = useState(0);
   const [mistakes, setMistakes] = useState<MistakeItem[]>([]);
   const [doneRecord, setDoneRecord] = useState<PracticeRecord | null>(null);
   const startRef = useRef<number>(Date.now());
+
+  useEffect(() => {
+    feedback.resetForQuestion();
+  }, [idx, questions]);
 
   if (doneRecord) {
     const acc = Math.round((doneRecord.correctCount / Math.max(1, doneRecord.totalCount)) * 100);
@@ -88,6 +96,7 @@ export const VerbalChoiceRunner: React.FC<VerbalChoiceRunnerProps> = ({
           {(q.options ?? []).map((opt) => {
             const isPicked = picked === opt.id;
             const isAns = opt.id === String(q.expectedValue);
+            const isElim = !answered && feedback.eliminatedIds.has(opt.id);
             let border = '1px solid var(--border-strong)';
             let bg = 'var(--surface)';
             if (answered) {
@@ -100,71 +109,96 @@ export const VerbalChoiceRunner: React.FC<VerbalChoiceRunnerProps> = ({
               }
             }
             return (
-              <button
-                key={opt.id}
-                type="button"
-                disabled={answered}
-                onClick={() => {
-                  if (answered) return;
-                  setPicked(opt.id);
-                  const res = gradeAnswer(q, opt.id);
-                  if (res.correct) {
-                    triggerHaptic('success');
-                    playCorrectSound(soundEnabled);
-                    setRightCount((v) => v + 1);
-                  } else {
-                    triggerHaptic('error');
-                    playWrongSound(soundEnabled);
-                    const mis: MistakeItem = {
-                      id: uid('mis'),
-                      timestamp: Date.now(),
-                      category: 'idioms',
-                      subType: q.subType,
-                      subTypeLabel: q.subTypeLabel,
-                      prompt: q.prompt,
-                      userAnswer: res.userAnswer,
-                      expectedAnswer: res.expectedDisplay,
-                      formula: q.formula,
-                      explanation: q.explanation,
-                      mastered: false,
-                      questionSnapshot: q,
-                    };
-                    setMistakes((prev) => [...prev, mis]);
-                  }
-                }}
-                style={{
-                  border,
-                  background: bg,
-                  borderRadius: 14,
-                  padding: '12px 14px',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 10,
-                  textAlign: 'left',
-                  cursor: answered ? 'default' : 'pointer',
-                }}
-              >
-                <span
+              <div key={opt.id} className="micro-option-row">
+                <button
+                  type="button"
+                  className={isElim ? 'opt-elim-strike' : undefined}
+                  disabled={answered}
+                  {...feedback.bindOptionSwipe(opt.id, answered)}
+                  onContextMenu={(e) => {
+                    if (!answered) {
+                      e.preventDefault();
+                      feedback.toggleEliminate(opt.id);
+                    }
+                  }}
+                  onClick={() => {
+                    if (answered || feedback.shouldSuppressClickAfterSwipe()) return;
+                    setPicked(opt.id);
+                    const res = gradeAnswer(q, opt.id);
+                    feedback.commitOutcome(`verbal:${q.id}`, res.correct);
+                    if (res.correct) {
+                      triggerHaptic('success');
+                      playCorrectSound(soundEnabled);
+                      setRightCount((v) => v + 1);
+                    } else {
+                      triggerHaptic('error');
+                      playWrongSound(soundEnabled);
+                      const mis: MistakeItem = {
+                        id: uid('mis'),
+                        timestamp: Date.now(),
+                        category: 'idioms',
+                        subType: q.subType,
+                        subTypeLabel: q.subTypeLabel,
+                        prompt: q.prompt,
+                        userAnswer: res.userAnswer,
+                        expectedAnswer: res.expectedDisplay,
+                        formula: q.formula,
+                        explanation: q.explanation,
+                        mastered: false,
+                        questionSnapshot: q,
+                      };
+                      setMistakes((prev) => [...prev, mis]);
+                    }
+                  }}
                   style={{
-                    width: 24,
-                    height: 24,
-                    borderRadius: 999,
-                    background: answered && isAns ? 'var(--good)' : 'var(--accent-soft)',
-                    color: answered && isAns ? '#ffffff' : 'var(--accent)',
-                    fontSize: 12,
-                    fontWeight: 800,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
+                    flex: 1,
+                    border,
+                    background: bg,
+                    borderRadius: 14,
+                    padding: '12px 14px',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 10,
+                    textAlign: 'left',
+                    cursor: answered ? 'default' : 'pointer',
+                    opacity: isElim ? 0.44 : 1,
+                    textDecoration: isElim ? 'line-through' : undefined,
                   }}
                 >
-                  {opt.id}
-                </span>
-                <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', lineHeight: 1.5 }}>
-                  {opt.label}
-                </span>
-              </button>
+                  <span
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 999,
+                      background: answered && isAns ? 'var(--good)' : 'var(--accent-soft)',
+                      color: answered && isAns ? '#ffffff' : 'var(--accent)',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {opt.id}
+                  </span>
+                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', lineHeight: 1.5 }}>
+                    {opt.label}
+                  </span>
+                </button>
+                {!answered ? (
+                  <button
+                    type="button"
+                    className={`opt-elim-btn${isElim ? ' opt-elim-btn--active' : ''}`}
+                    aria-label={isElim ? `取消排除 ${opt.id}` : `排除选项 ${opt.id}`}
+                    aria-pressed={isElim}
+                    title={isElim ? '恢复此项' : '左滑或点击排除'}
+                    onClick={() => feedback.toggleEliminate(opt.id)}
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </div>
             );
           })}
         </div>

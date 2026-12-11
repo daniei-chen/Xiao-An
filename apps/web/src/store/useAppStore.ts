@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AuxiliaryStudyState,
   CognitiveScore,
   CustomClozeNote,
   DEFAULT_PREFERENCES,
@@ -21,6 +22,7 @@ import {
   UserPreferences,
   UserProfile,
   createEmptyPayload,
+  mergeAuxiliaryState,
   mergeSyncPayloads,
   normalizeIdiomProgress,
   recordIdiomReview,
@@ -52,6 +54,7 @@ const LEGACY_PLAN_KEY_V2 = 'xiaoan_plan_todos_v2';
 const LEGACY_PLAN_KEY_V1 = 'xiaoan_plan_todos_v1';
 const PLAN_MIGRATED_FLAG = 'xiaoan_plan_todos_migrated_v3';
 const THEME_AUTO_MIGRATED_FLAG = 'xiaoan_theme_auto_migrated_v1';
+const AUX_MIGRATED_FLAG = 'xiaoan_aux_migrated_v1';
 const AUTH_TOKEN_KEY = 'xiaoan_auth_token_v1';
 const AUTH_USER_KEY = 'xiaoan_auth_user_v1';
 
@@ -213,6 +216,53 @@ function resolveEffectiveTheme(mode: UserPreferences['theme']): 'light' | 'dark'
   return 'light';
 }
 
+function loadLegacyAuxiliaryState(): AuxiliaryStudyState | undefined {
+  try {
+    const readJsonArray = (k: string): string[] | undefined => {
+      const raw = localStorage.getItem(k);
+      if (!raw) return undefined;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+        : undefined;
+    };
+    const readDrafts = (): Record<string, string> | undefined => {
+      const raw = localStorage.getItem('xiaoan_shenlun_drafts_v1');
+      if (!raw) return undefined;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : undefined;
+    };
+    const lectureWeakIds = readJsonArray('xiaoan_lecture_weak_v1');
+    const lectureBookmarks = readJsonArray('xiaoan_lecture_bookmarks_v1');
+    const shenlunFormatPassedIds = readJsonArray('xiaoan_shenlun_format_bugs_v1');
+    const shenlunWorkshopDrafts = readDrafts();
+    const cheatsheetPins = readJsonArray('xiaoan_cheatsheet_pins_v1');
+    const fastRaw = localStorage.getItem('xiaoan_fast_flow_v1');
+    const paceRaw = localStorage.getItem('xiaoan_pace_sec_v1');
+    const timedRaw = localStorage.getItem('xiaoan_timed_challenge_v1');
+    const drillPrefs =
+      fastRaw !== null || paceRaw !== null || timedRaw !== null
+        ? {
+            ...(fastRaw === '1' ? { fastFlow: true } : fastRaw === '0' ? { fastFlow: false } : {}),
+            ...(paceRaw !== null && Number.isFinite(Number(paceRaw)) ? { paceSec: Number(paceRaw) } : {}),
+            ...(timedRaw !== null && Number.isFinite(Number(timedRaw)) ? { timedSec: Number(timedRaw) } : {}),
+          }
+        : undefined;
+
+    return mergeAuxiliaryState(undefined, {
+      ...(lectureWeakIds ? { lectureWeakIds } : {}),
+      ...(lectureBookmarks ? { lectureBookmarks } : {}),
+      ...(shenlunFormatPassedIds ? { shenlunFormatPassedIds } : {}),
+      ...(shenlunWorkshopDrafts ? { shenlunWorkshopDrafts } : {}),
+      ...(cheatsheetPins ? { cheatsheetPins } : {}),
+      ...(drillPrefs && Object.keys(drillPrefs).length > 0 ? { drillPrefs } : {}),
+      updatedAt: Date.now(),
+    });
+  } catch {
+    return undefined;
+  }
+}
+
 function loadInitialPayload(): SyncPayload {
   try {
     const raw = readLearningStorage(STORAGE_KEY);
@@ -223,6 +273,17 @@ function loadInitialPayload(): SyncPayload {
         base = {
           ...base,
           preferences: { ...base.preferences, theme: 'system' },
+        };
+      }
+    }
+    if (!localStorage.getItem(AUX_MIGRATED_FLAG)) {
+      localStorage.setItem(AUX_MIGRATED_FLAG, '1');
+      const legacyAux = loadLegacyAuxiliaryState();
+      if (legacyAux) {
+        base = {
+          ...base,
+          auxiliaryState: mergeAuxiliaryState(base.auxiliaryState, legacyAux),
+          updatedAt: Math.max(base.updatedAt, Date.now()),
         };
       }
     }
@@ -1477,6 +1538,53 @@ export function useAppStore() {
     }));
   }, []);
 
+  const updateAuxiliaryState = useCallback(
+    (updater: (prev: AuxiliaryStudyState) => AuxiliaryStudyState) => {
+      const now = Date.now();
+      setPayload((prev) => {
+        const nextAux = updater(prev.auxiliaryState ?? {});
+        return {
+          ...prev,
+          updatedAt: now,
+          auxiliaryState: {
+            ...nextAux,
+            updatedAt: now,
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const recordUnifiedFsrsOutcome = useCallback(
+    (cardId: string, outcome: { correct: boolean; elapsedSec: number; elimClicks?: number }) => {
+      if (!cardId) return;
+      void import('@xingce/core').then(({ deriveAutoFsrsRating, scheduleFsrsCardPro }) => {
+        const now = Date.now();
+        const { rating } = deriveAutoFsrsRating(outcome);
+        setPayload((prev) => {
+          const existing = prev.fsrsStates?.[cardId];
+          const nextState = scheduleFsrsCardPro(
+            existing,
+            rating,
+            now,
+            cardId,
+            prev.preferences.fsrsDesiredRetention ?? 0.9
+          );
+          return {
+            ...prev,
+            updatedAt: now,
+            fsrsStates: {
+              ...(prev.fsrsStates ?? {}),
+              [cardId]: nextState,
+            },
+          };
+        });
+      });
+    },
+    []
+  );
+
   const saveCustomClozeNote = useCallback((note: CustomClozeNote) => {
     const now = Date.now();
     setPayload((prev) => {
@@ -1624,6 +1732,8 @@ export function useAppStore() {
     completePlanTodoById,
     deletePlanTodo,
     saveFsrsState,
+    updateAuxiliaryState,
+    recordUnifiedFsrsOutcome,
     saveCustomClozeNote,
     deleteCustomClozeNote,
     importPlanRoadmap,

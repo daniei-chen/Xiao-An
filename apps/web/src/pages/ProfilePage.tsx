@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import {
   AccentColorId,
+  AuxiliaryStudyState,
   DEFAULT_PROFILE,
   SyncPayload,
   UserPreferences,
@@ -68,6 +69,8 @@ const OfflineCacheSection = lazy(() =>
 
 interface ProfilePageProps {
   payload: SyncPayload;
+  auxiliaryState?: AuxiliaryStudyState;
+  onUpdateAuxiliaryState?: (updater: (prev: AuxiliaryStudyState) => AuxiliaryStudyState) => void;
   authUser: AccountUser | null;
   lastSyncedAt: number | null;
   syncStatus: 'idle' | 'syncing' | 'ok' | 'error';
@@ -141,6 +144,8 @@ const EntryRow: React.FC<{
 
 export const ProfilePage: React.FC<ProfilePageProps> = ({
   payload,
+  auxiliaryState,
+  onUpdateAuxiliaryState,
   authUser,
   lastSyncedAt,
   syncStatus,
@@ -1189,6 +1194,68 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     { id: 'large', label: '大字' },
                   ]}
                 />
+              </div>
+
+              <div className="inset-divider" />
+
+              <div className="inset-row">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span className="settings-icon" style={{ background: '#4F46E5' }}>
+                    <Type size={16} />
+                  </span>
+                  <div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>阅读排版密度</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>紧凑 / 舒适 / 大字护眼</div>
+                  </div>
+                </div>
+                <SegmentedControl
+                  value={auxiliaryState?.drillPrefs?.readingDensity ?? 'comfort'}
+                  onChange={(readingDensity) =>
+                    onUpdateAuxiliaryState?.((prev) => ({
+                      ...prev,
+                      drillPrefs: {
+                        ...(prev.drillPrefs ?? {}),
+                        readingDensity: readingDensity as 'compact' | 'comfort' | 'large',
+                      },
+                    }))
+                  }
+                  style={{ width: 176 }}
+                  options={[
+                    { id: 'compact', label: '紧凑' },
+                    { id: 'comfort', label: '舒适' },
+                    { id: 'large', label: '大字' },
+                  ]}
+                />
+              </div>
+
+              <div className="inset-divider" />
+
+              <div className="inset-row">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span className="settings-icon" style={{ background: '#1D1D1F' }}>
+                    <Sparkles size={16} />
+                  </span>
+                  <div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>深色纯黑 OLED 护眼</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>夜间深色模式下启用纯黑画布</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={'toggle-switch' + (auxiliaryState?.drillPrefs?.oledBlack ? ' on' : '')}
+                  onClick={() =>
+                    onUpdateAuxiliaryState?.((prev) => ({
+                      ...prev,
+                      drillPrefs: {
+                        ...(prev.drillPrefs ?? {}),
+                        oledBlack: !prev.drillPrefs?.oledBlack,
+                      },
+                    }))
+                  }
+                  aria-label="深色纯黑 OLED 护眼"
+                >
+                  <span className="toggle-thumb" />
+                </button>
               </div>
 
               <div className="inset-divider" />

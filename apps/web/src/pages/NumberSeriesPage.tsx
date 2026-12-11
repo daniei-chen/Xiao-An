@@ -11,6 +11,7 @@ import {
 } from '@xingce/core';
 import { PracticeRunner } from '../components/PracticeRunner';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
 
 interface NumberSeriesPageProps {
   preferences: UserPreferences;
@@ -19,6 +20,7 @@ interface NumberSeriesPageProps {
   onOpenCheatsheet: () => void;
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
   onBack: () => void;
 }
 
@@ -29,6 +31,7 @@ export const NumberSeriesPage: React.FC<NumberSeriesPageProps> = ({
   onOpenCheatsheet,
   onCompleteSession,
   onMistake,
+  onRecordFsrs,
   onBack,
 }) => {
   const [selected, setSelected] = useState<NumberSeriesType[]>(() =>
@@ -58,6 +61,7 @@ export const NumberSeriesPage: React.FC<NumberSeriesPageProps> = ({
         onRestart={startPractice}
         onComplete={onCompleteSession}
         onMistake={onMistake}
+        onRecordFsrs={onRecordFsrs}
         onExit={() => setQuestions(null)}
       />
     );

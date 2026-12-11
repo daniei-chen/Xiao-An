@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronLeft, Volume2, VolumeX, Zap } from 'lucide-react';
 import {
+  AuxiliaryDrillPrefs,
   MistakeItem,
   PracticeRecord,
   ReadingStructureKind,
@@ -9,6 +10,7 @@ import {
   buildVerbalPairNuanceBatch,
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../../components/MicroDrillRunner';
+import { UnifiedFsrsRecorder } from '../../hooks/useUnifiedDrillFeedback';
 import { triggerHaptic } from '../../utils/nativeBridge';
 import { scrollPageToTop } from '../../utils/scroll';
 
@@ -17,6 +19,9 @@ export type VerbalMicroMode = 'pair_nuance' | 'reading_structure';
 interface VerbalMicroViewProps {
   mode: VerbalMicroMode;
   soundEnabled: boolean;
+  drillPrefs?: AuxiliaryDrillPrefs;
+  onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
   onToggleSound: () => void;
   onSavePracticeRecord: (record: PracticeRecord) => void;
   onAddMistakes?: (mistakes: MistakeItem[]) => void;
@@ -43,6 +48,9 @@ const STRUCTURE_FILTERS: { id: ReadingStructureKind | 'all'; label: string }[] =
 export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
   mode,
   soundEnabled,
+  drillPrefs,
+  onUpdateDrillPrefs,
+  onRecordFsrs,
   onToggleSound,
   onSavePracticeRecord,
   onAddMistakes,
@@ -99,6 +107,9 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
         items={activeItems}
         soundEnabled={soundEnabled}
         defaultFastFlow
+        drillPrefs={drillPrefs}
+        onUpdateDrillPrefs={onUpdateDrillPrefs}
+        onRecordFsrs={onRecordFsrs}
         onToggleSound={onToggleSound}
         onCompleteSession={(rec, mistakes) => {
           onSavePracticeRecord(rec);

@@ -16,6 +16,8 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  AuxiliaryDrillPrefs,
+  AuxiliaryStudyState,
   LectureTopicProgress,
   MistakeItem,
   POLITICAL_COMBO_DRILLS,
@@ -44,6 +46,7 @@ import { XiaoAnMascotFx } from '../components/XiaoAnMascotFx';
 import { scrollPageToTop } from '../utils/scroll';
 import { playCorrectSound, playStageChime, playWrongSound } from '../utils/sound';
 import { stableOptionOrder } from '../utils/optionOrder';
+import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
 
 const MarkLectureReader = lazy(() =>
   import('../components/MarkLectureReader').then((m) => ({ default: m.MarkLectureReader }))
@@ -55,12 +58,14 @@ const PoliticalComboRunner = lazy(() =>
 interface TheoryPageProps {
   progress: Record<string, TheoryMemoryState>;
   lectureProgress?: Record<string, LectureTopicProgress>;
+  auxiliaryState?: AuxiliaryStudyState;
   soundEnabled: boolean;
   initialCardId?: string;
   initialSection?: 'lecture' | 'combo' | 'cards' | 'redblue';
   initialLectureTopicId?: string;
   onMarkRead: (cardId: string, quizPassed?: boolean) => void;
   onToggleSaved: (cardId: string) => void;
+  onUpdateAuxiliaryState?: (updater: (prev: AuxiliaryStudyState) => AuxiliaryStudyState) => void;
   onUpdateLectureProgress?: (
     topicId: string,
     revealedCount: number,
@@ -69,6 +74,7 @@ interface TheoryPageProps {
   ) => void;
   onSavePracticeRecord: (record: PracticeRecord) => void;
   onMistake?: (item: MistakeItem) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
   onBack: () => void;
 }
 
@@ -77,15 +83,18 @@ type ScopeFilter = 'all' | '基础概念' | '近期文件' | '安徽补充' | 's
 export const TheoryPage: React.FC<TheoryPageProps> = ({
   progress,
   lectureProgress = {},
+  auxiliaryState,
   soundEnabled,
   initialCardId,
   initialSection,
   initialLectureTopicId,
   onMarkRead,
   onToggleSaved,
+  onUpdateAuxiliaryState,
   onUpdateLectureProgress,
   onSavePracticeRecord,
   onMistake,
+  onRecordFsrs,
   onBack,
 }) => {
   const [section, setSection] = useState<'lecture' | 'combo' | 'cards' | 'redblue'>(
@@ -265,6 +274,11 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
         items={oneWordItems}
         soundEnabled={soundEnabled}
         defaultFastFlow
+        drillPrefs={auxiliaryState?.drillPrefs}
+        onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
+          onUpdateAuxiliaryState?.((prev) => ({ ...prev, drillPrefs: { ...(prev.drillPrefs ?? {}), ...patch } }))
+        }
+        onRecordFsrs={onRecordFsrs}
         onCompleteSession={(rec, mistakes) => {
           onSavePracticeRecord(rec);
           mistakes.forEach((m) => onMistake?.(m));
@@ -285,6 +299,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
         title="红蓝辨析闪卡"
         backLabel="红蓝"
         items={flashItems}
+        onRateFsrs={(cardId, known) => onRecordFsrs?.(`redblue:${cardId}`, { correct: known, elapsedSec: known ? 3 : 8 })}
         onBack={() => setFlashItems(null)}
       />
     );
@@ -697,6 +712,22 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
             lectureProgress={lectureProgress}
             soundEnabled={soundEnabled}
             initialTopicId={rbTargetLectureTopic ?? initialLectureTopicId}
+            storedBookmarkIds={auxiliaryState?.lectureBookmarks}
+            storedWeakIds={auxiliaryState?.lectureWeakIds}
+            onToggleBookmarkId={(topicId) =>
+              onUpdateAuxiliaryState?.((prev) => {
+                const cur = prev.lectureBookmarks ?? [];
+                const next = cur.includes(topicId) ? cur.filter((x) => x !== topicId) : [topicId, ...cur];
+                return { ...prev, lectureBookmarks: next };
+              })
+            }
+            onToggleWeakId={(topicId) =>
+              onUpdateAuxiliaryState?.((prev) => {
+                const cur = prev.lectureWeakIds ?? [];
+                const next = cur.includes(topicId) ? cur.filter((x) => x !== topicId) : [topicId, ...cur];
+                return { ...prev, lectureWeakIds: next };
+              })
+            }
             onUpdateLectureProgress={(topicId, revealedCount, totalBlanks, mastered) =>
               onUpdateLectureProgress?.(topicId, revealedCount, totalBlanks, mastered)
             }
@@ -716,6 +747,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
             onOpenCard={openCard}
             onSavePracticeRecord={onSavePracticeRecord}
             onMistake={onMistake}
+            onRecordFsrs={onRecordFsrs}
           />
         </Suspense>
       ) : section === 'redblue' ? (

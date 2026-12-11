@@ -25,6 +25,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  AuxiliaryDrillPrefs,
   CONTENT_STATS,
   IDIOM_GROUPS,
   IdiomEntry,
@@ -61,6 +62,7 @@ import {
   playWrongSound,
 } from '../utils/sound';
 import { ShatterBurst } from './cognitive/CognitiveFx';
+import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
 
 const IdiomContextRunner = lazy(() =>
   import('../components/IdiomContextRunner').then((m) => ({ default: m.IdiomContextRunner }))
@@ -114,6 +116,9 @@ interface IdiomStudyPageProps {
   onReviveIdiom: (idiomId: string) => void;
   onSavePracticeRecord: (record: PracticeRecord) => void;
   onAddMistakes?: (mistakes: MistakeItem[]) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
+  drillPrefs?: AuxiliaryDrillPrefs;
+  onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
   onBack: () => void;
 }
 
@@ -169,6 +174,9 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   onReviveIdiom,
   onSavePracticeRecord,
   onAddMistakes,
+  onRecordFsrs,
+  drillPrefs,
+  onUpdateDrillPrefs,
   onBack,
 }) => {
   const [view, setView] = useState<'hub' | 'memory' | 'library' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'sentence' | 'pair_nuance' | 'reading_structure' | 'summary' | 'corpus' | 'audit'>(
@@ -793,6 +801,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
           title={verbalChoiceSession.title}
           subType={verbalChoiceSession.subType}
           soundEnabled={soundEnabled}
+          onRecordFsrs={onRecordFsrs}
           onComplete={(rec, mistakes) => {
             onSavePracticeRecord(rec);
             if (mistakes.length > 0 && onAddMistakes) onAddMistakes(mistakes);
@@ -828,6 +837,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
           onToggleSound={onToggleSound}
           onSavePracticeRecord={onSavePracticeRecord}
           onAddMistakes={onAddMistakes}
+          onRecordFsrs={onRecordFsrs}
           onBack={() => {
             setView('hub');
             scrollPageToTop(false);
@@ -843,6 +853,9 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
         <VerbalMicroView
           mode={view}
           soundEnabled={soundEnabled}
+          drillPrefs={drillPrefs}
+          onUpdateDrillPrefs={onUpdateDrillPrefs}
+          onRecordFsrs={onRecordFsrs}
           onToggleSound={onToggleSound}
           onSavePracticeRecord={onSavePracticeRecord}
           onAddMistakes={onAddMistakes}
@@ -930,6 +943,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
             onQuickAddWord={(word, sentence) => openAddCustomModal(word, sentence ?? '')}
             onSavePracticeRecord={onSavePracticeRecord}
             onAddMistakes={onAddMistakes}
+            onRecordFsrs={onRecordFsrs}
             onBack={() => {
               setView(contextOriginRef.current);
               setContextInitialWords(undefined);

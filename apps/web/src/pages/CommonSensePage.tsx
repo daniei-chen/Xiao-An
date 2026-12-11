@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import {
   ALL_COMMON_SENSE_MEMORY_CARD_COUNT,
+  AuxiliaryDrillPrefs,
   COMMON_SENSE_COMPARE_CARDS,
   COMMON_SENSE_DRILLS,
   COMMON_SENSE_TIMELINE_CARDS,
@@ -37,6 +38,7 @@ import {
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
 import { QuickFlashcardItem, QuickFlashcardStream } from '../components/QuickFlashcardStream';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
+import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import { useChoiceProgress } from '../utils/choiceProgress';
@@ -51,11 +53,14 @@ interface CommonSensePageProps {
   records: PracticeRecord[];
   initialTopic?: CommonSenseTopic | 'all';
   initialDetailId?: string;
+  drillPrefs?: AuxiliaryDrillPrefs;
+  onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onOpenScratchpad: () => void;
   onOpenCheatsheet: () => void;
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
   onBack: () => void;
 }
 
@@ -64,13 +69,17 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
   records,
   initialTopic = 'all',
   initialDetailId,
+  drillPrefs,
+  onUpdateDrillPrefs,
   onUpdatePrefs,
   onOpenScratchpad,
   onOpenCheatsheet,
   onCompleteSession,
   onMistake,
+  onRecordFsrs,
   onBack,
 }) => {
+  const feedback = useUnifiedDrillFeedback(onRecordFsrs);
   const [topic, setTopic] = useState<CommonSenseTopic | 'all'>(initialTopic);
   const [batchSize, setBatchSize] = useState<number>(15);
   const [browseQuery, setBrowseQuery] = useState('');
@@ -251,6 +260,9 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
         items={microItems}
         soundEnabled={preferences.soundEnabled}
         defaultFastFlow
+        drillPrefs={drillPrefs}
+        onUpdateDrillPrefs={onUpdateDrillPrefs}
+        onRecordFsrs={onRecordFsrs}
         onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
         onCompleteSession={onCompleteSession}
         onMistake={onMistake}
@@ -266,6 +278,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
         title="常识高频闪卡"
         backLabel="卡片"
         items={flashItems}
+        onRateFsrs={(cardId, known) => onRecordFsrs?.(`card:${cardId}`, { correct: known, elapsedSec: known ? 3 : 8 })}
         onBack={() => setFlashItems(null)}
       />
     );
@@ -366,9 +379,10 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
     const isCorrect = answered && gradeAnswer(q, selectedId).correct;
 
     const handlePick = (optId: string) => {
-      if (answered || !progress.answer(index, optId)) return;
+      if (answered || feedback.shouldSuppressClickAfterSwipe() || !progress.answer(index, optId)) return;
       setSelectedId(optId);
       const res = gradeAnswer(q, optId);
+      feedback.commitOutcome(`cs:${q.id}`, res.correct);
       if (res.correct) {
         triggerHaptic('success');
         playCorrectSound(preferences.soundEnabled);
@@ -456,7 +470,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
             {(q.options ?? []).map((opt) => {
               const isPicked = selectedId === opt.id;
               const isAns = opt.id === String(q.expectedValue);
-              const isElim = !answered && eliminated.has(opt.id);
+              const isElim = !answered && feedback.eliminatedIds.has(opt.id);
               let border = '1px solid var(--border-strong)';
               let bg = 'var(--surface)';
               if (answered) {
@@ -470,20 +484,16 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
               }
               const toggleElimOpt = () => {
                 if (answered) return;
-                triggerHaptic('light');
-                setEliminated((prev) => {
-                  const next = new Set(prev);
-                  if (next.has(opt.id)) next.delete(opt.id);
-                  else next.add(opt.id);
-                  return next;
-                });
+                feedback.toggleEliminate(opt.id);
               };
               return (
                 <div key={opt.id} className="micro-option-row">
                   <button
                     type="button"
+                    className={isElim ? 'opt-elim-strike' : undefined}
                     disabled={answered}
                     onClick={() => handlePick(opt.id)}
+                    {...feedback.bindOptionSwipe(opt.id, answered)}
                     onContextMenu={(e) => {
                       if (!answered) {
                         e.preventDefault();

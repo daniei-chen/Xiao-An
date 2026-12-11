@@ -30,6 +30,8 @@ interface XingceNativeBridge {
   consumeSharedText?: () => string | null;
   consumeLaunchRoute?: () => string | null;
   getNativeStorageStats?: () => string | null;
+  speakText?: (text: string, rate: number) => boolean;
+  stopSpeech?: () => void;
 }
 
 declare global {
@@ -39,6 +41,7 @@ declare global {
     __xiaoanDownloadEvent?: (ev: ApkDownloadProgressEvent) => void;
     __xiaoanSharedText?: (text: string) => void;
     __xiaoanLaunchRoute?: (route: string) => void;
+    __xiaoanTtsDone?: () => void;
   }
 }
 
@@ -511,5 +514,21 @@ export function getNativeStorageStats(): NativeStorageStats | null {
     };
   } catch {
     return null;
+  }
+}
+
+export function speakNativeText(text: string, rate: number): boolean {
+  try {
+    return Boolean(window.XingceNative?.speakText?.(text, rate));
+  } catch {
+    return false;
+  }
+}
+
+export function stopNativeSpeech(): void {
+  try {
+    window.XingceNative?.stopSpeech?.();
+  } catch {
+    // ignore unsupported environments
   }
 }

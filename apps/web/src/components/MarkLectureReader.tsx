@@ -35,6 +35,10 @@ interface MarkLectureReaderProps {
   lectureProgress: Record<string, LectureTopicProgress>;
   soundEnabled: boolean;
   initialTopicId?: string;
+  storedBookmarkIds?: string[];
+  storedWeakIds?: string[];
+  onToggleBookmarkId?: (topicId: string) => void;
+  onToggleWeakId?: (topicId: string) => void;
   onUpdateLectureProgress: (
     topicId: string,
     revealedCount: number,
@@ -101,25 +105,42 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
   lectureProgress,
   soundEnabled,
   initialTopicId,
+  storedBookmarkIds,
+  storedWeakIds,
+  onToggleBookmarkId,
+  onToggleWeakId,
   onUpdateLectureProgress,
   onSavePracticeRecord,
 }) => {
   const [selectedPartId, setSelectedPartId] = useState<string>(MARK_LECTURE_PARTS[0]?.id ?? 'part_01');
   const [searchQuery, setSearchQuery] = useState('');
   const [catalogFilter, setCatalogFilter] = useState<'all' | 'bookmarked' | 'weak'>('all');
-  const [bookmarkIds, setBookmarkIds] = useState<string[]>(() => loadStoredIdList(LECTURE_BOOKMARK_KEY));
-  const [weakIds, setWeakIds] = useState<string[]>(() => loadStoredIdList(LECTURE_WEAK_KEY));
+  const [bookmarkIds, setBookmarkIds] = useState<string[]>(() =>
+    Array.from(new Set([...(storedBookmarkIds ?? []), ...loadStoredIdList(LECTURE_BOOKMARK_KEY)]))
+  );
+  const [weakIds, setWeakIds] = useState<string[]>(() =>
+    Array.from(new Set([...(storedWeakIds ?? []), ...loadStoredIdList(LECTURE_WEAK_KEY)]))
+  );
   const [blockSearchQuery, setBlockSearchQuery] = useState('');
   const [activeTopicId, setActiveTopicId] = useState<string | null>(null);
   const [readMode, setReadMode] = useState<'cloze' | 'highlight'>('cloze');
   const [onlyKeyBlocks, setOnlyKeyBlocks] = useState(false);
   const [revealedKeys, setRevealedKeys] = useState<Set<string>>(() => new Set());
+  const [sectionQuiz, setSectionQuiz] = useState<{
+    prompt: string;
+    options: string[];
+    answerIndex: number;
+  }[] | null>(null);
+  const [secQuizIdx, setSecQuizIdx] = useState(0);
+  const [secQuizPicked, setSecQuizPicked] = useState<number | null>(null);
+  const [secQuizHits, setSecQuizHits] = useState(0);
 
   const bookmarkSet = useMemo(() => new Set(bookmarkIds), [bookmarkIds]);
   const weakSet = useMemo(() => new Set(weakIds), [weakIds]);
 
   const toggleBookmark = (topicId: string) => {
     triggerHaptic('light');
+    onToggleBookmarkId?.(topicId);
     setBookmarkIds((prev) => {
       const next = prev.includes(topicId) ? prev.filter((id) => id !== topicId) : [topicId, ...prev];
       saveStoredIdList(LECTURE_BOOKMARK_KEY, next);
@@ -130,6 +151,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
   const toggleWeak = (topicId: string, revealedCount: number, totalBlanks: number) => {
     triggerHaptic('light');
     const willBeWeak = !weakSet.has(topicId);
+    onToggleWeakId?.(topicId);
     setWeakIds((prev) => {
       const next = willBeWeak ? (prev.includes(topicId) ? prev : [topicId, ...prev]) : prev.filter((id) => id !== topicId);
       saveStoredIdList(LECTURE_WEAK_KEY, next);
@@ -699,6 +721,136 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
               </p>
             );
           })}
+        </div>
+
+        {/* Inline 3-Question Section Quick Check */}
+        <div className="card card-blue" style={{ padding: 12, borderRadius: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
+              刚看完本节？立刻检验原文记忆
+            </span>
+            <button
+              type="button"
+              className="btn btn-primary btn-pill"
+              style={{ fontSize: 12, padding: '6px 12px' }}
+              onClick={() => {
+                triggerHaptic('light');
+                const pool: string[] = [];
+                const qs: { prompt: string; options: string[]; answerIndex: number }[] = [];
+                for (const b of activeEntry.topic.blocks) {
+                  for (const m of b.matchAll(/\{\{([^}]+)\}\}/g)) {
+                    pool.push(m[1]);
+                  }
+                }
+                const allTopicPool = Array.from(
+                  new Set([
+                    ...pool,
+                    '客观规律性',
+                    '主观能动性',
+                    '实践与认识',
+                    '矛盾普遍性',
+                    '矛盾特殊性',
+                    '人民群众',
+                  ])
+                );
+                for (const b of activeEntry.topic.blocks) {
+                  if (qs.length >= 3) break;
+                  const match = b.match(/\{\{([^}]+)\}\}/);
+                  if (!match) continue;
+                  const ans = match[1];
+                  const cleanBlock = b.replace(match[0], '（____）').replace(/\{\{([^}]+)\}\}/g, '$1').replace(/^#{1,4}\s*/, '');
+                  const distractors = allTopicPool.filter((w) => w !== ans && w.length >= 2).slice(0, 3);
+                  if (distractors.length < 3) continue;
+                  const rawOpts = [ans, ...distractors];
+                  const ansIdx = qs.length % 4;
+                  if (ansIdx !== 0) {
+                    const tmp = rawOpts[ansIdx];
+                    rawOpts[ansIdx] = rawOpts[0];
+                    rawOpts[0] = tmp;
+                  }
+                  qs.push({
+                    prompt: cleanBlock.slice(0, 120),
+                    options: rawOpts,
+                    answerIndex: ansIdx,
+                  });
+                }
+                if (qs.length > 0) {
+                  setSectionQuiz(qs);
+                  setSecQuizIdx(0);
+                  setSecQuizPicked(null);
+                  setSecQuizHits(0);
+                }
+              }}
+            >
+              3 题秒测本节
+            </button>
+          </div>
+          {sectionQuiz && sectionQuiz.length > 0 ? (() => {
+            if (secQuizIdx >= sectionQuiz.length) {
+              return (
+                <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--good)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>本节秒测完成：命中 {secQuizHits} / {sectionQuiz.length}</span>
+                  <button type="button" className="chip" style={{ fontSize: 11 }} onClick={() => setSectionQuiz(null)}>收起</button>
+                </div>
+              );
+            }
+            const sq = sectionQuiz[secQuizIdx];
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ fontSize: 12.5, lineHeight: 1.5, color: 'var(--text)' }}>
+                  [{secQuizIdx + 1}/{sectionQuiz.length}] {sq.prompt}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                  {sq.options.map((opt, oi) => {
+                    const answeredSq = secQuizPicked !== null;
+                    const isAns = oi === sq.answerIndex;
+                    const isSel = secQuizPicked === oi;
+                    return (
+                      <button
+                        key={`${oi}_${opt}`}
+                        type="button"
+                        disabled={answeredSq}
+                        className="chip"
+                        style={{
+                          justifyContent: 'flex-start',
+                          padding: '7px 10px',
+                          fontSize: 12,
+                          borderColor: answeredSq ? (isAns ? 'var(--good)' : isSel ? 'var(--bad)' : undefined) : undefined,
+                          color: answeredSq ? (isAns ? 'var(--good)' : isSel ? 'var(--bad)' : undefined) : undefined,
+                        }}
+                        onClick={() => {
+                          setSecQuizPicked(oi);
+                          if (oi === sq.answerIndex) {
+                            setSecQuizHits((h) => h + 1);
+                            playCorrectSound(soundEnabled, 1);
+                            triggerHaptic('success');
+                          } else {
+                            playWrongSound(soundEnabled);
+                            triggerHaptic('error');
+                          }
+                        }}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+                {secQuizPicked !== null ? (
+                  <button
+                    type="button"
+                    className="btn btn-tonal btn-pill"
+                    style={{ fontSize: 12, padding: '6px 12px', alignSelf: 'flex-end' }}
+                    onClick={() => {
+                      setSecQuizIdx((i) => i + 1);
+                      setSecQuizPicked(null);
+                    }}
+                  >
+                    {secQuizIdx + 1 >= sectionQuiz.length ? '查看秒测结果' : '下一道'}
+                  </button>
+                ) : null}
+              </div>
+            );
+          })() : null}
         </div>
 
         {/* Bottom Prev / Next Topic Navigation */}

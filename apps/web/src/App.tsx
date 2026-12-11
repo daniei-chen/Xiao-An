@@ -1,5 +1,13 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LastActivityHint, PlanTodoItem, PracticeQuestion, generateDailyWarmupBatch } from '@xingce/core';
+import {
+  AuxiliaryDrillPrefs,
+  LastActivityHint,
+  ParsedSharedCard,
+  PlanTodoItem,
+  PracticeQuestion,
+  generateDailyWarmupBatch,
+  uid,
+} from '@xingce/core';
 import { PracticeDraftScope } from './utils/practiceDraft';
 import { SlidingPillTabBar } from './components/SlidingPillTabBar';
 import { TabletSidebar } from './components/TabletSidebar';
@@ -224,6 +232,7 @@ export const App: React.FC = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(loadInitialSidebarCollapsed);
   const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
   const [sharedText, setSharedText] = useState<string | null>(null);
+  const [parsedShare, setParsedShare] = useState<ParsedSharedCard | null>(null);
   const viewport = useViewport();
   const [exitToast, setExitToast] = useState(false);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
@@ -282,6 +291,33 @@ export const App: React.FC = () => {
     }
     return total;
   }, [store.payload.mistakes, store.payload.idiomProgress, store.payload.fsrsStates]);
+
+  useEffect(() => {
+    const prefs = store.payload.auxiliaryState?.drillPrefs;
+    const density = prefs?.readingDensity ?? 'comfort';
+    document.documentElement.dataset.density = density;
+    if (prefs?.oledBlack) {
+      document.documentElement.dataset.oled = '1';
+    } else {
+      delete document.documentElement.dataset.oled;
+    }
+  }, [store.payload.auxiliaryState?.drillPrefs?.readingDensity, store.payload.auxiliaryState?.drillPrefs?.oledBlack]);
+
+  useEffect(() => {
+    if (!sharedText) {
+      setParsedShare(null);
+      return;
+    }
+    let cancelled = false;
+    void import('@xingce/core').then((mod) => {
+      if (cancelled) return;
+      const card = mod.parseSharedTextToCard(sharedText, mod.getAllIdioms?.() ?? []);
+      setParsedShare(card);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [sharedText]);
 
   useEffect(() => {
     if (!resolvedServerBaseUrl) return;
@@ -674,6 +710,14 @@ export const App: React.FC = () => {
               onReviveIdiom={store.reviveIdiom}
               onSavePracticeRecord={store.addPracticeRecord}
               onAddMistakes={store.addMistakes}
+              onRecordFsrs={store.recordUnifiedFsrsOutcome}
+              drillPrefs={store.payload.auxiliaryState?.drillPrefs}
+              onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
+                store.updateAuxiliaryState((prev) => ({
+                  ...prev,
+                  drillPrefs: { ...(prev.drillPrefs ?? {}), ...patch },
+                }))
+              }
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -681,15 +725,18 @@ export const App: React.FC = () => {
             <TheoryPage
               progress={store.payload.theoryProgress ?? {}}
               lectureProgress={store.payload.lectureProgress ?? {}}
+              auxiliaryState={store.payload.auxiliaryState}
               soundEnabled={store.payload.preferences.soundEnabled}
               initialCardId={practiceRoute.initialCardId}
               initialSection={practiceRoute.initialSection}
               initialLectureTopicId={practiceRoute.initialLectureTopicId}
               onMarkRead={store.markTheoryRead}
               onToggleSaved={store.toggleTheorySaved}
+              onUpdateAuxiliaryState={store.updateAuxiliaryState}
               onUpdateLectureProgress={store.updateLectureProgress}
               onSavePracticeRecord={store.addPracticeRecord}
               onMistake={handleMistake}
+              onRecordFsrs={store.recordUnifiedFsrsOutcome}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -700,12 +747,16 @@ export const App: React.FC = () => {
               initialWorkshopId={practiceRoute.initialWorkshopId}
               savedIds={store.payload.shenlunSavedIds ?? []}
               masteredIds={store.payload.shenlunMasteredIds ?? []}
+              auxiliaryState={store.payload.auxiliaryState}
               soundEnabled={store.payload.preferences.soundEnabled}
               onToggleSaved={store.toggleShenlunSaved}
               onToggleMastered={store.toggleShenlunMastered}
               onToggleSound={() =>
                 store.updatePreferences({ soundEnabled: !store.payload.preferences.soundEnabled })
               }
+              onUpdateAuxiliaryState={store.updateAuxiliaryState}
+              onRecordFsrs={store.recordUnifiedFsrsOutcome}
+              onAddCustomIdiom={store.addCustomIdiom}
               onSavePracticeRecord={store.addPracticeRecord}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
@@ -723,6 +774,7 @@ export const App: React.FC = () => {
               onRestart={() => setWarmupQuestions(generateDailyWarmupBatch())}
               onComplete={handleCompleteSession}
               onMistake={handleMistake}
+              onRecordFsrs={store.recordUnifiedFsrsOutcome}
               onExit={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -738,6 +790,7 @@ export const App: React.FC = () => {
               onOpenCheatsheet={() => setCheatsheetOpen(true)}
               onCompleteSession={handleCompleteSession}
               onMistake={handleMistake}
+              onRecordFsrs={store.recordUnifiedFsrsOutcome}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -745,16 +798,24 @@ export const App: React.FC = () => {
             <DataAnalysisPage
               preferences={store.payload.preferences}
               records={store.payload.records}
+              drillPrefs={store.payload.auxiliaryState?.drillPrefs}
               initialType={practiceRoute.initialType}
               initialCount={practiceRoute.initialCount}
               initialMode={practiceRoute.initialMode}
               autoStart={practiceRoute.autoStart}
               onUpdatePrefs={store.updatePreferences}
+              onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
+                store.updateAuxiliaryState((prev) => ({
+                  ...prev,
+                  drillPrefs: { ...(prev.drillPrefs ?? {}), ...patch },
+                }))
+              }
               onOpenScratchpad={() => setScratchpadOpen(true)}
               onOpenCheatsheet={() => setCheatsheetOpen(true)}
               onOpenOneTable={() => setPracticeRoute({ view: 'one_table' })}
               onCompleteSession={handleCompleteSession}
               onMistake={handleMistake}
+              onRecordFsrs={store.recordUnifiedFsrsOutcome}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -788,6 +849,7 @@ export const App: React.FC = () => {
               onOpenCheatsheet={() => setCheatsheetOpen(true)}
               onCompleteSession={handleCompleteSession}
               onMistake={handleMistake}
+              onRecordFsrs={store.recordUnifiedFsrsOutcome}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -796,11 +858,19 @@ export const App: React.FC = () => {
               preferences={store.payload.preferences}
               records={store.payload.records}
               initialMode={practiceRoute.initialMode}
+              drillPrefs={store.payload.auxiliaryState?.drillPrefs}
+              onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
+                store.updateAuxiliaryState((prev) => ({
+                  ...prev,
+                  drillPrefs: { ...(prev.drillPrefs ?? {}), ...patch },
+                }))
+              }
               onUpdatePrefs={store.updatePreferences}
               onOpenScratchpad={() => setScratchpadOpen(true)}
               onOpenCheatsheet={() => setCheatsheetOpen(true)}
               onCompleteSession={handleCompleteSession}
               onMistake={handleMistake}
+              onRecordFsrs={store.recordUnifiedFsrsOutcome}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -810,11 +880,19 @@ export const App: React.FC = () => {
               records={store.payload.records}
               initialTopic={practiceRoute.initialTopic}
               initialDetailId={practiceRoute.initialDetailId}
+              drillPrefs={store.payload.auxiliaryState?.drillPrefs}
+              onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
+                store.updateAuxiliaryState((prev) => ({
+                  ...prev,
+                  drillPrefs: { ...(prev.drillPrefs ?? {}), ...patch },
+                }))
+              }
               onUpdatePrefs={store.updatePreferences}
               onOpenScratchpad={() => setScratchpadOpen(true)}
               onOpenCheatsheet={() => setCheatsheetOpen(true)}
               onCompleteSession={handleCompleteSession}
               onMistake={handleMistake}
+              onRecordFsrs={store.recordUnifiedFsrsOutcome}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -823,11 +901,19 @@ export const App: React.FC = () => {
               preferences={store.payload.preferences}
               records={store.payload.records}
               initialTopic={practiceRoute.initialTopic}
+              drillPrefs={store.payload.auxiliaryState?.drillPrefs}
+              onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
+                store.updateAuxiliaryState((prev) => ({
+                  ...prev,
+                  drillPrefs: { ...(prev.drillPrefs ?? {}), ...patch },
+                }))
+              }
               onUpdatePrefs={store.updatePreferences}
               onOpenScratchpad={() => setScratchpadOpen(true)}
               onOpenCheatsheet={() => setCheatsheetOpen(true)}
               onCompleteSession={handleCompleteSession}
               onMistake={handleMistake}
+              onRecordFsrs={store.recordUnifiedFsrsOutcome}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -854,6 +940,8 @@ export const App: React.FC = () => {
             <CognitiveRadarPage
               payload={store.payload}
               onSaveFsrsState={store.saveFsrsState}
+              onRecordFsrs={store.recordUnifiedFsrsOutcome}
+              onUpdateAuxiliaryState={store.updateAuxiliaryState}
               onUpdatePrefs={store.updatePreferences}
               onOpenMistakes={() => {
                 setReviewInitialSection('mistakes');
@@ -928,6 +1016,13 @@ export const App: React.FC = () => {
             onOpenCheatsheet={() => setCheatsheetOpen(true)}
             onCompleteSession={handleCompleteSession}
             onMistake={handleMistake}
+            onRecordFsrs={store.recordUnifiedFsrsOutcome}
+            auxiliaryState={store.payload.auxiliaryState}
+            onUpdateAuxiliaryState={store.updateAuxiliaryState}
+            onJumpPracticeRoute={(route) => {
+              setActiveTab('practice');
+              handleNavigate(route);
+            }}
             onOpenCognitiveRadar={() => {
               setActiveTab('practice');
               setPracticeRoute({ view: 'cognitive_radar' });
@@ -940,6 +1035,8 @@ export const App: React.FC = () => {
         <Suspense fallback={<PageFallback />}>
           <ProfilePage
             payload={store.payload}
+            auxiliaryState={store.payload.auxiliaryState}
+            onUpdateAuxiliaryState={store.updateAuxiliaryState}
             authUser={store.authUser}
             lastSyncedAt={store.lastSyncedAt}
             syncStatus={store.syncStatus}
@@ -997,6 +1094,14 @@ export const App: React.FC = () => {
         <Suspense fallback={null}>
           <CheatsheetModal
             open={cheatsheetOpen}
+            pinnedFormulaIds={store.payload.auxiliaryState?.cheatsheetPins}
+            onTogglePinId={(id) =>
+              store.updateAuxiliaryState((prev) => {
+                const cur = prev.cheatsheetPins ?? [];
+                const next = cur.includes(id) ? cur.filter((x) => x !== id) : [id, ...cur];
+                return { ...prev, cheatsheetPins: next };
+              })
+            }
             onClose={() => setCheatsheetOpen(false)}
             onOpenFirstAid={() => {
               setCheatsheetOpen(false);
@@ -1064,10 +1169,28 @@ export const App: React.FC = () => {
             gap: 8,
           }}
         >
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>收到外部系统分享文本</div>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5, maxHeight: 72, overflow: 'hidden' }}>
-            {sharedText.length > 120 ? `${sharedText.slice(0, 120)}…` : sharedText}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>
+              收到系统分享 · 自动结构化摘录
+            </span>
+            {parsedShare?.matchedIdiomId ? (
+              <span className="chip chip--active" style={{ fontSize: 10, padding: '2px 6px' }}>
+                已匹配本地词典
+              </span>
+            ) : null}
           </div>
+          {parsedShare ? (
+            <div style={{ padding: '8px 10px', borderRadius: 14, background: 'var(--surface-alt)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <strong style={{ fontSize: 13, color: 'var(--text)' }}>{parsedShare.word}</strong>
+              <span style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                {parsedShare.explanation}
+              </span>
+            </div>
+          ) : (
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5, maxHeight: 72, overflow: 'hidden' }}>
+              {sharedText.length > 120 ? `${sharedText.slice(0, 120)}…` : sharedText}
+            </div>
+          )}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button
               type="button"
@@ -1075,29 +1198,42 @@ export const App: React.FC = () => {
               style={{ fontSize: 12, padding: '5px 10px' }}
               onClick={() => {
                 const line = sharedText.trim();
-                const word = line.split(/[\s：:，,。；;]/)[0]?.slice(0, 12) || '摘录词条';
-                store.addCustomIdiom({
+                const word = parsedShare?.word || line.split(/[\s：:，,。；;]/)[0]?.slice(0, 12) || '摘录词条';
+                const explanation =
+                  parsedShare?.explanation || (line.length > 14 ? line.slice(0, 180) : `${line}（外部分享摘录）`);
+                const entry = store.addCustomIdiom({
                   word,
-                  explanation: line.length > 14 ? line.slice(0, 180) : `${line}（外部分享摘录）`,
+                  explanation,
+                  ...(parsedShare?.distinction ? { distinction: parsedShare.distinction } : {}),
+                  ...(parsedShare?.exampleSentence ? { exampleSentence: parsedShare.exampleSentence } : {}),
                 });
+                store.recordUnifiedFsrsOutcome(`custom:${entry.id}`, { correct: false, elapsedSec: 12 });
                 setSharedText(null);
                 setActiveTab('practice');
                 handleNavigate({ view: 'idioms', initialMode: 'cards' });
               }}
             >
-              收入自定义词条
+              收入个人闪卡（进 FSRS）
             </button>
             <button
               type="button"
               className="chip"
               style={{ fontSize: 12, padding: '5px 10px' }}
               onClick={() => {
+                const now = Date.now();
+                store.saveCustomClozeNote({
+                  id: uid('cloze'),
+                  title: parsedShare?.word || '外部摘录填空',
+                  rawText: sharedText.trim().slice(0, 1000),
+                  createdAt: now,
+                  updatedAt: now,
+                });
                 setSharedText(null);
                 setActiveTab('practice');
-                handleNavigate({ view: 'shenlun', initialTab: 'workshop' });
+                handleNavigate({ view: 'genesis_lab' });
               }}
             >
-              去申论工坊
+              存为填空笔记
             </button>
             <button
               type="button"

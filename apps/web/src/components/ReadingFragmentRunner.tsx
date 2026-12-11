@@ -24,6 +24,7 @@ import {
 } from '@xingce/core';
 import { XiaoAnMascotFx, pickXiaoAnReactionLine, pickXiaoAnSettlementLine } from './XiaoAnMascotFx';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
+import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
 import { scrollPageToTop } from '../utils/scroll';
 import { playCorrectSound, playRecordBreakSound, playStageChime, playWrongSound } from '../utils/sound';
 import { useChoiceProgress } from '../utils/choiceProgress';
@@ -35,6 +36,7 @@ interface ReadingFragmentRunnerProps {
   onToggleSound: () => void;
   onSavePracticeRecord: (record: PracticeRecord) => void;
   onAddMistakes?: (mistakes: MistakeItem[]) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
   onBack: () => void;
 }
 
@@ -49,8 +51,10 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
   onToggleSound,
   onSavePracticeRecord,
   onAddMistakes,
+  onRecordFsrs,
   onBack,
 }) => {
+  const feedback = useUnifiedDrillFeedback(onRecordFsrs);
   const [drills, setDrills] = useState<ReadingFragmentDrill[] | null>(null);
   const [roundCount, setRoundCount] = useState<number>(10);
   const [idx, setIdx] = useState(0);
@@ -64,7 +68,6 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
   const [microPicked, setMicroPicked] = useState<number | null>(null);
   const [microHits, setMicroHits] = useState(0);
   const [microDone, setMicroDone] = useState(false);
-  const [eliminated, setEliminated] = useState<Set<number>>(() => new Set());
   const [fastFlow, setFastFlow] = useState<boolean>(() => {
     try {
       return localStorage.getItem('xiaoan_fast_flow_v1') === '1';
@@ -106,7 +109,8 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
     progress.begin(batch.map(readingFragmentToPracticeQuestion), '片段阅读', 'reading_fragment');
     setIdx(0);
     setPickedIndex(null);
-    setEliminated(new Set());
+    feedback.resetForQuestion();
+    feedback.resetCombo();
     setLogs([]);
     setStreak(0);
     setDone(false);
@@ -141,10 +145,13 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
   };
 
   const handlePick = (optIdx: number) => {
-    if (!drills || pickedIndex !== null || !progress.answer(idx, `${drills[idx].id}_${optIdx}`)) return;
+    if (!drills || pickedIndex !== null) return;
+    if (feedback.shouldSuppressClickAfterSwipe()) return;
+    if (!progress.answer(idx, `${drills[idx].id}_${optIdx}`)) return;
     const cur = drills[idx];
     const correct = optIdx === cur.answerIndex;
     setPickedIndex(optIdx);
+    feedback.commitOutcome(`reading:${cur.id}`, correct);
 
     const nextLogs = [...logs, { drill: cur, pickedIndex: optIdx, correct }];
     setLogs(nextLogs);
@@ -193,7 +200,7 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
       if (typeof next !== 'number') return;
       setIdx(next);
       setPickedIndex(null);
-      setEliminated(new Set());
+      feedback.resetForQuestion();
       scrollPageToTop(false);
     }
   };
@@ -479,6 +486,9 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
               <Flame size={14} /> {streak}
             </span>
           ) : null}
+          {feedback.flashCombo >= 2 ? (
+            <span className="combo-pill">秒杀×{feedback.flashCombo}</span>
+          ) : null}
           <button
             type="button"
             className={`chip ${fastFlow ? 'chip--active' : ''}`}
@@ -523,7 +533,7 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
             {cur.options.map((opt, oIdx) => {
               const isSelected = pickedIndex === oIdx;
               const isAnswer = oIdx === cur.answerIndex;
-              const isElim = !answered && eliminated.has(oIdx);
+              const isElim = !answered && feedback.eliminatedIds.has(String(oIdx));
               let bg = 'var(--surface)';
               let border = '1px solid var(--border)';
               let fg = 'var(--text)';
@@ -542,17 +552,14 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
                 <div key={oIdx} className="micro-option-row">
                   <button
                     type="button"
+                    className={isElim ? 'opt-elim-strike' : undefined}
                     disabled={answered}
                     onClick={() => handlePick(oIdx)}
+                    {...feedback.bindOptionSwipe(String(oIdx), answered)}
                     onContextMenu={(e) => {
                       if (!answered) {
                         e.preventDefault();
-                        setEliminated((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(oIdx)) next.delete(oIdx);
-                          else next.add(oIdx);
-                          return next;
-                        });
+                        feedback.toggleEliminate(String(oIdx));
                       }
                     }}
                     style={{
@@ -585,16 +592,8 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
                       className={`opt-elim-btn${isElim ? ' opt-elim-btn--active' : ''}`}
                       aria-label={isElim ? `取消排除 ${letters[oIdx]}` : `排除选项 ${letters[oIdx]}`}
                       aria-pressed={isElim}
-                      title={isElim ? '恢复此项' : '排除划掉'}
-                      onClick={() => {
-                        triggerHaptic('light');
-                        setEliminated((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(oIdx)) next.delete(oIdx);
-                          else next.add(oIdx);
-                          return next;
-                        });
-                      }}
+                      title={isElim ? '恢复此项' : '左滑或点击排除'}
+                      onClick={() => feedback.toggleEliminate(String(oIdx))}
                     >
                       ×
                     </button>

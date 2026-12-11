@@ -1,14 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
+  Clock3,
   Headphones,
   Pause,
   Play,
+  Radio,
   Shuffle,
   SkipBack,
   SkipForward,
   Volume2,
+  Wind,
 } from 'lucide-react';
+import type { SmartRadioChannel } from '@xingce/core';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { speakChinese, stopSpeech } from '../utils/speechEngine';
 
@@ -25,6 +29,8 @@ interface AudioStudyPlayerProps {
   title: string;
   backLabel: string;
   items: AudioStudyItem[];
+  channels?: SmartRadioChannel[];
+  initialChannelId?: SmartRadioChannel['id'];
   onBack: () => void;
 }
 
@@ -32,19 +38,37 @@ type BeatPhase = 'idle' | 'front' | 'recall_pause' | 'back';
 
 const RATES = [1.0, 1.25, 1.5] as const;
 const PAUSE_DURATIONS = [1.5, 2.5, 4.0] as const;
+const SLEEP_MINUTES = [0, 10, 20, 30] as const;
 
 export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
   title,
   backLabel,
   items,
+  channels,
+  initialChannelId,
   onBack,
 }) => {
-  const [deck, setDeck] = useState<AudioStudyItem[]>(items);
+  const [channelId, setChannelId] = useState<SmartRadioChannel['id'] | null>(
+    initialChannelId ?? channels?.[0]?.id ?? null
+  );
+  const activeChannel = useMemo(
+    () => (channels && channels.length > 0 ? channels.find((c) => c.id === channelId) ?? channels[0] : null),
+    [channels, channelId]
+  );
+  const sourceItems = useMemo(
+    () => (activeChannel ? activeChannel.items : items),
+    [activeChannel, items]
+  );
+
+  const [deck, setDeck] = useState<AudioStudyItem[]>(sourceItems);
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [phase, setPhase] = useState<BeatPhase>('idle');
   const [rateIdx, setRateIdx] = useState(0);
   const [pauseIdx, setPauseIdx] = useState(1); // default 2.5s
+  const [sleepIdx, setSleepIdx] = useState(0); // default off (0m)
+  const [sleepRemainSec, setSleepRemainSec] = useState(0);
+  const [pinkNoiseOn, setPinkNoiseOn] = useState(false);
   const [shuffled, setShuffled] = useState(false);
   const [looped, setLooped] = useState(true);
   const [masteredIds, setMasteredIds] = useState<Set<string>>(() => new Set());
@@ -52,6 +76,7 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
 
   const pauseTimerRef = useRef<number | null>(null);
   const cancelSpeakRef = useRef<(() => void) | null>(null);
+  const noiseCtxRef = useRef<{ ctx: AudioContext; gain: GainNode } | null>(null);
 
   const clearTimers = () => {
     cancelSpeakRef.current?.();
@@ -63,31 +88,131 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
     }
   };
 
-  useEffect(() => {
-    setDeck(items);
-    setCursor(0);
-    setPlaying(false);
-    setPhase('idle');
-    setMasteredIds(new Set());
-  }, [items]);
+  const stopNoise = () => {
+    if (noiseCtxRef.current) {
+      try {
+        noiseCtxRef.current.gain.disconnect();
+        void noiseCtxRef.current.ctx.close();
+      } catch {
+        // ignore audio context errors
+      }
+      noiseCtxRef.current = null;
+    }
+  };
 
   useEffect(() => {
-    return () => clearTimers();
+    setDeck(sourceItems);
+    setCursor(0);
+    setPhase('idle');
+    setMasteredIds(new Set());
+  }, [sourceItems]);
+
+  useEffect(() => {
+    return () => {
+      clearTimers();
+      stopNoise();
+    };
   }, []);
 
   useEffect(() => {
     return registerBackHandler(() => {
       clearTimers();
+      stopNoise();
       onBack();
       return true;
     });
   }, [onBack]);
+
+  // Lightweight offline pink-noise generator while playing
+  useEffect(() => {
+    if (!playing || !pinkNoiseOn) {
+      stopNoise();
+      return;
+    }
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const bufferSize = ctx.sampleRate * 2;
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let b0 = 0;
+      let b1 = 0;
+      let b2 = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + white * 0.029;
+        b1 = 0.985 * b1 + white * 0.032;
+        b2 = 0.95 * b2 + white * 0.048;
+        data[i] = (b0 + b1 + b2 + white * 0.06) * 0.12;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 680;
+      const gain = ctx.createGain();
+      gain.gain.value = 0.05;
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start();
+      noiseCtxRef.current = { ctx, gain };
+    } catch {
+      // ignore unsupported audio contexts
+    }
+    return () => stopNoise();
+  }, [playing, pinkNoiseOn]);
+
+  // Sleep timer countdown
+  useEffect(() => {
+    if (!playing || sleepRemainSec <= 0) return;
+    const id = window.setInterval(() => {
+      setSleepRemainSec((prev) => {
+        if (prev <= 1) {
+          setPlaying(false);
+          setPhase('idle');
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [playing, sleepRemainSec > 0]);
 
   const activeDeck = deck.filter((d) => !masteredIds.has(d.id));
   const safeIdx = activeDeck.length > 0 ? cursor % activeDeck.length : 0;
   const current = activeDeck[safeIdx] ?? null;
   const rate = RATES[rateIdx];
   const pauseSec = PAUSE_DURATIONS[pauseIdx];
+  const sleepMin = SLEEP_MINUTES[sleepIdx];
+
+  // MediaSession metadata & Bluetooth headphone controls
+  useEffect(() => {
+    try {
+      if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+      const ms = navigator.mediaSession;
+      if (current && typeof MediaMetadata !== 'undefined') {
+        ms.metadata = new MediaMetadata({
+          title: current.front,
+          artist: activeChannel?.title ?? title,
+          album: '小岸离线公考电台',
+        });
+      }
+      ms.playbackState = playing ? 'playing' : 'paused';
+      ms.setActionHandler('play', () => setPlaying(true));
+      ms.setActionHandler('pause', () => setPlaying(false));
+      ms.setActionHandler('previoustrack', () => {
+        if (activeDeck.length > 0) setCursor((p) => (p - 1 + activeDeck.length) % activeDeck.length);
+      });
+      ms.setActionHandler('nexttrack', () => {
+        if (activeDeck.length > 0) setCursor((p) => (p + 1) % activeDeck.length);
+      });
+    } catch {
+      // ignore unsupported mediaSession
+    }
+  }, [current?.id, playing, activeChannel?.title, title, activeDeck.length]);
 
   useEffect(() => {
     clearTimers();
@@ -149,19 +274,27 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
     setPlaying((v) => !v);
   };
 
+  const cycleSleepTimer = () => {
+    triggerHaptic('light');
+    const nextIdx = (sleepIdx + 1) % SLEEP_MINUTES.length;
+    setSleepIdx(nextIdx);
+    const nextMin = SLEEP_MINUTES[nextIdx];
+    setSleepRemainSec(nextMin > 0 ? nextMin * 60 : 0);
+  };
+
   const toggleShuffle = () => {
     triggerHaptic('light');
     const next = !shuffled;
     setShuffled(next);
     if (next) {
-      const copy = [...items];
+      const copy = [...sourceItems];
       for (let i = copy.length - 1; i > 0; i -= 1) {
         const j = Math.floor(Math.random() * (i + 1));
         [copy[i], copy[j]] = [copy[j], copy[i]];
       }
       setDeck(copy);
     } else {
-      setDeck(items);
+      setDeck(sourceItems);
     }
     setCursor(0);
   };
@@ -182,6 +315,13 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
     });
   };
 
+  const sleepLabel =
+    sleepMin === 0
+      ? '定时关'
+      : sleepRemainSec > 0
+        ? `定时 ${Math.ceil(sleepRemainSec / 60)}m`
+        : `定时 ${sleepMin}m`;
+
   return (
     <div className="app-shell app-shell--no-tab subject-page">
       <div className="ios-nav-bar subject-nav">
@@ -190,18 +330,44 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
           className="ios-back-btn"
           onClick={() => {
             clearTimers();
+            stopNoise();
             onBack();
           }}
         >
           <ChevronLeft size={20} /> {backLabel}
         </button>
         <span className="subject-nav__title">
-          {title} · 磨耳朵
+          {activeChannel ? activeChannel.title : `${title} · 磨耳朵`}
         </span>
         <span className="chip tabular" style={{ fontSize: 12, padding: '4px 10px' }}>
           {activeDeck.length > 0 ? `${safeIdx + 1}/${activeDeck.length}` : '0/0'}
         </span>
       </div>
+
+      {channels && channels.length > 0 ? (
+        <div className="audio-channel-strip" role="tablist" aria-label="离线磨耳朵电台频道">
+          {channels.map((ch) => {
+            const active = activeChannel?.id === ch.id;
+            return (
+              <button
+                key={ch.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`chip ${active ? 'chip--active' : ''}`}
+                style={{ fontSize: 12, padding: '5px 12px', flexShrink: 0 }}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setChannelId(ch.id);
+                  setPlaying(false);
+                }}
+              >
+                <Radio size={12} /> {ch.title}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
       {current ? (
         <>
@@ -307,6 +473,25 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
               </button>
               <button
                 type="button"
+                className={`chip ${sleepMin > 0 ? 'chip--active' : ''}`}
+                style={{ fontSize: 12, padding: '5px 10px' }}
+                onClick={cycleSleepTimer}
+              >
+                <Clock3 size={12} /> {sleepLabel}
+              </button>
+              <button
+                type="button"
+                className={`chip ${pinkNoiseOn ? 'chip--active' : ''}`}
+                style={{ fontSize: 12, padding: '5px 10px' }}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setPinkNoiseOn((v) => !v);
+                }}
+              >
+                <Wind size={12} /> {pinkNoiseOn ? '白噪伴读开' : '白噪伴读'}
+              </button>
+              <button
+                type="button"
                 className={`chip ${shuffled ? 'chip--active' : ''}`}
                 style={{ fontSize: 12, padding: '5px 10px' }}
                 onClick={toggleShuffle}
@@ -334,17 +519,21 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
         </>
       ) : (
         <div className="card" style={{ padding: 20, borderRadius: 24, textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontSize: 16, fontWeight: 700 }}>本轮语音卡片已全部跳过</div>
-          <button
-            type="button"
-            className="btn btn-primary btn-pill"
-            onClick={() => {
-              setMasteredIds(new Set());
-              setCursor(0);
-            }}
-          >
-            恢复全部 {deck.length} 张重听
-          </button>
+          <div style={{ fontSize: 16, fontWeight: 700 }}>
+            {activeChannel ? `${activeChannel.title} 暂无条目或已全部跳过` : '本轮语音卡片已全部跳过'}
+          </div>
+          {masteredIds.size > 0 ? (
+            <button
+              type="button"
+              className="btn btn-primary btn-pill"
+              onClick={() => {
+                setMasteredIds(new Set());
+                setCursor(0);
+              }}
+            >
+              恢复全部 {deck.length} 张重听
+            </button>
+          ) : null}
         </div>
       )}
     </div>

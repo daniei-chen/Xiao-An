@@ -18,6 +18,8 @@ function loadPinnedFormulaIds(): string[] {
 
 interface CheatsheetModalProps {
   open: boolean;
+  pinnedFormulaIds?: string[];
+  onTogglePinId?: (id: string) => void;
   onClose: () => void;
   onOpenFirstAid?: () => void;
 }
@@ -82,7 +84,13 @@ function buildFlashDeck(kind: 'pct' | 'pow' | 'formula'): FlashCardItem[] {
   );
 }
 
-export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose, onOpenFirstAid }) => {
+export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({
+  open,
+  pinnedFormulaIds,
+  onTogglePinId,
+  onClose,
+  onOpenFirstAid,
+}) => {
   const [tab, setTab] = useState<'flash' | 'pct' | 'pow' | 'formula' | 'traps'>('flash');
   const [deckKind, setDeckKind] = useState<'pct' | 'pow' | 'formula'>('pct');
   const [deck, setDeck] = useState<FlashCardItem[]>(() => buildFlashDeck('pct'));
@@ -90,9 +98,18 @@ export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({ open, onClose,
   const [masteredCount, setMasteredCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [formulaGroup, setFormulaGroup] = useState<'全部' | '已置顶' | '基期与现期' | '增长量与增长率' | '比重与平均数' | '和差与综合' | '数量母题'>('全部');
-  const [pinnedIds, setPinnedIds] = useState<string[]>(loadPinnedFormulaIds);
+  const [pinnedIds, setPinnedIds] = useState<string[]>(() =>
+    pinnedFormulaIds && pinnedFormulaIds.length > 0 ? pinnedFormulaIds : loadPinnedFormulaIds()
+  );
+
+  useEffect(() => {
+    if (pinnedFormulaIds) {
+      setPinnedIds(pinnedFormulaIds);
+    }
+  }, [pinnedFormulaIds]);
 
   const togglePin = (id: string) => {
+    onTogglePinId?.(id);
     setPinnedIds((prev) => {
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [id, ...prev];
       try {

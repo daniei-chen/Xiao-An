@@ -12,6 +12,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type {
+  AuxiliaryDrillPrefs,
   GraphicPanelDescriptor,
   MistakeItem,
   ModuleCategory,
@@ -25,6 +26,7 @@ import {
 } from '@xingce/core';
 import { GraphicReasoningSvg } from './GraphicReasoningSvg';
 import { SettlementRing } from './SettlementRing';
+import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import { playCorrectSound, playStageChime, playWrongSound } from '../utils/sound';
@@ -74,6 +76,9 @@ interface MicroDrillRunnerProps {
   items: MicroDrillItem[];
   soundEnabled: boolean;
   defaultFastFlow?: boolean;
+  drillPrefs?: AuxiliaryDrillPrefs;
+  onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
   onToggleSound?: () => void;
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
@@ -224,6 +229,9 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
   items,
   soundEnabled,
   defaultFastFlow = true,
+  drillPrefs,
+  onUpdateDrillPrefs,
+  onRecordFsrs,
   onToggleSound,
   onCompleteSession,
   onMistake,
@@ -238,18 +246,23 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
   const [bestStreak, setBestStreak] = useState(0);
   const [done, setDone] = useState(false);
   const [durationMs, setDurationMs] = useState(0);
-  const [fastFlow, setFastFlow] = useState<boolean>(() => loadFastFlow(defaultFastFlow));
-  const [paceSec, setPaceSec] = useState<number>(() => loadPaceSec());
-  const [timedSec, setTimedSec] = useState<number>(() => loadTimedSec());
+  const [fastFlow, setFastFlow] = useState<boolean>(() =>
+    drillPrefs?.fastFlow !== undefined ? drillPrefs.fastFlow : loadFastFlow(defaultFastFlow)
+  );
+  const [paceSec, setPaceSec] = useState<number>(() =>
+    drillPrefs?.paceSec !== undefined ? drillPrefs.paceSec : loadPaceSec()
+  );
+  const [timedSec, setTimedSec] = useState<number>(() =>
+    drillPrefs?.timedSec !== undefined ? drillPrefs.timedSec : loadTimedSec()
+  );
   const [elapsedSec, setElapsedSec] = useState(0);
   const [qElapsedSec, setQElapsedSec] = useState(0);
-  const [eliminated, setEliminated] = useState<Set<number>>(() => new Set());
   const [sideSketchOpen, setSideSketchOpen] = useState(false);
   const [sideNote, setSideNote] = useState('');
+  const feedback = useUnifiedDrillFeedback(onRecordFsrs);
 
   const startedAtRef = useRef<number>(Date.now());
   const qStartedAtRef = useRef<number>(Date.now());
-  const elimClicksRef = useRef<number>(0);
   const roundIdRef = useRef<string>(uid('micro'));
   const autoTimerRef = useRef<number | null>(null);
   const settledRef = useRef(false);
@@ -266,7 +279,8 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
     setActiveItems(items);
     setCursor(0);
     setPicked(null);
-    setEliminated(new Set());
+    feedback.resetForQuestion();
+    feedback.resetCombo();
     setLogs([]);
     setStreak(0);
     setBestStreak(0);
@@ -282,8 +296,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
   }, [items]);
 
   useEffect(() => {
-    setEliminated(new Set());
-    elimClicksRef.current = 0;
+    feedback.resetForQuestion();
     qStartedAtRef.current = Date.now();
     setQElapsedSec(0);
   }, [cursor]);
@@ -302,6 +315,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
     const idx = (PACE_CYCLE as readonly number[]).indexOf(paceSec);
     const next = PACE_CYCLE[(idx + 1) % PACE_CYCLE.length];
     setPaceSec(next);
+    onUpdateDrillPrefs?.({ paceSec: next });
     try {
       localStorage.setItem(PACE_SEC_KEY, String(next));
     } catch {
@@ -313,6 +327,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
     const idx = (TIMED_CYCLE as readonly number[]).indexOf(timedSec);
     const next = TIMED_CYCLE[(idx + 1) % TIMED_CYCLE.length];
     setTimedSec(next);
+    onUpdateDrillPrefs?.({ timedSec: next });
     try {
       localStorage.setItem(TIMED_CHALLENGE_KEY, String(next));
     } catch {
@@ -322,14 +337,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
 
   const toggleEliminate = (optIdx: number) => {
     if (picked !== null) return;
-    elimClicksRef.current += 1;
-    triggerHaptic('light');
-    setEliminated((prev) => {
-      const next = new Set(prev);
-      if (next.has(optIdx)) next.delete(optIdx);
-      else next.add(optIdx);
-      return next;
-    });
+    feedback.toggleEliminate(String(optIdx));
   };
 
   useEffect(() => {
@@ -343,6 +351,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
   const toggleFastFlow = () => {
     const next = !fastFlow;
     setFastFlow(next);
+    onUpdateDrillPrefs?.({ fastFlow: next });
     try {
       localStorage.setItem(FAST_FLOW_KEY, next ? '1' : '0');
     } catch {
@@ -411,17 +420,18 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
 
   const handlePick = (optIdx: number) => {
     if (!current || picked !== null || done) return;
+    if (feedback.shouldSuppressClickAfterSwipe()) return;
     setPicked(optIdx);
     const correct = optIdx === current.answerIndex;
-    const spent = Math.max(1, Math.round((Date.now() - qStartedAtRef.current) / 1000));
+    const stats = feedback.commitOutcome(`micro:${subType}:${current.id}`, correct, timedSec > 0 ? timedSec : 6);
     const nextLogs = [
       ...logs,
       {
         item: current,
         pickedIndex: optIdx,
         correct,
-        elapsedSec: spent,
-        elimClicks: elimClicksRef.current,
+        elapsedSec: Math.max(1, Math.round(stats.elapsedSec)),
+        elimClicks: stats.elimClicks,
       },
     ];
     setLogs(nextLogs);
@@ -510,7 +520,8 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
     setDone(false);
     startedAtRef.current = Date.now();
     qStartedAtRef.current = Date.now();
-    elimClicksRef.current = 0;
+    feedback.resetForQuestion();
+    feedback.resetCombo();
     roundIdRef.current = uid('micro');
     settledRef.current = false;
   };
@@ -687,6 +698,11 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
               <Flame size={13} /> ×{streak}
             </span>
           ) : null}
+          {feedback.flashCombo >= 2 ? (
+            <span className="combo-pill">
+              <Zap size={11} /> 秒杀×{feedback.flashCombo}
+            </span>
+          ) : null}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <button
@@ -784,14 +800,14 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
           {current.options.map((opt, oi) => {
             const isCorrectOpt = oi === current.answerIndex;
             const isPicked = oi === picked;
-            const isElim = !answered && eliminated.has(oi);
+            const isElim = !answered && feedback.eliminatedIds.has(String(oi));
             const cls = answered
               ? isCorrectOpt
                 ? 'micro-option micro-option--right'
                 : isPicked
                   ? 'micro-option micro-option--wrong'
                   : 'micro-option'
-              : `micro-option${isElim ? ' micro-option--eliminated' : ''}`;
+              : `micro-option${isElim ? ' micro-option--eliminated opt-elim-strike' : ''}`;
             return (
               <div key={`${current.id}_${oi}`} className="micro-option-row">
                 <button
@@ -799,6 +815,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
                   className={cls}
                   disabled={answered}
                   onClick={() => handlePick(oi)}
+                  {...feedback.bindOptionSwipe(String(oi), answered)}
                   onContextMenu={(e) => {
                     if (!answered) {
                       e.preventDefault();

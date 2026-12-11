@@ -1,4 +1,6 @@
 import {
+  AuxiliaryDrillPrefs,
+  AuxiliaryStudyState,
   CognitiveScore,
   CustomClozeNote,
   DailyCheckInState,
@@ -384,7 +386,8 @@ export function sanitizeImportedPayload(raw: unknown): SyncPayload | null {
     'focusSessions' in obj ||
     'theoryProgress' in obj ||
     'customIdioms' in obj ||
-    'planTodos' in obj;
+    'planTodos' in obj ||
+    'auxiliaryState' in obj;
   if (!hasKnownKey) return null;
 
   const base = createEmptyPayload();
@@ -478,6 +481,91 @@ export function sanitizeImportedPayload(raw: unknown): SyncPayload | null {
       obj.profile && typeof obj.profile === 'object' && !Array.isArray(obj.profile)
         ? { ...DEFAULT_PROFILE, ...(obj.profile as Partial<UserProfile>) }
         : { ...DEFAULT_PROFILE },
+    ...(sanitizeAuxiliaryState(obj.auxiliaryState) ? { auxiliaryState: sanitizeAuxiliaryState(obj.auxiliaryState) } : {}),
+  };
+}
+
+function sanitizeIdList(raw: unknown, maxLen = 300): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+    if (out.length >= maxLen) break;
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+function sanitizeWorkshopDrafts(raw: unknown): Record<string, string> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, string> = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!k || k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    if (typeof v !== 'string') continue;
+    const text = v.slice(0, 6000);
+    if (!text.trim()) continue;
+    out[k] = text;
+    count++;
+    if (count >= 80) break;
+  }
+  return count > 0 ? out : undefined;
+}
+
+function sanitizeDrillPrefs(raw: unknown): AuxiliaryDrillPrefs | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const out: AuxiliaryDrillPrefs = {};
+  if (typeof obj.fastFlow === 'boolean') out.fastFlow = obj.fastFlow;
+  if (typeof obj.paceSec === 'number' && Number.isFinite(obj.paceSec) && obj.paceSec >= 0) {
+    out.paceSec = obj.paceSec;
+  }
+  if (typeof obj.timedSec === 'number' && Number.isFinite(obj.timedSec) && obj.timedSec >= 0) {
+    out.timedSec = obj.timedSec;
+  }
+  if (obj.readingDensity === 'compact' || obj.readingDensity === 'comfort' || obj.readingDensity === 'large') {
+    out.readingDensity = obj.readingDensity;
+  }
+  if (typeof obj.oledBlack === 'boolean') out.oledBlack = obj.oledBlack;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function sanitizeAuxiliaryState(raw: unknown): AuxiliaryStudyState | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const shenlunFormatPassedIds = sanitizeIdList(obj.shenlunFormatPassedIds);
+  const shenlunWorkshopDrafts = sanitizeWorkshopDrafts(obj.shenlunWorkshopDrafts);
+  const lectureBookmarks = sanitizeIdList(obj.lectureBookmarks);
+  const lectureWeakIds = sanitizeIdList(obj.lectureWeakIds);
+  const cheatsheetPins = sanitizeIdList(obj.cheatsheetPins);
+  const drillPrefs = sanitizeDrillPrefs(obj.drillPrefs);
+  const updatedAt =
+    typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) && obj.updatedAt > 0
+      ? obj.updatedAt
+      : undefined;
+  if (
+    !shenlunFormatPassedIds &&
+    !shenlunWorkshopDrafts &&
+    !lectureBookmarks &&
+    !lectureWeakIds &&
+    !cheatsheetPins &&
+    !drillPrefs &&
+    updatedAt === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    ...(shenlunFormatPassedIds ? { shenlunFormatPassedIds } : {}),
+    ...(shenlunWorkshopDrafts ? { shenlunWorkshopDrafts } : {}),
+    ...(lectureBookmarks ? { lectureBookmarks } : {}),
+    ...(lectureWeakIds ? { lectureWeakIds } : {}),
+    ...(cheatsheetPins ? { cheatsheetPins } : {}),
+    ...(drillPrefs ? { drillPrefs } : {}),
+    ...(updatedAt !== undefined ? { updatedAt } : {}),
   };
 }
 
@@ -485,7 +573,10 @@ export function sanitizeImportedPayload(raw: unknown): SyncPayload | null {
 export const CURRENT_PAYLOAD_VERSION = 3;
 
 /** SyncPayload 自身已定义的顶层字段名；其余字段视为「结构外数据」，迁移时原样保留。 */
-const SYNC_PAYLOAD_KEYS: ReadonlySet<string> = new Set(Object.keys(createEmptyPayload()));
+const SYNC_PAYLOAD_KEYS: ReadonlySet<string> = new Set([
+  ...Object.keys(createEmptyPayload()),
+  'auxiliaryState',
+]);
 
 /** 迁移来自磁盘 / 用户导入的 JSON 时禁止写入的原型链键，避免原型污染。 */
 const FORBIDDEN_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
@@ -656,6 +747,7 @@ export function mergeSyncPayloadsWithStats(
     'planTodos',
     'fsrsStates',
     'customClozeNotes',
+    'auxiliaryState',
   ]);
   const unknownTop: Record<string, unknown> = {};
   for (const src of [local, remote] as unknown as Record<string, unknown>[]) {
@@ -725,6 +817,15 @@ export function mergeSyncPayloadsWithStats(
           ),
         }
       : {}),
+    ...(() => {
+      const keepAux = (aux?: AuxiliaryStudyState): AuxiliaryStudyState | undefined => {
+        if (!aux) return undefined;
+        if (resetAt > 0 && (aux.updatedAt ?? 0) < resetAt) return undefined;
+        return aux;
+      };
+      const mergedAux = mergeAuxiliaryState(keepAux(local.auxiliaryState), keepAux(remote.auxiliaryState));
+      return mergedAux ? { auxiliaryState: mergedAux } : {};
+    })(),
     },
     dropped: {
       records: records.dropped,
@@ -869,6 +970,62 @@ function mergeCustomClozeNotes(
   return Array.from(map.values())
     .sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0))
     .slice(0, 200);
+}
+
+export function mergeAuxiliaryState(
+  a?: AuxiliaryStudyState,
+  b?: AuxiliaryStudyState
+): AuxiliaryStudyState | undefined {
+  const sa = sanitizeAuxiliaryState(a);
+  const sb = sanitizeAuxiliaryState(b);
+  if (!sa && !sb) return undefined;
+  if (!sa) return sb;
+  if (!sb) return sa;
+
+  const aTs = sa.updatedAt ?? 0;
+  const bTs = sb.updatedAt ?? 0;
+  const primary = bTs >= aTs ? sb : sa;
+  const secondary = bTs >= aTs ? sa : sb;
+
+  const mergeIds = (xs?: string[], ys?: string[]): string[] | undefined => {
+    const merged = Array.from(new Set([...(xs ?? []), ...(ys ?? [])])).slice(0, 300);
+    return merged.length > 0 ? merged : undefined;
+  };
+
+  const drafts: Record<string, string> = {};
+  for (const [k, v] of Object.entries(secondary.shenlunWorkshopDrafts ?? {})) {
+    if (v.trim()) drafts[k] = v.slice(0, 6000);
+  }
+  for (const [k, v] of Object.entries(primary.shenlunWorkshopDrafts ?? {})) {
+    if (v.trim()) drafts[k] = v.slice(0, 6000);
+  }
+  const limitedDrafts: Record<string, string> = {};
+  for (const [k, v] of Object.entries(drafts).slice(0, 80)) {
+    limitedDrafts[k] = v;
+  }
+
+  const drillPrefs: AuxiliaryDrillPrefs = {
+    ...(secondary.drillPrefs ?? {}),
+    ...(primary.drillPrefs ?? {}),
+  };
+
+  const shenlunFormatPassedIds = mergeIds(sa.shenlunFormatPassedIds, sb.shenlunFormatPassedIds);
+  const lectureBookmarks = mergeIds(sa.lectureBookmarks, sb.lectureBookmarks);
+  const lectureWeakIds = mergeIds(sa.lectureWeakIds, sb.lectureWeakIds);
+  const cheatsheetPins = mergeIds(sa.cheatsheetPins, sb.cheatsheetPins);
+  const hasDrafts = Object.keys(limitedDrafts).length > 0;
+  const hasPrefs = Object.keys(drillPrefs).length > 0;
+  const maxUpdatedAt = Math.max(aTs, bTs);
+
+  return {
+    ...(shenlunFormatPassedIds ? { shenlunFormatPassedIds } : {}),
+    ...(hasDrafts ? { shenlunWorkshopDrafts: limitedDrafts } : {}),
+    ...(lectureBookmarks ? { lectureBookmarks } : {}),
+    ...(lectureWeakIds ? { lectureWeakIds } : {}),
+    ...(cheatsheetPins ? { cheatsheetPins } : {}),
+    ...(hasPrefs ? { drillPrefs } : {}),
+    ...(maxUpdatedAt > 0 ? { updatedAt: maxUpdatedAt } : {}),
+  };
 }
 
 function mergeMistakes(a: MistakeItem[], b: MistakeItem[]): MistakeItem[] {

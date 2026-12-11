@@ -10,6 +10,8 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import {
+  AuxiliaryDrillPrefs,
+  AuxiliaryStudyState,
   MistakeCauseTag,
   GradeResult,
   MistakeItem,
@@ -18,6 +20,7 @@ import {
   PersonalConfusionCard,
   PracticeQuestion,
   PracticeRecord,
+  SmartRadioChannel,
   SyncPayload,
   TargetedMicroRecommendation,
   UserPreferences,
@@ -26,14 +29,17 @@ import {
   PRACTICE_ANALOGY_DRILLS,
   buildCommonSenseBatch,
   buildAnalogyBatch,
+  buildKnowledgeLinksForMistake,
   buildPersonalConfusionCards,
   buildRelatedIdiomBatch,
+  buildSmartRadioChannels,
   buildUniversalTransferPlan,
   idiomDrillToPracticeQuestion,
   recommendTargetedMicroDrill,
   TRANSFER_SKILL_SUMMARY,
   computeDailyTrends,
   computeDualSubjectTrends,
+  computeExamTimeSavingsLedger,
   computeHeatmap28Days,
   computeReviewSummary,
   computeWeaknessRanking,
@@ -54,6 +60,8 @@ import { QuickFlashcardStream } from '../components/QuickFlashcardStream';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { StudyPosterModal } from '../components/StudyPosterModal';
 import { TrendChart } from '../components/TrendChart';
+import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
+import type { PracticeRoute } from './PracticeHome';
 import { computeDaysUntil } from '../utils/examPresets';
 import type { TransferSubject, UniversalTransferStatus } from '@xingce/core';
 import { usePracticeDraft } from '../utils/practiceDraft';
@@ -79,6 +87,10 @@ interface ReviewPageProps {
   onOpenCheatsheet: () => void;
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
+  onJumpPracticeRoute?: (route: PracticeRoute) => void;
+  auxiliaryState?: AuxiliaryStudyState;
+  onUpdateAuxiliaryState?: (updater: (prev: AuxiliaryStudyState) => AuxiliaryStudyState) => void;
   onOpenCognitiveRadar?: () => void;
   storageWarning?: string | null;
   initialSection?: 'overview' | 'mistakes' | 'history';
@@ -207,6 +219,10 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   onOpenCheatsheet,
   onCompleteSession,
   onMistake,
+  onRecordFsrs,
+  onJumpPracticeRoute,
+  auxiliaryState,
+  onUpdateAuxiliaryState,
   onOpenCognitiveRadar,
   storageWarning,
   initialSection,
@@ -263,9 +279,15 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   const [retryRound, setRetryRound] = useState<ReviewRound | null>(null);
   const [targetedMicro, setTargetedMicro] = useState<TargetedMicroRecommendation | null>(null);
   const [confusionView, setConfusionView] = useState<'flash' | 'audio' | null>(null);
+  const [radioChannels, setRadioChannels] = useState<SmartRadioChannel[] | null>(null);
   const activeRetry = useRef<ReviewRound | null>(null);
   const [exportToast, setExportToast] = useState('');
   const [posterOpen, setPosterOpen] = useState(false);
+
+  const examLedger = useMemo(
+    () => computeExamTimeSavingsLedger(payload.records, payload.mistakes, payload.fsrsStates),
+    [payload.records, payload.mistakes, payload.fsrsStates]
+  );
 
   const targetedRec = useMemo(
     () => recommendTargetedMicroDrill(payload.mistakes, 10),
@@ -572,18 +594,25 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         title="高频错因闪卡本"
         backLabel="错题本"
         items={personalConfusionCards}
+        onRateFsrs={(cardId, known) => onRecordFsrs?.(`confusion:${cardId}`, { correct: known, elapsedSec: known ? 3 : 8 })}
         onBack={() => setConfusionView(null)}
       />
     );
   }
 
   if (confusionView === 'audio') {
+    const chList = radioChannels ?? buildSmartRadioChannels(payload, {});
     return (
       <AudioStudyPlayer
         title="高频错因随身听"
         backLabel="错题本"
         items={personalConfusionCards}
-        onBack={() => setConfusionView(null)}
+        channels={chList}
+        initialChannelId="today_mistakes"
+        onBack={() => {
+          setConfusionView(null);
+          setRadioChannels(null);
+        }}
       />
     );
   }
@@ -598,6 +627,11 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         items={targetedMicro.items}
         soundEnabled={preferences.soundEnabled}
         defaultFastFlow
+        drillPrefs={auxiliaryState?.drillPrefs}
+        onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
+          onUpdateAuxiliaryState?.((prev) => ({ ...prev, drillPrefs: { ...(prev.drillPrefs ?? {}), ...patch } }))
+        }
+        onRecordFsrs={onRecordFsrs}
         onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
         onCompleteSession={onCompleteSession}
         onMistake={onMistake}
@@ -621,6 +655,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         onUpdatePrefs={onUpdatePrefs}
         onOpenScratchpad={onOpenScratchpad}
         onOpenCheatsheet={onOpenCheatsheet}
+        onRecordFsrs={onRecordFsrs}
         onRestart={() => setRetryRound(null)}
         onAnswer={(index, result, elapsedMs) => {
           const active = activeRetry.current;
@@ -739,6 +774,48 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
               </span>
             </button>
           ) : null}
+
+          <div className="card tabular" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <strong style={{ fontSize: 14 }}>考场提分 &amp; 省时账本</strong>
+              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>近 7 日 {examLedger.recent7dCount} 题</span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+              <div className="surface-pill" style={{ padding: '8px 10px', borderRadius: 14 }}>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>单题提速</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: examLedger.savedSecPerQuestion > 0 ? 'var(--good)' : 'var(--text)', marginTop: 2 }}>
+                  {examLedger.savedSecPerQuestion > 0 ? `-${examLedger.savedSecPerQuestion}s` : '累积对比中'}
+                </div>
+              </div>
+              <div className="surface-pill" style={{ padding: '8px 10px', borderRadius: 14 }}>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>130 题折算省时</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent)', marginTop: 2 }}>
+                  {examLedger.projectedExamMinutesSaved > 0 ? `${examLedger.projectedExamMinutesSaved} 分` : '0 分'}
+                </div>
+              </div>
+              <div className="surface-pill" style={{ padding: '8px 10px', borderRadius: 14 }}>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>伪掌握排查</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: examLedger.pseudoMasteredCount > 0 ? 'var(--warn)' : 'var(--good)', marginTop: 2 }}>
+                  {examLedger.pseudoMasteredCount} 项
+                </div>
+              </div>
+            </div>
+            {examLedger.topWeaknesses[0] ? (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 4, borderTop: '1px solid var(--border)' }}>
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                  第一短板：<strong>{examLedger.topWeaknesses[0].label}</strong>（正确率 {examLedger.topWeaknesses[0].avgAccuracy}%）
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-pill"
+                  style={{ fontSize: 11, padding: '5px 10px', flexShrink: 0 }}
+                  onClick={() => setTargetedMicro(targetedRec)}
+                >
+                  一键补漏
+                </button>
+              </div>
+            ) : null}
+          </div>
 
           <div className="card" style={{ padding: 14 }}>
             <SegmentedControl
@@ -1442,6 +1519,68 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                       <button type="button" className="chip" disabled={Boolean(retryDraft.saved)} onClick={() => launchRetryForMistakes([m], '原题重练')}>重练原题</button>
                       {related.length > 0 ? <button type="button" className="chip" disabled={Boolean(retryDraft.saved)} onClick={() => startRound(related, `同考点补练 · ${m.questionSnapshot?.formula || m.subTypeLabel}`)}>同考点补练（{related.length} 题）</button> : null}
                     </div> : null}
+                    {(() => {
+                      const links = buildKnowledgeLinksForMistake(m);
+                      if (links.length === 0) return null;
+                      return (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                          {links.map((lk) => (
+                            <button
+                              key={lk.id}
+                              type="button"
+                              className="chip"
+                              style={{ fontSize: 11, padding: '4px 10px' }}
+                              onClick={() => {
+                                if (lk.kind === 'radio') {
+                                  setConfusionView('audio');
+                                  return;
+                                }
+                                if (lk.kind === 'idiom_search' && onJumpPracticeRoute) {
+                                  onJumpPracticeRoute({
+                                    view: 'idioms',
+                                    initialMode: 'confusable',
+                                    initialConfusableQuery: lk.query,
+                                  });
+                                  return;
+                                }
+                                if (lk.routeHint && onJumpPracticeRoute) {
+                                  const [v, sub] = lk.routeHint.split(':');
+                                  if (v === 'idioms') {
+                                    onJumpPracticeRoute({
+                                      view: 'idioms',
+                                      initialMode: sub as 'pair_nuance' | 'reading_structure',
+                                    });
+                                    return;
+                                  }
+                                  if (v === 'judgment') {
+                                    onJumpPracticeRoute({
+                                      view: 'judgment',
+                                      initialMode: sub as 'analogy_secondary' | 'def_component' | 'logic_translation' | 'feature_trigger',
+                                    });
+                                    return;
+                                  }
+                                  if (v === 'theory') {
+                                    onJumpPracticeRoute({ view: 'theory', initialSection: 'redblue' });
+                                    return;
+                                  }
+                                  if (v === 'data_analysis') {
+                                    onJumpPracticeRoute({ view: 'data_analysis', initialMode: 'full_set' });
+                                    return;
+                                  }
+                                  if (v === 'shenlun') {
+                                    onJumpPracticeRoute({ view: 'shenlun', initialTab: 'anhui' });
+                                    return;
+                                  }
+                                }
+                                setTargetedMicro(recommendTargetedMicroDrill([m], 5));
+                              }}
+                            >
+                              {lk.label}
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })()}
                     <TransferStatusText status={transferPlan?.statusByMistake.get(m.id)} />
                     </> : null}
                   </div>

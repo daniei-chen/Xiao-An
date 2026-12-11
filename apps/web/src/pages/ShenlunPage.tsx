@@ -25,6 +25,8 @@ import {
   ANHUI_CASE_MATERIALS,
   ANHUI_PAPER_PROFILES,
   AnhuiPaperId,
+  AuxiliaryDrillPrefs,
+  AuxiliaryStudyState,
   COUNTERMEASURE_CATEGORIES,
   COUNTERMEASURE_FRAMEWORK,
   CountermeasureItem,
@@ -64,6 +66,7 @@ import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import { playRecordBreakSound, playStageChime, playTilePopSound, playWrongSound } from '../utils/sound';
 import { stableOptionOrder } from '../utils/optionOrder';
+import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
 
 export type ShenlunTab = 'workshop' | 'countermeasures' | 'formats' | 'redlines' | 'anhui' | 'saved';
 
@@ -73,10 +76,14 @@ interface ShenlunPageProps {
   initialWorkshopId?: string;
   savedIds: string[];
   masteredIds: string[];
+  auxiliaryState?: AuxiliaryStudyState;
   soundEnabled: boolean;
   onToggleSaved: (id: string) => void;
   onToggleMastered: (id: string) => void;
   onToggleSound: () => void;
+  onUpdateAuxiliaryState?: (updater: (prev: AuxiliaryStudyState) => AuxiliaryStudyState) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
+  onAddCustomIdiom?: (input: { word: string; explanation: string }) => unknown;
   onSavePracticeRecord?: (record: PracticeRecord) => void;
   onBack: () => void;
 }
@@ -164,10 +171,14 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
   initialWorkshopId,
   savedIds,
   masteredIds,
+  auxiliaryState,
   soundEnabled,
   onToggleSaved,
   onToggleMastered,
   onToggleSound,
+  onUpdateAuxiliaryState,
+  onRecordFsrs,
+  onAddCustomIdiom,
   onSavePracticeRecord,
   onBack,
 }) => {
@@ -379,7 +390,18 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
   if (formatBugOpen) {
     return (
       <Suspense fallback={<div className="app-shell" role="status">正在载入公文找茬…</div>}>
-        <ShenlunFormatBugView soundEnabled={soundEnabled} onBack={() => setFormatBugOpen(false)} />
+        <ShenlunFormatBugView
+          soundEnabled={soundEnabled}
+          passedBugIds={auxiliaryState?.shenlunFormatPassedIds}
+          onPassBugId={(id) =>
+            onUpdateAuxiliaryState?.((prev) => {
+              const cur = prev.shenlunFormatPassedIds ?? [];
+              if (cur.includes(id)) return prev;
+              return { ...prev, shenlunFormatPassedIds: [...cur, id] };
+            })
+          }
+          onBack={() => setFormatBugOpen(false)}
+        />
       </Suspense>
     );
   }
@@ -394,6 +416,11 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
         items={formalTermItems}
         soundEnabled={soundEnabled}
         defaultFastFlow
+        drillPrefs={auxiliaryState?.drillPrefs}
+        onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
+          onUpdateAuxiliaryState?.((prev) => ({ ...prev, drillPrefs: { ...(prev.drillPrefs ?? {}), ...patch } }))
+        }
+        onRecordFsrs={onRecordFsrs}
         onToggleSound={onToggleSound}
         onCompleteSession={(rec) => onSavePracticeRecord?.(rec)}
         onRestart={startFormalTermSpeed}
@@ -412,6 +439,11 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
         items={subheadingItems}
         soundEnabled={soundEnabled}
         defaultFastFlow
+        drillPrefs={auxiliaryState?.drillPrefs}
+        onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
+          onUpdateAuxiliaryState?.((prev) => ({ ...prev, drillPrefs: { ...(prev.drillPrefs ?? {}), ...patch } }))
+        }
+        onRecordFsrs={onRecordFsrs}
         onToggleSound={onToggleSound}
         onCompleteSession={(rec) => onSavePracticeRecord?.(rec)}
         onRestart={startSubheadingSpeed}
@@ -601,6 +633,13 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
         <ShenlunGridWorkshop
           soundEnabled={soundEnabled}
           initialItemId={initialWorkshopId}
+          savedDrafts={auxiliaryState?.shenlunWorkshopDrafts}
+          onUpdateDraft={(itemId, text) =>
+            onUpdateAuxiliaryState?.((prev) => ({
+              ...prev,
+              shenlunWorkshopDrafts: { ...(prev.shenlunWorkshopDrafts ?? {}), [itemId]: text },
+            }))
+          }
           onSavePracticeRecord={onSavePracticeRecord}
         />
       )}
@@ -1426,11 +1465,32 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                     });
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 6 }}>
                     <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>{pair.scene}</span>
-                    <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 600 }}>
-                      {revealed ? '点击隐藏' : '点击翻看规范词'}
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      {onAddCustomIdiom ? (
+                        <button
+                          type="button"
+                          className="chip"
+                          style={{ fontSize: 11, padding: '2px 8px' }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            triggerHaptic('light');
+                            onAddCustomIdiom({
+                              word: pair.formal,
+                              explanation: `大白话：${pair.casual} → 申论规范词：${pair.formal}（${pair.scene}）`,
+                            });
+                            setCopyToast('已收进个人闪卡本');
+                            window.setTimeout(() => setCopyToast(null), 1600);
+                          }}
+                        >
+                          收进闪卡本
+                        </button>
+                      ) : null}
+                      <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 600 }}>
+                        {revealed ? '点击隐藏' : '点击翻看规范词'}
+                      </span>
+                    </div>
                   </div>
                   <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>大白话：{pair.casual}</div>
                   <div

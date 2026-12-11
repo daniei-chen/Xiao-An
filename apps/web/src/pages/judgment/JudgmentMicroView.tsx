@@ -3,6 +3,7 @@ import { ChevronLeft, Volume2, VolumeX, Zap } from 'lucide-react';
 import {
   AnalogySecondaryAxis,
   ArgumentPkKind,
+  AuxiliaryDrillPrefs,
   LogicTranslationKind,
   MistakeItem,
   PracticeRecord,
@@ -13,6 +14,7 @@ import {
   buildLogicTranslationMicroBatch,
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../../components/MicroDrillRunner';
+import { UnifiedFsrsRecorder } from '../../hooks/useUnifiedDrillFeedback';
 import { triggerHaptic } from '../../utils/nativeBridge';
 import { scrollPageToTop } from '../../utils/scroll';
 
@@ -26,6 +28,9 @@ export type JudgmentMicroMode =
 interface JudgmentMicroViewProps {
   mode: JudgmentMicroMode;
   soundEnabled: boolean;
+  drillPrefs?: AuxiliaryDrillPrefs;
+  onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
   onToggleSound: () => void;
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
@@ -62,6 +67,9 @@ const ARGUMENT_PK_KINDS: { id: ArgumentPkKind | 'all'; label: string }[] = [
 export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
   mode,
   soundEnabled,
+  drillPrefs,
+  onUpdateDrillPrefs,
+  onRecordFsrs,
   onToggleSound,
   onCompleteSession,
   onMistake,
@@ -173,6 +181,9 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
         items={activeItems}
         soundEnabled={soundEnabled}
         defaultFastFlow
+        drillPrefs={drillPrefs}
+        onUpdateDrillPrefs={onUpdateDrillPrefs}
+        onRecordFsrs={onRecordFsrs}
         onToggleSound={onToggleSound}
         onCompleteSession={onCompleteSession}
         onMistake={onMistake}

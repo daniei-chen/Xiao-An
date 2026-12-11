@@ -12,12 +12,19 @@
 | 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.3.0`** / `versionCode: 42` |
 | 发布基线 | 官网与 GitHub 已正式发布 v0.3.0，发布源码提交为 `71f842a`（Tag `v0.3.0`），正式发布回执已随 `main` 同步 |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
-| 自动化门禁 | `npm test` 共 **321 项**（含 `v030-micro-drills.test.mjs`、`v030-workflow-polish.test.mjs`、`v040-exam-micro.test.mjs` 在内的来源、旧快照判分、续做、同步、原生存档、字体/架构/批量守卫及 20,000 次 Fuzz 压测） |
+| 自动化门禁 | `npm test` 共 **326 项**（含 `v030-micro-drills.test.mjs`、`v030-workflow-polish.test.mjs`、`v040-exam-micro.test.mjs`、`v100-unified-engine.test.mjs` 在内的来源、旧快照判分、续做、同步、原生存档、字体/架构/批量守卫及 20,000 次 Fuzz 压测） |
 | Node 22 服务端门禁 | `npm run test:server:node22` 共 **33 项**（含 `sqlite`/`json` 双引擎云同步 v2 gzip、5 快照上限、快照备注与空间统计） |
-| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，当前本地构建实测 `159,056 B`（离线清单 101 项 / `28.30 MB`，搜索索引 12,970 条，Vite 构建零循环分包警告） |
+| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，当前本地构建实测 `162,013 B`（离线清单 103 项 / `28.34 MB`，搜索索引 12,970 条，Vite 构建零循环分包警告） |
 | 发布分支 | `main` |
 | 当前正式内容 | **4,410 个**学习词条（221 组）、**1,877 道**正式逻辑填空、**633 组**辨析、**453 道**片段阅读 + **60 道**阅读微技、**523 道**可练类比、**640 道**定义、**1,193 道**常识（含 **160 张**历史时间轴/对比/速记卡）、**229 道**政治组合 + **80 组**红蓝易混辨析、**200 组**申论规范词 + **50 例**错因 + **60 道**上位词概括 + **50 题**格子纸工坊 + **12 份**公文格式找茬 + **30 题**材料提炼小标题、**36 组 180 道**固定材料资料题 + **32 题**不动笔速判 + **24 大**数量母题 + **24 条**图推规律 + **3D 空间 / 6 类逻辑 Pro / 翻译推理 40 题 / 力度 PK 36 题**（全科迁移考点 **209 项**）。另有 18 道类比与 20 道逻辑填空待核 |
 | APK 构建核验 | v0.3.0 / versionCode 42，`12,587,647 B`，SHA-256 `86cf2f42111a94c0ab77dac860956ee5c6846f24e233d820ce46d743a809f7cb`，签名沿用原证书 |
+
+### v1.0 脱胎换骨架构重构（Phase 1–4 本地提交待检阅）
+
+- **统一刷题心流与状态一统（Phase 1）**：`types.ts` 与 `storage.ts` 新增 `AuxiliaryStudyState` / `mergeAuxiliaryState` 并遵守 `resetAt` 水位，将 8 项孤立 `localStorage` 数据无损迁入 `SyncPayload` 与云同步；新建 `v100UnifiedEngine.ts` 与 `useUnifiedDrillFeedback.ts`，将 7 套刷题器及各科页内做题循环统一对齐反应时捕获、左滑排雷、秒杀连击胶囊与 FSRS-5 自动评级写回（`useAppStore.ts` 懒加载保持首屏轻量）。
+- **视觉手感、OLED 纯黑与 3D 闪卡（Phase 2）**：扩展 `theme.css` 纯黑 `[data-theme='dark'][data-oled='1']` 与阅读排版密度 `[data-density]`、`QuickFlashcardStream.tsx` 3D 翻卡倾角滑动与 FSRS 写回，并在 `ProfilePage.tsx` 学习偏好开放配置。
+- **知识联网、3 秒驾驶舱与省时账本（Phase 3）**：`CognitiveRadarPage.tsx` 顶部接入「通勤 3 分钟 / 午休 8 分钟 / 睡前磨耳朵」3 秒驾驶舱与清零徽章；`ReviewPage.tsx` 上线「考场提分 & 省时账本」与错题跨模块联动胶囊；`MarkLectureReader.tsx` 新增节末「3 题秒测本节」、`ShenlunPage.tsx` 规范词支持一键「收进闪卡本」、`App.tsx` 系统分享支持离线匹配词典自动结构化摘录。
+- **4 频道离线电台 × Android 原生 TTS（Phase 4）**：`AudioStudyPlayer.tsx` 支持 4 频道动态切换、睡前定时停止（`10m/20m/30m`）、Web Audio 轻量白噪与 `mediaSession` 锁屏控制；`MainActivity.java` / `nativeBridge.ts` / `speechEngine.ts` 接入 Android SDK 原生 `TextToSpeech`。门禁 `npm test` 326/326、`build:web` 首屏 `162,013 B`（零循环分包）、`test:server:node22` 33/33 与 `e2e-headless.mjs` 全部通过。
 
 ### v0.4.0 候选：考场高失分微专练 × 伪掌握诊断 × 随身磨耳朵（本地提交待检阅）
 

@@ -358,6 +358,24 @@ export interface CustomClozeNote {
   updatedAt: number;
 }
 
+export interface AuxiliaryDrillPrefs {
+  fastFlow?: boolean;
+  paceSec?: number;
+  timedSec?: number;
+  readingDensity?: 'compact' | 'comfort' | 'large';
+  oledBlack?: boolean;
+}
+
+export interface AuxiliaryStudyState {
+  shenlunFormatPassedIds?: string[];
+  shenlunWorkshopDrafts?: Record<string, string>;
+  lectureBookmarks?: string[];
+  lectureWeakIds?: string[];
+  cheatsheetPins?: string[];
+  drillPrefs?: AuxiliaryDrillPrefs;
+  updatedAt?: number;
+}
+
 export interface UserPreferences {
   theme: ThemeMode;
   keypadOrder: KeypadOrder;
@@ -443,6 +461,7 @@ export interface SyncPayload {
   planTodos?: PlanTodoItem[];
   fsrsStates?: Record<string, FsrsCardState>;
   customClozeNotes?: CustomClozeNote[];
+  auxiliaryState?: AuxiliaryStudyState;
   /**
    * 今日任务打卡状态（v0.0.8）。
    *

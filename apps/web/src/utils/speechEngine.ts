@@ -1,6 +1,8 @@
+import { speakNativeText, stopNativeSpeech } from './nativeBridge';
+
 /**
  * 零依赖中文语音朗读（随身磨耳朵引擎）：
- * 优先调用原生桥接或 Web Speech API (zh-CN)，在无语音环境中优雅降级为预估时长计时器。
+ * 优先调用 Android 原生 TextToSpeech 桥接 -> Web Speech API (zh-CN) -> 静默时长计时器兜底。
  */
 export interface SpeakOptions {
   rate?: number;
@@ -16,6 +18,10 @@ export function stopSpeech(): void {
     window.clearTimeout(activeTimer);
     activeTimer = null;
   }
+  if (typeof window !== 'undefined' && window.__xiaoanTtsDone) {
+    delete window.__xiaoanTtsDone;
+  }
+  stopNativeSpeech();
   try {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
@@ -45,6 +51,32 @@ export function speakChinese(text: string, opts: SpeakOptions = {}): () => void 
   // Fallback estimated reading duration (ms) when browser/headless lacks TTS engine
   const fallbackMs = Math.max(1200, Math.min(7000, Math.round((clean.length * 165) / Math.max(0.75, rate))));
 
+  // 1. Prefer Android Capacitor Native TextToSpeech bridge (survives screen-off / webview restrictions)
+  try {
+    let nativeSettled = false;
+    const nativeDone = () => {
+      if (nativeSettled || token !== activeToken) return;
+      nativeSettled = true;
+      if (activeTimer !== null) {
+        window.clearTimeout(activeTimer);
+        activeTimer = null;
+      }
+      if (window.__xiaoanTtsDone) delete window.__xiaoanTtsDone;
+      finish();
+    };
+    window.__xiaoanTtsDone = nativeDone;
+    if (speakNativeText(clean, Math.max(0.7, Math.min(2.0, rate)))) {
+      activeTimer = window.setTimeout(nativeDone, fallbackMs + 4500);
+      return () => {
+        if (token === activeToken) stopSpeech();
+      };
+    }
+    if (window.__xiaoanTtsDone) delete window.__xiaoanTtsDone;
+  } catch {
+    // ignore native TTS bridge failure
+  }
+
+  // 2. Web SpeechSynthesis API
   try {
     if ('speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
       const synth = window.speechSynthesis;

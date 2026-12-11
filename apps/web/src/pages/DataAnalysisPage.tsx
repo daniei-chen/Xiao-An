@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import {
   AnswerInputMode,
+  AuxiliaryDrillPrefs,
   DATA_ANALYSIS_ITEMS,
   DataAnalysisType,
   Difficulty,
@@ -24,21 +25,25 @@ import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner
 import { DataAnalysisSetRunner } from '../components/DataAnalysisSetRunner';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { PaginationBar } from '../components/ui/PaginationBar';
+import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
 import { registerBackHandler } from '../utils/nativeBridge';
 
 interface DataAnalysisPageProps {
   preferences: UserPreferences;
   records?: PracticeRecord[];
+  drillPrefs?: AuxiliaryDrillPrefs;
   initialType?: DataAnalysisType;
   initialCount?: number;
   initialMode?: 'hub' | 'full_set';
   autoStart?: boolean;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
+  onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
   onOpenScratchpad: () => void;
   onOpenCheatsheet: () => void;
   onOpenOneTable: () => void;
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
   onBack: () => void;
 }
 
@@ -51,16 +56,19 @@ const COMPACT_LABELS: Partial<Record<DataAnalysisType, string>> = {
 export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   preferences,
   records = [],
+  drillPrefs,
   initialType,
   initialCount,
   initialMode = 'hub',
   autoStart = false,
   onUpdatePrefs,
+  onUpdateDrillPrefs,
   onOpenScratchpad,
   onOpenCheatsheet,
   onOpenOneTable,
   onCompleteSession,
   onMistake,
+  onRecordFsrs,
   onBack,
 }) => {
   const [fullSetMode, setFullSetMode] = useState(initialMode === 'full_set');
@@ -181,6 +189,9 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
         items={microRunner.items}
         soundEnabled={preferences.soundEnabled}
         defaultFastFlow
+        drillPrefs={drillPrefs}
+        onUpdateDrillPrefs={onUpdateDrillPrefs}
+        onRecordFsrs={onRecordFsrs}
         onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
         onCompleteSession={onCompleteSession}
         onMistake={onMistake}
@@ -207,6 +218,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
         onOpenCheatsheet={onOpenCheatsheet}
         onCompleteSession={onCompleteSession}
         onMistake={onMistake}
+        onRecordFsrs={onRecordFsrs}
         onBack={() => {
           if (fixedMaterialId) {
             setFixedMaterialId(null);
@@ -263,6 +275,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
         onRestart={() => (trapActive ? launchTrapDrill() : launchDrill(activeType))}
         onComplete={onCompleteSession}
         onMistake={onMistake}
+        onRecordFsrs={onRecordFsrs}
         onExit={() => {
           setTrapActive(false);
           setQuestions(null);

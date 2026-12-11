@@ -12,6 +12,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  AuxiliaryDrillPrefs,
   MistakeItem,
   PracticeQuestion,
   PracticeRecord,
@@ -27,6 +28,7 @@ import {
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
 import { SettlementRing } from '../components/SettlementRing';
+import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 
@@ -34,11 +36,14 @@ interface QuantTemplatesPageProps {
   preferences: UserPreferences;
   records: PracticeRecord[];
   initialTopic?: QuantTemplateTopic | 'all';
+  drillPrefs?: AuxiliaryDrillPrefs;
+  onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onOpenScratchpad: () => void;
   onOpenCheatsheet: () => void;
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
   onBack: () => void;
 }
 
@@ -46,13 +51,17 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
   preferences,
   records,
   initialTopic = 'all',
+  drillPrefs,
+  onUpdateDrillPrefs,
   onUpdatePrefs,
   onOpenScratchpad,
   onOpenCheatsheet,
   onCompleteSession,
   onMistake,
+  onRecordFsrs,
   onBack,
 }) => {
+  const feedback = useUnifiedDrillFeedback(onRecordFsrs);
   const [topic, setTopic] = useState<QuantTemplateTopic | 'all'>(initialTopic);
   const [topicQuery, setTopicQuery] = useState('');
   const [batchSize, setBatchSize] = useState(8);
@@ -192,6 +201,9 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
         items={eyeItems}
         soundEnabled={preferences.soundEnabled}
         defaultFastFlow
+        drillPrefs={drillPrefs}
+        onUpdateDrillPrefs={onUpdateDrillPrefs}
+        onRecordFsrs={onRecordFsrs}
         onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
         onCompleteSession={onCompleteSession}
         onMistake={onMistake}
@@ -288,6 +300,7 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
         setSelectedId(null);
         setRevealedHints(0);
         setEliminated(new Set());
+        feedback.resetForQuestion();
         return;
       }
       const durationMs = Math.max(1000, Date.now() - startMsRef.current);
@@ -313,10 +326,11 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
     };
 
     const handlePick = (optId: string) => {
-      if (answered) return;
+      if (answered || feedback.shouldSuppressClickAfterSwipe()) return;
       clearFastTimer();
       setSelectedId(optId);
       const res = gradeAnswer(q, optId);
+      feedback.commitOutcome(`quant:${q.id}`, res.correct);
       if (res.correct) {
         triggerHaptic('success');
         playCorrectSound(preferences.soundEnabled);
@@ -435,16 +449,10 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
             {(q.options ?? []).map((opt) => {
               const isPicked = selectedId === opt.id;
               const isAns = opt.id === String(q.expectedValue);
-              const isElim = !answered && eliminated.has(opt.id);
+              const isElim = !answered && feedback.eliminatedIds.has(opt.id);
               const toggleElimOpt = () => {
                 if (answered) return;
-                triggerHaptic('light');
-                setEliminated((prev) => {
-                  const next = new Set(prev);
-                  if (next.has(opt.id)) next.delete(opt.id);
-                  else next.add(opt.id);
-                  return next;
-                });
+                feedback.toggleEliminate(opt.id);
               };
               let border = '1px solid var(--border-strong)';
               let bg = 'var(--surface)';
@@ -463,12 +471,13 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
                     type="button"
                     disabled={answered}
                     onClick={() => handlePick(opt.id)}
+                    {...feedback.bindOptionSwipe(opt.id, answered)}
                     onContextMenu={(e) => {
                       if (answered) return;
                       e.preventDefault();
                       toggleElimOpt();
                     }}
-                    className={isElim ? 'micro-option--eliminated' : undefined}
+                    className={isElim ? 'micro-option--eliminated opt-elim-strike' : undefined}
                     style={{
                       flex: 1,
                       border,

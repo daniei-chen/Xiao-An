@@ -30,6 +30,7 @@ import {
   uid,
 } from '@xingce/core';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
+import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
 import { scrollPageToTop } from '../utils/scroll';
 import { playCorrectSound, playRecordBreakSound, playStageChime, playWrongSound } from '../utils/sound';
 import { usePracticeDraft } from '../utils/practiceDraft';
@@ -46,6 +47,7 @@ interface IdiomContextRunnerProps {
   onQuickAddWord?: (word: string, exampleSentence?: string) => void;
   onSavePracticeRecord: (record: PracticeRecord) => void;
   onAddMistakes?: (mistakes: MistakeItem[]) => void;
+  onRecordFsrs?: UnifiedFsrsRecorder;
   onBack: () => void;
 }
 
@@ -164,8 +166,10 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
   onQuickAddWord,
   onSavePracticeRecord,
   onAddMistakes,
+  onRecordFsrs,
   onBack,
 }) => {
+  const feedback = useUnifiedDrillFeedback(onRecordFsrs);
   const [phase, setPhase] = useState<'setup' | 'practice' | 'summary'>('setup');
   const [tag, setTag] = useState<'all' | IdiomContextTag>(initialTag);
   const [count, setCount] = useState(initialCount);
@@ -182,7 +186,6 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
   const [causeTag, setCauseTag] = useState<MistakeCauseTag | undefined>();
   const [keptUncertain, setKeptUncertain] = useState(false);
   const [xrayOn, setXrayOn] = useState(false);
-  const [eliminated, setEliminated] = useState<Set<number>>(() => new Set());
   const [fastFlow, setFastFlow] = useState<boolean>(() => {
     try {
       return localStorage.getItem('xiaoan_fast_flow_v1') === '1';
@@ -325,7 +328,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
 
   useEffect(() => {
     advancingRef.current = false;
-    setEliminated(new Set());
+    feedback.resetForQuestion();
   }, [cursor, phase]);
 
   const startBatch = (nextTag = tag, nextCount = count, customList?: IdiomContextDrill[]) => {
@@ -361,9 +364,11 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
 
   const handlePick = (optionIndex: number) => {
     if (!current || phase !== 'practice' || pickedIndexRef.current !== null) return;
+    if (feedback.shouldSuppressClickAfterSwipe()) return;
     pickedIndexRef.current = optionIndex;
     setPickedIndex(optionIndex);
     const correct = optionIndex === current.answerIndex;
+    feedback.commitOutcome(`context:${current.id}`, correct);
     const nextStreak = correct ? streak + 1 : 0;
     setStreak(nextStreak);
     setBestStreak((previous) => Math.max(previous, nextStreak));
@@ -562,6 +567,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
         <span>{cursor + 1} / {drills.length} · {current.tag}</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {streak >= 2 ? <span className="context-streak"><Flame size={14} /> 连对 {streak}</span> : null}
+          {feedback.flashCombo >= 2 ? <span className="combo-pill">秒杀×{feedback.flashCombo}</span> : null}
           <button
             type="button"
             className={`chip ${fastFlow ? 'chip--active' : ''}`}
@@ -605,23 +611,19 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
           const selected = pickedIndex === index;
           const right = answered && index === current.answerIndex;
           const wrong = answered && selected && !right;
-          const isElim = !answered && eliminated.has(index);
+          const isElim = !answered && feedback.eliminatedIds.has(String(index));
           return (
             <div key={`${current.id}-${index}`} className="micro-option-row">
               <button
                 type="button"
-                className={`btn context-option ${right ? 'context-option--right' : ''} ${wrong ? 'context-option--wrong' : ''} ${isElim ? 'context-option--eliminated' : ''}`}
+                className={`btn context-option ${right ? 'context-option--right' : ''} ${wrong ? 'context-option--wrong' : ''} ${isElim ? 'context-option--eliminated opt-elim-strike' : ''}`}
                 disabled={answered}
                 onClick={() => handlePick(index)}
+                {...feedback.bindOptionSwipe(String(index), answered)}
                 onContextMenu={(e) => {
                   if (!answered) {
                     e.preventDefault();
-                    setEliminated((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(index)) next.delete(index);
-                      else next.add(index);
-                      return next;
-                    });
+                    feedback.toggleEliminate(String(index));
                   }
                 }}
               >
@@ -636,16 +638,8 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
                   className={`opt-elim-btn${isElim ? ' opt-elim-btn--active' : ''}`}
                   aria-label={isElim ? `取消排除 ${String.fromCharCode(65 + index)}` : `排除选项 ${String.fromCharCode(65 + index)}`}
                   aria-pressed={isElim}
-                  title={isElim ? '恢复此项' : '排除划掉'}
-                  onClick={() => {
-                    triggerHaptic('light');
-                    setEliminated((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(index)) next.delete(index);
-                      else next.add(index);
-                      return next;
-                    });
-                  }}
+                  title={isElim ? '恢复此项' : '左滑或点击排除'}
+                  onClick={() => feedback.toggleEliminate(String(index))}
                 >
                   ×
                 </button>
