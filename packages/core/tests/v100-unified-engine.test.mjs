@@ -154,7 +154,7 @@ test('parseSharedTextToCard & buildKnowledgeLinksForMistake: 识别结构并生�
   assert.ok(links.some((l) => l.kind === 'radio'));
 });
 
-test('buildSmartRadioChannels: 离线生成 4 个公考磨耳朵电台频道', () => {
+test('buildSmartRadioChannels: 离线生成 5 个公考磨耳朵电台频道（含私人笔记台）', () => {
   const payload = createEmptyPayload();
   payload.mistakes.push({
     id: 'm1',
@@ -174,11 +174,12 @@ test('buildSmartRadioChannels: 离线生成 4 个公考磨耳朵电台频道', (
     redBlueCards: [{ id: 'rb1', statement: '实践是检验真理的唯一标准', verdict: true, correction: '准确' }],
     shenlunTerms: [{ id: 'sl1', spoken: '老百姓办事不用跑很多趟', formal: '最多跑一次' }],
   });
-  assert.equal(channels.length, 4);
+  assert.equal(channels.length, 5);
   assert.equal(channels[0].items.length, 1);
   assert.equal(channels[1].items.length, 1);
   assert.equal(channels[2].items.length, 1);
   assert.equal(channels[3].items.length, 1);
+  assert.equal(channels[4].id, 'personal_notes');
 });
 
 test('auxiliaryState: 合并、导入校验与 resetAt 清空水位保护', () => {

@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  BookmarkPlus,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -50,6 +51,7 @@ interface IdiomContextRunnerProps {
   onSavePracticeRecord: (record: PracticeRecord) => void;
   onAddMistakes?: (mistakes: MistakeItem[]) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; source?: string }) => void;
   onBack: () => void;
 }
 
@@ -169,6 +171,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
   onSavePracticeRecord,
   onAddMistakes,
   onRecordFsrs,
+  onSaveMemoryCard,
   onBack,
 }) => {
   const feedback = useUnifiedDrillFeedback(onRecordFsrs);
@@ -188,6 +191,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
   const [causeTag, setCauseTag] = useState<MistakeCauseTag | undefined>();
   const [keptUncertain, setKeptUncertain] = useState(false);
   const [xrayOn, setXrayOn] = useState(false);
+  const [savedCardIds, setSavedCardIds] = useState<Set<string>>(() => new Set());
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const [fastFlow, setFastFlow] = useState<boolean>(() => {
     try {
@@ -748,7 +752,29 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
               {current.evidenceWords ? <Suspense fallback={<p>正在打开选词依据…</p>}><VerbalFrequencyEvidence words={current.evidenceWords} /></Suspense> : null}
             </div> : null}
           </details>
-          <button type="button" className="btn btn-primary btn-pill context-next" onClick={handleNext}>{cursor + 1 >= drills.length ? '查看本轮结果' : '下一题'} <ArrowRight size={16} /></button>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            {onSaveMemoryCard ? (
+              <button
+                type="button"
+                className={`chip ${savedCardIds.has(current.id) ? 'chip--active' : ''}`}
+                style={{ fontSize: 12, padding: '8px 12px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                disabled={savedCardIds.has(current.id)}
+                onClick={() => {
+                  triggerHaptic('success');
+                  setSavedCardIds((prev) => new Set(prev).add(current.id));
+                  onSaveMemoryCard({
+                    front: current.sentence.slice(0, 140),
+                    back: `正解：${current.options[current.answerIndex]}｜${current.keyPoint}`,
+                    tag: '逻辑填空',
+                    source: current.tag,
+                  });
+                }}
+              >
+                <BookmarkPlus size={14} /> {savedCardIds.has(current.id) ? '已收进记忆卡' : '收进记忆卡'}
+              </button>
+            ) : null}
+            <button type="button" className="btn btn-primary btn-pill context-next" onClick={handleNext}>{cursor + 1 >= drills.length ? '查看本轮结果' : '下一题'} <ArrowRight size={16} /></button>
+          </div>
         </section>
       ) : null}
       <QuestionErrataModal target={errataTarget} onClose={() => setErrataTarget(null)} />

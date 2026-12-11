@@ -15,6 +15,7 @@ import {
   COMMON_SENSE_V020_CARDS,
   CONFUSABLE_WORD_PAIRS,
   CORE_FORMULAS,
+  DATA_FORMULA_REFLEX_DRILLS,
   DATA_MENTAL_JUDGE_DRILLS,
   DATA_QUICK_PITFALL_DRILLS,
   DEFINITION_COMPONENT_DRILLS,
@@ -24,6 +25,7 @@ import {
   GRAPHIC_FEATURE_TRIGGER_DRILLS,
   IDIOM_CONTEXT_DRILLS,
   IDIOM_LIBRARY,
+  LOGIC_BREAKTHROUGH_DRILLS,
   LOGIC_TRANSLATION_MICRO_DRILLS,
   MARK_LECTURE_PARTS,
   ONE_WORD_DIFF_DRILLS,
@@ -43,6 +45,7 @@ import {
   SHENLUN_SUPERORDINATE_DRILLS,
   SHENLUN_WORKSHOP_ITEMS,
   THEORY_RED_BLUE_CARDS,
+  VERBAL_ORDER_ANCHOR_DRILLS,
   VERBAL_PAIR_NUANCE_DRILLS,
   VERBAL_WORD_FREQUENCIES,
 } from '../packages/core/dist/esm/index.js';
@@ -577,6 +580,42 @@ export function buildSearchIndexPayload() {
       n: clip(d.oneLineVerdict, 96),
       h: clip(`${d.prompt} ${d.explanation}`, 120).toLowerCase(),
       a: { kind: 'route', route: { view: 'data_analysis' } },
+    });
+  }
+
+  for (const d of DATA_FORMULA_REFLEX_DRILLS) {
+    entries.push({
+      k: `dfr_${d.id}`,
+      s: 'formula',
+      b: `公式瞬识 · ${d.tagLabel}`,
+      t: clip(d.prompt, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.detailExplanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'data_analysis' } },
+    });
+  }
+
+  for (const d of VERBAL_ORDER_ANCHOR_DRILLS) {
+    entries.push({
+      k: `voa_${d.id}`,
+      s: 'verbal',
+      b: `语句排序 · ${d.tagLabel}`,
+      t: clip(d.prompt, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.detailExplanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'idioms', initialMode: 'order_anchor' } },
+    });
+  }
+
+  for (const d of LOGIC_BREAKTHROUGH_DRILLS) {
+    entries.push({
+      k: `lbd_${d.id}`,
+      s: 'judgment',
+      b: `朴素突破 · ${d.tagLabel}`,
+      t: clip(d.prompt, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.detailExplanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'judgment', initialMode: 'logic_breakthrough' } },
     });
   }
 

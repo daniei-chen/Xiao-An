@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Bell,
   BookOpen,
   Calendar,
   Camera,
@@ -52,6 +53,7 @@ import {
   APP_VERSION,
   UpdateCheckResult,
   registerBackHandler,
+  syncNativeDailyReminder,
 } from '../utils/nativeBridge';
 
 const BackupSection = lazy(() =>
@@ -1314,6 +1316,72 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 >
                   <span className="toggle-thumb" />
                 </button>
+              </div>
+
+              <div className="inset-divider" />
+
+              <div className="inset-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span className="settings-icon" style={{ background: '#5856D6' }}>
+                      <Bell size={15.5} />
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 16, fontWeight: 600 }}>每日温和提醒（纯本地）</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        不依赖推送服务 · 提醒今日 FSRS 临界抢救
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className={'toggle-switch' + (auxiliaryState?.dailyReminder?.enabled ? ' on' : '')}
+                    onClick={() => {
+                      const cur = auxiliaryState?.dailyReminder ?? { enabled: false, hour: 20, minute: 30 };
+                      const next = { ...cur, enabled: !cur.enabled };
+                      onUpdateAuxiliaryState?.((prev) => ({
+                        ...prev,
+                        dailyReminder: next,
+                      }));
+                      syncNativeDailyReminder(next);
+                    }}
+                    aria-label="每日温和提醒（纯本地）"
+                  >
+                    <span className="toggle-thumb" />
+                  </button>
+                </div>
+                {auxiliaryState?.dailyReminder?.enabled ? (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingLeft: 42 }}>
+                    {[
+                      { label: '08:00 早间', hour: 8, minute: 0 },
+                      { label: '12:30 午休', hour: 12, minute: 30 },
+                      { label: '20:30 晚间', hour: 20, minute: 30 },
+                      { label: '21:30 睡前', hour: 21, minute: 30 },
+                    ].map((slot) => {
+                      const active =
+                        auxiliaryState.dailyReminder?.hour === slot.hour &&
+                        auxiliaryState.dailyReminder?.minute === slot.minute;
+                      return (
+                        <button
+                          key={slot.label}
+                          type="button"
+                          className={`chip ${active ? 'chip--active' : ''}`}
+                          style={{ fontSize: 11.5, padding: '4px 10px' }}
+                          onClick={() => {
+                            const next = { enabled: true, hour: slot.hour, minute: slot.minute };
+                            onUpdateAuxiliaryState?.((prev) => ({
+                              ...prev,
+                              dailyReminder: next,
+                            }));
+                            syncNativeDailyReminder(next);
+                          }}
+                        >
+                          {slot.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
               </div>
 
               <div className="inset-divider" />

@@ -8,6 +8,7 @@ exports.sanitizeImportedPayload = sanitizeImportedPayload;
 exports.migratePayload = migratePayload;
 exports.mergeSyncPayloadsWithStats = mergeSyncPayloadsWithStats;
 exports.mergeSyncPayloads = mergeSyncPayloads;
+exports.mergeAuxiliaryState = mergeAuxiliaryState;
 exports.computeReviewSummary = computeReviewSummary;
 exports.computeDailyTrends = computeDailyTrends;
 exports.computeWeaknessRanking = computeWeaknessRanking;
@@ -335,7 +336,8 @@ function sanitizeImportedPayload(raw) {
         'focusSessions' in obj ||
         'theoryProgress' in obj ||
         'customIdioms' in obj ||
-        'planTodos' in obj;
+        'planTodos' in obj ||
+        'auxiliaryState' in obj;
     if (!hasKnownKey)
         return null;
     const base = createEmptyPayload();
@@ -407,12 +409,169 @@ function sanitizeImportedPayload(raw) {
         profile: obj.profile && typeof obj.profile === 'object' && !Array.isArray(obj.profile)
             ? { ...exports.DEFAULT_PROFILE, ...obj.profile }
             : { ...exports.DEFAULT_PROFILE },
+        ...(sanitizeAuxiliaryState(obj.auxiliaryState) ? { auxiliaryState: sanitizeAuxiliaryState(obj.auxiliaryState) } : {}),
+    };
+}
+function sanitizeIdList(raw, maxLen = 300) {
+    if (!Array.isArray(raw))
+        return undefined;
+    const out = [];
+    const seen = new Set();
+    for (const item of raw) {
+        if (typeof item !== 'string')
+            continue;
+        const trimmed = item.trim();
+        if (!trimmed || seen.has(trimmed))
+            continue;
+        seen.add(trimmed);
+        out.push(trimmed);
+        if (out.length >= maxLen)
+            break;
+    }
+    return out.length > 0 ? out : undefined;
+}
+function sanitizeWorkshopDrafts(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+        return undefined;
+    const out = {};
+    let count = 0;
+    for (const [k, v] of Object.entries(raw)) {
+        if (!k || k === '__proto__' || k === 'constructor' || k === 'prototype')
+            continue;
+        if (typeof v !== 'string')
+            continue;
+        const text = v.slice(0, 6000);
+        if (!text.trim())
+            continue;
+        out[k] = text;
+        count++;
+        if (count >= 80)
+            break;
+    }
+    return count > 0 ? out : undefined;
+}
+function sanitizeDrillPrefs(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+        return undefined;
+    const obj = raw;
+    const out = {};
+    if (typeof obj.fastFlow === 'boolean')
+        out.fastFlow = obj.fastFlow;
+    if (typeof obj.paceSec === 'number' && Number.isFinite(obj.paceSec) && obj.paceSec >= 0) {
+        out.paceSec = obj.paceSec;
+    }
+    if (typeof obj.timedSec === 'number' && Number.isFinite(obj.timedSec) && obj.timedSec >= 0) {
+        out.timedSec = obj.timedSec;
+    }
+    if (obj.readingDensity === 'compact' || obj.readingDensity === 'comfort' || obj.readingDensity === 'large') {
+        out.readingDensity = obj.readingDensity;
+    }
+    if (typeof obj.oledBlack === 'boolean')
+        out.oledBlack = obj.oledBlack;
+    if (typeof obj.dailyGoalQuestions === 'number' &&
+        Number.isFinite(obj.dailyGoalQuestions) &&
+        Number.isInteger(obj.dailyGoalQuestions)) {
+        out.dailyGoalQuestions = Math.max(5, Math.min(100, obj.dailyGoalQuestions));
+    }
+    return Object.keys(out).length > 0 ? out : undefined;
+}
+function sanitizeCustomMemoryCards(raw) {
+    if (!Array.isArray(raw))
+        return undefined;
+    const map = new Map();
+    for (const item of raw) {
+        if (!item || typeof item !== 'object')
+            continue;
+        const obj = item;
+        if (typeof obj.id !== 'string' || !obj.id.trim())
+            continue;
+        if (typeof obj.front !== 'string' || !obj.front.trim())
+            continue;
+        if (typeof obj.back !== 'string' || !obj.back.trim())
+            continue;
+        const createdAt = typeof obj.createdAt === 'number' && Number.isFinite(obj.createdAt) ? obj.createdAt : 0;
+        const updatedAt = typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : createdAt;
+        const card = {
+            id: obj.id.trim().slice(0, 80),
+            front: obj.front.trim().slice(0, 240),
+            back: obj.back.trim().slice(0, 600),
+            tag: typeof obj.tag === 'string' && obj.tag.trim() ? obj.tag.trim().slice(0, 32) : '自建笔记',
+            ...(typeof obj.source === 'string' && obj.source.trim() ? { source: obj.source.trim().slice(0, 80) } : {}),
+            createdAt,
+            updatedAt,
+        };
+        const prev = map.get(card.id);
+        if (!prev || card.updatedAt >= prev.updatedAt) {
+            map.set(card.id, card);
+        }
+    }
+    if (map.size === 0)
+        return undefined;
+    return Array.from(map.values())
+        .sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0))
+        .slice(0, 500);
+}
+function sanitizeDailyReminder(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+        return undefined;
+    const obj = raw;
+    if (typeof obj.enabled !== 'boolean')
+        return undefined;
+    const hour = typeof obj.hour === 'number' && Number.isInteger(obj.hour) ? Math.max(0, Math.min(23, obj.hour)) : 20;
+    const minute = typeof obj.minute === 'number' && Number.isInteger(obj.minute) ? Math.max(0, Math.min(59, obj.minute)) : 30;
+    return { enabled: obj.enabled, hour, minute };
+}
+function sanitizeAuxiliaryState(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+        return undefined;
+    const obj = raw;
+    const shenlunFormatPassedIds = sanitizeIdList(obj.shenlunFormatPassedIds);
+    const shenlunWorkshopDrafts = sanitizeWorkshopDrafts(obj.shenlunWorkshopDrafts);
+    const lectureBookmarks = sanitizeIdList(obj.lectureBookmarks);
+    const lectureWeakIds = sanitizeIdList(obj.lectureWeakIds);
+    const cheatsheetPins = sanitizeIdList(obj.cheatsheetPins);
+    const microSeenIds = sanitizeIdList(obj.microSeenIds, 1200);
+    const onboardingDone = typeof obj.onboardingDone === 'boolean' ? obj.onboardingDone : undefined;
+    const drillPrefs = sanitizeDrillPrefs(obj.drillPrefs);
+    const customMemoryCards = sanitizeCustomMemoryCards(obj.customMemoryCards);
+    const dailyReminder = sanitizeDailyReminder(obj.dailyReminder);
+    const updatedAt = typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) && obj.updatedAt > 0
+        ? obj.updatedAt
+        : undefined;
+    if (!shenlunFormatPassedIds &&
+        !shenlunWorkshopDrafts &&
+        !lectureBookmarks &&
+        !lectureWeakIds &&
+        !cheatsheetPins &&
+        !microSeenIds &&
+        onboardingDone === undefined &&
+        !drillPrefs &&
+        !customMemoryCards &&
+        !dailyReminder &&
+        updatedAt === undefined) {
+        return undefined;
+    }
+    return {
+        ...(shenlunFormatPassedIds ? { shenlunFormatPassedIds } : {}),
+        ...(shenlunWorkshopDrafts ? { shenlunWorkshopDrafts } : {}),
+        ...(lectureBookmarks ? { lectureBookmarks } : {}),
+        ...(lectureWeakIds ? { lectureWeakIds } : {}),
+        ...(cheatsheetPins ? { cheatsheetPins } : {}),
+        ...(microSeenIds ? { microSeenIds } : {}),
+        ...(onboardingDone !== undefined ? { onboardingDone } : {}),
+        ...(drillPrefs ? { drillPrefs } : {}),
+        ...(customMemoryCards ? { customMemoryCards } : {}),
+        ...(dailyReminder ? { dailyReminder } : {}),
+        ...(updatedAt !== undefined ? { updatedAt } : {}),
     };
 }
 /** 当前 SyncPayload 结构版本（迁移终点）。新增存档字段时递增。 */
 exports.CURRENT_PAYLOAD_VERSION = 3;
 /** SyncPayload 自身已定义的顶层字段名；其余字段视为「结构外数据」，迁移时原样保留。 */
-const SYNC_PAYLOAD_KEYS = new Set(Object.keys(createEmptyPayload()));
+const SYNC_PAYLOAD_KEYS = new Set([
+    ...Object.keys(createEmptyPayload()),
+    'auxiliaryState',
+]);
 /** 迁移来自磁盘 / 用户导入的 JSON 时禁止写入的原型链键，避免原型污染。 */
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 function isPlainRecord(value) {
@@ -521,6 +680,7 @@ function mergeSyncPayloadsWithStats(local, remote, options = {}) {
         'planTodos',
         'fsrsStates',
         'customClozeNotes',
+        'auxiliaryState',
     ]);
     const unknownTop = {};
     for (const src of [local, remote]) {
@@ -573,6 +733,17 @@ function mergeSyncPayloadsWithStats(local, remote, options = {}) {
                     customClozeNotes: mergeCustomClozeNotes(local.customClozeNotes ?? [], remote.customClozeNotes ?? []),
                 }
                 : {}),
+            ...(() => {
+                const keepAux = (aux) => {
+                    if (!aux)
+                        return undefined;
+                    if (resetAt > 0 && (aux.updatedAt ?? 0) < resetAt)
+                        return undefined;
+                    return aux;
+                };
+                const mergedAux = mergeAuxiliaryState(keepAux(local.auxiliaryState), keepAux(remote.auxiliaryState));
+                return mergedAux ? { auxiliaryState: mergedAux } : {};
+            })(),
         },
         dropped: {
             records: records.dropped,
@@ -708,6 +879,68 @@ function mergeCustomClozeNotes(a, b) {
     return Array.from(map.values())
         .sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0))
         .slice(0, 200);
+}
+function mergeAuxiliaryState(a, b) {
+    const sa = sanitizeAuxiliaryState(a);
+    const sb = sanitizeAuxiliaryState(b);
+    if (!sa && !sb)
+        return undefined;
+    if (!sa)
+        return sb;
+    if (!sb)
+        return sa;
+    const aTs = sa.updatedAt ?? 0;
+    const bTs = sb.updatedAt ?? 0;
+    const primary = bTs >= aTs ? sb : sa;
+    const secondary = bTs >= aTs ? sa : sb;
+    const mergeIds = (xs, ys, maxLen = 300) => {
+        const merged = Array.from(new Set([...(xs ?? []), ...(ys ?? [])])).slice(0, maxLen);
+        return merged.length > 0 ? merged : undefined;
+    };
+    const drafts = {};
+    for (const [k, v] of Object.entries(secondary.shenlunWorkshopDrafts ?? {})) {
+        if (v.trim())
+            drafts[k] = v.slice(0, 6000);
+    }
+    for (const [k, v] of Object.entries(primary.shenlunWorkshopDrafts ?? {})) {
+        if (v.trim())
+            drafts[k] = v.slice(0, 6000);
+    }
+    const limitedDrafts = {};
+    for (const [k, v] of Object.entries(drafts).slice(0, 80)) {
+        limitedDrafts[k] = v;
+    }
+    const drillPrefs = {
+        ...(secondary.drillPrefs ?? {}),
+        ...(primary.drillPrefs ?? {}),
+    };
+    const mergedCards = sanitizeCustomMemoryCards([
+        ...(secondary.customMemoryCards ?? []),
+        ...(primary.customMemoryCards ?? []),
+    ]);
+    const mergedReminder = primary.dailyReminder ?? secondary.dailyReminder;
+    const shenlunFormatPassedIds = mergeIds(sa.shenlunFormatPassedIds, sb.shenlunFormatPassedIds);
+    const lectureBookmarks = mergeIds(sa.lectureBookmarks, sb.lectureBookmarks);
+    const lectureWeakIds = mergeIds(sa.lectureWeakIds, sb.lectureWeakIds);
+    const cheatsheetPins = mergeIds(sa.cheatsheetPins, sb.cheatsheetPins);
+    const microSeenIds = mergeIds(sa.microSeenIds, sb.microSeenIds, 1200);
+    const onboardingDone = sa.onboardingDone || sb.onboardingDone ? true : undefined;
+    const hasDrafts = Object.keys(limitedDrafts).length > 0;
+    const hasPrefs = Object.keys(drillPrefs).length > 0;
+    const maxUpdatedAt = Math.max(aTs, bTs);
+    return {
+        ...(shenlunFormatPassedIds ? { shenlunFormatPassedIds } : {}),
+        ...(hasDrafts ? { shenlunWorkshopDrafts: limitedDrafts } : {}),
+        ...(lectureBookmarks ? { lectureBookmarks } : {}),
+        ...(lectureWeakIds ? { lectureWeakIds } : {}),
+        ...(cheatsheetPins ? { cheatsheetPins } : {}),
+        ...(microSeenIds ? { microSeenIds } : {}),
+        ...(onboardingDone !== undefined ? { onboardingDone } : {}),
+        ...(hasPrefs ? { drillPrefs } : {}),
+        ...(mergedCards ? { customMemoryCards: mergedCards } : {}),
+        ...(mergedReminder ? { dailyReminder: mergedReminder } : {}),
+        ...(maxUpdatedAt > 0 ? { updatedAt: maxUpdatedAt } : {}),
+    };
 }
 function mergeMistakes(a, b) {
     return mergeMistakesWithDropped(a, b, exports.SYNC_LIMITS.mistakes).items;

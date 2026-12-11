@@ -40,7 +40,7 @@ export type PracticeRoute =
   | { view: 'warmup' }
   | {
       view: 'idioms';
-      initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'library' | 'pair_nuance' | 'reading_structure';
+      initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'library' | 'pair_nuance' | 'reading_structure' | 'order_anchor';
       initialRoundSize?: number;
       initialScope?: StudyQueueScope;
       initialWordId?: string;
@@ -49,7 +49,7 @@ export type PracticeRoute =
     }
   | { view: 'theory'; initialCardId?: string; initialSection?: 'lecture' | 'combo' | 'cards' | 'redblue'; initialLectureTopicId?: string }
   | { view: 'shenlun'; initialTab?: ShenlunTab; initialPaper?: AnhuiPaperId; initialWorkshopId?: string }
-  | { view: 'judgment'; initialMode?: 'hub' | 'graphic' | 'logic' | 'analogy' | 'definition' | 'feature_trigger' | 'analogy_secondary' | 'def_component' | 'logic_translation' | 'argument_pk' }
+  | { view: 'judgment'; initialMode?: 'hub' | 'graphic' | 'logic' | 'analogy' | 'definition' | 'feature_trigger' | 'analogy_secondary' | 'def_component' | 'logic_translation' | 'argument_pk' | 'logic_breakthrough' }
   | { view: 'common_sense'; initialTopic?: CommonSenseTopic | 'all'; initialDetailId?: string }
   | { view: 'micro_mock' }
   | { view: 'genesis_lab' }

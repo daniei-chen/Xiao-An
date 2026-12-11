@@ -1,4 +1,4 @@
-import { ThemeMode } from '@xingce/core';
+import { DailyReminderPref, ThemeMode } from '@xingce/core';
 import { validateTheoryPack } from './theoryPackValidation';
 import { APP_VERSION, APP_VERSION_CODE } from './version.generated';
 
@@ -32,6 +32,8 @@ interface XingceNativeBridge {
   getNativeStorageStats?: () => string | null;
   speakText?: (text: string, rate: number) => boolean;
   stopSpeech?: () => void;
+  setKeepScreenOn?: (on: boolean) => void;
+  scheduleDailyReminder?: (hour: number, minute: number, enabled: boolean) => void;
 }
 
 declare global {
@@ -351,9 +353,10 @@ if (typeof window !== 'undefined') {
   };
 }
 
-export function syncNativeTheme(theme: 'light' | 'dark'): void {
+export function syncNativeTheme(theme: 'light' | 'dark', oledBlack = false): void {
   try {
-    window.XingceNative?.setTheme?.(theme);
+    const val = theme === 'dark' && oledBlack ? 'oled' : theme;
+    window.XingceNative?.setTheme?.(val);
   } catch {
     // ignore outside native shell
   }
@@ -531,5 +534,25 @@ export function stopNativeSpeech(): void {
     window.XingceNative?.stopSpeech?.();
   } catch {
     // ignore unsupported environments
+  }
+}
+
+export function setNativeKeepScreenOn(enabled: boolean): void {
+  try {
+    window.XingceNative?.setKeepScreenOn?.(Boolean(enabled));
+  } catch {
+    // ignore outside native shell
+  }
+}
+
+export function syncNativeDailyReminder(pref: DailyReminderPref): void {
+  try {
+    window.XingceNative?.scheduleDailyReminder?.(
+      Math.max(0, Math.min(23, Math.floor(pref.hour))),
+      Math.max(0, Math.min(59, Math.floor(pref.minute))),
+      Boolean(pref.enabled)
+    );
+  } catch {
+    // ignore outside native shell
   }
 }

@@ -1,10 +1,13 @@
 package com.xingce.assistant;
 
+import android.app.AlarmManager;
+import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
@@ -19,6 +22,7 @@ import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -47,6 +51,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -91,12 +96,18 @@ public class MainActivity extends BridgeActivity {
         });
         ViewCompat.requestApplyInsets(contentView);
 
-        applySystemBarTheme(false);
+        SharedPreferences uiPrefs = getSharedPreferences("xiaoan_ui_prefs", MODE_PRIVATE);
+        String savedTheme = uiPrefs.getString("last_theme", "");
+        boolean sysNight = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        boolean initOled = "oled".equalsIgnoreCase(savedTheme);
+        boolean initDark = initOled || "dark".equalsIgnoreCase(savedTheme) || (savedTheme.isEmpty() && sysNight);
+        applySystemBarTheme(initDark, initOled);
 
         if (this.bridge != null && this.bridge.getWebView() != null) {
             WebView webView = this.bridge.getWebView();
             WebSettings settings = webView.getSettings();
             settings.setTextZoom(100);
+            webView.setBackgroundColor(initOled ? Color.BLACK : initDark ? Color.parseColor("#0B0B0D") : Color.parseColor("#F6F7F9"));
             webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
             webView.addJavascriptInterface(new XingceNativeBridge(), "XingceNative");
         }
@@ -243,9 +254,9 @@ public class MainActivity extends BridgeActivity {
         } catch (Throwable ignored) {}
     }
 
-    private void applySystemBarTheme(boolean dark) {
+    private void applySystemBarTheme(boolean dark, boolean oled) {
         Window window = getWindow();
-        int barColor = dark ? Color.BLACK : Color.WHITE;
+        int barColor = oled ? Color.BLACK : (dark ? Color.parseColor("#0B0B0D") : Color.WHITE);
         window.setStatusBarColor(Color.TRANSPARENT);
         window.setNavigationBarColor(Color.TRANSPARENT);
         View decorView = window.getDecorView();
@@ -253,6 +264,9 @@ public class MainActivity extends BridgeActivity {
         View contentView = findViewById(android.R.id.content);
         if (contentView != null) {
             contentView.setBackgroundColor(barColor);
+        }
+        if (this.bridge != null && this.bridge.getWebView() != null) {
+            this.bridge.getWebView().setBackgroundColor(barColor);
         }
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, decorView);
         if (controller != null) {
@@ -951,8 +965,67 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void setTheme(String theme) {
-            final boolean isDark = "dark".equalsIgnoreCase(theme);
-            runOnUiThread(() -> applySystemBarTheme(isDark));
+            final boolean isOled = "oled".equalsIgnoreCase(theme);
+            final boolean isDark = isOled || "dark".equalsIgnoreCase(theme);
+            try {
+                getSharedPreferences("xiaoan_ui_prefs", MODE_PRIVATE)
+                    .edit()
+                    .putString("last_theme", isOled ? "oled" : (isDark ? "dark" : "light"))
+                    .apply();
+            } catch (Throwable ignored) {}
+            runOnUiThread(() -> applySystemBarTheme(isDark, isOled));
+        }
+
+        @JavascriptInterface
+        public void setKeepScreenOn(final boolean on) {
+            runOnUiThread(() -> {
+                try {
+                    if (on) {
+                        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    } else {
+                        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    }
+                } catch (Throwable ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void scheduleDailyReminder(int hour, int minute, boolean enabled) {
+            try {
+                int safeHour = Math.max(0, Math.min(23, hour));
+                int safeMin = Math.max(0, Math.min(59, minute));
+                getSharedPreferences("xiaoan_ui_prefs", MODE_PRIVATE)
+                    .edit()
+                    .putBoolean("reminder_enabled", enabled)
+                    .putInt("reminder_hour", safeHour)
+                    .putInt("reminder_minute", safeMin)
+                    .apply();
+
+                AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                if (am == null) return;
+                Intent intent = new Intent(MainActivity.this, DailyReminderReceiver.class);
+                int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                    ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                    : PendingIntent.FLAG_UPDATE_CURRENT;
+                PendingIntent pi = PendingIntent.getBroadcast(MainActivity.this, DailyReminderReceiver.NOTIFICATION_ID, intent, flags);
+                am.cancel(pi);
+                if (!enabled) return;
+
+                Calendar cal = Calendar.getInstance();
+                cal.set(Calendar.HOUR_OF_DAY, safeHour);
+                cal.set(Calendar.MINUTE, safeMin);
+                cal.set(Calendar.SECOND, 0);
+                cal.set(Calendar.MILLISECOND, 0);
+                if (cal.getTimeInMillis() <= System.currentTimeMillis() + 5000L) {
+                    cal.add(Calendar.DAY_OF_YEAR, 1);
+                }
+                am.setInexactRepeating(
+                    AlarmManager.RTC_WAKEUP,
+                    cal.getTimeInMillis(),
+                    AlarmManager.INTERVAL_DAY,
+                    pi
+                );
+            } catch (Throwable ignored) {}
         }
 
         @JavascriptInterface

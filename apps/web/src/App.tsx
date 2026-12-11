@@ -729,6 +729,7 @@ export const App: React.FC = () => {
               onSavePracticeRecord={store.addPracticeRecord}
               onAddMistakes={store.addMistakes}
               onRecordFsrs={store.recordUnifiedFsrsOutcome}
+              onSaveMemoryCard={store.addCustomMemoryCard}
               drillPrefs={store.payload.auxiliaryState?.drillPrefs}
               seenIds={store.payload.auxiliaryState?.microSeenIds}
               onMarkSeen={store.recordMicroSeenIds}
@@ -839,6 +840,7 @@ export const App: React.FC = () => {
               onCompleteSession={handleCompleteSession}
               onMistake={handleMistake}
               onRecordFsrs={store.recordUnifiedFsrsOutcome}
+              onSaveMemoryCard={store.addCustomMemoryCard}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -896,6 +898,7 @@ export const App: React.FC = () => {
               onCompleteSession={handleCompleteSession}
               onMistake={handleMistake}
               onRecordFsrs={store.recordUnifiedFsrsOutcome}
+              onSaveMemoryCard={store.addCustomMemoryCard}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -960,8 +963,15 @@ export const App: React.FC = () => {
           {practiceRoute.view === 'genesis_lab' && (
             <GenesisLabPage
               customClozeNotes={store.payload.customClozeNotes ?? []}
+              customMemoryCards={store.payload.auxiliaryState?.customMemoryCards ?? []}
               onSaveClozeNote={store.saveCustomClozeNote}
               onDeleteClozeNote={store.deleteCustomClozeNote}
+              onAddMemoryCard={store.addCustomMemoryCard}
+              onAddMemoryCardsBulk={store.addCustomMemoryCardsBulk}
+              onDeleteMemoryCard={store.deleteCustomMemoryCard}
+              onCompleteSession={handleCompleteSession}
+              onMistake={handleMistake}
+              onRecordFsrs={store.recordUnifiedFsrsOutcome}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -970,6 +980,7 @@ export const App: React.FC = () => {
               payload={store.payload}
               onSaveFsrsState={store.saveFsrsState}
               onRecordFsrs={store.recordUnifiedFsrsOutcome}
+              onSaveMemoryCard={store.addCustomMemoryCard}
               onUpdateAuxiliaryState={store.updateAuxiliaryState}
               onUpdatePrefs={store.updatePreferences}
               onOpenMistakes={() => {
@@ -1046,6 +1057,7 @@ export const App: React.FC = () => {
             onCompleteSession={handleCompleteSession}
             onMistake={handleMistake}
             onRecordFsrs={store.recordUnifiedFsrsOutcome}
+            onSaveMemoryCard={store.addCustomMemoryCard}
             auxiliaryState={store.payload.auxiliaryState}
             onUpdateAuxiliaryState={store.updateAuxiliaryState}
             onJumpPracticeRoute={(route) => {

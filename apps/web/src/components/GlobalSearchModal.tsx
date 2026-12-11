@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, ChevronRight, Search, Sparkles, X } from 'lucide-react';
+import { BookOpen, ChevronRight, Eye, Search, Sparkles, X } from 'lucide-react';
 import type { IdiomEntry, MistakeItem } from '@xingce/core';
 import type { PracticeRoute } from '../pages/PracticeHome';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
@@ -176,6 +176,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<SearchScope>('all');
   const [activeIdx, setActiveIdx] = useState(0);
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [history, setHistory] = useState<string[]>(() => loadSearchHistory());
   const [compiledEntries, setCompiledEntries] = useState<SearchIndexEntry[]>(() => getAllCachedCompiledEntries());
   const [indexLoading, setIndexLoading] = useState<boolean>(() => shardCache.size < SHARD_SCOPES.length);
@@ -558,63 +559,133 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               未找到匹配「{query}」的条目，试试换个关键词或切换上方分类
             </div>
           ) : (
-            results.map((item, idx) => (
-              <button
-                key={item.key}
-                type="button"
-                onMouseEnter={() => {
-                  activeIdxRef.current = idx;
-                  setActiveIdx(idx);
-                }}
-                onClick={() => {
-                  triggerHaptic('light');
-                  runAction(item.actionSpec);
-                }}
-                style={{
-                  textAlign: 'left',
-                  background: 'var(--surface)',
-                  border: idx === clampedActiveIdx ? '1px solid var(--accent)' : '1px solid var(--border)',
-                  borderRadius: 14,
-                  padding: '10px 12px',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                }}
-              >
-                <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span
+            results.map((item, idx) => {
+              const isPreviewOpen = expandedKey === item.key;
+              return (
+                <div
+                  key={item.key}
+                  onMouseEnter={() => {
+                    activeIdxRef.current = idx;
+                    setActiveIdx(idx);
+                  }}
+                  style={{
+                    background: 'var(--surface)',
+                    border: idx === clampedActiveIdx ? '1px solid var(--accent)' : '1px solid var(--border)',
+                    borderRadius: 14,
+                    padding: '10px 12px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        runAction(item.actionSpec);
+                      }}
                       style={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        color: 'var(--accent)',
-                        background: 'var(--accent-soft)',
-                        padding: '2px 7px',
-                        borderRadius: 999,
+                        flex: 1,
+                        minWidth: 0,
+                        textAlign: 'left',
+                        background: 'transparent',
+                        border: 'none',
+                        padding: 0,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 4,
                       }}
                     >
-                      {item.badge}
-                    </span>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{renderHighlighted(item.title, query)}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 700,
+                            color: 'var(--accent)',
+                            background: 'var(--accent-soft)',
+                            padding: '2px 7px',
+                            borderRadius: 999,
+                          }}
+                        >
+                          {item.badge}
+                        </span>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{renderHighlighted(item.title, query)}</span>
+                      </div>
+                      {!isPreviewOpen ? (
+                        <div
+                          style={{
+                            fontSize: 12,
+                            lineHeight: 1.4,
+                            color: 'var(--text-secondary)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {renderHighlighted(item.snippet, query)}
+                        </div>
+                      ) : null}
+                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        className={`chip ${isPreviewOpen ? 'chip--active' : ''}`}
+                        style={{ fontSize: 11, padding: '3px 8px', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                        aria-expanded={isPreviewOpen}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          triggerHaptic('light');
+                          setExpandedKey((prev) => (prev === item.key ? null : item.key));
+                        }}
+                      >
+                        <Eye size={11} /> {isPreviewOpen ? '收起' : '预览'}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`跳转 ${item.title}`}
+                        onClick={() => {
+                          triggerHaptic('light');
+                          runAction(item.actionSpec);
+                        }}
+                        style={{ border: 'none', background: 'transparent', padding: 2, cursor: 'pointer', display: 'inline-flex', color: 'var(--text-muted)' }}
+                      >
+                        <ChevronRight size={15} />
+                      </button>
+                    </div>
                   </div>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      lineHeight: 1.4,
-                      color: 'var(--text-secondary)',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {renderHighlighted(item.snippet, query)}
-                  </div>
+                  {isPreviewOpen ? (
+                    <div
+                      style={{
+                        borderTop: '1px solid var(--border)',
+                        paddingTop: 8,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 6,
+                        fontSize: 12.5,
+                        lineHeight: 1.5,
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      <div style={{ color: 'var(--text)', fontWeight: 600 }}>{renderHighlighted(item.title, query)}</div>
+                      <div>{renderHighlighted(item.snippet, query)}</div>
+                      <button
+                        type="button"
+                        className="btn btn-tonal btn-pill"
+                        style={{ alignSelf: 'flex-start', fontSize: 11.5, padding: '5px 12px' }}
+                        onClick={() => {
+                          triggerHaptic('light');
+                          runAction(item.actionSpec);
+                        }}
+                      >
+                        直达该专项 →
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
-                <ChevronRight size={15} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-              </button>
-            ))
+              );
+            })
           )}
         </div>
       </div>

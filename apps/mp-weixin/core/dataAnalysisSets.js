@@ -5,6 +5,7 @@ exports.buildFixedDataAnalysisSet = buildFixedDataAnalysisSet;
 exports.generateDataAnalysisSet = generateDataAnalysisSet;
 exports.generateDataAnalysisSetsBatch = generateDataAnalysisSetsBatch;
 const cognitive_js_1 = require("./cognitive.js");
+const dataAnalysisV020Sets_js_1 = require("./dataAnalysisV020Sets.js");
 const math_js_1 = require("./math.js");
 exports.DATA_ANALYSIS_SET_THEMES = [
     {
@@ -140,6 +141,7 @@ exports.FIXED_DATA_ANALYSIS_MATERIALS = [
     { id: 'software', title: '软件园信息服务外包营收', unit: '亿元', rows: [['云原生开发', 390, 492], ['数据治理', 250, 314], ['安全运维', 170, 198]] },
     { id: 'ev_charge', title: '城市公共充电网络服务电量', unit: '万度', rows: [['高速快充站', 460, 608], ['商圈超充站', 530, 662], ['社区慢充桩', 280, 336]] },
     { id: 'bookshop', title: '公共文化空间线下图书借购', unit: '万册', rows: [['社科新书', 270, 328], ['少儿绘本', 410, 516], ['技能教辅', 340, 368]] },
+    ...dataAnalysisV020Sets_js_1.V020_DATA_ANALYSIS_MATERIALS,
 ];
 function buildFixedDataAnalysisSet(materialId) {
     const material = exports.FIXED_DATA_ANALYSIS_MATERIALS.find(item => item.id === materialId);

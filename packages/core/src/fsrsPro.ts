@@ -26,6 +26,8 @@ export type UniversalRescueKind =
   | 'idiom'
   | 'theory'
   | 'custom_idiom'
+  | 'custom_memory_card'
+  | 'custom_cloze'
   | 'common_sense_card'
   | 'shenlun_term'
   | 'lecture_weak';
@@ -320,6 +322,61 @@ export function computeUniversalRescueQueue(
         title: topic.title,
         subtitle: topic.partTitle ? `马克讲义 · ${topic.partTitle}` : '马克讲义待复背专题',
         answer: topic.summary || '请回到「理论学习 → 马克讲义」复背本专题核心关键词与填空',
+        retrievability: r,
+        dueAt,
+        dueLabel: formatDueLabel(dueAt, nowMs),
+      });
+    }
+  }
+
+  // 8. 私人记忆卡（customMemoryCards）
+  if (filterKind === 'all' || filterKind === 'custom_memory_card') {
+    for (const card of payload.auxiliaryState?.customMemoryCards ?? []) {
+      const cardId = `custom_card:${card.id}`;
+      const fs = fsrsStates[cardId];
+      const lastAt = fs?.lastReviewAt ?? card.updatedAt ?? card.createdAt ?? nowMs - DAY_MS;
+      const stab = fs?.stability ?? 1.0;
+      const r = computeFsrsRetrievability((nowMs - lastAt) / DAY_MS, stab);
+      const dueAt = fs?.dueAt ?? nowMs;
+      candidates.push({
+        id: cardId,
+        kind: 'custom_memory_card',
+        kindLabel: '私人记忆卡',
+        title: card.front,
+        subtitle: `${card.tag || '自建笔记'}${card.source ? ` · ${card.source}` : ''}`,
+        answer: card.back,
+        retrievability: r,
+        dueAt,
+        dueLabel: formatDueLabel(dueAt, nowMs),
+      });
+    }
+  }
+
+  // 9. 私人挖空笔记（customClozeNotes）
+  if (filterKind === 'all' || filterKind === 'custom_cloze') {
+    for (const note of payload.customClozeNotes ?? []) {
+      const cardId = `custom_cloze:${note.id}`;
+      const fs = fsrsStates[cardId];
+      const lastAt = fs?.lastReviewAt ?? note.updatedAt ?? note.createdAt ?? nowMs - DAY_MS;
+      const stab = fs?.stability ?? 1.0;
+      const r = computeFsrsRetrievability((nowMs - lastAt) / DAY_MS, stab);
+      const dueAt = fs?.dueAt ?? nowMs;
+      const answers: string[] = [];
+      const masked = String(note.rawText || '').replace(
+        /\*\*([^*\n]{1,36})\*\*|==([^=\n]{1,36})==|【([^】\n]{1,36})】|\[\[([^\]\n]{1,36})\]\]/g,
+        (_, a, b, c, d) => {
+          const word = String(a ?? b ?? c ?? d ?? '').trim();
+          if (word) answers.push(word);
+          return '【____】';
+        }
+      );
+      candidates.push({
+        id: cardId,
+        kind: 'custom_cloze',
+        kindLabel: '私人挖空',
+        title: `${note.title}：${masked.slice(0, 120)}`,
+        subtitle: '手写挖空笔记 · 点击翻面核对原文',
+        answer: answers.length > 0 ? `挖空原词：${answers.join(' / ')}` : note.rawText,
         retrievability: r,
         dueAt,
         dueLabel: formatDueLabel(dueAt, nowMs),

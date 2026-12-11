@@ -3,7 +3,9 @@ import {
   AuxiliaryStudyState,
   CognitiveScore,
   CustomClozeNote,
+  CustomMemoryCard,
   DailyCheckInState,
+  DailyReminderPref,
   FocusSession,
   FsrsCardState,
   IdiomEntry,
@@ -541,6 +543,46 @@ function sanitizeDrillPrefs(raw: unknown): AuxiliaryDrillPrefs | undefined {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+function sanitizeCustomMemoryCards(raw: unknown): CustomMemoryCard[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const map = new Map<string, CustomMemoryCard>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    if (typeof obj.id !== 'string' || !obj.id.trim()) continue;
+    if (typeof obj.front !== 'string' || !obj.front.trim()) continue;
+    if (typeof obj.back !== 'string' || !obj.back.trim()) continue;
+    const createdAt = typeof obj.createdAt === 'number' && Number.isFinite(obj.createdAt) ? obj.createdAt : 0;
+    const updatedAt = typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : createdAt;
+    const card: CustomMemoryCard = {
+      id: obj.id.trim().slice(0, 80),
+      front: obj.front.trim().slice(0, 240),
+      back: obj.back.trim().slice(0, 600),
+      tag: typeof obj.tag === 'string' && obj.tag.trim() ? obj.tag.trim().slice(0, 32) : '自建笔记',
+      ...(typeof obj.source === 'string' && obj.source.trim() ? { source: obj.source.trim().slice(0, 80) } : {}),
+      createdAt,
+      updatedAt,
+    };
+    const prev = map.get(card.id);
+    if (!prev || card.updatedAt >= prev.updatedAt) {
+      map.set(card.id, card);
+    }
+  }
+  if (map.size === 0) return undefined;
+  return Array.from(map.values())
+    .sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0))
+    .slice(0, 500);
+}
+
+function sanitizeDailyReminder(raw: unknown): DailyReminderPref | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.enabled !== 'boolean') return undefined;
+  const hour = typeof obj.hour === 'number' && Number.isInteger(obj.hour) ? Math.max(0, Math.min(23, obj.hour)) : 20;
+  const minute = typeof obj.minute === 'number' && Number.isInteger(obj.minute) ? Math.max(0, Math.min(59, obj.minute)) : 30;
+  return { enabled: obj.enabled, hour, minute };
+}
+
 function sanitizeAuxiliaryState(raw: unknown): AuxiliaryStudyState | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const obj = raw as Record<string, unknown>;
@@ -552,6 +594,8 @@ function sanitizeAuxiliaryState(raw: unknown): AuxiliaryStudyState | undefined {
   const microSeenIds = sanitizeIdList(obj.microSeenIds, 1200);
   const onboardingDone = typeof obj.onboardingDone === 'boolean' ? obj.onboardingDone : undefined;
   const drillPrefs = sanitizeDrillPrefs(obj.drillPrefs);
+  const customMemoryCards = sanitizeCustomMemoryCards(obj.customMemoryCards);
+  const dailyReminder = sanitizeDailyReminder(obj.dailyReminder);
   const updatedAt =
     typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) && obj.updatedAt > 0
       ? obj.updatedAt
@@ -565,6 +609,8 @@ function sanitizeAuxiliaryState(raw: unknown): AuxiliaryStudyState | undefined {
     !microSeenIds &&
     onboardingDone === undefined &&
     !drillPrefs &&
+    !customMemoryCards &&
+    !dailyReminder &&
     updatedAt === undefined
   ) {
     return undefined;
@@ -578,6 +624,8 @@ function sanitizeAuxiliaryState(raw: unknown): AuxiliaryStudyState | undefined {
     ...(microSeenIds ? { microSeenIds } : {}),
     ...(onboardingDone !== undefined ? { onboardingDone } : {}),
     ...(drillPrefs ? { drillPrefs } : {}),
+    ...(customMemoryCards ? { customMemoryCards } : {}),
+    ...(dailyReminder ? { dailyReminder } : {}),
     ...(updatedAt !== undefined ? { updatedAt } : {}),
   };
 }
@@ -1022,6 +1070,12 @@ export function mergeAuxiliaryState(
     ...(primary.drillPrefs ?? {}),
   };
 
+  const mergedCards = sanitizeCustomMemoryCards([
+    ...(secondary.customMemoryCards ?? []),
+    ...(primary.customMemoryCards ?? []),
+  ]);
+  const mergedReminder = primary.dailyReminder ?? secondary.dailyReminder;
+
   const shenlunFormatPassedIds = mergeIds(sa.shenlunFormatPassedIds, sb.shenlunFormatPassedIds);
   const lectureBookmarks = mergeIds(sa.lectureBookmarks, sb.lectureBookmarks);
   const lectureWeakIds = mergeIds(sa.lectureWeakIds, sb.lectureWeakIds);
@@ -1041,6 +1095,8 @@ export function mergeAuxiliaryState(
     ...(microSeenIds ? { microSeenIds } : {}),
     ...(onboardingDone !== undefined ? { onboardingDone } : {}),
     ...(hasPrefs ? { drillPrefs } : {}),
+    ...(mergedCards ? { customMemoryCards: mergedCards } : {}),
+    ...(mergedReminder ? { dailyReminder: mergedReminder } : {}),
     ...(maxUpdatedAt > 0 ? { updatedAt: maxUpdatedAt } : {}),
   };
 }

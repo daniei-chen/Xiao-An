@@ -8,6 +8,7 @@ import {
   AuxiliaryDrillPrefs,
   DEFINITION_COMPONENT_DRILLS,
   GRAPHIC_FEATURE_TRIGGER_DRILLS,
+  LOGIC_BREAKTHROUGH_DRILLS,
   LOGIC_TRANSLATION_MICRO_DRILLS,
   LogicTranslationKind,
   MistakeItem,
@@ -24,7 +25,8 @@ export type JudgmentMicroMode =
   | 'analogy_secondary'
   | 'def_component'
   | 'logic_translation'
-  | 'argument_pk';
+  | 'argument_pk'
+  | 'logic_breakthrough';
 
 interface JudgmentMicroViewProps {
   mode: JudgmentMicroMode;
@@ -34,6 +36,7 @@ interface JudgmentMicroViewProps {
   onMarkSeen?: (ids: string[]) => void;
   onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; source?: string }) => void;
   onToggleSound: () => void;
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
@@ -75,6 +78,7 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
   onMarkSeen,
   onUpdateDrillPrefs,
   onRecordFsrs,
+  onSaveMemoryCard,
   onToggleSound,
   onCompleteSession,
   onMistake,
@@ -95,7 +99,9 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
           ? '翻译推理 3 秒换算'
           : mode === 'argument_pk'
             ? '削弱加强力度 PK'
-            : '定义成分高亮';
+            : mode === 'logic_breakthrough'
+              ? '朴素逻辑·突破口秒锁'
+              : '定义成分高亮';
 
   const featurePool = GRAPHIC_FEATURE_TRIGGER_DRILLS;
   const analogyPool =
@@ -117,7 +123,9 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
           ? logicPool
           : mode === 'argument_pk'
             ? pkPool
-            : defPool;
+            : mode === 'logic_breakthrough'
+              ? LOGIC_BREAKTHROUGH_DRILLS
+              : defPool;
   const poolStats = prioritizeUnseenDrills<{ id: string }>(currentPool, seenIds, roundSize);
 
   const startRound = () => {
@@ -177,6 +185,20 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
           detailExplanation: d.explanation,
         }))
       );
+    } else if (mode === 'logic_breakthrough') {
+      const { batch } = prioritizeUnseenDrills(LOGIC_BREAKTHROUGH_DRILLS, seenIds, roundSize);
+      setActiveItems(
+        batch.map((d) => ({
+          id: d.id,
+          tagLabel: d.tagLabel,
+          prompt: d.prompt,
+          highlightSegments: d.highlightSegments,
+          options: d.options,
+          answerIndex: d.answerIndex,
+          oneLineVerdict: d.oneLineVerdict,
+          detailExplanation: d.detailExplanation,
+        }))
+      );
     } else {
       const { batch } = prioritizeUnseenDrills(defPool, seenIds, roundSize);
       setActiveItems(
@@ -215,6 +237,7 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
         onMarkSeen={onMarkSeen}
         onUpdateDrillPrefs={onUpdateDrillPrefs}
         onRecordFsrs={onRecordFsrs}
+        onSaveMemoryCard={onSaveMemoryCard}
         onToggleSound={onToggleSound}
         onCompleteSession={onCompleteSession}
         onMistake={onMistake}
@@ -254,7 +277,9 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
                 ? '专练前推后、只有才、除非否则、摩根定律与连锁递推条件反射，杜绝犹豫绕弯。'
                 : mode === 'argument_pk'
                   ? '直给论点与高纠结双选对比，训练否论点/他因/拆桥/搭桥/因果倒置最强力度秒判。'
-                  : '先用四色要素拆「主体 / 条件 / 方式 / 结果」，判题后再对照避坑细节。'}
+                  : mode === 'logic_breakthrough'
+                    ? '专练确定信息、最大信息、矛盾/反对锁与一拖五约束复用，5 秒锁死切入口。'
+                    : '先用四色要素拆「主体 / 条件 / 方式 / 结果」，判题后再对照避坑细节。'}
           <span style={{ marginLeft: 8, color: 'var(--accent)', fontWeight: 700 }}>
             已刷 {poolStats.seenInPool}/{poolStats.totalPool} 题（优先抽未刷）
           </span>

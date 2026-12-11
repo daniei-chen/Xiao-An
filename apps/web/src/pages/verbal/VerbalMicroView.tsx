@@ -6,6 +6,7 @@ import {
   PracticeRecord,
   READING_STRUCTURE_DRILLS,
   ReadingStructureKind,
+  VERBAL_ORDER_ANCHOR_DRILLS,
   VERBAL_PAIR_NUANCE_DRILLS,
   VerbalNuanceKind,
   prioritizeUnseenDrills,
@@ -15,7 +16,7 @@ import { UnifiedFsrsRecorder } from '../../hooks/useUnifiedDrillFeedback';
 import { triggerHaptic } from '../../utils/nativeBridge';
 import { scrollPageToTop } from '../../utils/scroll';
 
-export type VerbalMicroMode = 'pair_nuance' | 'reading_structure';
+export type VerbalMicroMode = 'pair_nuance' | 'reading_structure' | 'order_anchor';
 
 interface VerbalMicroViewProps {
   mode: VerbalMicroMode;
@@ -25,6 +26,7 @@ interface VerbalMicroViewProps {
   onMarkSeen?: (ids: string[]) => void;
   onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; source?: string }) => void;
   onToggleSound: () => void;
   onSavePracticeRecord: (record: PracticeRecord) => void;
   onAddMistakes?: (mistakes: MistakeItem[]) => void;
@@ -56,6 +58,7 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
   onMarkSeen,
   onUpdateDrillPrefs,
   onRecordFsrs,
+  onSaveMemoryCard,
   onToggleSound,
   onSavePracticeRecord,
   onAddMistakes,
@@ -67,7 +70,8 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
   const [activeItems, setActiveItems] = useState<MicroDrillItem[] | null>(null);
 
   const isNuance = mode === 'pair_nuance';
-  const title = isNuance ? '双词微差快判' : '主旨结构快刷';
+  const isOrder = mode === 'order_anchor';
+  const title = isNuance ? '双词微差快判' : isOrder ? '语句排序·首句与捆绑' : '主旨结构快刷';
   const nuancePool =
     nuanceKind === 'all'
       ? VERBAL_PAIR_NUANCE_DRILLS
@@ -78,7 +82,9 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
       : READING_STRUCTURE_DRILLS.filter((d) => d.structure === structureKind);
   const poolStats = isNuance
     ? prioritizeUnseenDrills(nuancePool, seenIds, roundSize)
-    : prioritizeUnseenDrills(structurePool, seenIds, roundSize);
+    : isOrder
+      ? prioritizeUnseenDrills(VERBAL_ORDER_ANCHOR_DRILLS, seenIds, roundSize)
+      : prioritizeUnseenDrills(structurePool, seenIds, roundSize);
 
   const startRound = () => {
     triggerHaptic('light');
@@ -93,6 +99,20 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
           answerIndex: d.answerIndex,
           oneLineVerdict: d.oneLineVerdict,
           detailExplanation: d.explanation,
+        }))
+      );
+    } else if (isOrder) {
+      const { batch } = prioritizeUnseenDrills(VERBAL_ORDER_ANCHOR_DRILLS, seenIds, roundSize);
+      setActiveItems(
+        batch.map((d) => ({
+          id: d.id,
+          tagLabel: d.tagLabel,
+          prompt: d.prompt,
+          highlightSegments: d.highlightSegments,
+          options: d.options,
+          answerIndex: d.answerIndex,
+          oneLineVerdict: d.oneLineVerdict,
+          detailExplanation: d.detailExplanation,
         }))
       );
     } else {
@@ -119,7 +139,13 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
         title={title}
         backLabel={title}
         category="idioms"
-        subType={isNuance ? `verbal_pair_nuance_${nuanceKind}` : `verbal_reading_structure_${structureKind}`}
+        subType={
+          isNuance
+            ? `verbal_pair_nuance_${nuanceKind}`
+            : isOrder
+              ? 'verbal_order_anchor'
+              : `verbal_reading_structure_${structureKind}`
+        }
         items={activeItems}
         soundEnabled={soundEnabled}
         defaultFastFlow
@@ -129,6 +155,7 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
         onMarkSeen={onMarkSeen}
         onUpdateDrillPrefs={onUpdateDrillPrefs}
         onRecordFsrs={onRecordFsrs}
+        onSaveMemoryCard={onSaveMemoryCard}
         onToggleSound={onToggleSound}
         onCompleteSession={(rec, mistakes) => {
           onSavePracticeRecord(rec);
@@ -165,40 +192,44 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
         <p className="subject-stats">
           {isNuance
             ? '聚焦二选一高频易混微差，每题仅判 1 个决定性语境特征。'
-            : '判题后即时高亮「铺垫 / 主旨 / 陷阱」三色结构，一眼锁定重心句。'}
+            : isOrder
+              ? '专攻语句排序 5 秒起手式：剔除指代词/关联词首句，抓顶针与话题捆绑。'
+              : '判题后即时高亮「铺垫 / 主旨 / 陷阱」三色结构，一眼锁定重心句。'}
           <span style={{ marginLeft: 8, color: 'var(--accent)', fontWeight: 700 }}>
             已刷 {poolStats.seenInPool}/{poolStats.totalPool} 题（优先抽未刷）
           </span>
         </p>
 
-        <fieldset className="subject-fieldset">
-          <legend>{isNuance ? '微差维度' : '行文结构'}</legend>
-          <div className="subject-options">
-            {isNuance
-              ? NUANCE_FILTERS.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    className={`chip ${nuanceKind === f.id ? 'active' : ''}`}
-                    aria-pressed={nuanceKind === f.id}
-                    onClick={() => setNuanceKind(f.id)}
-                  >
-                    {f.label}
-                  </button>
-                ))
-              : STRUCTURE_FILTERS.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    className={`chip ${structureKind === f.id ? 'active' : ''}`}
-                    aria-pressed={structureKind === f.id}
-                    onClick={() => setStructureKind(f.id)}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-          </div>
-        </fieldset>
+        {!isOrder ? (
+          <fieldset className="subject-fieldset">
+            <legend>{isNuance ? '微差维度' : '行文结构'}</legend>
+            <div className="subject-options">
+              {isNuance
+                ? NUANCE_FILTERS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className={`chip ${nuanceKind === f.id ? 'active' : ''}`}
+                      aria-pressed={nuanceKind === f.id}
+                      onClick={() => setNuanceKind(f.id)}
+                    >
+                      {f.label}
+                    </button>
+                  ))
+                : STRUCTURE_FILTERS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className={`chip ${structureKind === f.id ? 'active' : ''}`}
+                      aria-pressed={structureKind === f.id}
+                      onClick={() => setStructureKind(f.id)}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+            </div>
+          </fieldset>
+        ) : null}
 
         <fieldset className="subject-fieldset">
           <legend>每轮题量</legend>

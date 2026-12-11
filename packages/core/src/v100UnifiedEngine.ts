@@ -369,7 +369,7 @@ export interface SmartRadioItem {
 }
 
 export interface SmartRadioChannel {
-  id: 'today_mistakes' | 'idiom_pairs' | 'politics_redblue' | 'shenlun_formal';
+  id: 'today_mistakes' | 'idiom_pairs' | 'politics_redblue' | 'shenlun_formal' | 'personal_notes';
   title: string;
   subtitle: string;
   items: SmartRadioItem[];
@@ -444,6 +444,56 @@ export function buildSmartRadioChannels(
     back: `规范词：${t.formal}`,
   }));
 
+  const memoryCards = payload.auxiliaryState?.customMemoryCards ?? [];
+  const clozeNotes = payload.customClozeNotes ?? [];
+  const personalItems: SmartRadioItem[] = [
+    ...memoryCards.slice(0, 40).map((c) => ({
+      id: `pm_${c.id}`,
+      tag: c.tag || '记忆卡',
+      front: c.front,
+      hint: c.source ? `来源：${c.source}` : '私人记忆卡 · 先回忆要点',
+      back: c.back,
+    })),
+    ...clozeNotes.slice(0, 20).map((n) => {
+      const answers: string[] = [];
+      const masked = String(n.rawText || '').replace(
+        /\*\*([^*\n]{1,36})\*\*|==([^=\n]{1,36})==|【([^】\n]{1,36})】|\[\[([^\]\n]{1,36})\]\]/g,
+        (_, a, b, c, d) => {
+          const word = String(a ?? b ?? c ?? d ?? '').trim();
+          if (word) answers.push(word);
+          return '【此处挖空】';
+        }
+      );
+      return {
+        id: `pc_${n.id}`,
+        tag: '挖空笔记',
+        front: `${n.title}。${masked.slice(0, 120)}`,
+        hint: '回想原文括号内被挖掉的核心关键词',
+        back: answers.length > 0 ? `挖空关键词：${answers.join('、')}` : n.rawText,
+      };
+    }),
+    ...customIdioms.slice(0, 20).map((w) => ({
+      id: `pi_${w.id}`,
+      tag: '个人词条',
+      front: w.word,
+      back: w.explanation,
+      extra: w.distinction || w.collocation,
+    })),
+  ];
+
+  const finalPersonalItems: SmartRadioItem[] =
+    personalItems.length > 0
+      ? personalItems
+      : [
+          {
+            id: 'personal_empty_guide',
+            tag: '笔记台引导',
+            front: '你还没有录入私人记忆卡或手写挖空笔记。',
+            hint: '可在硬核实验室批量粘贴笔记，或刷题时一键收进记忆卡。',
+            back: '录入后会自动同步到此频道，支持息屏磨耳朵听背与 FSRS 防遗忘。',
+          },
+        ];
+
   return [
     {
       id: 'today_mistakes',
@@ -468,6 +518,15 @@ export function buildSmartRadioChannels(
       title: '申论规范词台',
       subtitle: `${shenlunItems.length} 组口语转政务规范表达`,
       items: shenlunItems,
+    },
+    {
+      id: 'personal_notes',
+      title: '我的私人笔记台',
+      subtitle:
+        personalItems.length > 0
+          ? `${memoryCards.length} 张记忆卡 · ${clozeNotes.length} 份挖空 · ${customIdioms.length} 词条`
+          : '支持粘贴笔记批量生成专属音频台',
+      items: finalPersonalItems,
     },
   ];
 }

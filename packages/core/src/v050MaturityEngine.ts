@@ -122,6 +122,7 @@ export interface PreExamCheatbookResult {
   stats: {
     mistakeCount: number;
     customWordCount: number;
+    personalCardCount?: number;
     weakIdiomCount: number;
     weakLectureCount: number;
     dueFsrsCount: number;
@@ -201,12 +202,13 @@ export function buildPreExamCheatbookMarkdown(
     .map((id) => options?.idiomWordMap?.[id] ?? { word: id, explanation: '待复习巩固成语' });
 
   const weakLectures = payload.auxiliaryState?.lectureWeakIds ?? [];
+  const personalCards = [...(payload.auxiliaryState?.customMemoryCards ?? [])].slice(0, 30);
   const dueFsrs = Object.values(payload.fsrsStates ?? {}).filter((s) => s.dueAt <= now);
 
   const lines: string[] = [
     `# 小岸 · 考前 7 天专属易错手册（${examName}）`,
     '',
-    `> 生成时间：${new Date(now).toISOString().slice(0, 10)} · 未斩错题 ${activeMistakes.length} 题 · 薄弱高频词 ${weakIdiomIds.length} 个 · 自录词条 ${payload.customIdioms?.length ?? 0} 条 · 讲义薄弱 ${weakLectures.length} 节 · 到期 FSRS ${dueFsrs.length} 项`,
+    `> 生成时间：${new Date(now).toISOString().slice(0, 10)} · 未斩错题 ${activeMistakes.length} 题 · 薄弱高频词 ${weakIdiomIds.length} 个 · 自录词条 ${payload.customIdioms?.length ?? 0} 条 · 私人记忆卡 ${payload.auxiliaryState?.customMemoryCards?.length ?? 0} 张 · 讲义薄弱 ${weakLectures.length} 节 · 到期 FSRS ${dueFsrs.length} 项`,
     '',
   ];
 
@@ -264,11 +266,22 @@ export function buildPreExamCheatbookMarkdown(
   }
   lines.push('');
 
+  lines.push('## 四、私人记忆卡精华');
+  if (personalCards.length === 0) {
+    lines.push('- 暂无私人自建记忆卡，刷题时遇到易混陷阱可一键收进记忆卡。');
+  } else {
+    personalCards.forEach((c, idx) => {
+      lines.push(`${idx + 1}. **[${c.tag || '自建笔记'}] ${c.front}** → ${c.back}`);
+    });
+  }
+  lines.push('');
+
   return {
     markdown: lines.join('\n'),
     stats: {
       mistakeCount: activeMistakes.length,
       customWordCount: payload.customIdioms?.length ?? 0,
+      personalCardCount: payload.auxiliaryState?.customMemoryCards?.length ?? 0,
       weakIdiomCount: weakIdiomIds.length,
       weakLectureCount: weakLectures.length,
       dueFsrsCount: dueFsrs.length,

@@ -358,6 +358,22 @@ export interface CustomClozeNote {
   updatedAt: number;
 }
 
+export interface CustomMemoryCard {
+  id: string;
+  front: string;
+  back: string;
+  tag: string;
+  source?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface DailyReminderPref {
+  enabled: boolean;
+  hour: number;
+  minute: number;
+}
+
 export interface AuxiliaryDrillPrefs {
   fastFlow?: boolean;
   paceSec?: number;
@@ -376,6 +392,8 @@ export interface AuxiliaryStudyState {
   microSeenIds?: string[];
   onboardingDone?: boolean;
   drillPrefs?: AuxiliaryDrillPrefs;
+  customMemoryCards?: CustomMemoryCard[];
+  dailyReminder?: DailyReminderPref;
   updatedAt?: number;
 }
 

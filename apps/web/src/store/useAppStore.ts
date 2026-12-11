@@ -3,6 +3,7 @@ import {
   AuxiliaryStudyState,
   CognitiveScore,
   CustomClozeNote,
+  CustomMemoryCard,
   DEFAULT_PREFERENCES,
   DEFAULT_PROFILE,
   FocusSession,
@@ -32,6 +33,7 @@ import {
 import {
   getOfficialPortalOrigin,
   isRunningInCapacitor,
+  syncNativeDailyReminder,
   syncNativeTheme,
   syncNativeWidgetSnapshot,
 } from '../utils/nativeBridge';
@@ -455,6 +457,7 @@ export function useAppStore() {
 
   useEffect(() => {
     const mode = payload.preferences.theme;
+    const oled = Boolean(payload.auxiliaryState?.drillPrefs?.oledBlack);
     const apply = () => {
       const effective = resolveEffectiveTheme(mode);
       setResolvedTheme(effective);
@@ -463,7 +466,7 @@ export function useAppStore() {
       if (meta) {
         meta.setAttribute('content', effective === 'dark' ? '#000000' : '#FFFFFF');
       }
-      syncNativeTheme(effective);
+      syncNativeTheme(effective, oled);
     };
     apply();
     if (mode !== 'system' || typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -473,7 +476,12 @@ export function useAppStore() {
     const onChange = () => apply();
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
-  }, [payload.preferences.theme]);
+  }, [payload.preferences.theme, payload.auxiliaryState?.drillPrefs?.oledBlack]);
+
+  useEffect(() => {
+    const rem = payload.auxiliaryState?.dailyReminder;
+    if (rem) syncNativeDailyReminder(rem);
+  }, [payload.auxiliaryState?.dailyReminder]);
 
   // 讲义字号档位同步到 <html data-reader-scale>，由 CSS 变量 --reader-font-scale 生效
   useEffect(() => {
@@ -1628,6 +1636,90 @@ export function useAppStore() {
     }));
   }, []);
 
+  const addCustomMemoryCard = useCallback(
+    (cardInput: { front: string; back: string; tag?: string; source?: string }) => {
+      const front = cardInput.front.trim().slice(0, 240);
+      const back = cardInput.back.trim().slice(0, 600);
+      if (!front || !back) return;
+      const now = Date.now();
+      const tag = (cardInput.tag?.trim() || '自建笔记').slice(0, 32);
+      setPayload((prev) => {
+        const aux = prev.auxiliaryState ?? {};
+        const list = aux.customMemoryCards ?? [];
+        const dup = list.find(
+          (c) => c.front.trim().toLowerCase() === front.toLowerCase() && c.back.trim().toLowerCase() === back.toLowerCase()
+        );
+        if (dup) return prev;
+        const card: CustomMemoryCard = {
+          id: uid('mc'),
+          front,
+          back,
+          tag,
+          ...(cardInput.source?.trim() ? { source: cardInput.source.trim().slice(0, 80) } : {}),
+          createdAt: now,
+          updatedAt: now,
+        };
+        return {
+          ...prev,
+          updatedAt: now,
+          auxiliaryState: {
+            ...aux,
+            customMemoryCards: [card, ...list].slice(0, 500),
+            updatedAt: now,
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const addCustomMemoryCardsBulk = useCallback((cards: CustomMemoryCard[]) => {
+    if (!cards || cards.length === 0) return;
+    const now = Date.now();
+    setPayload((prev) => {
+      const aux = prev.auxiliaryState ?? {};
+      const existing = aux.customMemoryCards ?? [];
+      const seen = new Set(existing.map((c) => `${c.front.trim().toLowerCase()}__${c.back.trim().toLowerCase()}`));
+      const additions: CustomMemoryCard[] = [];
+      for (const c of cards) {
+        const f = c.front.trim();
+        const b = c.back.trim();
+        if (!f || !b) continue;
+        const key = `${f.toLowerCase()}__${b.toLowerCase()}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        additions.push({ ...c, front: f.slice(0, 240), back: b.slice(0, 600) });
+      }
+      if (additions.length === 0) return prev;
+      return {
+        ...prev,
+        updatedAt: now,
+        auxiliaryState: {
+          ...aux,
+          customMemoryCards: [...additions, ...existing].slice(0, 500),
+          updatedAt: now,
+        },
+      };
+    });
+  }, []);
+
+  const deleteCustomMemoryCard = useCallback((id: string) => {
+    const now = Date.now();
+    setPayload((prev) => {
+      const aux = prev.auxiliaryState ?? {};
+      const next = (aux.customMemoryCards ?? []).filter((c) => c.id !== id);
+      return {
+        ...prev,
+        updatedAt: now,
+        auxiliaryState: {
+          ...aux,
+          customMemoryCards: next,
+          updatedAt: now,
+        },
+      };
+    });
+  }, []);
+
   const importPlanRoadmap = useCallback((items: PlanTodoItem[]) => {
     if (!items || items.length === 0) return;
     const now = Date.now();
@@ -1756,6 +1848,9 @@ export function useAppStore() {
     recordUnifiedFsrsOutcome,
     saveCustomClozeNote,
     deleteCustomClozeNote,
+    addCustomMemoryCard,
+    addCustomMemoryCardsBulk,
+    deleteCustomMemoryCard,
     importPlanRoadmap,
     addSingleMistake,
   };

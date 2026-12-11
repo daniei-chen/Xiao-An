@@ -94,9 +94,13 @@ export default defineConfig({
               normId.includes('/v040ExamMicro.') ||
               normId.includes('/v040MasteryDiagnostics.') ||
               normId.includes('/v100UnifiedEngine.') ||
-              normId.includes('/v050MaturityEngine.'))
+              normId.includes('/v050MaturityEngine.') ||
+              normId.includes('/v060PersonalMemory.'))
           ) {
             return 'data-v030-drills';
+          }
+          if (normId.includes('/packages/core/') && normId.includes('/v060ReflexMicro.')) {
+            return 'data-v060-reflex';
           }
           if (
             normId.includes('/packages/core/') &&

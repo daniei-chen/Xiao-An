@@ -85,6 +85,9 @@ export const FocusPage: React.FC<FocusPageProps> = ({
     hud,
     linkedPlanTitle,
     clearLinkedPlan,
+    pendingCompletePlan,
+    confirmCompleteLinkedPlan,
+    dismissPendingCompletePlan,
     selectPreset,
     applyCustomMinutes,
     toggleSingleRun,
@@ -273,6 +276,35 @@ export const FocusPage: React.FC<FocusPageProps> = ({
             >
               <X size={12} />
             </button>
+          </div>
+        ) : null}
+
+        {pendingCompletePlan ? (
+          <div
+            className="card"
+            style={{
+              padding: '9px 12px',
+              borderRadius: 14,
+              marginBottom: 12,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              width: '100%',
+              background: 'var(--surface-elevated)',
+            }}
+          >
+            <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+              已完成一段专注，顺手勾选「<strong style={{ color: 'var(--text)' }}>{pendingCompletePlan.title}</strong>」？
+            </span>
+            <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+              <button type="button" className="btn btn-primary btn-pill" style={{ fontSize: 11.5, padding: '4px 10px' }} onClick={confirmCompleteLinkedPlan}>
+                <Check size={12} /> 勾选完成
+              </button>
+              <button type="button" className="chip" style={{ fontSize: 11.5, padding: '4px 8px' }} onClick={dismissPendingCompletePlan}>
+                稍后
+              </button>
+            </div>
           </div>
         ) : null}
 

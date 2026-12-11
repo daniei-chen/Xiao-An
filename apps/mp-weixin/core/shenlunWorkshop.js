@@ -5,9 +5,10 @@ exports.detectShenlunColloquialisms = detectShenlunColloquialisms;
 exports.formatExamGridCells = formatExamGridCells;
 exports.evaluateShenlunDraft = evaluateShenlunDraft;
 /* ============================================================================
- * 申论考场格子纸工坊引擎（35 道全题型实战 + 25×N 方格映射 + 口语体检 + 自评踩分）
+ * 申论考场格子纸工坊引擎（50 道全题型实战 + 25×N 方格映射 + 口语体检 + 自评踩分）
  * ========================================================================== */
 const shenlunV060Data_js_1 = require("./shenlunV060Data.js");
+const shenlunV020Coach_js_1 = require("./shenlunV020Coach.js");
 exports.SHENLUN_QUESTION_TYPES = [
     '归纳概括',
     '提出对策',
@@ -322,6 +323,7 @@ exports.SHENLUN_WORKSHOP_ITEMS = [
         redlineTip: '写经济类大作文必须体现辩证严谨性：既讲新兴科创，也要讲“不放弃传统产业、先立后破”，精准呼应中央口径。',
     },
     ...shenlunV060Data_js_1.V060_WORKSHOP_ITEMS,
+    ...shenlunV020Coach_js_1.SHENLUN_WORKSHOP_V020_EXTRA,
 ];
 function detectShenlunColloquialisms(text) {
     if (!text)

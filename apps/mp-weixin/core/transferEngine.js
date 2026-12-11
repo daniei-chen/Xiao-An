@@ -5,10 +5,14 @@ exports.resolveMistakeTransferSkill = resolveMistakeTransferSkill;
 exports.generateProceduralTransferQuestion = generateProceduralTransferQuestion;
 exports.buildUniversalTransferPlan = buildUniversalTransferPlan;
 const dataAnalysis_js_1 = require("./dataAnalysis.js");
+const dataAnalysisTraps_js_1 = require("./dataAnalysisTraps.js");
 const idiomContextDrills_js_1 = require("./idiomContextDrills.js");
 const judgment_js_1 = require("./judgment.js");
+const logicProEngine_js_1 = require("./logicProEngine.js");
+const math_js_1 = require("./math.js");
 const numberSeries_js_1 = require("./numberSeries.js");
 const quantTemplates_js_1 = require("./quantTemplates.js");
+const spatialEngine_js_1 = require("./spatialEngine.js");
 const v040JudgmentTransferData_js_1 = require("./v040JudgmentTransferData.js");
 /** 隔天迁移复测冷却窗口：24 小时，严格阻断“同日刷出记住的题” */
 exports.TRANSFER_DELAY_MS = 86400000;
@@ -32,34 +36,78 @@ const GRAPHIC_PROCEDURAL_SKILLS = Object.keys(judgment_js_1.GRAPHIC_RULE_LABELS)
     category: 'judgment',
     matchSubTypes: [`graphic_${ruleKind}`],
 }));
+const DATA_TRAP_PROCEDURAL_SKILLS = dataAnalysisTraps_js_1.DATA_TRAP_KINDS.map((t) => ({
+    skillId: `trap_${t.id}`,
+    label: `找数陷阱·${t.label}`,
+    category: 'data_analysis',
+    matchSubTypes: [`trap_${t.id}`, `da_trap_${t.id}`],
+}));
+const NUMBER_SERIES_PROCEDURAL_SKILLS = numberSeries_js_1.NUMBER_SERIES_TYPES.map((t) => ({
+    skillId: `ns_${t.id}`,
+    label: `数推·${t.label}`,
+    category: 'number_series',
+    matchSubTypes: [`ns_${t.id}`, t.id],
+}));
+const BASIC_CALC_PROCEDURAL_SKILLS = math_js_1.BASIC_CALC_TYPES
+    .filter((t) => t.id !== 'custom' && t.id !== 'random')
+    .map((t) => ({
+    skillId: `calc_${t.id}`,
+    label: `速算·${t.label}`,
+    category: 'basic_calc',
+    matchSubTypes: [t.id, `calc_${t.id}`],
+}));
+const SPATIAL_PROCEDURAL_SKILLS = [
+    ...spatialEngine_js_1.SPATIAL_NET_TYPES.map((t) => ({
+        skillId: `spatial_net_${t.id}`,
+        label: `空间·${t.label}`,
+        category: 'judgment',
+        matchSubTypes: [`spatial_net_${t.id}`],
+    })),
+    {
+        skillId: 'spatial_ortho_view',
+        label: '空间·积木三视图',
+        category: 'judgment',
+        matchSubTypes: ['spatial_ortho_view'],
+    },
+];
 const EXTRA_PROCEDURAL_SKILLS = [
-    {
-        skillId: 'ns_multi_diff',
-        label: '数推·多级数列',
-        category: 'number_series',
-        matchSubTypes: ['ns_multi_diff', 'multi_diff'],
-    },
-    {
-        skillId: 'ns_power',
-        label: '数推·幂次数列',
-        category: 'number_series',
-        matchSubTypes: ['ns_power', 'power'],
-    },
     {
         skillId: 'logic_translation',
         label: '逻辑·翻译推理',
         category: 'judgment',
-        matchSubTypes: ['logic_translation', 'logic_truth', 'logic_analytical'],
+        matchSubTypes: ['logic_translation'],
     },
+    {
+        skillId: 'logic_truth',
+        label: '逻辑·真假推理',
+        category: 'judgment',
+        matchSubTypes: ['logic_truth', 'logic_truth_lies'],
+    },
+    {
+        skillId: 'logic_analytical',
+        label: '逻辑·分析推理',
+        category: 'judgment',
+        matchSubTypes: ['logic_analytical'],
+    },
+    ...logicProEngine_js_1.LOGIC_PRO_TOPICS.map((t) => ({
+        skillId: `logic_pro_${t.id}`,
+        label: `逻辑进阶·${t.label}`,
+        category: 'judgment',
+        matchSubTypes: [`logic_pro_${t.id}`],
+    })),
 ];
 /**
- * 30 个程序化生成迁移考点（无限换数/换图形/换题面）：
- * 13 个资料分析公式 + 8 个数量关系母题 + 6 个图形推理规律 + 3 个数推/翻译推理
+ * 程序化迁移考点（TransferEngine v3，覆盖 200+ 全科精细考点）：
+ * 13 资料公式 + 5 找数陷阱 + 16(→24) 数量母题 + 24 图推 + 10 数推 + 9 逻辑 + 7 空间 + 17 速算
  */
 exports.PROCEDURAL_TRANSFER_SKILLS = [
     ...DATA_ANALYSIS_PROCEDURAL_SKILLS,
+    ...DATA_TRAP_PROCEDURAL_SKILLS,
     ...QUANT_PROCEDURAL_SKILLS,
     ...GRAPHIC_PROCEDURAL_SKILLS,
+    ...NUMBER_SERIES_PROCEDURAL_SKILLS,
+    ...SPATIAL_PROCEDURAL_SKILLS,
+    ...BASIC_CALC_PROCEDURAL_SKILLS,
     ...EXTRA_PROCEDURAL_SKILLS,
 ];
 exports.TRANSFER_SKILL_SUMMARY = {
@@ -196,13 +244,16 @@ function resolveMistakeTransferSkill(mistake) {
             variantIds: skill.variants.map((v) => v.id),
         };
     }
-    // 3. 程序化可再生考点（30 考点）
+    // 3. 程序化可再生考点（TransferEngine v3）
     if (subType && PROCEDURAL_BY_SUBTYPE.has(subType)) {
-        // Prevent non-number-series/non-quant collision on generic subType ids
-        if ((subType === 'multi_diff' || subType === 'power') && category !== 'number_series') {
+        const skill = PROCEDURAL_BY_SUBTYPE.get(subType);
+        // Prevent generic subType ids colliding across unrelated categories
+        if (skill.category === 'number_series' && category !== 'number_series') {
             return null;
         }
-        const skill = PROCEDURAL_BY_SUBTYPE.get(subType);
+        if (skill.category === 'basic_calc' && category !== 'basic_calc') {
+            return null;
+        }
         return {
             subject: 'procedural',
             skillId: skill.skillId,
@@ -259,23 +310,48 @@ function generateProceduralTransferQuestion(skillId, slotQuestionId, excludeProm
     for (let attempt = 0; attempt < 6; attempt++) {
         let generated;
         if (skill.category === 'data_analysis') {
-            const raw = (0, dataAnalysis_js_1.generateDataAnalysisQuestion)(skillId, 'medium', 'formula');
-            generated = (0, dataAnalysis_js_1.convertQuestionToChoice)(raw, 'medium');
+            if (skillId.startsWith('trap_')) {
+                const trapKind = skillId.replace(/^trap_/, '');
+                generated = (0, dataAnalysisTraps_js_1.generateDataTrapBatch)(trapKind, 1)[0];
+            }
+            else {
+                const raw = (0, dataAnalysis_js_1.generateDataAnalysisQuestion)(skillId, 'medium', 'formula');
+                generated = (0, dataAnalysis_js_1.convertQuestionToChoice)(raw, 'medium');
+            }
         }
         else if (skill.category === 'quant') {
             const topic = skillId.replace(/^quant_/, '');
             generated = (0, quantTemplates_js_1.generateQuantTemplateBatch)(topic, 1)[0];
+        }
+        else if (skill.category === 'basic_calc') {
+            const calcType = skillId.replace(/^calc_/, '');
+            generated = (0, math_js_1.generateBasicQuestion)(calcType, 'medium');
         }
         else if (skillId.startsWith('graphic_')) {
             const ruleKind = skillId.replace(/^graphic_/, '');
             const g = (0, judgment_js_1.generateGraphicReasoningBatch)(1, ruleKind)[0];
             generated = graphicQuestionToPracticeQuestion(g, slotQuestionId);
         }
-        else if (skillId === 'ns_multi_diff') {
-            generated = (0, numberSeries_js_1.generateNumberSeriesQuestion)('multi_diff');
+        else if (skill.category === 'number_series') {
+            const nsType = skillId.replace(/^ns_/, '');
+            generated = (0, numberSeries_js_1.generateNumberSeriesQuestion)(nsType);
         }
-        else if (skillId === 'ns_power') {
-            generated = (0, numberSeries_js_1.generateNumberSeriesQuestion)('power');
+        else if (skillId === 'spatial_ortho_view') {
+            generated = (0, spatialEngine_js_1.spatialQuestionToPracticeQuestion)((0, spatialEngine_js_1.generateOrthographicViewQuestion)());
+        }
+        else if (skillId.startsWith('spatial_net_')) {
+            const net = skillId.replace(/^spatial_net_/, '');
+            generated = (0, spatialEngine_js_1.spatialQuestionToPracticeQuestion)((0, spatialEngine_js_1.generateSpatialCubeQuestion)(net));
+        }
+        else if (skillId.startsWith('logic_pro_')) {
+            const lpTopic = skillId.replace(/^logic_pro_/, '');
+            generated = (0, logicProEngine_js_1.generateLogicProQuestion)(lpTopic);
+        }
+        else if (skillId === 'logic_truth') {
+            generated = (0, judgment_js_1.generateLogicReasoningBatch)(1, 'truth_lies')[0];
+        }
+        else if (skillId === 'logic_analytical') {
+            generated = (0, judgment_js_1.generateLogicReasoningBatch)(1, 'analytical')[0];
         }
         else {
             generated = (0, judgment_js_1.generateLogicReasoningBatch)(1, 'translation')[0];

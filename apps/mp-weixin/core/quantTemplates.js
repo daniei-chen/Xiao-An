@@ -4,6 +4,7 @@ exports.QUANT_TEMPLATE_TOPICS = void 0;
 exports.generateQuantTemplateBatch = generateQuantTemplateBatch;
 const cognitive_js_1 = require("./cognitive.js");
 const math_js_1 = require("./math.js");
+const quantV020Templates_js_1 = require("./quantV020Templates.js");
 exports.QUANT_TEMPLATE_TOPICS = [
     {
         id: 'engineering',
@@ -101,6 +102,7 @@ exports.QUANT_TEMPLATE_TOPICS = [
         formula: '两组加权均值混合，交叉差之比等于对应基数（分母）之比',
         trick: '平均分/增速/男女比均直接写上下两位与总均值求差反比',
     },
+    ...quantV020Templates_js_1.QUANT_V020_TOPICS,
 ];
 function buildQuantChoice(params) {
     const letters = ['A', 'B', 'C', 'D'];
@@ -645,6 +647,14 @@ const QUANT_GENERATORS = {
     chicken_rabbit: makeChickenRabbitQuestion,
     probability: makeProbabilityQuestion,
     ratio_mixture: makeRatioMixtureQuestion,
+    age_multi: () => (0, quantV020Templates_js_1.buildQuantV020Question)('age_multi', (p) => buildQuantChoice({ ...p })),
+    clock_degree: () => (0, quantV020Templates_js_1.buildQuantV020Question)('clock_degree', (p) => buildQuantChoice({ ...p })),
+    cube_paint_cut: () => (0, quantV020Templates_js_1.buildQuantV020Question)('cube_paint_cut', (p) => buildQuantChoice({ ...p })),
+    solution_evaporate: () => (0, quantV020Templates_js_1.buildQuantV020Question)('solution_evaporate', (p) => buildQuantChoice({ ...p })),
+    train_stream: () => (0, quantV020Templates_js_1.buildQuantV020Question)('train_stream', (p) => buildQuantChoice({ ...p })),
+    empty_bottle: () => (0, quantV020Templates_js_1.buildQuantV020Question)('empty_bottle', (p) => buildQuantChoice({ ...p })),
+    tournament_draw: () => (0, quantV020Templates_js_1.buildQuantV020Question)('tournament_draw', (p) => buildQuantChoice({ ...p })),
+    sequence_construct: () => (0, quantV020Templates_js_1.buildQuantV020Question)('sequence_construct', (p) => buildQuantChoice({ ...p })),
 };
 function generateQuantTemplateBatch(topic = 'all', count = 10) {
     if (!Number.isInteger(count) || count < 0) {

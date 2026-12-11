@@ -61,3 +61,5 @@ export * from './v040ExamMicro.js';
 export * from './v040MasteryDiagnostics.js';
 export * from './v100UnifiedEngine.js';
 export * from './v050MaturityEngine.js';
+export * from './v060PersonalMemory.js';
+export * from './v060ReflexMicro.js';

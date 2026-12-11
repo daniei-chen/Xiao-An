@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  BookmarkPlus,
   CheckCircle2,
   ChevronLeft,
   Flag,
@@ -39,6 +40,7 @@ interface ReadingFragmentRunnerProps {
   onSavePracticeRecord: (record: PracticeRecord) => void;
   onAddMistakes?: (mistakes: MistakeItem[]) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; source?: string }) => void;
   onBack: () => void;
 }
 
@@ -54,6 +56,7 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
   onSavePracticeRecord,
   onAddMistakes,
   onRecordFsrs,
+  onSaveMemoryCard,
   onBack,
 }) => {
   const feedback = useUnifiedDrillFeedback(onRecordFsrs);
@@ -71,6 +74,7 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
   const [microHits, setMicroHits] = useState(0);
   const [microDone, setMicroDone] = useState(false);
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
+  const [savedCardIds, setSavedCardIds] = useState<Set<string>>(() => new Set());
   const [fastFlow, setFastFlow] = useState<boolean>(() => {
     try {
       return localStorage.getItem('xiaoan_fast_flow_v1') === '1';
@@ -627,14 +631,36 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
                 {!isRight ? ' · 已自动带材料记入错题本' : ''}
               </div>
               <AnswerReview key={cur.id} category="idioms" correct={isRight} explanation={readingFragmentToPracticeQuestion(cur).explanation} onKeep={progress.keep} warning={progress.warning} />
-              <button
-                type="button"
-                className="btn btn-primary btn-pill"
-                style={{ alignSelf: 'flex-end', marginTop: 4, padding: '8px 16px', fontSize: 13 }}
-                onClick={handleNext}
-              >
-                {idx + 1 >= drills.length ? '查看结算' : '下一题'} <ArrowRight size={14} />
-              </button>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
+                {onSaveMemoryCard ? (
+                  <button
+                    type="button"
+                    className={`chip ${savedCardIds.has(cur.id) ? 'chip--active' : ''}`}
+                    style={{ fontSize: 12, padding: '7px 11px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                    disabled={savedCardIds.has(cur.id)}
+                    onClick={() => {
+                      triggerHaptic('success');
+                      setSavedCardIds((prev) => new Set(prev).add(cur.id));
+                      onSaveMemoryCard({
+                        front: `${cur.questionType}：${cur.passage.slice(0, 110)}`,
+                        back: `正解：${cur.options[cur.answerIndex]}｜${cur.analysis.slice(0, 140)}`,
+                        tag: '片段阅读',
+                        source: cur.sourceTag,
+                      });
+                    }}
+                  >
+                    <BookmarkPlus size={14} /> {savedCardIds.has(cur.id) ? '已收进记忆卡' : '收进记忆卡'}
+                  </button>
+                ) : <span />}
+                <button
+                  type="button"
+                  className="btn btn-primary btn-pill"
+                  style={{ padding: '8px 16px', fontSize: 13 }}
+                  onClick={handleNext}
+                >
+                  {idx + 1 >= drills.length ? '查看结算' : '下一题'} <ArrowRight size={14} />
+                </button>
+              </div>
             </div>
           ) : null}
         </div>

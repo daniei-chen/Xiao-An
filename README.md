@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.5.1"><img src="https://img.shields.io/badge/最新版本-v0.5.1-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.5.1" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.6.0"><img src="https://img.shields.io/badge/最新版本-v0.6.0-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.6.0" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -32,9 +32,13 @@
 
 ---
 
+## v0.6.0 大版本 · 个人记忆资产全链路 × 90 题 5 秒条件反射 × 复盘 3.0 × Android 原生 2.0
+
+v0.6.0 / `versionCode 46` 已正式发布至 GitHub 与生产环境（APK 大小为 `12,526,426 B`，SHA-256 为 `976c566cb20993e554d1bfad23aa5d0c49cb44aa13198bc59cf8b0de7b3699e3`，沿用原签名）：新增云同步私人记忆卡库与 Markdown/CSV 批量导入导出，答题后支持一键「收进记忆卡」并打通 FSRS 临界抢救、3D 单手闪卡、离线公考电台第 5 频道「我的私人笔记台」与考前 7 天易错手册；新增 90 题考场「5 秒条件反射」微专练（资料 5 秒公式瞬识 32 题、言语语句排序首句与捆绑 30 题、判断朴素逻辑突破口秒锁 28 题），`GenesisLabPage` 全面接入全站错题/FSRS/每日目标且 `NumberSeriesPage` 补齐返回栈；复盘 3.0 新增 28 天热力图当日明细、全科「速度 × 正确率」四象限诊断卡与一键筛选错题听背；专注计时与电台接入 Wake Lock 与原生常亮，提前停止专注支持一键勾选关联计划；离线全站搜索扩至 **13,060 条 / 6 分片**并支持「预览/收起」行内展开；Android 新增 `values-night` 与冷启动主题色防白闪、原生常亮与纯本地每日提醒。离线清单 110 项 / `29,275,785 B`（`27.92 MB`），首屏 5 文件 gzip `165,946 B`，全量单测 **342/342**、Node 22 服务端 **33/33**、无头 Chrome E2E 零异常零溢出通过。APK 需更新到 0.6.0 才能获得 Android 夜间冷启动防白闪、原生常亮/本地每日提醒与上述全链路更新；网页版打开即可使用。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.6.0) · [完整发布说明](releases/release-notes-v0.6.0.md)
+
 ## v0.5.1 极限打磨 · 每日目标闭环、流式搜索、全刷题器纠错与手册 2.0
 
-v0.5.1 / `versionCode 45` 在 `v0.5.0` 基础上完成两轮全站细粒度打磨，已同步发布至 GitHub 与生产环境（APK 大小为 `12,467,879 B`，SHA-256 为 `7e9f46a8fd9e277ec665273d5413d280e76cd0e58a2d5ebb64068a9c6496b32f`，沿用原签名）：FSRS 驾驶舱与学习偏好正式打通每日定量目标进度条与 `10/20/30/50` 切换，计划页支持近 7 天逾期任务一键「顺延到今天」；6 学科搜索改为小分片优先流式加载并支持失败重试；全站 9 套刷题器全员接入「纠错」、全部微专练切入未刷优先队列并补齐申论错题/FSRS 写回与微专练答错就地打 `causeTag`；「考前 7 天专属易错手册」升级错因 Top 诊断、薄弱高频词与真实讲义标题，并支持复制全文与纯净打印隔离；单手闪卡新增撤回（`Ctrl+Z`/`Backspace`）与正背面朗读，离线电台新增 `0.85x` 与重听本条，讲义支持下个未翻、重点朗读与 `A-/A/A+` 字号；修复未定义 CSS 变量与 OLED 纯黑卡片层级，并补齐申论工坊返回栈与多刷题器快捷键。首屏 5 文件 gzip `164,562 B`（离线清单 109 项 / `29,128,410 B`），全量单测 **336/336**、Node 22 服务端 **33/33**、无头 Chrome E2E 零异常零溢出通过。APK 需更新到 0.5.1 才能获得上述客户端完整交互打磨、Android 返回栈与原生 TTS 全链路更新，网页版打开即可使用。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.5.1) · [完整发布说明](releases/release-notes-v0.5.1.md)
+v0.5.1 / `versionCode 45` 在 `v0.5.0` 基础上完成两轮全站细粒度打磨，已同步发布至 GitHub 与生产环境（APK 大小为 `12,467,879 B`，SHA-256 为 `7e9f46a8fd9e277ec665273d5413d280e76cd0e58a2d5ebb64068a9c6496b32f`，沿用原签名）：FSRS 驾驶舱与学习偏好正式打通每日定量目标进度条与 `10/20/30/50` 切换，计划页支持近 7 天逾期任务一键「顺延到今天」；6 学科搜索改为小分片优先流式加载并支持失败重试；全站 9 套刷题器全员接入「纠错」、全部微专练切入未刷优先队列并补齐申论错题/FSRS 写回与微专练答错就地打 `causeTag`；「考前 7 天专属易错手册」升级错因 Top 诊断、薄弱高频词与真实讲义标题，并支持复制全文与纯净打印隔离；单手闪卡新增撤回（`Ctrl+Z`/`Backspace`）与正背面朗读，离线电台新增 `0.85x` 与重听本条，讲义支持下个未翻、重点朗读与 `A-/A/A+` 字号；修复未定义 CSS 变量与 OLED 纯黑卡片层级，并补齐申论工坊返回栈与多刷题器快捷键。首屏 5 文件 gzip `164,562 B`（离线清单 109 项 / `29,128,410 B`），全量单测 **336/336**、Node 22 服务端 **33/33**、无头 Chrome E2E 零异常零溢出通过。APK 需更新到 0.5.1 才能获得上述客户端完整交互打磨、Android 返回栈与原生 TTS 全链路更新，网页版打开即可使用。[完整发布说明](releases/release-notes-v0.5.1.md)
 
 ## v0.5.0 100 分成熟打磨版 · 分片搜索、崩溃自救、题目纠错与考前易错手册
 

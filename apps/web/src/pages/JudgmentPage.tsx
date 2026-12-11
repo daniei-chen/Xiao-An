@@ -76,7 +76,8 @@ type JudgmentMode =
   | 'analogy_secondary'
   | 'def_component'
   | 'logic_translation'
-  | 'argument_pk';
+  | 'argument_pk'
+  | 'logic_breakthrough';
 
 interface JudgmentPageProps {
   preferences: UserPreferences;
@@ -92,6 +93,7 @@ interface JudgmentPageProps {
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; source?: string }) => void;
   onBack: () => void;
 }
 
@@ -111,6 +113,7 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
   onCompleteSession,
   onMistake,
   onRecordFsrs,
+  onSaveMemoryCard,
   onBack,
 }) => {
   const feedback = useUnifiedDrillFeedback(onRecordFsrs);
@@ -941,6 +944,7 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
     { id: 'logic' as const, title: '逻辑判断', meta: `${LOGIC_SUBTOPICS.length + LOGIC_PRO_TOPICS.length} 类题型`, tint: '#5856D6', Icon: Compass },
     { id: 'logic_translation' as const, title: '翻译推理 3 秒换算', meta: '40 题', tint: '#0284C7', Icon: Zap },
     { id: 'argument_pk' as const, title: '削弱加强力度 PK', meta: '36 题', tint: '#7C3AED', Icon: Sparkles },
+    { id: 'logic_breakthrough' as const, title: '朴素逻辑·突破口秒锁', meta: '28 题', tint: '#6366F1', Icon: Compass },
     { id: 'analogy' as const, title: '类比推理', meta: `${PRACTICE_ANALOGY_DRILLS.length} 题`, tint: '#FF9500', Icon: Sparkles },
     { id: 'analogy_secondary' as const, title: '类比二级辨析', meta: '36 题', tint: '#F59E0B', Icon: Zap },
     { id: 'definition' as const, title: '定义判断', meta: `${DEFINITION_DRILLS.length} 题`, tint: '#34C759', Icon: BookOpen },
@@ -955,7 +959,8 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
       mode === 'analogy_secondary' ||
       mode === 'def_component' ||
       mode === 'logic_translation' ||
-      mode === 'argument_pk')
+      mode === 'argument_pk' ||
+      mode === 'logic_breakthrough')
   ) {
     return (
       <Suspense fallback={<div className="app-shell" role="status">正在载入极速微专练…</div>}>
@@ -967,6 +972,7 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
           onMarkSeen={onMarkSeen}
           onUpdateDrillPrefs={onUpdateDrillPrefs}
           onRecordFsrs={onRecordFsrs}
+          onSaveMemoryCard={onSaveMemoryCard}
           onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
           onCompleteSession={onCompleteSession}
           onMistake={onMistake}

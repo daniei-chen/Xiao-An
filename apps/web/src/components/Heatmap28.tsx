@@ -4,10 +4,12 @@ import { HeatmapDayCell, ThemeMode } from '@xingce/core';
 const LEVEL_COLORS_LIGHT = ['#ebebf0', 'rgba(0,122,255,0.22)', 'rgba(0,122,255,0.46)', 'rgba(0,122,255,0.74)', '#007aff'];
 const LEVEL_COLORS_DARK = ['#2c2c2e', 'rgba(10,132,255,0.28)', 'rgba(10,132,255,0.52)', 'rgba(10,132,255,0.78)', '#0a84ff'];
 
-export const Heatmap28: React.FC<{ cells: HeatmapDayCell[]; theme: ThemeMode }> = ({
-  cells,
-  theme,
-}) => {
+export const Heatmap28: React.FC<{
+  cells: HeatmapDayCell[];
+  theme: ThemeMode;
+  selectedDateKey?: string | null;
+  onSelectCell?: (cell: HeatmapDayCell) => void;
+}> = ({ cells, theme, selectedDateKey, onSelectCell }) => {
   const isDark =
     theme === 'dark' ||
     (theme === 'system' &&
@@ -28,25 +30,34 @@ export const Heatmap28: React.FC<{ cells: HeatmapDayCell[]; theme: ThemeMode }> 
           gap: 7,
         }}
       >
-        {cells.map((c) => (
-          <div
-            key={c.dateKey}
-            title={`${c.label} · ${c.count} 题`}
-            style={{
-              aspectRatio: '1.18',
-              borderRadius: 10,
-              background: palette[c.level],
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 10,
-              fontWeight: 600,
-              color: c.level >= 3 ? '#ffffff' : 'var(--text-muted)',
-            }}
-          >
-            {c.count > 0 ? c.count : c.label.split('/')[1]}
-          </div>
-        ))}
+        {cells.map((c) => {
+          const isSelected = selectedDateKey === c.dateKey;
+          return (
+            <button
+              key={c.dateKey}
+              type="button"
+              onClick={() => onSelectCell?.(c)}
+              aria-pressed={isSelected}
+              title={`${c.label} · ${c.count} 题`}
+              style={{
+                aspectRatio: '1.18',
+                borderRadius: 10,
+                background: palette[c.level],
+                border: isSelected ? '2px solid var(--accent)' : 'none',
+                padding: 0,
+                cursor: onSelectCell ? 'pointer' : 'default',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 10,
+                fontWeight: 600,
+                color: c.level >= 3 ? '#ffffff' : 'var(--text-muted)',
+              }}
+            >
+              {c.count > 0 ? c.count : c.label.split('/')[1]}
+            </button>
+          );
+        })}
       </div>
       <div
         className="tabular"

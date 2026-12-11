@@ -305,7 +305,7 @@ async function run() {
     await waitUntil(() =>
       client.eval(`Boolean(document.querySelector('.micro-card') && document.querySelectorAll('.micro-option').length === 2)`)
     );
-    await client.eval(`document.querySelector('.micro-option')?.click()`);
+    await client.eval(`document.querySelectorAll('.micro-option')[1]?.click()`);
     await waitUntil(() =>
       client.eval(`Boolean(document.querySelector('.micro-verdict'))`)
     );
@@ -584,11 +584,23 @@ async function run() {
     await client.eval(`(() => {
       const chip = [...document.querySelectorAll('.modal-backdrop button.chip')].find(b => b.textContent.includes('公式/陷阱'));
       if (chip) chip.click();
+      document.querySelector('.modal-backdrop input')?.focus();
     })()`);
     await client.send('Input.insertText', { text: '增长' });
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('公式')`)
+      client.eval(`document.body.innerText.includes('公式') && Boolean([...document.querySelectorAll('.modal-backdrop button')].find(b => b.textContent.includes('预览')))`)
     );
+    await client.eval(`(() => {
+      const pbtn = [...document.querySelectorAll('.modal-backdrop button')].find(b => b.textContent.trim() === '预览');
+      if (pbtn) pbtn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('直达该专项')`)
+    );
+    await client.eval(`(() => {
+      const cbtn = [...document.querySelectorAll('.modal-backdrop button')].find(b => b.textContent.trim() === '收起');
+      if (cbtn) cbtn.click();
+    })()`);
     await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'k', code: 'KeyK', windowsVirtualKeyCode: 75, modifiers: 2 });
     await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'k', code: 'KeyK', windowsVirtualKeyCode: 75, modifiers: 2 });
     await waitUntil(() =>
@@ -633,7 +645,28 @@ async function run() {
       if (tab) tab.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('对症补漏微专练')`)
+      client.eval(`document.body.innerText.includes('对症补漏微专练') && document.body.innerText.includes('仅未复测 (0次)')`)
+    );
+    await client.eval(`(() => {
+      const heatTab = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '数据概览');
+      if (heatTab) heatTab.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.trim() === '热力'))`)
+    );
+    await client.eval(`(() => {
+      const hBtn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '热力');
+      if (hBtn) hBtn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('近 28 天活跃')`)
+    );
+    await client.eval(`(() => {
+      const cell = [...document.querySelectorAll('button[title$=" 题"]')].pop();
+      if (cell) cell.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`!document.body.innerText.includes('点按任意日期格子可查看当日明细')`)
     );
 
     // 10b. 学习页 -> FSRS 抢救 & 雷达 -> 「此刻开刷」3 切片驾驶舱 + 睡前 4 频道公考电台 + 定时停止
@@ -668,6 +701,72 @@ async function run() {
     await client.eval(`document.querySelector('.ios-nav-bar button')?.click()`);
     await new Promise((r) => setTimeout(r, 200));
 
+    // 10c. 学习页 -> 硬核小题实验室 -> 私人记忆卡批量导入 + 3D 闪卡/电台验证；资料分析 5 秒公式瞬识 + 收进记忆卡
+    await switchMobileTab('学习');
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('硬核'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('创世纪硬核实验室') && document.body.innerText.includes('记忆卡(')`)
+    );
+    await client.eval(`(() => {
+      const tab = [...document.querySelectorAll('button')].find(b => b.textContent.includes('记忆卡('));
+      if (tab) tab.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('私人记忆卡资产库')`)
+    );
+    await client.eval(`(() => {
+      const b = [...document.querySelectorAll('button')].find(x => x.textContent.includes('Markdown / CSV 批量导入'));
+      if (b) b.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('一键导入云同步卡库')`)
+    );
+    await client.eval(`(() => {
+      const b = [...document.querySelectorAll('button')].find(x => x.textContent.includes('一键导入云同步卡库'));
+      if (b) b.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('3D 单手闪卡') && document.body.innerText.includes('两期比重差')`)
+    );
+    await backToHome();
+
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('行测速算'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('13 专项训练')))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('13 专项训练'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('5 秒公式瞬识')))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('5 秒公式瞬识'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('.micro-card') && document.querySelectorAll('.micro-option').length === 4)`)
+    );
+    await client.eval(`document.querySelectorAll('.micro-option')[1]?.click()`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('.micro-verdict')) && document.body.innerText.includes('收进记忆卡')`)
+    );
+    await client.eval(`(() => {
+      const b = [...document.querySelectorAll('button')].find(x => x.textContent.includes('收进记忆卡'));
+      if (b) b.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('已收进记忆卡')`)
+    );
+    await backToHome();
+
     // 11. Bottom tab -> 我的标签页 -> 阅读排版密度/OLED护眼 & 离线题库缓存 & 本机档案与备份
     await switchMobileTab('我的');
     await waitUntil(() =>
@@ -678,7 +777,14 @@ async function run() {
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('阅读排版密度') && document.body.innerText.includes('深色纯黑 OLED 护眼') && document.body.innerText.includes('每日目标题量')`)
+      client.eval(`document.body.innerText.includes('阅读排版密度') && document.body.innerText.includes('深色纯黑 OLED 护眼') && document.body.innerText.includes('每日目标题量') && document.body.innerText.includes('每日温和提醒（纯本地）')`)
+    );
+    await client.eval(`(() => {
+      const remBtn = document.querySelector('button[aria-label="每日温和提醒（纯本地）"]');
+      if (remBtn) remBtn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('20:30 晚间')`)
     );
     await client.eval(`(() => {
       const compactBtn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '紧凑');

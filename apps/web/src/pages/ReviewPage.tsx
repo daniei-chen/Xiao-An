@@ -42,6 +42,7 @@ import {
   computeExamTimeSavingsLedger,
   computeHeatmap28Days,
   computeReviewSummary,
+  computeSubjectSpeedAccuracyMatrix,
   computeWeaknessRanking,
   computeWeeklyGrowthSnapshot,
   computeWeeklyStudyReport,
@@ -88,6 +89,7 @@ interface ReviewPageProps {
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; source?: string }) => void;
   onJumpPracticeRoute?: (route: PracticeRoute) => void;
   auxiliaryState?: AuxiliaryStudyState;
   onUpdateAuxiliaryState?: (updater: (prev: AuxiliaryStudyState) => AuxiliaryStudyState) => void;
@@ -220,6 +222,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   onCompleteSession,
   onMistake,
   onRecordFsrs,
+  onSaveMemoryCard,
   onJumpPracticeRoute,
   auxiliaryState,
   onUpdateAuxiliaryState,
@@ -262,6 +265,9 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   const [mistakeQuery, setMistakeQuery] = useState('');
   const [mistakeCause, setMistakeCause] = useState('all');
   const [mistakeDue, setMistakeDue] = useState<'all' | 'due' | 'later'>('all');
+  const [mistakeUntriedOnly, setMistakeUntriedOnly] = useState(false);
+  const [selectedHeatKey, setSelectedHeatKey] = useState<string | null>(null);
+  const [filteredAudioOpen, setFilteredAudioOpen] = useState(false);
   const [mistakePage, setMistakePage] = useState(0);
   const [expandedMistake, setExpandedMistake] = useState<string | null>(null);
   const [transferSubject, setTransferSubject] = useState<'all' | TransferSubject>('all');
@@ -322,6 +328,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   const dualTrends = useMemo(() => computeDualSubjectTrends(payload.records, 14), [payload.records]);
   const weeklyGrowth = useMemo(() => computeWeeklyGrowthSnapshot(payload), [payload]);
   const heatmapCells = useMemo(() => computeHeatmap28Days(payload.records), [payload.records]);
+  const speedAccMatrix = useMemo(() => computeSubjectSpeedAccuracyMatrix(payload.records), [payload.records]);
   const weakness = useMemo(() => computeWeaknessRanking(payload.records), [payload.records]);
 
   // Mistakes categorized counts
@@ -376,6 +383,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   const filteredMistakes = catScopedMistakes.filter(item => {
     if (mistakeSubType !== 'all' && item.subType !== mistakeSubType) return false;
     if (mistakeCause !== 'all' && (item.causeTag ?? 'untagged') !== mistakeCause) return false;
+    if (mistakeUntriedOnly && (item.reviewCount ?? 0) > 0) return false;
     if (mistakeDue !== 'all' && (item.mastered || (mistakeDue === 'due') !== (!item.nextReviewAt || item.nextReviewAt <= nowMs))) return false;
     return !search || `${item.prompt} ${item.expectedAnswer} ${item.materialText ?? ''}`.toLowerCase().includes(search);
   });
@@ -390,7 +398,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
     } else {
       setExpandedMistake(null);
     }
-  }, [mistakeStatus, mistakeCat, mistakeSubType, mistakeCause, mistakeDue, search]);
+  }, [mistakeStatus, mistakeCat, mistakeSubType, mistakeCause, mistakeDue, mistakeUntriedOnly, search]);
 
   const seedMistake = filteredMistakes.find(item => item.id === expandedMistake);
   const related = useMemo(() => {
@@ -619,6 +627,24 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
     );
   }
 
+  if (filteredAudioOpen) {
+    return (
+      <AudioStudyPlayer
+        title={`错题筛选听背 (${Math.min(40, filteredMistakes.length)}题)`}
+        backLabel="错题本"
+        items={filteredMistakes.slice(0, 40).map((m) => ({
+          id: m.id,
+          tag: m.subTypeLabel || '错题复盘',
+          front: m.prompt.slice(0, 100),
+          hint: m.userAnswer ? `曾误选：${m.userAnswer}` : undefined,
+          back: `正确答案：${m.expectedAnswer}`,
+          extra: m.explanation ? m.explanation.slice(0, 120) : m.formula,
+        }))}
+        onBack={() => setFilteredAudioOpen(false)}
+      />
+    );
+  }
+
   if (confusionView === 'audio') {
     const chList = radioChannels ?? buildSmartRadioChannels(payload, {});
     return (
@@ -658,6 +684,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
           onUpdateAuxiliaryState?.((prev) => ({ ...prev, drillPrefs: { ...(prev.drillPrefs ?? {}), ...patch } }))
         }
         onRecordFsrs={onRecordFsrs}
+        onSaveMemoryCard={onSaveMemoryCard}
         onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
         onCompleteSession={onCompleteSession}
         onMistake={onMistake}
@@ -884,6 +911,65 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
             </div>
           </div>
 
+          {speedAccMatrix.length > 0 ? (
+            <div className="card tabular" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <strong style={{ fontSize: 14 }}>全科「速度 × 正确率」四象限诊断</strong>
+                <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>近 30 天</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {speedAccMatrix.map((row) => {
+                  const toneColor =
+                    row.quadrant === 'slow_wrong'
+                      ? 'var(--bad)'
+                      : row.quadrant === 'fast_wrong' || row.quadrant === 'slow_right'
+                        ? 'var(--warn)'
+                        : 'var(--good)';
+                  const routeObj: PracticeRoute =
+                    row.routeHint === 'verbal_micro'
+                      ? { view: 'idioms', initialMode: 'pair_nuance' }
+                      : row.routeHint === 'judgment_micro'
+                        ? { view: 'judgment', initialMode: 'logic_breakthrough' }
+                        : row.routeHint === 'data_analysis'
+                          ? { view: 'data_analysis' }
+                          : row.routeHint === 'basic_calc'
+                            ? { view: 'basic_calc' }
+                            : row.routeHint === 'common_sense'
+                              ? { view: 'common_sense' }
+                              : row.routeHint === 'shenlun'
+                                ? { view: 'shenlun' }
+                                : { view: 'cognitive_radar' };
+                  return (
+                    <div key={row.subjectKey} className="surface-pill" style={{ padding: '10px 12px', borderRadius: 14, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <strong style={{ fontSize: 13 }}>{row.label}</strong>
+                          <span style={{ fontSize: 10.5, fontWeight: 700, color: toneColor }}>{row.quadrantLabel}</span>
+                        </div>
+                        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                          <strong style={{ color: toneColor }}>{row.accuracy}%</strong> · 均{row.avgSec}s/题 · {row.attempts}题
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.4 }}>{row.suggestion}</span>
+                        {onJumpPracticeRoute ? (
+                          <button
+                            type="button"
+                            className="chip chip--active"
+                            style={{ fontSize: 11, padding: '3px 9px', flexShrink: 0 }}
+                            onClick={() => onJumpPracticeRoute(routeObj)}
+                          >
+                            加练
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
           <div className="card" style={{ padding: 14 }}>
             <SegmentedControl
               value={chartTab}
@@ -1049,7 +1135,49 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                 </div>
               </div>
             )}
-            {chartTab === 'heatmap' && <Heatmap28 cells={heatmapCells} theme={preferences.theme} />}
+            {chartTab === 'heatmap' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <Heatmap28
+                  cells={heatmapCells}
+                  theme={preferences.theme}
+                  selectedDateKey={selectedHeatKey}
+                  onSelectCell={(cell) =>
+                    setSelectedHeatKey((prev) => (prev === cell.dateKey ? null : cell.dateKey))
+                  }
+                />
+                {selectedHeatKey ? (() => {
+                  const cell = heatmapCells.find((c) => c.dateKey === selectedHeatKey);
+                  if (!cell) return null;
+                  const matchKey = (ts: number) => {
+                    const d = new Date(ts);
+                    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    return k === cell.dateKey;
+                  };
+                  const dayRecs = payload.records.filter((r) => matchKey(r.timestamp));
+                  const q = dayRecs.reduce((s, r) => s + r.totalCount, 0);
+                  const c = dayRecs.reduce((s, r) => s + r.correctCount, 0);
+                  const ms = dayRecs.reduce((s, r) => s + r.durationMs, 0);
+                  const fMins = Math.round(
+                    payload.focusSessions
+                      .filter((f) => matchKey(f.timestamp))
+                      .reduce((s, f) => s + (f.actualSeconds || 0), 0) / 60
+                  );
+                  return (
+                    <div className="surface-pill tabular" style={{ padding: '9px 12px', borderRadius: 14, fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                      <strong>{cell.dateKey}</strong>
+                      <span style={{ color: 'var(--text-secondary)' }}>
+                        {q > 0
+                          ? `刷题 ${q} 题 · 正确率 ${Math.round((c / q) * 100)}% · 均${Math.round((ms / 1000 / q) * 10) / 10}s`
+                          : '当日暂无客观刷题记录'}
+                        {fMins > 0 ? ` · 专注 ${fMins}m` : ''}
+                      </span>
+                    </div>
+                  );
+                })() : (
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>点按任意日期格子可查看当日明细</div>
+                )}
+              </div>
+            )}
             {chartTab === 'weakness' && (
               weakness.length === 0 && dueRetryableMistakes.length === 0 ? (
                 <div style={{ fontSize: 13, color: 'var(--text-muted)', textAlign: 'center', padding: '18px 0' }}>
@@ -1308,6 +1436,36 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                 <option value="later">尚未到期</option>
               </select>
             </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button
+                type="button"
+                className={`chip ${mistakeCause === 'untagged' ? 'chip--active' : ''}`}
+                style={{ fontSize: 11, padding: '4px 10px' }}
+                aria-pressed={mistakeCause === 'untagged'}
+                onClick={() => setMistakeCause((prev) => (prev === 'untagged' ? 'all' : 'untagged'))}
+              >
+                仅未标错因
+              </button>
+              <button
+                type="button"
+                className={`chip ${mistakeUntriedOnly ? 'chip--active' : ''}`}
+                style={{ fontSize: 11, padding: '4px 10px' }}
+                aria-pressed={mistakeUntriedOnly}
+                onClick={() => setMistakeUntriedOnly((v) => !v)}
+              >
+                仅未复测 (0次)
+              </button>
+              {filteredMistakes.length > 0 ? (
+                <button
+                  type="button"
+                  className="chip"
+                  style={{ fontSize: 11, padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                  onClick={() => setFilteredAudioOpen(true)}
+                >
+                  <Headphones size={12} /> 听背筛选错题 ({Math.min(40, filteredMistakes.length)})
+                </button>
+              ) : null}
+            </div>
 
             {storageWarning || retryDraft.warning ? <div role="status" style={{ fontSize: 12 }}>{storageWarning || retryDraft.warning}</div> : null}
             {retryDraft.saved ? (
@@ -1464,6 +1622,65 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
           </div>
 
           {/* Categorized Mistake List */}
+          {speedAccMatrix.length > 0 ? (
+            <div className="card tabular" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <strong style={{ fontSize: 14 }}>全科「速度 × 正确率」四象限诊断</strong>
+                <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>近 30 天</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {speedAccMatrix.map((row) => {
+                  const toneColor =
+                    row.quadrant === 'slow_wrong'
+                      ? 'var(--bad)'
+                      : row.quadrant === 'fast_wrong' || row.quadrant === 'slow_right'
+                        ? 'var(--warn)'
+                        : 'var(--good)';
+                  const routeObj: PracticeRoute =
+                    row.routeHint === 'verbal_micro'
+                      ? { view: 'idioms', initialMode: 'pair_nuance' }
+                      : row.routeHint === 'judgment_micro'
+                        ? { view: 'judgment', initialMode: 'logic_breakthrough' }
+                        : row.routeHint === 'data_analysis'
+                          ? { view: 'data_analysis' }
+                          : row.routeHint === 'basic_calc'
+                            ? { view: 'basic_calc' }
+                            : row.routeHint === 'common_sense'
+                              ? { view: 'common_sense' }
+                              : row.routeHint === 'shenlun'
+                                ? { view: 'shenlun' }
+                                : { view: 'cognitive_radar' };
+                  return (
+                    <div key={row.subjectKey} className="surface-pill" style={{ padding: '10px 12px', borderRadius: 14, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <strong style={{ fontSize: 13 }}>{row.label}</strong>
+                          <span style={{ fontSize: 10.5, fontWeight: 700, color: toneColor }}>{row.quadrantLabel}</span>
+                        </div>
+                        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                          <strong style={{ color: toneColor }}>{row.accuracy}%</strong> · 均{row.avgSec}s/题 · {row.attempts}题
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.4 }}>{row.suggestion}</span>
+                        {onJumpPracticeRoute ? (
+                          <button
+                            type="button"
+                            className="chip chip--active"
+                            style={{ fontSize: 11, padding: '3px 9px', flexShrink: 0 }}
+                            onClick={() => onJumpPracticeRoute(routeObj)}
+                          >
+                            加练
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
           <div className="card" style={{ padding: 14 }}>
             {filteredMistakes.length === 0 ? (
               <div style={{ textAlign: 'center', fontSize: 13, color: 'var(--text-muted)', padding: '26px 0' }}>

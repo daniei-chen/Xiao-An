@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookmarkPlus,
   CheckCircle2,
   ChevronLeft,
   Clock3,
@@ -91,6 +92,7 @@ interface MicroDrillRunnerProps {
   onMistake?: (mistake: MistakeItem) => void;
   onRestart: () => void;
   onExit: () => void;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; source?: string }) => void;
 }
 
 interface MicroLog {
@@ -248,6 +250,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
   onMistake,
   onRestart,
   onExit,
+  onSaveMemoryCard,
 }) => {
   const [activeItems, setActiveItems] = useState<MicroDrillItem[]>(items);
   const [cursor, setCursor] = useState(0);
@@ -271,6 +274,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
   const [sideSketchOpen, setSideSketchOpen] = useState(false);
   const [sideNote, setSideNote] = useState('');
   const [causeTag, setCauseTag] = useState<MistakeCauseTag | undefined>(undefined);
+  const [savedCardIds, setSavedCardIds] = useState<Set<string>>(() => new Set());
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const feedback = useUnifiedDrillFeedback(onRecordFsrs);
 
@@ -957,7 +961,27 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
                 </div>
               </details>
             </div>
-            <div className="micro-thumb-bar">
+            <div className="micro-thumb-bar" style={{ gap: 8 }}>
+              {onSaveMemoryCard ? (
+                <button
+                  type="button"
+                  className={`chip ${savedCardIds.has(current.id) ? 'chip--active' : ''}`}
+                  style={{ fontSize: 12, padding: '8px 12px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                  disabled={savedCardIds.has(current.id)}
+                  onClick={() => {
+                    triggerHaptic('success');
+                    setSavedCardIds((prev) => new Set(prev).add(current.id));
+                    onSaveMemoryCard({
+                      front: `${current.prompt.slice(0, 120)}`,
+                      back: `【${current.options[current.answerIndex]}】${current.oneLineVerdict}`,
+                      tag: title,
+                      source: current.tagLabel,
+                    });
+                  }}
+                >
+                  <BookmarkPlus size={14} /> {savedCardIds.has(current.id) ? '已收进记忆卡' : '收进记忆卡'}
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="btn btn-primary btn-pill context-next"

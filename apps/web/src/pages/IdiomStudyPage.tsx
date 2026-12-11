@@ -91,7 +91,7 @@ interface IdiomStudyPageProps {
   xp: number;
   bestStreak: number;
   soundEnabled: boolean;
-  initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'library' | 'pair_nuance' | 'reading_structure';
+  initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'library' | 'pair_nuance' | 'reading_structure' | 'order_anchor';
   initialRoundSize?: number;
   initialScope?: StudyQueueScope;
   initialWordId?: string;
@@ -117,6 +117,7 @@ interface IdiomStudyPageProps {
   onSavePracticeRecord: (record: PracticeRecord) => void;
   onAddMistakes?: (mistakes: MistakeItem[]) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; source?: string }) => void;
   drillPrefs?: AuxiliaryDrillPrefs;
   seenIds?: string[];
   onMarkSeen?: (ids: string[]) => void;
@@ -177,14 +178,15 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   onSavePracticeRecord,
   onAddMistakes,
   onRecordFsrs,
+  onSaveMemoryCard,
   drillPrefs,
   seenIds,
   onMarkSeen,
   onUpdateDrillPrefs,
   onBack,
 }) => {
-  const [view, setView] = useState<'hub' | 'memory' | 'library' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'sentence' | 'pair_nuance' | 'reading_structure' | 'summary' | 'corpus' | 'audit'>(
-    initialMode === 'context' || initialMode === 'reading' || initialMode === 'confusable' || initialMode === 'library' || initialMode === 'pair_nuance' || initialMode === 'reading_structure' ? initialMode : 'hub'
+  const [view, setView] = useState<'hub' | 'memory' | 'library' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'sentence' | 'pair_nuance' | 'reading_structure' | 'order_anchor' | 'summary' | 'corpus' | 'audit'>(
+    initialMode === 'context' || initialMode === 'reading' || initialMode === 'confusable' || initialMode === 'library' || initialMode === 'pair_nuance' || initialMode === 'reading_structure' || initialMode === 'order_anchor' ? initialMode : 'hub'
   );
   const [confusableQuery, setConfusableQuery] = useState(initialConfusableQuery ?? '');
   const [confusablePage, setConfusablePage] = useState(0);
@@ -842,6 +844,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
           onSavePracticeRecord={onSavePracticeRecord}
           onAddMistakes={onAddMistakes}
           onRecordFsrs={onRecordFsrs}
+          onSaveMemoryCard={onSaveMemoryCard}
           onBack={() => {
             setView('hub');
             scrollPageToTop(false);
@@ -851,7 +854,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
     );
   }
 
-  if (view === 'pair_nuance' || view === 'reading_structure') {
+  if (view === 'pair_nuance' || view === 'reading_structure' || view === 'order_anchor') {
     return (
       <Suspense fallback={<div className="app-shell" role="status">正在载入极速微专练…</div>}>
         <VerbalMicroView
@@ -862,6 +865,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
           onMarkSeen={onMarkSeen}
           onUpdateDrillPrefs={onUpdateDrillPrefs}
           onRecordFsrs={onRecordFsrs}
+          onSaveMemoryCard={onSaveMemoryCard}
           onToggleSound={onToggleSound}
           onSavePracticeRecord={onSavePracticeRecord}
           onAddMistakes={onAddMistakes}
@@ -950,6 +954,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
             onSavePracticeRecord={onSavePracticeRecord}
             onAddMistakes={onAddMistakes}
             onRecordFsrs={onRecordFsrs}
+            onSaveMemoryCard={onSaveMemoryCard}
             onBack={() => {
               setView(contextOriginRef.current);
               setContextInitialWords(undefined);
@@ -1890,6 +1895,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
       { title: '语句表达', meta: `${CONTENT_STATS.verbalSentenceDrills} 题`, target: 'sentence' as const, tint: '#FF2D55', Icon: ArrowRight },
       { title: '双词微差快判', meta: '40 题', target: 'pair_nuance' as const, tint: '#0EA5E9', Icon: Zap },
       { title: '主旨结构快刷', meta: '32 题', target: 'reading_structure' as const, tint: '#10B981', Icon: Layers },
+      { title: '语句排序·首句与捆绑', meta: '30 题', target: 'order_anchor' as const, tint: '#6366F1', Icon: ArrowRight },
       { title: '十年真题词频', meta: '2017—2026', target: 'corpus' as const, tint: '#AF52DE', Icon: Search },
       { title: '成语与实词词库', meta: `${IDIOM_GROUPS.length} 组`, target: 'library' as const, tint: '#00A6A6', Icon: BookOpen },
     ];

@@ -4,6 +4,7 @@ import {
   AnswerInputMode,
   AuxiliaryDrillPrefs,
   DATA_ANALYSIS_ITEMS,
+  DATA_FORMULA_REFLEX_DRILLS,
   DATA_MENTAL_JUDGE_DRILLS,
   DATA_QUICK_PITFALL_DRILLS,
   DataAnalysisType,
@@ -47,6 +48,7 @@ interface DataAnalysisPageProps {
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; source?: string }) => void;
   onBack: () => void;
 }
 
@@ -74,6 +76,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   onCompleteSession,
   onMistake,
   onRecordFsrs,
+  onSaveMemoryCard,
   onBack,
 }) => {
   const [fullSetMode, setFullSetMode] = useState(initialMode === 'full_set');
@@ -84,7 +87,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   const [microRunner, setMicroRunner] = useState<{
     title: string;
     subType: string;
-    mode: 'pitfall' | 'mental_judge' | 'trunc_all' | 'trunc_wide' | 'trunc_narrow';
+    mode: 'pitfall' | 'mental_judge' | 'formula_reflex' | 'trunc_all' | 'trunc_wide' | 'trunc_narrow';
     items: MicroDrillItem[];
     totalPoolCount?: number;
   } | null>(null);
@@ -167,6 +170,26 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
     });
   };
 
+  const launchFormulaReflex = () => {
+    const { batch, totalPool } = prioritizeUnseenDrills(DATA_FORMULA_REFLEX_DRILLS, seenIds, 10);
+    setMicroRunner({
+      title: '5 秒公式瞬识',
+      subType: 'data_formula_reflex',
+      mode: 'formula_reflex',
+      totalPoolCount: totalPool,
+      items: batch.map((d) => ({
+        id: d.id,
+        tagLabel: d.tagLabel,
+        prompt: d.prompt,
+        highlightSegments: d.highlightSegments,
+        options: d.options,
+        answerIndex: d.answerIndex,
+        oneLineVerdict: d.oneLineVerdict,
+        detailExplanation: d.detailExplanation,
+      })),
+    });
+  };
+
   const launchTruncationDrill = (tier: TruncationTier | 'all') => {
     const batch = generateTruncationStrategyBatch(tier, 10);
     const label =
@@ -206,9 +229,11 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
         onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
         onCompleteSession={onCompleteSession}
         onMistake={onMistake}
+        onSaveMemoryCard={onSaveMemoryCard}
         onRestart={() => {
           if (microRunner.mode === 'pitfall') launchQuickPitfall();
           else if (microRunner.mode === 'mental_judge') launchMentalJudge();
+          else if (microRunner.mode === 'formula_reflex') launchFormulaReflex();
           else if (microRunner.mode === 'trunc_wide') launchTruncationDrill('wide');
           else if (microRunner.mode === 'trunc_narrow') launchTruncationDrill('narrow');
           else launchTruncationDrill('all');
@@ -420,6 +445,14 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
         <strong>不动笔 10 秒速判</strong>
         <span className="home-module__right">
           <span className="home-module__meta">两期比重/间隔/混合/列式 · 32 题</span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </span>
+      </button>
+
+      <button type="button" className="home-module" onClick={launchFormulaReflex}>
+        <strong>5 秒公式瞬识与避坑</strong>
+        <span className="home-module__right">
+          <span className="home-module__meta">看问法秒锁公式与时间单位坑 · {DATA_FORMULA_REFLEX_DRILLS.length} 题</span>
           <ChevronRight size={16} aria-hidden="true" />
         </span>
       </button>

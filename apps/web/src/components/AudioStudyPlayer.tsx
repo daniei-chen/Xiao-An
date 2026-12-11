@@ -14,7 +14,7 @@ import {
   Wind,
 } from 'lucide-react';
 import type { SmartRadioChannel } from '@xingce/core';
-import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
+import { registerBackHandler, setNativeKeepScreenOn, triggerHaptic } from '../utils/nativeBridge';
 import { speakChinese, stopSpeech } from '../utils/speechEngine';
 
 export interface AudioStudyItem {
@@ -113,8 +113,35 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
     return () => {
       clearTimers();
       stopNoise();
+      setNativeKeepScreenOn(false);
     };
   }, []);
+
+  // Keep screen awake while actively listening in radio / audio mode
+  useEffect(() => {
+    if (!playing) {
+      setNativeKeepScreenOn(false);
+      return;
+    }
+    setNativeKeepScreenOn(true);
+    let cancelled = false;
+    let sentinel: { release?: () => Promise<void> } | null = null;
+    const wl =
+      typeof navigator !== 'undefined'
+        ? (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release?: () => Promise<void> }> } }).wakeLock
+        : undefined;
+    wl?.request('screen')
+      .then((s) => {
+        if (cancelled) void s.release?.().catch(() => {});
+        else sentinel = s;
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      setNativeKeepScreenOn(false);
+      void sentinel?.release?.().catch(() => {});
+    };
+  }, [playing]);
 
   useEffect(() => {
     return registerBackHandler(() => {

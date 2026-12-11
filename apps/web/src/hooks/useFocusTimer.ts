@@ -8,6 +8,7 @@ import {
 } from '@xingce/core';
 import {
   setNativeAmbientAudioFocus,
+  setNativeKeepScreenOn,
   stopNativeFocusNotification,
   syncNativeFocusNotification,
   triggerHaptic,
@@ -318,6 +319,9 @@ export interface FocusTimerController {
   liveBadgeText: string | null;
   linkedPlanId: string | null;
   linkedPlanTitle: string | null;
+  pendingCompletePlan: { id: string; title: string } | null;
+  confirmCompleteLinkedPlan: () => void;
+  dismissPendingCompletePlan: () => void;
   selectPreset: (id: string, minutes: number) => void;
   applyCustomMinutes: (val: string) => void;
   startFocusForPlan: (plan: { id: string; title: string; mins: number }) => void;
@@ -370,6 +374,7 @@ export function useFocusTimer(
   });
   const [pomodoroLoop, setPomodoroLoop] = useState(false);
   const [pomodoroPhase, setPomodoroPhase] = useState<'focus' | 'break'>('focus');
+  const [pendingCompletePlan, setPendingCompletePlan] = useState<{ id: string; title: string } | null>(null);
   const [hud, setHud] = useState<string | null>(null);
   const [timelineElapsed, setTimelineElapsed] = useState<number>(() => {
     const init = loadPersistedState();
@@ -477,17 +482,20 @@ export function useFocusTimer(
   const wakeLockWarnedRef = useRef(false);
   useEffect(() => {
     const active = state.running || state.timelineRunning;
+    setNativeKeepScreenOn(active);
     if (!active) return;
     const wakeLock =
       typeof navigator !== 'undefined'
         ? (navigator as Navigator & { wakeLock?: WakeLockApi }).wakeLock
         : undefined;
     if (!wakeLock || typeof wakeLock.request !== 'function') {
-      if (!wakeLockWarnedRef.current) {
+      if (!wakeLockWarnedRef.current && typeof window !== 'undefined' && !window.XingceNative?.setKeepScreenOn) {
         wakeLockWarnedRef.current = true;
         flashHud('本设备不支持屏幕常亮：计时中请手动保持屏幕点亮');
       }
-      return;
+      return () => {
+        setNativeKeepScreenOn(false);
+      };
     }
 
     let cancelled = false;
@@ -530,6 +538,7 @@ export function useFocusTimer(
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       cancelled = true;
+      setNativeKeepScreenOn(false);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       const current = sentinel;
       sentinel = null;
@@ -754,11 +763,30 @@ export function useFocusTimer(
   );
 
   const clearLinkedPlan = useCallback(() => {
+    setPendingCompletePlan(null);
     setState((prev) => ({
       ...prev,
       linkedPlanId: null,
       linkedPlanTitle: null,
     }));
+  }, []);
+
+  const confirmCompleteLinkedPlan = useCallback(() => {
+    setPendingCompletePlan((pending) => {
+      if (!pending) return null;
+      onCompletePlanRef.current?.(pending.id);
+      setState((prev) => ({
+        ...prev,
+        linkedPlanId: prev.linkedPlanId === pending.id ? null : prev.linkedPlanId,
+        linkedPlanTitle: prev.linkedPlanId === pending.id ? null : prev.linkedPlanTitle,
+      }));
+      flashHud(`已顺手勾选完成计划「${pending.title}」`);
+      return null;
+    });
+  }, [flashHud]);
+
+  const dismissPendingCompletePlan = useCallback(() => {
+    setPendingCompletePlan(null);
   }, []);
 
   const toggleSingleRun = useCallback(() => {
@@ -818,7 +846,12 @@ export function useFocusTimer(
         completed: false,
         note: cur.note.trim() || undefined,
       });
-      if (saved) flashHud(`已记录本次 ${Math.max(1, Math.round(elapsed / 60))} 分钟专注`);
+      if (saved) {
+        flashHud(`已记录本次 ${Math.max(1, Math.round(elapsed / 60))} 分钟专注`);
+        if (cur.linkedPlanId && cur.linkedPlanTitle) {
+          setPendingCompletePlan({ id: cur.linkedPlanId, title: cur.linkedPlanTitle });
+        }
+      }
     } else {
       flashHud('计时不足 10 秒，已重置');
     }
@@ -1075,6 +1108,9 @@ export function useFocusTimer(
     liveBadgeText,
     linkedPlanId: state.linkedPlanId,
     linkedPlanTitle: state.linkedPlanTitle,
+    pendingCompletePlan,
+    confirmCompleteLinkedPlan,
+    dismissPendingCompletePlan,
     selectPreset,
     applyCustomMinutes,
     startFocusForPlan,

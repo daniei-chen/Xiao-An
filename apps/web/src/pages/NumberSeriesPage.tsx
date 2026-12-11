@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, ChevronLeft } from 'lucide-react';
 import {
   MistakeItem,
@@ -12,6 +12,7 @@ import {
 import { PracticeRunner } from '../components/PracticeRunner';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
+import { registerBackHandler } from '../utils/nativeBridge';
 
 interface NumberSeriesPageProps {
   preferences: UserPreferences;
@@ -39,6 +40,14 @@ export const NumberSeriesPage: React.FC<NumberSeriesPageProps> = ({
   );
   const [count, setCount] = useState<number>(10);
   const [questions, setQuestions] = useState<PracticeQuestion[] | null>(null);
+
+  useEffect(() => {
+    if (questions) return;
+    return registerBackHandler(() => {
+      onBack();
+      return true;
+    });
+  }, [questions, onBack]);
 
   const toggleType = (id: NumberSeriesType) => {
     setSelected((prev) => (prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]));

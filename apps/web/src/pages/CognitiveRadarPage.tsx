@@ -44,6 +44,7 @@ interface CognitiveRadarPageProps {
   payload: SyncPayload;
   onSaveFsrsState: (state: ReturnType<typeof scheduleFsrsCardPro>) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; source?: string }) => void;
   onUpdateAuxiliaryState?: (updater: (prev: AuxiliaryStudyState) => AuxiliaryStudyState) => void;
   onUpdatePrefs?: (patch: Partial<UserPreferences>) => void;
   onOpenMistakes?: () => void;
@@ -69,6 +70,8 @@ const KIND_FILTERS: { id: UniversalRescueKind | 'all'; label: string }[] = [
   { id: 'mistake', label: '错题' },
   { id: 'idiom', label: '高频词' },
   { id: 'custom_idiom', label: '个人词' },
+  { id: 'custom_memory_card', label: '私人卡' },
+  { id: 'custom_cloze', label: '蓝字笔记' },
   { id: 'theory', label: '政治' },
   { id: 'common_sense_card', label: '常识' },
   { id: 'shenlun_term', label: '申论' },
@@ -117,6 +120,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   payload,
   onSaveFsrsState,
   onRecordFsrs,
+  onSaveMemoryCard,
   onUpdateAuxiliaryState,
   onUpdatePrefs,
   onOpenMistakes,
@@ -418,6 +422,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
           onUpdateAuxiliaryState?.((prev) => ({ ...prev, drillPrefs: { ...(prev.drillPrefs ?? {}), ...patch } }))
         }
         onRecordFsrs={onRecordFsrs}
+        onSaveMemoryCard={onSaveMemoryCard}
         onToggleSound={
           onUpdatePrefs
             ? () => onUpdatePrefs({ soundEnabled: !payload.preferences?.soundEnabled })
