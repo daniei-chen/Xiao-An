@@ -238,7 +238,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       id: 'quant',
       title: '行测速算',
       meta: '18 项',
-      tint: '#0070E0',
+      tint: '#007AFF',
       icon: <IconHomeCalc />,
       action: () => {
         triggerHaptic('light');
@@ -249,7 +249,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       id: 'verbal',
       title: VERBAL_SECTION_NAME,
       meta: `${CONTENT_STATS.logicFillDrills} 题 · ${CONTENT_STATS.idioms} 词`,
-      tint: '#0B7A5D',
+      tint: '#5856D6',
       icon: <IconHomeVerbal />,
       action: () => {
         triggerHaptic('light');
@@ -260,7 +260,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       id: 'judgment',
       title: '判断推理',
       meta: '6 类',
-      tint: '#5B3FD1',
+      tint: '#0EA5E9',
       icon: <IconHomeJudgment />,
       action: () => {
         triggerHaptic('light');
@@ -271,7 +271,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       id: 'common_sense',
       title: '常识判断',
       meta: `${CONTENT_STATS.commonSenseDrills} 题`,
-      tint: '#A65800',
+      tint: '#FF2D55',
       icon: <IconHomeCommonSense />,
       action: () => {
         triggerHaptic('light');
@@ -282,7 +282,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       id: 'theory',
       title: '政治理论',
       meta: `${MARK_LECTURE_META.topicCount} 专题`,
-      tint: '#B0263A',
+      tint: '#FF9500',
       icon: <IconHomeTheory />,
       action: () => {
         triggerHaptic('light');
@@ -293,7 +293,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       id: 'shenlun',
       title: '申论宝库',
       meta: '16 类',
-      tint: '#B8322A',
+      tint: '#34C759',
       icon: <IconHomeShenlun />,
       action: () => {
         triggerHaptic('light');
@@ -304,7 +304,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       id: 'genesis_lab',
       title: '硬核小题实验室',
       meta: '专项',
-      tint: '#087380',
+      tint: '#AF52DE',
       icon: <IconHomeLab />,
       action: () => {
         triggerHaptic('light');
@@ -315,7 +315,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
       id: 'cognitive_radar',
       title: 'FSRS 抢救 & 雷达',
       meta: urgentRescueCount && urgentRescueCount > 0 ? `待复 ${urgentRescueCount}` : '记忆',
-      tint: '#3F516E',
+      tint: '#2563EB',
       icon: <IconHomeRadar />,
       action: () => {
         triggerHaptic('light');

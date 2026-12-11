@@ -1,41 +1,41 @@
 :root {
   color-scheme: light;
-  /* Warm Paper & Scholarly Ink Palette */
-  --bg: #f7f6f2;
+  /* Apple Cupertino Clean Light HIG Palette */
+  --bg: #f6f7f9;
   --surface: #ffffff;
-  --surface-blue: #f2f7f5;
-  --surface-alt: #f0eee8;
+  --surface-blue: #f0f7ff;
+  --surface-alt: #efeff3;
   --surface-elevated: #ffffff;
 
-  /* Translucent Glass Layers */
-  --glass-bar: rgba(247, 246, 242, 0.8);
+  /* iOS 26 Liquid Glass */
+  --glass-bar: rgba(246, 247, 249, 0.78);
   --glass-lens: rgba(255, 255, 255, 0.94);
   --glass-lens-dragging: rgba(255, 255, 255, 0.98);
-  --bottom-scrim: linear-gradient(to top, rgba(247, 246, 242, 0.94) 18%, rgba(247, 246, 242, 0.58) 62%, rgba(247, 246, 242, 0) 100%);
+  --bottom-scrim: linear-gradient(to top, rgba(246, 247, 249, 0.94) 18%, rgba(246, 247, 249, 0.58) 62%, rgba(246, 247, 249, 0) 100%);
 
-  /* Warm Ink Typography */
-  --text: #1c1b18;
-  --text-secondary: #54534f;
-  /* 5.24:1 on #f7f6f2 —— 温暖纸底下的高对比说明色 */
-  --text-muted: #686762;
+  /* Apple Typography Ink */
+  --text: #1d1d1f;
+  --text-secondary: #58585e;
+  /* 4.87:1 on #f6f7f9 —— 保障次要与说明文字清晰可读 */
+  --text-muted: #6c6c72;
 
   /* Hairlines */
-  --border: rgba(28, 27, 24, 0.065);
-  --border-strong: rgba(28, 27, 24, 0.12);
+  --border: rgba(0, 0, 0, 0.055);
+  --border-strong: rgba(0, 0, 0, 0.11);
 
-  /* Default Scholarly Ink-Jade Accent (5.31:1 on #ffffff) */
-  --accent: #0b7a5d;
-  --accent-hover: #09644c;
-  --accent-rgb: 11, 122, 93;
-  --accent-soft: rgba(var(--accent-rgb), 0.11);
-  --accent-soft-strong: rgba(var(--accent-rgb), 0.18);
+  /* Classic Apple Blue Accent (4.78:1 on #ffffff) */
+  --accent: #0070e0;
+  --accent-hover: #0066d6;
+  --accent-rgb: 0, 112, 224;
+  --accent-soft: rgba(var(--accent-rgb), 0.1);
+  --accent-soft-strong: rgba(var(--accent-rgb), 0.16);
   --accent-contrast: #ffffff;
 
   /* Optical Elevation */
-  --shadow-elevated: 0 2px 8px rgba(28, 27, 24, 0.045), 0 0.5px 1px rgba(28, 27, 24, 0.04);
-  --shadow-lens: 0 3px 12px rgba(28, 27, 24, 0.08), 0 0.5px 1.5px rgba(28, 27, 24, 0.05), inset 0 1px 0.5px rgba(255, 255, 255, 1);
-  --shadow-primary: 0 6px 18px -4px rgba(var(--accent-rgb), 0.3);
-  --shadow-float: 0 14px 38px -8px rgba(28, 27, 24, 0.14), 0 2px 8px rgba(28, 27, 24, 0.05), inset 0 1px 0.5px rgba(255, 255, 255, 0.92);
+  --shadow-elevated: 0 2px 8px rgba(0, 0, 0, 0.045), 0 0.5px 1px rgba(0, 0, 0, 0.04);
+  --shadow-lens: 0 3px 12px rgba(0, 0, 0, 0.085), 0 0.5px 1.5px rgba(0, 0, 0, 0.05), inset 0 1px 0.5px rgba(255, 255, 255, 1);
+  --shadow-primary: 0 6px 18px -4px rgba(var(--accent-rgb), 0.34);
+  --shadow-float: 0 14px 38px -8px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.05), inset 0 1px 0.5px rgba(255, 255, 255, 0.92);
 
   --good: #34c759;
   --bad: #ff3b30;
@@ -81,17 +81,17 @@
   --border: rgba(255, 255, 255, 0.085);
   --border-strong: rgba(255, 255, 255, 0.16);
 
-  /* 5.05:1（压白字） */
-  --accent: #0d7d60;
-  --accent-hover: #24a884;
-  --accent-rgb: 36, 168, 132;
+  /* 5.00:1（压白字）—— 原 #0a84ff 只有 3.65:1 */
+  --accent: #0b6fd0;
+  --accent-hover: #3399ff;
+  --accent-rgb: 10, 132, 255;
   --accent-soft: rgba(var(--accent-rgb), 0.18);
   --accent-soft-strong: rgba(var(--accent-rgb), 0.28);
   --accent-contrast: #ffffff;
 
   --shadow-elevated: 0 2px 10px rgba(0, 0, 0, 0.45);
   --shadow-lens: 0 4px 14px rgba(0, 0, 0, 0.48), inset 0 1px 0.5px rgba(255, 255, 255, 0.18);
-  --shadow-primary: 0 8px 22px -4px rgba(var(--accent-rgb), 0.38);
+  --shadow-primary: 0 8px 22px -4px rgba(var(--accent-rgb), 0.42);
   --shadow-float: 0 18px 46px rgba(0, 0, 0, 0.78), 0 0 0 0.5px rgba(255, 255, 255, 0.13), inset 0 1px 0.5px rgba(255, 255, 255, 0.15);
 
   --good: #30d158;
@@ -413,7 +413,7 @@ body,
   min-height: 40px;
   margin: -6px -20px 0;
   padding: calc(6px + var(--safe-top)) 20px 6px;
-  background: rgba(247, 246, 242, 0.86);
+  background: rgba(246, 247, 249, 0.86);
   border-bottom: 0.5px solid var(--border);
   backdrop-filter: blur(24px) saturate(190%);
   -webkit-backdrop-filter: blur(24px) saturate(190%);
@@ -915,29 +915,29 @@ body,
 }
 
 .floating-tab-pill--dragging {
-  background: rgba(var(--accent-rgb), 0.14);
+  background: rgba(0, 122, 255, 0.14);
   box-shadow:
-    0 4px 16px rgba(var(--accent-rgb), 0.16),
+    0 4px 16px rgba(0, 122, 255, 0.16),
     inset 0 1px 1px rgba(255, 255, 255, 0.92);
 }
 
 [data-theme='dark'] .floating-tab-pill--dragging {
-  background: rgba(var(--accent-rgb), 0.24);
+  background: rgba(10, 132, 255, 0.24);
   box-shadow:
-    0 6px 20px rgba(var(--accent-rgb), 0.28),
+    0 6px 20px rgba(10, 132, 255, 0.28),
     inset 0 1px 1px rgba(255, 255, 255, 0.22);
 }
 
 .floating-tab-pill--released {
   box-shadow:
     inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
-    0 2px 10px rgba(var(--accent-rgb), 0.2);
+    0 2px 10px rgba(0, 122, 255, 0.2);
 }
 
 [data-theme='dark'] .floating-tab-pill--released {
   box-shadow:
     inset 0 1px 0.5px rgba(255, 255, 255, 0.28),
-    0 4px 14px rgba(var(--accent-rgb), 0.32);
+    0 4px 14px rgba(10, 132, 255, 0.32);
 }
 
 .floating-tab-item {
@@ -971,7 +971,11 @@ body,
 }
 
 .floating-tab-item.active {
-  color: var(--accent);
+  color: #0070e0;
+}
+
+[data-theme='dark'] .floating-tab-item.active {
+  color: #3399ff;
 }
 
 /* Fixed Full-Width Adaptive iOS Glass Numeric Keypad (gently elevated with natural bottom breathing room) */
@@ -1447,7 +1451,7 @@ html {
     height: 42px;
     border-radius: 14px;
     flex-shrink: 0;
-    box-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.22);
+    box-shadow: 0 4px 12px rgba(0, 122, 255, 0.22);
   }
 
   .tablet-sidebar-brand-text {
@@ -1518,7 +1522,7 @@ html {
   .tablet-nav-pill--released {
     box-shadow:
       var(--shadow-lens),
-      0 2px 10px rgba(var(--accent-rgb), 0.18);
+      0 2px 10px rgba(0, 122, 255, 0.18);
   }
 
   .tablet-nav-item {
@@ -1547,7 +1551,11 @@ html {
   }
 
   .tablet-nav-item.active {
-    color: var(--accent);
+    color: #0070e0;
+  }
+
+  [data-theme='dark'] .tablet-nav-item.active {
+    color: #3399ff;
   }
 
   .tablet-nav-icon {
@@ -2670,87 +2678,87 @@ html {
 }
 
 :root[data-subject='verbal'] {
-  --accent: #0b7a5d;
-  --accent-hover: #085f48;
-  --accent-rgb: 11, 122, 93;
+  --accent: #5856d6;
+  --accent-hover: #4644be;
+  --accent-rgb: 88, 86, 214;
 }
 
 :root[data-theme='dark'][data-subject='verbal'] {
-  --accent: #0d7d60;
-  --accent-hover: #2dd4a6;
-  --accent-rgb: 45, 212, 166;
+  --accent: #6c6ae0;
+  --accent-hover: #8b89ff;
+  --accent-rgb: 139, 137, 255;
 }
 
 :root[data-subject='judgment'] {
-  --accent: #5b3fd1;
-  --accent-hover: #472eb3;
-  --accent-rgb: 91, 63, 209;
+  --accent: #0277bd;
+  --accent-hover: #015f99;
+  --accent-rgb: 2, 119, 189;
 }
 
 :root[data-theme='dark'][data-subject='judgment'] {
-  --accent: #5f43d6;
-  --accent-hover: #937dff;
-  --accent-rgb: 147, 125, 255;
+  --accent: #0284c7;
+  --accent-hover: #38bdf8;
+  --accent-rgb: 56, 189, 248;
 }
 
 :root[data-subject='common_sense'] {
-  --accent: #a65800;
-  --accent-hover: #874700;
-  --accent-rgb: 166, 88, 0;
+  --accent: #d61f52;
+  --accent-hover: #b41642;
+  --accent-rgb: 214, 31, 82;
 }
 
 :root[data-theme='dark'][data-subject='common_sense'] {
-  --accent: #a85a00;
-  --accent-hover: #f5a524;
-  --accent-rgb: 245, 165, 36;
+  --accent: #e11d48;
+  --accent-hover: #fb7185;
+  --accent-rgb: 251, 113, 133;
 }
 
 :root[data-subject='theory'] {
-  --accent: #b0263a;
-  --accent-hover: #8f1c2d;
-  --accent-rgb: 176, 38, 58;
+  --accent: #bf5600;
+  --accent-hover: #9e4700;
+  --accent-rgb: 191, 86, 0;
 }
 
 :root[data-theme='dark'][data-subject='theory'] {
-  --accent: #b8283e;
-  --accent-hover: #f4667a;
-  --accent-rgb: 244, 102, 122;
+  --accent: #c25900;
+  --accent-hover: #fb923c;
+  --accent-rgb: 251, 146, 60;
 }
 
 :root[data-subject='shenlun'] {
-  --accent: #b8322a;
-  --accent-hover: #96261f;
-  --accent-rgb: 184, 50, 42;
+  --accent: #15803d;
+  --accent-hover: #116631;
+  --accent-rgb: 21, 128, 61;
 }
 
 :root[data-theme='dark'][data-subject='shenlun'] {
-  --accent: #bd362e;
-  --accent-hover: #f57e54;
-  --accent-rgb: 245, 126, 84;
+  --accent: #15803d;
+  --accent-hover: #4ade80;
+  --accent-rgb: 74, 222, 128;
 }
 
 :root[data-subject='lab'] {
-  --accent: #087380;
-  --accent-hover: #065a64;
-  --accent-rgb: 8, 115, 128;
+  --accent: #7c3aed;
+  --accent-hover: #6528d4;
+  --accent-rgb: 124, 58, 237;
 }
 
 :root[data-theme='dark'][data-subject='lab'] {
-  --accent: #0a7a87;
-  --accent-hover: #2dc6d6;
-  --accent-rgb: 45, 198, 214;
+  --accent: #7c3aed;
+  --accent-hover: #a78bfa;
+  --accent-rgb: 167, 139, 250;
 }
 
 :root[data-subject='radar'] {
-  --accent: #3f516e;
-  --accent-hover: #314059;
-  --accent-rgb: 63, 81, 110;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-rgb: 37, 99, 235;
 }
 
 :root[data-theme='dark'][data-subject='radar'] {
-  --accent: #465b7d;
-  --accent-hover: #7a9acc;
-  --accent-rgb: 122, 154, 204;
+  --accent: #2563eb;
+  --accent-hover: #60a5fa;
+  --accent-rgb: 96, 165, 250;
 }
 
 :root[data-font-scale='large'] body {
