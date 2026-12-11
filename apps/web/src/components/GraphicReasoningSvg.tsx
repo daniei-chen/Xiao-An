@@ -30,10 +30,10 @@ export const GraphicReasoningSvg: React.FC<GraphicReasoningSvgProps> = ({ descri
         y="2"
         width="96"
         height="96"
-        rx="12"
+        rx="14"
         fill="var(--surface)"
         stroke="var(--border-strong)"
-        strokeWidth="2"
+        strokeWidth="1.75"
       />
 
       {descriptor.kind === 'arrow_rotate' && (

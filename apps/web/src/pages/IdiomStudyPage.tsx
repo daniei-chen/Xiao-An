@@ -22,6 +22,7 @@ import {
   VolumeX,
   X,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import {
   CONTENT_STATS,
@@ -75,6 +76,9 @@ const VerbalSentenceView = lazy(() =>
 );
 const VerbalChoiceRunner = lazy(() =>
   import('./verbal/VerbalChoiceRunner').then((m) => ({ default: m.VerbalChoiceRunner }))
+);
+const VerbalMicroView = lazy(() =>
+  import('./verbal/VerbalMicroView').then((m) => ({ default: m.VerbalMicroView }))
 );
 const VerbalCorpusPage = lazy(() => import('./VerbalCorpusPage').then((module) => ({ default: module.VerbalCorpusPage })));
 const ContentAuditPage = lazy(() => import('./ContentAuditPage').then((module) => ({ default: module.ContentAuditPage })));
@@ -167,7 +171,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   onAddMistakes,
   onBack,
 }) => {
-  const [view, setView] = useState<'hub' | 'memory' | 'library' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'sentence' | 'summary' | 'corpus' | 'audit'>(
+  const [view, setView] = useState<'hub' | 'memory' | 'library' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'sentence' | 'pair_nuance' | 'reading_structure' | 'summary' | 'corpus' | 'audit'>(
     initialMode === 'context' || initialMode === 'reading' || initialMode === 'confusable' || initialMode === 'library' ? initialMode : 'hub'
   );
   const [confusableQuery, setConfusableQuery] = useState(initialConfusableQuery ?? '');
@@ -820,6 +824,24 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
     return (
       <Suspense fallback={<div className="app-shell" role="status">正在载入片段阅读…</div>}>
         <ReadingFragmentRunner
+          soundEnabled={soundEnabled}
+          onToggleSound={onToggleSound}
+          onSavePracticeRecord={onSavePracticeRecord}
+          onAddMistakes={onAddMistakes}
+          onBack={() => {
+            setView('hub');
+            scrollPageToTop(false);
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  if (view === 'pair_nuance' || view === 'reading_structure') {
+    return (
+      <Suspense fallback={<div className="app-shell" role="status">正在载入极速微专练…</div>}>
+        <VerbalMicroView
+          mode={view}
           soundEnabled={soundEnabled}
           onToggleSound={onToggleSound}
           onSavePracticeRecord={onSavePracticeRecord}
@@ -1846,6 +1868,8 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
       { title: '易混词辨析', meta: `${CONTENT_STATS.confusablePairs} 组`, target: 'confusable' as const, tint: '#FF9500', Icon: Lightbulb },
       { title: '片段阅读', meta: `${CONTENT_STATS.readingFragments} 题`, target: 'reading' as const, tint: '#34C759', Icon: BookOpen },
       { title: '语句表达', meta: `${CONTENT_STATS.verbalSentenceDrills} 题`, target: 'sentence' as const, tint: '#FF2D55', Icon: ArrowRight },
+      { title: '双词微差快判', meta: '40 题', target: 'pair_nuance' as const, tint: '#0EA5E9', Icon: Zap },
+      { title: '主旨结构快刷', meta: '32 题', target: 'reading_structure' as const, tint: '#10B981', Icon: Layers },
       { title: '十年真题词频', meta: '2017—2026', target: 'corpus' as const, tint: '#AF52DE', Icon: Search },
       { title: '成语与实词词库', meta: `${IDIOM_GROUPS.length} 组`, target: 'library' as const, tint: '#00A6A6', Icon: BookOpen },
     ];

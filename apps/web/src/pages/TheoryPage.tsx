@@ -13,6 +13,7 @@ import {
   Sparkles,
   X,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import {
   LectureTopicProgress,
@@ -25,10 +26,12 @@ import {
   THEORY_RED_BLUE_CARDS,
   THEORY_TO_LECTURE_LINK,
   TheoryMemoryState,
+  buildOneWordDiffBatch,
   computeTheorySummary,
   pickTodayTheoryCard,
   uid,
 } from '@xingce/core';
+import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
 import { SegmentedControl } from '../components/SegmentedControl';
 import {
   fetchRemoteTheoryPack,
@@ -90,6 +93,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
   const [rbTag, setRbTag] = useState<string>('全部');
   const [rbFlipIds, setRbFlipIds] = useState<Set<string>>(() => new Set());
   const [rbTargetLectureTopic, setRbTargetLectureTopic] = useState<string | undefined>(initialLectureTopicId);
+  const [oneWordItems, setOneWordItems] = useState<MicroDrillItem[] | null>(null);
   const [cards, setCards] = useState<PoliticalTheoryCard[]>(POLITICAL_THEORY_CARDS);
   const [packVersion, setPackVersion] = useState<string>(THEORY_PACK_VERSION);
   const [syncState, setSyncState] = useState<'local' | 'syncing' | 'synced'>('local');
@@ -232,6 +236,43 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
       setErrataStatus({ type: 'err', msg: res.message });
     }
   };
+
+  const startOneWordDiff = () => {
+    triggerHaptic('light');
+    const batch = buildOneWordDiffBatch('政治提法', 12);
+    setOneWordItems(
+      batch.map((d) => ({
+        id: d.id,
+        tagLabel: `${d.domain} · ${d.point}`,
+        prompt: d.prompt,
+        options: d.options,
+        answerIndex: d.answerIndex,
+        oneLineVerdict: d.oneLineVerdict,
+        detailExplanation: d.explanation,
+      }))
+    );
+  };
+
+  if (oneWordItems) {
+    return (
+      <MicroDrillRunner
+        title="政治提法 · 一字之差"
+        backLabel="红蓝精辨"
+        category="theory"
+        subType="theory_one_word_diff"
+        items={oneWordItems}
+        soundEnabled={soundEnabled}
+        defaultFastFlow
+        onCompleteSession={(rec, mistakes) => {
+          onSavePracticeRecord(rec);
+          mistakes.forEach((m) => onMistake?.(m));
+        }}
+        onMistake={onMistake}
+        onRestart={startOneWordDiff}
+        onExit={() => setOneWordItems(null)}
+      />
+    );
+  }
 
   // =========================================================================
   // VIEW 1: SINGLE CARD READER + ORIGINAL BASIS + DISTINCTION + QUIZ
@@ -667,8 +708,18 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
       ) : section === 'redblue' ? (
         <>
           <div className="card card-blue" style={{ padding: 14, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>
-              政治理论 {THEORY_RED_BLUE_CARDS.length} 组「红蓝一字之差」精辨
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>
+                政治理论 {THEORY_RED_BLUE_CARDS.length} 组「红蓝一字之差」精辨
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-pill"
+                style={{ fontSize: 12, padding: '6px 12px' }}
+                onClick={startOneWordDiff}
+              >
+                <Zap size={14} /> 一字之差 5 秒快判 (28 题)
+              </button>
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
               点开卡片对比准确表述与命题偷换坑，每张均支持一键跳至马克讲义对应原文专题。

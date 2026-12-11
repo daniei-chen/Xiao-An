@@ -54,3 +54,5 @@ export * from './verbalReadingV020.js';
 export * from './theoryV020Data.js';
 export * from './commonSenseV020Cards.js';
 export * from './weeklyReport.js';
+export * from './v030VerbalJudgmentMicro.js';
+export * from './v030ScienceHumanitiesMicro.js';

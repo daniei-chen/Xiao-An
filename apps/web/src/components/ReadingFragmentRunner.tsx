@@ -64,6 +64,14 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
   const [microPicked, setMicroPicked] = useState<number | null>(null);
   const [microHits, setMicroHits] = useState(0);
   const [microDone, setMicroDone] = useState(false);
+  const [fastFlow, setFastFlow] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('xiaoan_fast_flow_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const fastTimerRef = useRef<number | null>(null);
   const startedAtRef = useRef<number>(Date.now());
   const sessionLoggedRef = useRef(false);
   const progress = useChoiceProgress('reading', 'idioms', (record, mistakes) => {
@@ -72,7 +80,14 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
   }, mistake => onAddMistakes?.([mistake]));
 
   useEffect(() => {
+    return () => {
+      if (fastTimerRef.current !== null) window.clearTimeout(fastTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
     return registerBackHandler(() => {
+      if (fastTimerRef.current !== null) window.clearTimeout(fastTimerRef.current);
       if (drills) {
         setDrills(null);
         return true;
@@ -137,6 +152,23 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
       setStreak(nextStreak);
       playCorrectSound(soundEnabled, Math.min(8, nextStreak));
       triggerHaptic('success');
+      if (fastFlow) {
+        if (fastTimerRef.current !== null) window.clearTimeout(fastTimerRef.current);
+        fastTimerRef.current = window.setTimeout(() => {
+          if (!drills) return;
+          if (idx + 1 >= drills.length) {
+            finalizeRound(nextLogs);
+            setDone(true);
+            scrollPageToTop(false);
+          } else {
+            const next = progress.advance();
+            if (typeof next !== 'number') return;
+            setIdx(next);
+            setPickedIndex(null);
+            scrollPageToTop(false);
+          }
+        }, 450);
+      }
     } else {
       setStreak(0);
       playWrongSound(soundEnabled);
@@ -145,6 +177,10 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
   };
 
   const handleNext = () => {
+    if (fastTimerRef.current !== null) {
+      window.clearTimeout(fastTimerRef.current);
+      fastTimerRef.current = null;
+    }
     if (!drills || pickedIndex === null) return;
     if (idx + 1 >= drills.length) {
       finalizeRound(logs);
@@ -440,6 +476,22 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
               <Flame size={14} /> {streak}
             </span>
           ) : null}
+          <button
+            type="button"
+            className={`chip ${fastFlow ? 'chip--active' : ''}`}
+            style={{ fontSize: 11, padding: '4px 10px' }}
+            onClick={() => {
+              const next = !fastFlow;
+              setFastFlow(next);
+              try {
+                localStorage.setItem('xiaoan_fast_flow_v1', next ? '1' : '0');
+              } catch {
+                // ignore
+              }
+            }}
+          >
+            {fastFlow ? '极速流开' : '极速流'}
+          </button>
           <button
             type="button"
             className="btn btn-icon"

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BookMarked,
@@ -19,6 +19,7 @@ import {
   Volume2,
   VolumeX,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import {
   ANHUI_CASE_MATERIALS,
@@ -45,12 +46,18 @@ import {
   ShenlunErrorCase,
   ShenlunExamRedline,
   buildDocFormatQuizBatch,
+  buildFormalTermSpeedBatch,
   buildSuperordinateBatch,
   computeShenlunSpaceBudget,
 } from '@xingce/core';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { ShenlunGridWorkshop } from '../components/ShenlunGridWorkshop';
+import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
 import { PaginationBar } from '../components/ui/PaginationBar';
+
+const ShenlunFormatBugView = lazy(() =>
+  import('../components/ShenlunFormatBugView').then((m) => ({ default: m.ShenlunFormatBugView }))
+);
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import { playRecordBreakSound, playStageChime, playTilePopSound, playWrongSound } from '../utils/sound';
@@ -329,6 +336,51 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
   // =========================================================================
   // FORMAT QUIZ SUB-VIEW
   // =========================================================================
+  const [formatBugOpen, setFormatBugOpen] = useState(false);
+  const [formalTermItems, setFormalTermItems] = useState<MicroDrillItem[] | null>(null);
+
+  const startFormalTermSpeed = () => {
+    triggerHaptic('light');
+    const batch = buildFormalTermSpeedBatch(10);
+    setFormalTermItems(
+      batch.map((d) => ({
+        id: d.id,
+        tagLabel: d.scene,
+        prompt: d.prompt,
+        options: d.options,
+        answerIndex: d.answerIndex,
+        oneLineVerdict: d.oneLineVerdict,
+        detailExplanation: d.explanation,
+      }))
+    );
+  };
+
+  if (formatBugOpen) {
+    return (
+      <Suspense fallback={<div className="app-shell" role="status">正在载入公文找茬…</div>}>
+        <ShenlunFormatBugView soundEnabled={soundEnabled} onBack={() => setFormatBugOpen(false)} />
+      </Suspense>
+    );
+  }
+
+  if (formalTermItems) {
+    return (
+      <MicroDrillRunner
+        title="规范词 5 秒快选"
+        backLabel="申论"
+        category="shenlun"
+        subType="shenlun_formal_term_speed"
+        items={formalTermItems}
+        soundEnabled={soundEnabled}
+        defaultFastFlow
+        onToggleSound={onToggleSound}
+        onCompleteSession={(rec) => onSavePracticeRecord?.(rec)}
+        onRestart={startFormalTermSpeed}
+        onExit={() => setFormalTermItems(null)}
+      />
+    );
+  }
+
   if (formatQuiz) {
     const cur = formatQuiz[fqIdx];
     const acc = Math.round((fqHits / Math.max(1, formatQuiz.length)) * 100);
@@ -814,9 +866,14 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                   先按 4 张底牌定格式，再点开具体文种看答题卡排版样板与扣分雷区
                 </div>
               </div>
-              <button type="button" className="btn btn-primary btn-pill" style={{ padding: '9px 15px', fontSize: 13 }} onClick={startFormatQuiz}>
-                <Sparkles size={14} /> 格式 1 分钟快测
-              </button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-primary btn-pill" style={{ padding: '9px 15px', fontSize: 13 }} onClick={startFormatQuiz}>
+                  <Sparkles size={14} /> 格式 1 分钟快测
+                </button>
+                <button type="button" className="btn btn-tonal btn-pill" style={{ padding: '9px 15px', fontSize: 13 }} onClick={() => setFormatBugOpen(true)}>
+                  公文格式找茬 (12 份)
+                </button>
+              </div>
             </div>
             <div className="tablet-2col" style={{ gap: 8 }}>
               {SHENLUN_FORMAT_QUICK_RULES.map((rule) => (
@@ -1261,7 +1318,17 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
           </div>
 
           {/* Interactive Casual -> Formal Term Converter (10 / page) */}
-          <div className="section-label">大白话 → 申论规范词速记（总库 {FORMAL_TERM_PAIRS.length} 组 · 本卷适配 {activeTerms.length} 组）</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div className="section-label" style={{ margin: 0 }}>大白话 → 申论规范词速记（总库 {FORMAL_TERM_PAIRS.length} 组 · 本卷适配 {activeTerms.length} 组）</div>
+            <button
+              type="button"
+              className="chip chip--active"
+              style={{ fontSize: 12, padding: '4px 10px' }}
+              onClick={startFormalTermSpeed}
+            >
+              <Zap size={12} /> 5 秒快选 (10 题)
+            </button>
+          </div>
           <div className="tablet-2col" style={{ gap: 9 }}>
             {activeTerms.slice(termPage * 10, termPage * 10 + 10).map((pair) => {
               const revealed = revealedTerms.has(pair.id);

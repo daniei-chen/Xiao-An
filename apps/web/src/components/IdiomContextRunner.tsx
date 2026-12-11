@@ -182,6 +182,14 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
   const [causeTag, setCauseTag] = useState<MistakeCauseTag | undefined>();
   const [keptUncertain, setKeptUncertain] = useState(false);
   const [xrayOn, setXrayOn] = useState(false);
+  const [fastFlow, setFastFlow] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('xiaoan_fast_flow_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const fastTimerRef = useRef<number | null>(null);
   const draft = usePracticeDraft<ContextDraft>('logic-fill', isContextDraft);
   const roundIdRef = useRef(uid('context'));
   const startedAtRef = useRef(0);
@@ -290,7 +298,17 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
     scrollPageToTop(false);
   };
 
+  const clearFastTimer = () => {
+    if (fastTimerRef.current !== null) {
+      window.clearTimeout(fastTimerRef.current);
+      fastTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => () => clearFastTimer(), []);
+
   const returnToSetup = () => {
+    clearFastTimer();
     saveRound();
     setPhase('setup');
     scrollPageToTop(false);
@@ -361,9 +379,16 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
     }
     persistRound(nextLogs);
     saveRound();
+    if (correct && fastFlow) {
+      clearFastTimer();
+      fastTimerRef.current = window.setTimeout(() => {
+        handleNext();
+      }, 450);
+    }
   };
 
   const handleNext = () => {
+    clearFastTimer();
     if (pickedIndexRef.current === null || advancingRef.current) return;
     advancingRef.current = true;
     if (cursor + 1 >= drills.length) {
@@ -537,8 +562,24 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
           {streak >= 2 ? <span className="context-streak"><Flame size={14} /> 连对 {streak}</span> : null}
           <button
             type="button"
+            className={`chip ${fastFlow ? 'chip--active' : ''}`}
+            style={{ fontSize: 11, padding: '4px 10px' }}
+            onClick={() => {
+              const next = !fastFlow;
+              setFastFlow(next);
+              try {
+                localStorage.setItem('xiaoan_fast_flow_v1', next ? '1' : '0');
+              } catch {
+                // ignore
+              }
+            }}
+          >
+            {fastFlow ? '极速流开' : '极速流'}
+          </button>
+          <button
+            type="button"
             className={`chip ${xrayOn ? 'chip--active' : ''}`}
-            style={{ fontSize: 11, padding: '3px 8px' }}
+            style={{ fontSize: 11, padding: '4px 10px' }}
             onClick={() => setXrayOn((v) => !v)}
           >
             {xrayOn ? 'X-Ray 线索开' : 'X-Ray 线索'}

@@ -9,19 +9,23 @@ import {
   Volume2,
   VolumeX,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import {
   MistakeItem,
   PracticeQuestion,
   PracticeRecord,
   QUANT_TEMPLATE_TOPICS,
+  QuantEyeMethod,
   QuantTemplateTopic,
   UserPreferences,
+  buildQuantEyeBatch,
   evaluatePace,
   generateQuantTemplateBatch,
   gradeAnswer,
   uid,
 } from '@xingce/core';
+import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 
@@ -51,6 +55,8 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
   const [topic, setTopic] = useState<QuantTemplateTopic | 'all'>(initialTopic);
   const [topicQuery, setTopicQuery] = useState('');
   const [batchSize, setBatchSize] = useState(8);
+  const [eyeMethod, setEyeMethod] = useState<QuantEyeMethod | 'all'>('all');
+  const [eyeItems, setEyeItems] = useState<MicroDrillItem[] | null>(null);
   const [questions, setQuestions] = useState<PracticeQuestion[] | null>(null);
   const [index, setIndex] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -95,6 +101,43 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
     startMsRef.current = Date.now();
     setQuestions(generateQuantTemplateBatch(chosenTopic, size));
   };
+
+  const startEyeRound = (targetMethod: QuantEyeMethod | 'all' = eyeMethod) => {
+    triggerHaptic('light');
+    setEyeMethod(targetMethod);
+    const batch = buildQuantEyeBatch(targetMethod, 10);
+    setEyeItems(
+      batch.map((d) => ({
+        id: d.id,
+        tagLabel: d.method,
+        prompt: d.prompt,
+        highlightSegments: d.eyeSegments,
+        options: d.options,
+        answerIndex: d.answerIndex,
+        oneLineVerdict: d.oneLineVerdict,
+        detailExplanation: d.explanation,
+      }))
+    );
+  };
+
+  if (eyeItems) {
+    return (
+      <MicroDrillRunner
+        title={eyeMethod === 'all' ? '秒杀题眼 5 法' : `题眼 · ${eyeMethod}`}
+        backLabel="数量"
+        category="basic_calc"
+        subType={`quant_eye_${eyeMethod}`}
+        items={eyeItems}
+        soundEnabled={preferences.soundEnabled}
+        defaultFastFlow
+        onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
+        onCompleteSession={onCompleteSession}
+        onMistake={onMistake}
+        onRestart={() => startEyeRound(eyeMethod)}
+        onExit={() => setEyeItems(null)}
+      />
+    );
+  }
 
   if (finishedRecord) {
     const acc = Math.round((finishedRecord.correctCount / Math.max(1, finishedRecord.totalCount)) * 100);
@@ -408,6 +451,34 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
           onClick={() => startRound('all', batchSize)}
         >
           {QUANT_TEMPLATE_TOPICS.length} 大母题混合实战（{batchSize} 题）
+        </button>
+      </div>
+
+      <div className="card" style={{ padding: 14, borderRadius: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <strong style={{ fontSize: 16 }}>秒杀题眼 5 法 · 30 题</strong>
+          <span style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 700 }}>先看题眼后算</span>
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {(['all', '代入排除', '奇偶特性', '倍数特性', '尾数法', '赋值法'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={`chip ${eyeMethod === m ? 'chip--active' : ''}`}
+              style={{ fontSize: 12, padding: '4px 10px' }}
+              onClick={() => setEyeMethod(m)}
+            >
+              {m === 'all' ? '全部 5 法' : m}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="btn btn-tonal btn-pill"
+          style={{ width: '100%', fontSize: 14 }}
+          onClick={() => startEyeRound(eyeMethod)}
+        >
+          <Zap size={16} /> 题眼极速快判（10 题）
         </button>
       </div>
 

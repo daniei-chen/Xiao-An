@@ -32,10 +32,10 @@ export const SpatialNetSvg: React.FC<{
               y={y + 1.5}
               width={cellSize - 3}
               height={cellSize - 3}
-              rx="6"
+              rx="10"
               fill="var(--surface)"
               stroke="var(--border-strong)"
-              strokeWidth="2"
+              strokeWidth="1.75"
             />
             <text
               x={x + cellSize / 2}

@@ -11,6 +11,7 @@ import {
   Volume2,
   VolumeX,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import {
   ALL_COMMON_SENSE_MEMORY_CARD_COUNT,
@@ -28,9 +29,11 @@ import {
   TimelineEra,
   UserPreferences,
   buildCommonSenseBatch,
+  buildOneWordDiffBatch,
   evaluatePace,
   gradeAnswer,
 } from '@xingce/core';
+import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
@@ -79,6 +82,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
   const [cardQuickFilter, setCardQuickFilter] = useState<'全部' | CommonSenseQuickDomain>('全部');
   const [cardQuery, setCardQuery] = useState('');
   const [cardPage, setCardPage] = useState(0);
+  const [microItems, setMicroItems] = useState<MicroDrillItem[] | null>(null);
 
   useEffect(() => {
     if (!initialDetailId) return;
@@ -180,6 +184,41 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
     onCompleteSession(rec, []);
     progress.advance();
   };
+
+  const startOneWordDiff = () => {
+    triggerHaptic('light');
+    const batch = buildOneWordDiffBatch('常识节点', 12);
+    setMicroItems(
+      batch.map((d) => ({
+        id: d.id,
+        tagLabel: `${d.domain} · ${d.point}`,
+        prompt: d.prompt,
+        options: d.options,
+        answerIndex: d.answerIndex,
+        oneLineVerdict: d.oneLineVerdict,
+        detailExplanation: d.explanation,
+      }))
+    );
+  };
+
+  if (microItems) {
+    return (
+      <MicroDrillRunner
+        title="常识节点 · 一字之差"
+        backLabel="常识"
+        category="common_sense"
+        subType="cs_one_word_diff"
+        items={microItems}
+        soundEnabled={preferences.soundEnabled}
+        defaultFastFlow
+        onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
+        onCompleteSession={onCompleteSession}
+        onMistake={onMistake}
+        onRestart={startOneWordDiff}
+        onExit={() => setMicroItems(null)}
+      />
+    );
+  }
 
   if (finishedRecord) {
     const acc = Math.round((finishedRecord.correctCount / Math.max(1, finishedRecord.totalCount)) * 100);
@@ -453,6 +492,16 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
               </span>
               <span className="home-module__right">
                 <span className="home-module__meta tabular">{ALL_COMMON_SENSE_MEMORY_CARD_COUNT} 张</span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </span>
+            </button>
+            <button type="button" className="home-module" onClick={startOneWordDiff}>
+              <span className="home-module__left">
+                <span className="home-module__icon" style={{ background: '#0EA5E9' }} aria-hidden="true"><Zap size={16} /></span>
+                <span className="home-module__title">一字之差快判</span>
+              </span>
+              <span className="home-module__right">
+                <span className="home-module__meta tabular">20 题</span>
                 <ChevronRight size={16} aria-hidden="true" />
               </span>
             </button>

@@ -223,6 +223,19 @@ async function run() {
     assert.ok(mobileSummary.titles.includes('常识判断'), '首页必须包含「常识判断」');
     assert.equal(mobileSummary.wideTablet, 'false');
 
+    const assertNoOverflow = async (label) => {
+      const dims = await client.eval(`(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }))()`);
+      assert.ok(
+        dims.scrollWidth <= dims.innerWidth + 1,
+        `${label} 发生横向溢出: scrollWidth=${dims.scrollWidth}, innerWidth=${dims.innerWidth}`
+      );
+    };
+
+    await assertNoOverflow('390x844 手机首页');
+
     // Helper to return to 8-card Home cleanly
     const isHomeReady = `Boolean(document.querySelectorAll('.home-module').length === 8 && document.body.innerText.includes('言语理解与表达') && document.body.innerText.includes('FSRS'))`;
     const backToHome = async () => {
@@ -252,6 +265,53 @@ async function run() {
     );
     await backToHome();
 
+    // 2.1 常识 -> 一字之差快判 (MicroDrillRunner)
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('常识判断'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('一字之差快判')))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('一字之差快判'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('.micro-card') && document.querySelectorAll('.micro-option').length >= 2)`)
+    );
+    await assertNoOverflow('常识一字之差快判');
+    await backToHome();
+
+    // 2.2 言语理解与表达 -> 双词微差快判
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('言语理解与表达'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('双词微差快判')))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('双词微差快判'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('开始极速微专练')))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('开始极速微专练'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('.micro-card') && document.querySelectorAll('.micro-option').length === 2)`)
+    );
+    await client.eval(`document.querySelector('.micro-option')?.click()`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('.micro-verdict'))`)
+    );
+    await assertNoOverflow('言语双词微差快判');
+    await backToHome();
+
     // 3. FSRS 抢救 & 雷达 (未来 14 天遗忘预测 + 四象限诊断 + 90 秒冲刺)
     await client.eval(`(() => {
       const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('FSRS'));
@@ -276,6 +336,21 @@ async function run() {
     await waitUntil(() =>
       client.eval(`document.querySelectorAll('.home-module').length >= 3 && document.body.innerText.includes('图形推理')`)
     );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('特征图 3 秒反应'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('开始极速微专练')))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('开始极速微专练'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('.micro-card svg') && document.querySelectorAll('.micro-option').length === 4)`)
+    );
+    await assertNoOverflow('判断特征图 3 秒反应');
     await backToHome();
 
     // 5. 行测速算 (确保百化分紧接基础计算，绝不恢复高频专项直达卡片)
@@ -305,6 +380,29 @@ async function run() {
     await waitUntil(() =>
       client.eval(`document.body.innerText.includes('A4 纸') || document.body.innerText.includes('格子纸')`)
     );
+    await client.eval(`(() => {
+      const tab = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '格式');
+      if (tab) tab.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('公文格式找茬')))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('公文格式找茬'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('.doc-paper') && document.querySelectorAll('.doc-hotspot').length >= 3)`)
+    );
+    await client.eval(`document.querySelector('.doc-hotspot')?.click()`);
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('提交找茬核对'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('命中') || document.body.innerText.includes('全部命中')`)
+    );
+    await assertNoOverflow('申论公文格式找茬');
     await backToHome();
 
     // 7. 政治理论 -> 讲义与红蓝易混辨析页
@@ -376,6 +474,7 @@ async function run() {
     await waitUntil(() =>
       client.eval(`document.documentElement.getAttribute('data-wide-tablet') === 'true' && Boolean(document.querySelector('.tablet-sidebar'))`)
     );
+    await assertNoOverflow('1180x820 平板分屏');
 
     await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: '?', text: '?', code: 'Slash', windowsVirtualKeyCode: 191, modifiers: 8 });
     await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: '?', code: 'Slash', windowsVirtualKeyCode: 191, modifiers: 8 });
@@ -392,7 +491,7 @@ async function run() {
     assert.equal(client.exceptions.length, 0, `未捕获异常: ${client.exceptions.join('; ')}`);
     assert.equal(client.consoleErrors.length, 0, `控制台错误: ${client.consoleErrors.join('; ')}`);
 
-    console.log('[e2e-headless] ✅ 12 条端到端路径（手机8卡片/常识/FSRS/判断/速算/申论工坊50/政治理论/Search v2/专注双音混音/复盘周报CSV/备份/平板分屏与快捷键）全部通过，0 异常 0 报错');
+    console.log('[e2e-headless] ✅ 16 条端到端路径（原 12 条 + 双词微差/特征图秒判/一字之差/公文找茬 + 零横向溢出检查）全部通过，0 异常 0 报错');
   } finally {
     if (client) {
       try {

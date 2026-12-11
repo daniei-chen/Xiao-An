@@ -77,6 +77,13 @@ export default defineConfig({
           }
           if (
             normId.includes('/packages/core/') &&
+            (normId.includes('/v030VerbalJudgmentMicro.') ||
+              normId.includes('/v030ScienceHumanitiesMicro.'))
+          ) {
+            return 'data-v030-drills';
+          }
+          if (
+            normId.includes('/packages/core/') &&
             (normId.includes('/commonSense.') ||
               normId.includes('/commonSenseCards.') ||
               normId.includes('/commonSenseV020Cards.'))

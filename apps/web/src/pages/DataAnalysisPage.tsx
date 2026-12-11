@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowUpRight, ChevronLeft, X } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import {
   AnswerInputMode,
   DATA_ANALYSIS_ITEMS,
@@ -10,12 +10,16 @@ import {
   PracticeQuestion,
   PracticeRecord,
   PresentationMode,
+  TruncationTier,
   UserPreferences,
+  buildDataQuickPitfallBatch,
   buildFixedDataAnalysisSet,
   generateDataAnalysisBatch,
   generateDataTrapBatch,
+  generateTruncationStrategyBatch,
 } from '@xingce/core';
 import { PracticeRunner } from '../components/PracticeRunner';
+import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
 import { DataAnalysisSetRunner } from '../components/DataAnalysisSetRunner';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { PaginationBar } from '../components/ui/PaginationBar';
@@ -63,6 +67,12 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   const [materialPage, setMaterialPage] = useState(0);
   const [fixedMaterialId, setFixedMaterialId] = useState<string | null>(null);
   const [trapActive, setTrapActive] = useState(false);
+  const [microRunner, setMicroRunner] = useState<{
+    title: string;
+    subType: string;
+    mode: 'pitfall' | 'trunc_all' | 'trunc_wide' | 'trunc_narrow';
+    items: MicroDrillItem[];
+  } | null>(null);
   const [configuringType, setConfiguringType] = useState<DataAnalysisType | null>(null);
   const [activeType, setActiveType] = useState<DataAnalysisType>(initialType ?? 'random');
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
@@ -101,6 +111,69 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
     setTrapActive(true);
     setQuestions(generateDataTrapBatch('all', 10));
   };
+
+  const launchQuickPitfall = () => {
+    const batch = buildDataQuickPitfallBatch('all', 10);
+    setMicroRunner({
+      title: '5 秒微表找坑',
+      subType: 'data_quick_pitfall',
+      mode: 'pitfall',
+      items: batch.map((d) => ({
+        id: d.id,
+        tagLabel: d.kind,
+        prompt: d.prompt,
+        miniTable: d.miniTable,
+        options: d.options,
+        answerIndex: d.answerIndex,
+        oneLineVerdict: d.oneLineVerdict,
+        detailExplanation: d.explanation,
+      })),
+    });
+  };
+
+  const launchTruncationDrill = (tier: TruncationTier | 'all') => {
+    const batch = generateTruncationStrategyBatch(tier, 10);
+    const label =
+      tier === 'wide' ? '宽差 >10%' : tier === 'narrow' ? '窄差 <3%' : '宽差 & 窄差混刷';
+    setMicroRunner({
+      title: `截位策略 · ${label}`,
+      subType: `data_truncation_${tier}`,
+      mode: tier === 'wide' ? 'trunc_wide' : tier === 'narrow' ? 'trunc_narrow' : 'trunc_all',
+      items: batch.map((d) => ({
+        id: d.id,
+        tagLabel: d.tier === 'wide' ? '宽差 >10%' : '窄差 <3%',
+        prompt: d.prompt,
+        options: d.options,
+        answerIndex: d.answerIndex,
+        oneLineVerdict: d.oneLineVerdict,
+        detailExplanation: d.explanation,
+      })),
+    });
+  };
+
+  if (microRunner) {
+    return (
+      <MicroDrillRunner
+        title={microRunner.title}
+        backLabel="资料分析"
+        category="data_analysis"
+        subType={microRunner.subType}
+        items={microRunner.items}
+        soundEnabled={preferences.soundEnabled}
+        defaultFastFlow
+        onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
+        onCompleteSession={onCompleteSession}
+        onMistake={onMistake}
+        onRestart={() => {
+          if (microRunner.mode === 'pitfall') launchQuickPitfall();
+          else if (microRunner.mode === 'trunc_wide') launchTruncationDrill('wide');
+          else if (microRunner.mode === 'trunc_narrow') launchTruncationDrill('narrow');
+          else launchTruncationDrill('all');
+        }}
+        onExit={() => setMicroRunner(null)}
+      />
+    );
+  }
 
   const fixedSet = fixedMaterialId ? buildFixedDataAnalysisSet(fixedMaterialId) : null;
   if (fullSetMode || fixedSet) {
@@ -289,6 +362,32 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
       <button type="button" className="home-module" onClick={launchTrapDrill}>
         <strong>10 秒找数与陷阱特训</strong><span className="subject-stats">5 类排雷 · 10 题</span>
       </button>
+
+      <button type="button" className="home-module" onClick={launchQuickPitfall}>
+        <strong>5 秒微表找坑</strong>
+        <span className="home-module__right">
+          <span className="home-module__meta">时间/单位/主体 · 30 题</span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </span>
+      </button>
+
+      <div className="card" style={{ padding: '12px 14px', borderRadius: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <strong style={{ fontSize: 14 }}>截位策略分级练</strong>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>直除截 2 位 vs 精算截 3 位</span>
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button type="button" className="chip chip--active" style={{ fontSize: 12, padding: '5px 10px' }} onClick={() => launchTruncationDrill('all')}>
+            混合分级 (10题)
+          </button>
+          <button type="button" className="chip" style={{ fontSize: 12, padding: '5px 10px' }} onClick={() => launchTruncationDrill('wide')}>
+            宽差 &gt;10% (截2位)
+          </button>
+          <button type="button" className="chip" style={{ fontSize: 12, padding: '5px 10px' }} onClick={() => launchTruncationDrill('narrow')}>
+            窄差 &lt;3% (截3位)
+          </button>
+        </div>
+      </div>
 
       {/* 综合 · 一表通算 (Compact Accent Card) */}
       <button
