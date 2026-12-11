@@ -7,30 +7,39 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ANALOGY_DRILLS,
+  ANALOGY_SECONDARY_DRILLS,
   COMMON_SENSE_COMPARE_CARDS,
   COMMON_SENSE_DRILLS,
   COMMON_SENSE_TIMELINE_CARDS,
   COMMON_SENSE_V020_CARDS,
   CONFUSABLE_WORD_PAIRS,
   CORE_FORMULAS,
+  DATA_QUICK_PITFALL_DRILLS,
+  DEFINITION_COMPONENT_DRILLS,
   DEFINITION_DRILLS,
   EXAM_TRAPS,
   FORMAL_TERM_PAIRS,
+  GRAPHIC_FEATURE_TRIGGER_DRILLS,
   IDIOM_CONTEXT_DRILLS,
   IDIOM_LIBRARY,
   MARK_LECTURE_PARTS,
+  ONE_WORD_DIFF_DRILLS,
   POLITICAL_COMBO_DRILLS,
   POLITICAL_THEORY_CARDS,
+  QUANT_EYE_DRILLS,
   QUANT_TEMPLATE_TOPICS,
   READING_FRAGMENT_DRILLS,
+  READING_STRUCTURE_DRILLS,
   READING_V020_MICRO_DRILLS,
   SHENLUN_16SET_HIGH_RISK_CASES,
   SHENLUN_DIALECTICAL_ESSAYS,
   SHENLUN_DOC_20_CHECKLIST,
   SHENLUN_EXAM_REDLINES,
+  SHENLUN_FORMAT_BUG_CASES,
   SHENLUN_SUPERORDINATE_DRILLS,
   SHENLUN_WORKSHOP_ITEMS,
   THEORY_RED_BLUE_CARDS,
+  VERBAL_PAIR_NUANCE_DRILLS,
   VERBAL_WORD_FREQUENCIES,
 } from '../packages/core/dist/esm/index.js';
 
@@ -391,6 +400,120 @@ export function buildSearchIndexPayload() {
       n: clip(de.centralThesis, 96),
       h: clip(`${de.dim1} ${de.dim2} ${de.dim3}`, 120).toLowerCase(),
       a: { kind: 'route', route: { view: 'shenlun', initialTab: 'redlines' } },
+    });
+  }
+
+  for (const d of VERBAL_PAIR_NUANCE_DRILLS) {
+    entries.push({
+      k: `vpn_${d.id}`,
+      s: 'verbal',
+      b: `双词微差 · ${d.nuanceKind}`,
+      t: d.pairTitle,
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.sentence} ${d.explanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'idioms', initialMode: 'pair_nuance' } },
+    });
+  }
+
+  for (const d of READING_STRUCTURE_DRILLS) {
+    entries.push({
+      k: `rsd_${d.id}`,
+      s: 'verbal',
+      b: `主旨结构 · ${d.structure}`,
+      t: `${d.structure}：${d.signalWord}`,
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.explanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'idioms', initialMode: 'reading_structure' } },
+    });
+  }
+
+  for (const d of GRAPHIC_FEATURE_TRIGGER_DRILLS) {
+    entries.push({
+      k: `gft_${d.id}`,
+      s: 'judgment',
+      b: '特征图 3 秒反应',
+      t: d.triggerHint,
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.explanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'judgment', initialMode: 'feature_trigger' } },
+    });
+  }
+
+  for (const d of ANALOGY_SECONDARY_DRILLS) {
+    entries.push({
+      k: `asd_${d.id}`,
+      s: 'judgment',
+      b: `类比二级 · ${d.axis}`,
+      t: d.stem,
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.primaryRelation} ${d.explanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'judgment', initialMode: 'analogy_secondary' } },
+    });
+  }
+
+  for (const d of DEFINITION_COMPONENT_DRILLS) {
+    entries.push({
+      k: `dcd_${d.id}`,
+      s: 'judgment',
+      b: '定义成分高亮',
+      t: d.term,
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.explanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'judgment', initialMode: 'def_component' } },
+    });
+  }
+
+  for (const d of DATA_QUICK_PITFALL_DRILLS) {
+    entries.push({
+      k: `dqp_${d.id}`,
+      s: 'formula',
+      b: `资料排雷 · ${d.kind}`,
+      t: clip(d.prompt, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.explanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'data_analysis' } },
+    });
+  }
+
+  for (const d of QUANT_EYE_DRILLS) {
+    entries.push({
+      k: `qed_${d.id}`,
+      s: 'formula',
+      b: `数量题眼 · ${d.method}`,
+      t: clip(d.prompt, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.explanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'quant_templates' } },
+    });
+  }
+
+  for (const d of ONE_WORD_DIFF_DRILLS) {
+    entries.push({
+      k: `owd_${d.id}`,
+      s: d.domain === '政治提法' ? 'theory' : 'common_sense',
+      b: `${d.domain} · 一字之差`,
+      t: d.point,
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.explanation}`, 120).toLowerCase(),
+      a: {
+        kind: 'route',
+        route:
+          d.domain === '政治提法'
+            ? { view: 'theory', initialSection: 'redblue' }
+            : { view: 'common_sense', initialTopic: 'all' },
+      },
+    });
+  }
+
+  for (const fb of SHENLUN_FORMAT_BUG_CASES) {
+    entries.push({
+      k: `sfb_${fb.id}`,
+      s: 'shenlun',
+      b: `公文格式找茬 · ${fb.docType}`,
+      t: fb.title,
+      n: clip(fb.sceneHint, 96),
+      h: clip(fb.segments.map((sg) => `${sg.label} ${sg.text}`).join(' '), 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'shenlun', initialTab: 'formats' } },
     });
   }
 

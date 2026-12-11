@@ -8,6 +8,7 @@ import {
   Layers,
   PenTool,
   RotateCcw,
+  Sparkles,
   Volume2,
   VolumeX,
   XCircle,
@@ -34,12 +35,14 @@ import {
   gradeAnswer,
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
+import { QuickFlashcardItem, QuickFlashcardStream } from '../components/QuickFlashcardStream';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import { useChoiceProgress } from '../utils/choiceProgress';
 import { PracticeResumeCard } from '../components/PracticeResumeCard';
 import { AnswerReview } from '../components/AnswerReview';
+import { SettlementRing } from '../components/SettlementRing';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { PaginationBar } from '../components/ui/PaginationBar';
 
@@ -83,6 +86,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
   const [cardQuery, setCardQuery] = useState('');
   const [cardPage, setCardPage] = useState(0);
   const [microItems, setMicroItems] = useState<MicroDrillItem[] | null>(null);
+  const [flashItems, setFlashItems] = useState<QuickFlashcardItem[] | null>(null);
 
   useEffect(() => {
     if (!initialDetailId) return;
@@ -95,6 +99,16 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
   const [questions, setQuestions] = useState<PracticeQuestion[] | null>(null);
   const [index, setIndex] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [eliminated, setEliminated] = useState<Set<string>>(() => new Set());
+  const [fastFlow, setFastFlow] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('xiaoan_fast_flow_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const fastTimerRef = useRef<number | null>(null);
+  const [wrongBatch, setWrongBatch] = useState<PracticeQuestion[]>([]);
   const [correctCount, setCorrectCount] = useState(0);
   const [finishedRecord, setFinishedRecord] = useState<PracticeRecord | null>(null);
   const sessionStartRef = useRef<number>(Date.now());
@@ -150,11 +164,37 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
     });
   }, [finishedRecord, questions, detailId, view, onBack]);
 
+  const clearFastTimer = () => {
+    if (fastTimerRef.current !== null) {
+      window.clearTimeout(fastTimerRef.current);
+      fastTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => () => clearFastTimer(), []);
+
+  useEffect(() => {
+    setEliminated(new Set());
+  }, [index, questions]);
+
+  const toggleFastFlow = () => {
+    const next = !fastFlow;
+    setFastFlow(next);
+    try {
+      localStorage.setItem('xiaoan_fast_flow_v1', next ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  };
+
   const startSession = (chosenTopic = topic, count = batchSize) => {
+    clearFastTimer();
     triggerHaptic('light');
     setTopic(chosenTopic);
     setIndex(0);
     setSelectedId(null);
+    setEliminated(new Set());
+    setWrongBatch([]);
     setCorrectCount(0);
     setFinishedRecord(null);
     sessionStartRef.current = Date.now();
@@ -220,6 +260,17 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
     );
   }
 
+  if (flashItems) {
+    return (
+      <QuickFlashcardStream
+        title="常识高频闪卡"
+        backLabel="卡片"
+        items={flashItems}
+        onBack={() => setFlashItems(null)}
+      />
+    );
+  }
+
   if (finishedRecord) {
     const acc = Math.round((finishedRecord.correctCount / Math.max(1, finishedRecord.totalCount)) * 100);
     const sec = Math.round(finishedRecord.durationMs / 1000);
@@ -241,20 +292,53 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
         </div>
 
         <div className="card card-blue" style={{ padding: 20, textAlign: 'center' }}>
-          <div style={{ fontSize: 13, color: 'var(--accent)', fontWeight: 700 }}>
+          <div style={{ fontSize: 13, color: 'var(--accent)', fontWeight: 700, marginBottom: 8 }}>
             {finishedRecord.subTypeLabel}
           </div>
-          <div className="tabular" style={{ fontSize: 42, fontWeight: 800, marginTop: 6, color: 'var(--text)' }}>
-            {acc}%
+          <SettlementRing acc={acc} />
+          <div className="micro-stat-grid tabular" style={{ marginTop: 8 }}>
+            <div className="micro-stat-cell">
+              <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>
+                {finishedRecord.correctCount} / {finishedRecord.totalCount}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>答对题数</div>
+            </div>
+            <div className="micro-stat-cell">
+              <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--accent)' }}>{sec}s</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>总耗时</div>
+            </div>
+            <div className="micro-stat-cell">
+              <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--bad)' }}>{wrongBatch.length}</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>本轮错题</div>
+            </div>
           </div>
-          <div className="tabular" style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-            答对 {finishedRecord.correctCount} / {finishedRecord.totalCount} 题 · 用时 {sec}s
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 18 }}>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 16 }}>
+            {wrongBatch.length > 0 ? (
+              <button
+                type="button"
+                className="btn btn-tonal btn-pill"
+                style={{ padding: '11px 16px', fontSize: 14, color: 'var(--bad)' }}
+                onClick={() => {
+                  const retry = [...wrongBatch];
+                  clearFastTimer();
+                  setIndex(0);
+                  setSelectedId(null);
+                  setEliminated(new Set());
+                  setWrongBatch([]);
+                  setCorrectCount(0);
+                  setFinishedRecord(null);
+                  sessionStartRef.current = Date.now();
+                  setQuestions(retry);
+                  progress.begin(retry, `${finishedRecord.subTypeLabel}·错题重刷`, topic);
+                }}
+              >
+                <RotateCcw size={15} /> 只重刷 {wrongBatch.length} 道错题
+              </button>
+            ) : null}
             <button
               type="button"
               className="btn btn-primary btn-pill"
-              style={{ padding: '12px', fontSize: 14 }}
+              style={{ padding: '11px 18px', fontSize: 14 }}
               onClick={() => startSession()}
             >
               <RotateCcw size={15} /> 再刷一组
@@ -288,23 +372,54 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
       if (res.correct) {
         triggerHaptic('success');
         playCorrectSound(preferences.soundEnabled);
-        setCorrectCount((c) => c + 1);
+        const nextCorrect = correctCount + 1;
+        setCorrectCount(nextCorrect);
+        if (fastFlow) {
+          clearFastTimer();
+          fastTimerRef.current = window.setTimeout(() => {
+            if (index + 1 >= questions.length) {
+              finishSession(questions.length, nextCorrect);
+            } else {
+              const next = progress.advance();
+              if (typeof next === 'number') {
+                setIndex(next);
+                setSelectedId(null);
+              }
+            }
+          }, 450);
+        }
       } else {
         triggerHaptic('error');
         playWrongSound(preferences.soundEnabled);
+        setWrongBatch((prev) => [...prev, q]);
       }
     };
 
     return (
       <div className="app-shell app-shell--no-tab">
         <div className="ios-nav-bar">
-          <button type="button" className="ios-back-btn" onClick={() => setQuestions(null)}>
+          <button
+            type="button"
+            className="ios-back-btn"
+            onClick={() => {
+              clearFastTimer();
+              setQuestions(null);
+            }}
+          >
             <ChevronLeft size={20} /> 退出
           </button>
           <span className="tabular" style={{ fontSize: 14, fontWeight: 700 }}>
             常识判断 · {index + 1}/{questions.length}
           </span>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <button
+              type="button"
+              className={`chip ${fastFlow ? 'chip--active' : ''}`}
+              style={{ fontSize: 11, padding: '4px 10px' }}
+              onClick={toggleFastFlow}
+            >
+              {fastFlow ? '极速流开' : '极速流'}
+            </button>
             <button
               type="button"
               className="btn btn-icon"
@@ -341,6 +456,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
             {(q.options ?? []).map((opt) => {
               const isPicked = selectedId === opt.id;
               const isAns = opt.id === String(q.expectedValue);
+              const isElim = !answered && eliminated.has(opt.id);
               let border = '1px solid var(--border-strong)';
               let bg = 'var(--surface)';
               if (answered) {
@@ -352,45 +468,77 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
                   bg = 'rgba(255, 59, 48, 0.10)';
                 }
               }
+              const toggleElimOpt = () => {
+                if (answered) return;
+                triggerHaptic('light');
+                setEliminated((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(opt.id)) next.delete(opt.id);
+                  else next.add(opt.id);
+                  return next;
+                });
+              };
               return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  disabled={answered}
-                  onClick={() => handlePick(opt.id)}
-                  style={{
-                    border,
-                    background: bg,
-                    borderRadius: 14,
-                    padding: '12px 14px',
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 10,
-                    textAlign: 'left',
-                    cursor: answered ? 'default' : 'pointer',
-                  }}
-                >
-                  <span
+                <div key={opt.id} className="micro-option-row">
+                  <button
+                    type="button"
+                    disabled={answered}
+                    onClick={() => handlePick(opt.id)}
+                    onContextMenu={(e) => {
+                      if (!answered) {
+                        e.preventDefault();
+                        toggleElimOpt();
+                      }
+                    }}
                     style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 999,
-                      background: answered && isAns ? 'var(--good)' : 'var(--accent-soft)',
-                      color: answered && isAns ? '#ffffff' : 'var(--accent)',
-                      fontSize: 12,
-                      fontWeight: 800,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
+                      flex: 1,
+                      border,
+                      background: bg,
+                      borderRadius: 14,
+                      padding: '12px 14px',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: 10,
+                      textAlign: 'left',
+                      cursor: answered ? 'default' : 'pointer',
+                      opacity: isElim ? 0.44 : 1,
+                      textDecoration: isElim ? 'line-through' : undefined,
                     }}
                   >
-                    {opt.id}
-                  </span>
-                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', lineHeight: 1.5 }}>
-                    {opt.label}
-                  </span>
-                </button>
+                    <span
+                      style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: 999,
+                        background: answered && isAns ? 'var(--good)' : 'var(--accent-soft)',
+                        color: answered && isAns ? '#ffffff' : 'var(--accent)',
+                        fontSize: 12,
+                        fontWeight: 800,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {opt.id}
+                    </span>
+                    <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', lineHeight: 1.5 }}>
+                      {opt.label}
+                    </span>
+                  </button>
+                  {!answered ? (
+                    <button
+                      type="button"
+                      className={`opt-elim-btn${isElim ? ' opt-elim-btn--active' : ''}`}
+                      aria-label={isElim ? `取消排除 ${opt.id}` : `排除选项 ${opt.id}`}
+                      aria-pressed={isElim}
+                      title={isElim ? '恢复此项' : '排除划掉'}
+                      onClick={toggleElimOpt}
+                    >
+                      ×
+                    </button>
+                  ) : null}
+                </div>
               );
             })}
           </div>
@@ -564,6 +712,55 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
                 setCardPage(0);
               }}
             />
+            {activeListLen > 0 ? (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  当前筛选 {activeListLen} 张记忆卡
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-tonal btn-pill"
+                  style={{ fontSize: 12, padding: '6px 12px' }}
+                  onClick={() => {
+                    triggerHaptic('light');
+                    if (cardKind === 'timeline') {
+                      setFlashItems(
+                        filteredTimeline.map((c) => ({
+                          id: c.id,
+                          tag: `${c.era} · ${c.year}`,
+                          front: c.event,
+                          back: c.significance,
+                          extra: `考点速记：${c.examPoint}`,
+                        }))
+                      );
+                    } else if (cardKind === 'compare') {
+                      setFlashItems(
+                        filteredCompare.map((c) => ({
+                          id: c.id,
+                          tag: c.domain,
+                          front: c.title,
+                          hint: `${c.leftLabel} vs ${c.rightLabel}`,
+                          back: `秒杀辨析：${c.distinctionTip}`,
+                          extra: `${c.leftLabel}：${c.leftDetail}｜${c.rightLabel}：${c.rightDetail}`,
+                        }))
+                      );
+                    } else {
+                      setFlashItems(
+                        filteredQuick.map((c) => ({
+                          id: c.id,
+                          tag: c.domain,
+                          front: c.title,
+                          back: c.coreRule,
+                          extra: `坑点预警：${c.trapWarning}`,
+                        }))
+                      );
+                    }
+                  }}
+                >
+                  <Sparkles size={14} /> 单手闪卡速背
+                </button>
+              </div>
+            ) : null}
             {cardKind === 'timeline' ? (
               <>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

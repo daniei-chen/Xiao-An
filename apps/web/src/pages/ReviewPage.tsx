@@ -17,6 +17,7 @@ import {
   PracticeQuestion,
   PracticeRecord,
   SyncPayload,
+  TargetedMicroRecommendation,
   UserPreferences,
   COMMON_SENSE_TOPICS,
   COMMON_SENSE_DRILLS,
@@ -26,6 +27,7 @@ import {
   buildRelatedIdiomBatch,
   buildUniversalTransferPlan,
   idiomDrillToPracticeQuestion,
+  recommendTargetedMicroDrill,
   TRANSFER_SKILL_SUMMARY,
   computeDailyTrends,
   computeDualSubjectTrends,
@@ -42,6 +44,7 @@ import {
   uid,
 } from '@xingce/core';
 import { Heatmap28 } from '../components/Heatmap28';
+import { MicroDrillRunner } from '../components/MicroDrillRunner';
 import { PracticeRunner } from '../components/PracticeRunner';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { StudyPosterModal } from '../components/StudyPosterModal';
@@ -253,9 +256,15 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
 
   const retryDraft = usePracticeDraft('mistake-review', isReviewRound);
   const [retryRound, setRetryRound] = useState<ReviewRound | null>(null);
+  const [targetedMicro, setTargetedMicro] = useState<TargetedMicroRecommendation | null>(null);
   const activeRetry = useRef<ReviewRound | null>(null);
   const [exportToast, setExportToast] = useState('');
   const [posterOpen, setPosterOpen] = useState(false);
+
+  const targetedRec = useMemo(
+    () => recommendTargetedMicroDrill(payload.mistakes, 10),
+    [payload.mistakes]
+  );
 
   const summary = useMemo(() => computeReviewSummary(payload), [payload]);
   const trends = useMemo(() => computeDailyTrends(payload.records, 7), [payload.records]);
@@ -546,6 +555,25 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
       window.print();
     }
   };
+
+  if (targetedMicro) {
+    return (
+      <MicroDrillRunner
+        title={targetedMicro.title}
+        backLabel="复盘"
+        category={targetedMicro.category}
+        subType={`targeted_${targetedMicro.targetKey}`}
+        items={targetedMicro.items}
+        soundEnabled={preferences.soundEnabled}
+        defaultFastFlow
+        onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
+        onCompleteSession={onCompleteSession}
+        onMistake={onMistake}
+        onRestart={() => setTargetedMicro(recommendTargetedMicroDrill(payload.mistakes, 10))}
+        onExit={() => setTargetedMicro(null)}
+      />
+    );
+  }
 
   if (retryRound) {
     return (
@@ -926,6 +954,37 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
       {/* ===================== 2. 分类错题本 (Unified Filter Card) ===================== */}
       {section === 'mistakes' && (
         <>
+          <div
+            className="card"
+            style={{
+              padding: '13px 14px',
+              borderRadius: 24,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 10,
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <strong style={{ fontSize: 14, color: 'var(--text)' }}>对症补漏微专练</strong>
+                <span className="chip chip--active" style={{ fontSize: 11, padding: '3px 8px' }}>
+                  {targetedRec.badge}
+                </span>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
+                {targetedRec.reason}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-pill"
+              style={{ padding: '8px 14px', fontSize: 12, flexShrink: 0 }}
+              onClick={() => setTargetedMicro(targetedRec)}
+            >
+              <Play size={13} /> 对症练 ({targetedRec.items.length})
+            </button>
+          </div>
           <div className="card" style={{ padding: 13, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="pill-scroll tabular">
                 {CATEGORY_META.filter((c) => c.id !== 'cognitive').map((c) => {

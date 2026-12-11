@@ -861,6 +861,8 @@ export const App: React.FC = () => {
                 scrollPageToTop(false);
               }}
               onOpenFirstAid={() => setFirstAidOpen(true)}
+              onCompleteSession={handleCompleteSession}
+              onMistake={handleMistake}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}

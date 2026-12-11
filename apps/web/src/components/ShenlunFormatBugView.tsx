@@ -10,14 +10,32 @@ interface ShenlunFormatBugViewProps {
   onBack: () => void;
 }
 
+const FORMAT_BUG_PASS_KEY = 'xiaoan_shenlun_format_bugs_v1';
+
+function loadPassedBugIds(): string[] {
+  try {
+    const raw = localStorage.getItem(FORMAT_BUG_PASS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 export const ShenlunFormatBugView: React.FC<ShenlunFormatBugViewProps> = ({
   soundEnabled,
   onBack,
 }) => {
-  const [caseIdx, setCaseIdx] = useState(0);
+  const [passedIds, setPassedIds] = useState<string[]>(() => loadPassedBugIds());
+  const [onlyUnpassed, setOnlyUnpassed] = useState(false);
+  const [caseIdx, setCaseIdx] = useState<number>(() => {
+    const initialPassed = loadPassedBugIds();
+    const firstUnpassed = SHENLUN_FORMAT_BUG_CASES.findIndex((c) => !initialPassed.includes(c.id));
+    return firstUnpassed >= 0 ? firstUnpassed : 0;
+  });
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(false);
-  const [passedIds, setPassedIds] = useState<string[]>([]);
 
   useEffect(() => {
     scrollPageToTop(false);
@@ -55,7 +73,16 @@ export const ShenlunFormatBugView: React.FC<ShenlunFormatBugViewProps> = ({
     if (res.passed) {
       playCorrectSound(soundEnabled);
       triggerHaptic('success');
-      setPassedIds((prev) => (prev.includes(cur.id) ? prev : [...prev, cur.id]));
+      setPassedIds((prev) => {
+        if (prev.includes(cur.id)) return prev;
+        const next = [...prev, cur.id];
+        try {
+          localStorage.setItem(FORMAT_BUG_PASS_KEY, JSON.stringify(next));
+        } catch {
+          // ignore storage errors
+        }
+        return next;
+      });
     } else {
       playWrongSound(soundEnabled);
       triggerHaptic('error');
@@ -75,9 +102,18 @@ export const ShenlunFormatBugView: React.FC<ShenlunFormatBugViewProps> = ({
       </div>
 
       <div className="pill-scroll">
+        <button
+          type="button"
+          className={`chip ${onlyUnpassed ? 'chip--active' : ''}`}
+          style={{ fontSize: 12, padding: '5px 10px' }}
+          onClick={() => setOnlyUnpassed((v) => !v)}
+        >
+          只看未通关 ({SHENLUN_FORMAT_BUG_CASES.length - passedIds.length})
+        </button>
         {SHENLUN_FORMAT_BUG_CASES.map((item, idx) => {
           const isCur = idx === caseIdx;
           const passed = passedIds.includes(item.id);
+          if (onlyUnpassed && passed) return null;
           return (
             <button
               key={item.id}

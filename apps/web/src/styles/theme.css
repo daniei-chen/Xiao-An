@@ -3303,3 +3303,112 @@ html {
   border: 2px solid var(--bad);
   background: rgba(255, 59, 48, 0.1);
 }
+
+.micro-option-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.micro-option-row > .micro-option,
+.micro-option-row > .context-option {
+  flex: 1;
+}
+
+.opt-elim-btn {
+  flex-shrink: 0;
+  width: 34px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.opt-elim-btn--active {
+  background: var(--surface-alt);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.micro-option--eliminated,
+.context-option--eliminated {
+  opacity: 0.44;
+  border-style: dashed;
+}
+
+.micro-option--eliminated .micro-option__text,
+.context-option--eliminated .opt-label-text {
+  text-decoration: line-through;
+}
+
+.micro-pace-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text-secondary);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.micro-pace-pill--over {
+  color: #b45309;
+  background: rgba(255, 149, 0, 0.14);
+  border-color: rgba(255, 149, 0, 0.34);
+}
+
+[data-theme='dark'] .micro-pace-pill--over {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.22);
+}
+
+.flash-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.flash-card {
+  min-height: 240px;
+  background: #ffffff;
+  border-radius: 24px;
+  padding: 20px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: var(--shadow-elevated);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  cursor: pointer;
+  user-select: none;
+  touch-action: pan-y;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+[data-theme='dark'] .flash-card {
+  background: #161618;
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+.flash-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.doc-hotspot--miss {
+  border: 2px solid var(--bad);
+  background: rgba(255, 59, 48, 0.1);
+}

@@ -64,6 +64,7 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
   const [microPicked, setMicroPicked] = useState<number | null>(null);
   const [microHits, setMicroHits] = useState(0);
   const [microDone, setMicroDone] = useState(false);
+  const [eliminated, setEliminated] = useState<Set<number>>(() => new Set());
   const [fastFlow, setFastFlow] = useState<boolean>(() => {
     try {
       return localStorage.getItem('xiaoan_fast_flow_v1') === '1';
@@ -105,6 +106,7 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
     progress.begin(batch.map(readingFragmentToPracticeQuestion), '片段阅读', 'reading_fragment');
     setIdx(0);
     setPickedIndex(null);
+    setEliminated(new Set());
     setLogs([]);
     setStreak(0);
     setDone(false);
@@ -191,6 +193,7 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
       if (typeof next !== 'number') return;
       setIdx(next);
       setPickedIndex(null);
+      setEliminated(new Set());
       scrollPageToTop(false);
     }
   };
@@ -520,6 +523,7 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
             {cur.options.map((opt, oIdx) => {
               const isSelected = pickedIndex === oIdx;
               const isAnswer = oIdx === cur.answerIndex;
+              const isElim = !answered && eliminated.has(oIdx);
               let bg = 'var(--surface)';
               let border = '1px solid var(--border)';
               let fg = 'var(--text)';
@@ -535,32 +539,67 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
                 }
               }
               return (
-                <button
-                  key={oIdx}
-                  type="button"
-                  disabled={answered}
-                  onClick={() => handlePick(oIdx)}
-                  style={{
-                    border,
-                    background: bg,
-                    color: fg,
-                    borderRadius: 14,
-                    padding: '11px 13px',
-                    textAlign: 'left',
-                    fontSize: 13,
-                    fontWeight: answered && isAnswer ? 700 : 500,
-                    lineHeight: 1.5,
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 8,
-                    cursor: answered ? 'default' : 'pointer',
-                  }}
-                >
-                  <span style={{ fontWeight: 700, flexShrink: 0 }}>{letters[oIdx]}.</span>
-                  <span style={{ flex: 1 }}>{opt}</span>
-                  {answered && isAnswer ? <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: 2 }} /> : null}
-                  {answered && isSelected && !isAnswer ? <XCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} /> : null}
-                </button>
+                <div key={oIdx} className="micro-option-row">
+                  <button
+                    type="button"
+                    disabled={answered}
+                    onClick={() => handlePick(oIdx)}
+                    onContextMenu={(e) => {
+                      if (!answered) {
+                        e.preventDefault();
+                        setEliminated((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(oIdx)) next.delete(oIdx);
+                          else next.add(oIdx);
+                          return next;
+                        });
+                      }
+                    }}
+                    style={{
+                      flex: 1,
+                      border,
+                      background: bg,
+                      color: fg,
+                      borderRadius: 14,
+                      padding: '11px 13px',
+                      textAlign: 'left',
+                      fontSize: 13,
+                      fontWeight: answered && isAnswer ? 700 : 500,
+                      lineHeight: 1.5,
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: 8,
+                      cursor: answered ? 'default' : 'pointer',
+                      opacity: isElim ? 0.44 : 1,
+                      textDecoration: isElim ? 'line-through' : undefined,
+                    }}
+                  >
+                    <span style={{ fontWeight: 700, flexShrink: 0 }}>{letters[oIdx]}.</span>
+                    <span style={{ flex: 1 }}>{opt}</span>
+                    {answered && isAnswer ? <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: 2 }} /> : null}
+                    {answered && isSelected && !isAnswer ? <XCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} /> : null}
+                  </button>
+                  {!answered ? (
+                    <button
+                      type="button"
+                      className={`opt-elim-btn${isElim ? ' opt-elim-btn--active' : ''}`}
+                      aria-label={isElim ? `取消排除 ${letters[oIdx]}` : `排除选项 ${letters[oIdx]}`}
+                      aria-pressed={isElim}
+                      title={isElim ? '恢复此项' : '排除划掉'}
+                      onClick={() => {
+                        triggerHaptic('light');
+                        setEliminated((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(oIdx)) next.delete(oIdx);
+                          else next.add(oIdx);
+                          return next;
+                        });
+                      }}
+                    >
+                      ×
+                    </button>
+                  ) : null}
+                </div>
               );
             })}
           </div>

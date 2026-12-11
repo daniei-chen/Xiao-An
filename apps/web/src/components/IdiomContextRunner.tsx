@@ -182,6 +182,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
   const [causeTag, setCauseTag] = useState<MistakeCauseTag | undefined>();
   const [keptUncertain, setKeptUncertain] = useState(false);
   const [xrayOn, setXrayOn] = useState(false);
+  const [eliminated, setEliminated] = useState<Set<number>>(() => new Set());
   const [fastFlow, setFastFlow] = useState<boolean>(() => {
     try {
       return localStorage.getItem('xiaoan_fast_flow_v1') === '1';
@@ -324,6 +325,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
 
   useEffect(() => {
     advancingRef.current = false;
+    setEliminated(new Set());
   }, [cursor, phase]);
 
   const startBatch = (nextTag = tag, nextCount = count, customList?: IdiomContextDrill[]) => {
@@ -603,13 +605,52 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
           const selected = pickedIndex === index;
           const right = answered && index === current.answerIndex;
           const wrong = answered && selected && !right;
+          const isElim = !answered && eliminated.has(index);
           return (
-            <button key={`${current.id}-${index}`} type="button" className={`btn context-option ${right ? 'context-option--right' : ''} ${wrong ? 'context-option--wrong' : ''}`} disabled={answered} onClick={() => handlePick(index)}>
-              <span className="context-option__letter">{String.fromCharCode(65 + index)}</span>
-              <span>{option}</span>
-              {right ? <CheckCircle2 size={18} aria-label="正确答案" /> : null}
-              {wrong ? <XCircle size={18} aria-label="你的选择" /> : null}
-            </button>
+            <div key={`${current.id}-${index}`} className="micro-option-row">
+              <button
+                type="button"
+                className={`btn context-option ${right ? 'context-option--right' : ''} ${wrong ? 'context-option--wrong' : ''} ${isElim ? 'context-option--eliminated' : ''}`}
+                disabled={answered}
+                onClick={() => handlePick(index)}
+                onContextMenu={(e) => {
+                  if (!answered) {
+                    e.preventDefault();
+                    setEliminated((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(index)) next.delete(index);
+                      else next.add(index);
+                      return next;
+                    });
+                  }
+                }}
+              >
+                <span className="context-option__letter">{String.fromCharCode(65 + index)}</span>
+                <span className="opt-label-text">{option}</span>
+                {right ? <CheckCircle2 size={18} aria-label="正确答案" /> : null}
+                {wrong ? <XCircle size={18} aria-label="你的选择" /> : null}
+              </button>
+              {!answered ? (
+                <button
+                  type="button"
+                  className={`opt-elim-btn${isElim ? ' opt-elim-btn--active' : ''}`}
+                  aria-label={isElim ? `取消排除 ${String.fromCharCode(65 + index)}` : `排除选项 ${String.fromCharCode(65 + index)}`}
+                  aria-pressed={isElim}
+                  title={isElim ? '恢复此项' : '排除划掉'}
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setEliminated((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(index)) next.delete(index);
+                      else next.add(index);
+                      return next;
+                    });
+                  }}
+                >
+                  ×
+                </button>
+              ) : null}
+            </div>
           );
         })}
       </div>

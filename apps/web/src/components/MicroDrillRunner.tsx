@@ -18,6 +18,7 @@ import type {
 } from '@xingce/core';
 import { uid } from '@xingce/core';
 import { GraphicReasoningSvg } from './GraphicReasoningSvg';
+import { SettlementRing } from './SettlementRing';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import { playCorrectSound, playStageChime, playWrongSound } from '../utils/sound';
@@ -81,7 +82,20 @@ interface MicroLog {
 }
 
 const FAST_FLOW_KEY = 'xiaoan_fast_flow_v1';
+const PACE_SEC_KEY = 'xiaoan_pace_sec_v1';
+const PACE_CYCLE = [30, 45, 15, 0] as const;
 const LETTERS = ['A', 'B', 'C', 'D'] as const;
+
+function loadPaceSec(): number {
+  try {
+    const raw = localStorage.getItem(PACE_SEC_KEY);
+    if (raw === null) return 30;
+    const n = Number(raw);
+    return (PACE_CYCLE as readonly number[]).includes(n) ? n : 30;
+  } catch {
+    return 30;
+  }
+}
 
 function loadFastFlow(fallback: boolean): boolean {
   try {
@@ -204,9 +218,13 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
   const [done, setDone] = useState(false);
   const [durationMs, setDurationMs] = useState(0);
   const [fastFlow, setFastFlow] = useState<boolean>(() => loadFastFlow(defaultFastFlow));
+  const [paceSec, setPaceSec] = useState<number>(() => loadPaceSec());
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [qElapsedSec, setQElapsedSec] = useState(0);
+  const [eliminated, setEliminated] = useState<Set<number>>(() => new Set());
 
   const startedAtRef = useRef<number>(Date.now());
+  const qStartedAtRef = useRef<number>(Date.now());
   const roundIdRef = useRef<string>(uid('micro'));
   const autoTimerRef = useRef<number | null>(null);
   const settledRef = useRef(false);
@@ -223,25 +241,58 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
     setActiveItems(items);
     setCursor(0);
     setPicked(null);
+    setEliminated(new Set());
     setLogs([]);
     setStreak(0);
     setBestStreak(0);
     setDone(false);
     setDurationMs(0);
     setElapsedSec(0);
+    setQElapsedSec(0);
     startedAtRef.current = Date.now();
+    qStartedAtRef.current = Date.now();
     roundIdRef.current = uid('micro');
     settledRef.current = false;
     return () => clearAutoTimer();
   }, [items]);
 
   useEffect(() => {
+    setEliminated(new Set());
+    qStartedAtRef.current = Date.now();
+    setQElapsedSec(0);
+  }, [cursor]);
+
+  useEffect(() => {
     if (done) return;
     const id = window.setInterval(() => {
-      setElapsedSec(Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000)));
+      const now = Date.now();
+      setElapsedSec(Math.max(0, Math.floor((now - startedAtRef.current) / 1000)));
+      setQElapsedSec(Math.max(0, Math.floor((now - qStartedAtRef.current) / 1000)));
     }, 500);
     return () => window.clearInterval(id);
   }, [done, activeItems]);
+
+  const cyclePaceSec = () => {
+    const idx = (PACE_CYCLE as readonly number[]).indexOf(paceSec);
+    const next = PACE_CYCLE[(idx + 1) % PACE_CYCLE.length];
+    setPaceSec(next);
+    try {
+      localStorage.setItem(PACE_SEC_KEY, String(next));
+    } catch {
+      // ignore storage quota errors
+    }
+  };
+
+  const toggleEliminate = (optIdx: number) => {
+    if (picked !== null) return;
+    triggerHaptic('light');
+    setEliminated((prev) => {
+      const next = new Set(prev);
+      if (next.has(optIdx)) next.delete(optIdx);
+      else next.add(optIdx);
+      return next;
+    });
+  };
 
   useEffect(() => {
     return registerBackHandler(() => {
@@ -376,10 +427,6 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
     const correctCount = logs.filter((l) => l.correct).length;
     const acc = total > 0 ? Math.round((correctCount / total) * 100) : 0;
     const avgSec = total > 0 ? (durationMs / 1000 / total).toFixed(1) : '0.0';
-    const ringRadius = 37;
-    const ringCircum = 2 * Math.PI * ringRadius;
-    const ringOffset = ringCircum * (1 - acc / 100);
-    const ringColor = acc >= 80 ? 'var(--good)' : acc >= 60 ? 'var(--accent)' : 'var(--warn)';
     return (
       <div className="app-shell app-shell--no-tab subject-page" style={{ gap: 14 }}>
         <div className="ios-nav-bar subject-nav">
@@ -391,30 +438,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
         </div>
 
         <div className="card context-summary micro-card--enter" style={{ textAlign: 'center' }}>
-          <div className="micro-ring-wrap" aria-label={`本轮正确率 ${acc}%`}>
-            <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
-              <circle
-                cx="44"
-                cy="44"
-                r={ringRadius}
-                fill="none"
-                stroke="var(--surface-alt)"
-                strokeWidth="7"
-              />
-              <circle
-                cx="44"
-                cy="44"
-                r={ringRadius}
-                fill="none"
-                stroke={ringColor}
-                strokeWidth="7"
-                strokeLinecap="round"
-                strokeDasharray={ringCircum}
-                strokeDashoffset={ringOffset}
-              />
-            </svg>
-            <span className="micro-ring-label tabular">{acc}%</span>
-          </div>
+          <SettlementRing acc={acc} />
 
           <div className="micro-stat-grid tabular">
             <div className="micro-stat-cell">
@@ -527,11 +551,19 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
       </div>
 
       <div className="micro-bar tabular">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <strong style={{ color: 'var(--text)' }}>
             {cursor + 1} / {activeItems.length}
           </strong>
           <span style={{ color: 'var(--text-muted)' }}>{elapsedSec}s</span>
+          <button
+            type="button"
+            className={`micro-pace-pill ${paceSec > 0 && picked === null && qElapsedSec > paceSec ? 'micro-pace-pill--over' : ''}`}
+            onClick={cyclePaceSec}
+            title="点击切换单题提醒阈值（30s / 45s / 15s / 关）"
+          >
+            {paceSec > 0 ? `本题 ${qElapsedSec}/${paceSec}s` : '配速关'}
+          </button>
           {streak >= 2 ? (
             <span key={streak} className="context-streak micro-streak-pop" style={{ fontSize: 12, fontWeight: 700 }}>
               <Flame size={13} /> ×{streak}
@@ -604,26 +636,46 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
           {current.options.map((opt, oi) => {
             const isCorrectOpt = oi === current.answerIndex;
             const isPicked = oi === picked;
+            const isElim = !answered && eliminated.has(oi);
             const cls = answered
               ? isCorrectOpt
                 ? 'micro-option micro-option--right'
                 : isPicked
                   ? 'micro-option micro-option--wrong'
                   : 'micro-option'
-              : 'micro-option';
+              : `micro-option${isElim ? ' micro-option--eliminated' : ''}`;
             return (
-              <button
-                key={`${current.id}_${oi}`}
-                type="button"
-                className={cls}
-                disabled={answered}
-                onClick={() => handlePick(oi)}
-              >
-                <span className="micro-option__badge">{LETTERS[oi] ?? oi + 1}</span>
-                <span className="micro-option__text">{opt}</span>
-                {answered && isCorrectOpt ? <CheckCircle2 size={18} color="var(--good)" /> : null}
-                {answered && isPicked && !isCorrectOpt ? <XCircle size={18} color="var(--bad)" /> : null}
-              </button>
+              <div key={`${current.id}_${oi}`} className="micro-option-row">
+                <button
+                  type="button"
+                  className={cls}
+                  disabled={answered}
+                  onClick={() => handlePick(oi)}
+                  onContextMenu={(e) => {
+                    if (!answered) {
+                      e.preventDefault();
+                      toggleEliminate(oi);
+                    }
+                  }}
+                >
+                  <span className="micro-option__badge">{LETTERS[oi] ?? oi + 1}</span>
+                  <span className="micro-option__text">{opt}</span>
+                  {answered && isCorrectOpt ? <CheckCircle2 size={18} color="var(--good)" /> : null}
+                  {answered && isPicked && !isCorrectOpt ? <XCircle size={18} color="var(--bad)" /> : null}
+                </button>
+                {!answered ? (
+                  <button
+                    type="button"
+                    className={`opt-elim-btn${isElim ? ' opt-elim-btn--active' : ''}`}
+                    aria-label={isElim ? `取消排除 ${LETTERS[oi] ?? oi + 1}` : `排除选项 ${LETTERS[oi] ?? oi + 1}`}
+                    aria-pressed={isElim}
+                    title={isElim ? '恢复此项' : '考场排除划掉'}
+                    onClick={() => toggleEliminate(oi)}
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </div>
             );
           })}
         </div>

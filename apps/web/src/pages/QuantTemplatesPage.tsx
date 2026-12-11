@@ -26,6 +26,7 @@ import {
   uid,
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
+import { SettlementRing } from '../components/SettlementRing';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 
@@ -64,7 +65,28 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
   const [correctCount, setCorrectCount] = useState(0);
   const [mistakes, setMistakes] = useState<MistakeItem[]>([]);
   const [finishedRecord, setFinishedRecord] = useState<PracticeRecord | null>(null);
+  const [eliminated, setEliminated] = useState<Set<string>>(() => new Set());
+  const [fastFlow, setFastFlow] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('xiaoan_fast_flow_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
   const startMsRef = useRef(Date.now());
+  const fastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setEliminated(new Set());
+  }, [index, questions]);
+
+  useEffect(() => {
+    return () => {
+      if (fastTimerRef.current !== null) {
+        window.clearTimeout(fastTimerRef.current);
+      }
+    };
+  }, []);
 
   const stats = useMemo(() => {
     const mine = records.filter((r) => r.subType.startsWith('quant_'));
@@ -89,7 +111,28 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
     });
   }, [finishedRecord, questions, onBack]);
 
+  const clearFastTimer = () => {
+    if (fastTimerRef.current !== null) {
+      window.clearTimeout(fastTimerRef.current);
+      fastTimerRef.current = null;
+    }
+  };
+
+  const toggleFastFlow = () => {
+    clearFastTimer();
+    setFastFlow((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('xiaoan_fast_flow_v1', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
   const startRound = (chosenTopic: QuantTemplateTopic | 'all' = topic, size = batchSize) => {
+    clearFastTimer();
     triggerHaptic('light');
     setTopic(chosenTopic);
     setIndex(0);
@@ -98,8 +141,27 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
     setCorrectCount(0);
     setMistakes([]);
     setFinishedRecord(null);
+    setEliminated(new Set());
     startMsRef.current = Date.now();
     setQuestions(generateQuantTemplateBatch(chosenTopic, size));
+  };
+
+  const startWrongRetry = () => {
+    const wrongQuestions = mistakes
+      .map((m) => m.questionSnapshot)
+      .filter((item): item is PracticeQuestion => Boolean(item));
+    if (wrongQuestions.length === 0) return;
+    clearFastTimer();
+    triggerHaptic('light');
+    setIndex(0);
+    setSelectedId(null);
+    setRevealedHints(0);
+    setCorrectCount(0);
+    setMistakes([]);
+    setFinishedRecord(null);
+    setEliminated(new Set());
+    startMsRef.current = Date.now();
+    setQuestions(wrongQuestions);
   };
 
   const startEyeRound = (targetMethod: QuantEyeMethod | 'all' = eyeMethod) => {
@@ -159,16 +221,41 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
           <span style={{ width: 64 }} />
         </div>
 
-        <div className="card card-blue" style={{ padding: 20, textAlign: 'center' }}>
+        <div className="card" style={{ padding: 20, borderRadius: 24, textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>{finishedRecord.subTypeLabel}</div>
-          <div className="tabular" style={{ fontSize: 42, fontWeight: 800, marginTop: 6, color: 'var(--text)' }}>
-            {acc}%
+          <SettlementRing acc={acc} />
+          <div className="micro-stat-grid" style={{ width: '100%' }}>
+            <div className="surface-pill" style={{ padding: '10px 8px', borderRadius: 14 }}>
+              <div className="tabular" style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>
+                {finishedRecord.correctCount}/{finishedRecord.totalCount}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>答对题数</div>
+            </div>
+            <div className="surface-pill" style={{ padding: '10px 8px', borderRadius: 14 }}>
+              <div className="tabular" style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>
+                {sec}s
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>总耗时</div>
+            </div>
+            <div className="surface-pill" style={{ padding: '10px 8px', borderRadius: 14 }}>
+              <div className="tabular" style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent)' }}>
+                {finishedRecord.paceGrade ?? '稳步'}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>做题节奏</div>
+            </div>
           </div>
-          <div className="tabular" style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-            答对 {finishedRecord.correctCount} / {finishedRecord.totalCount} 题 · 用时 {sec}s
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 18 }}>
-            <button type="button" className="btn btn-primary btn-pill" style={{ padding: '12px', fontSize: 14 }} onClick={() => startRound()}>
+          {mistakes.length > 0 ? (
+            <button
+              type="button"
+              className="btn btn-primary btn-pill"
+              style={{ width: '100%', padding: '12px', fontSize: 14 }}
+              onClick={startWrongRetry}
+            >
+              <RotateCcw size={15} /> 只重刷 {mistakes.length} 道错题
+            </button>
+          ) : null}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, width: '100%' }}>
+            <button type="button" className={`btn ${mistakes.length > 0 ? 'btn-tonal' : 'btn-primary'} btn-pill`} style={{ padding: '12px', fontSize: 14 }} onClick={() => startRound()}>
               <RotateCcw size={15} /> 再刷一组
             </button>
             <button
@@ -176,6 +263,7 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
               className="btn btn-tonal btn-pill"
               style={{ padding: '12px', fontSize: 14 }}
               onClick={() => {
+                clearFastTimer();
                 setQuestions(null);
                 setFinishedRecord(null);
               }}
@@ -193,14 +281,52 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
     const answered = selectedId !== null;
     const isCorrect = answered && gradeAnswer(q, selectedId).correct;
 
+    const advanceWith = (finalCorrect: number, finalMistakes: MistakeItem[]) => {
+      clearFastTimer();
+      if (index + 1 < questions.length) {
+        setIndex((i) => i + 1);
+        setSelectedId(null);
+        setRevealedHints(0);
+        setEliminated(new Set());
+        return;
+      }
+      const durationMs = Math.max(1000, Date.now() - startMsRef.current);
+      const topicMeta = QUANT_TEMPLATE_TOPICS.find((t) => t.id === topic);
+      const rec: PracticeRecord = {
+        id: uid('rec'),
+        timestamp: Date.now(),
+        category: 'basic_calc',
+        subType: `quant_${topic}`,
+        subTypeLabel: topicMeta ? `数量母题·${topicMeta.label}` : `数量 ${QUANT_TEMPLATE_TOPICS.length} 大母题混刷`,
+        totalCount: questions.length,
+        correctCount: finalCorrect,
+        durationMs,
+        paceGrade: evaluatePace(durationMs, questions.length),
+        evaluationKind: 'objective',
+      };
+      setFinishedRecord(rec);
+      onCompleteSession(rec, finalMistakes);
+    };
+
+    const handleNext = () => {
+      advanceWith(correctCount, mistakes);
+    };
+
     const handlePick = (optId: string) => {
       if (answered) return;
+      clearFastTimer();
       setSelectedId(optId);
       const res = gradeAnswer(q, optId);
       if (res.correct) {
         triggerHaptic('success');
         playCorrectSound(preferences.soundEnabled);
-        setCorrectCount((c) => c + 1);
+        const nextCorrect = correctCount + 1;
+        setCorrectCount(nextCorrect);
+        if (fastFlow) {
+          fastTimerRef.current = window.setTimeout(() => {
+            advanceWith(nextCorrect, mistakes);
+          }, 450);
+        }
       } else {
         triggerHaptic('error');
         playWrongSound(preferences.soundEnabled);
@@ -218,34 +344,10 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
           mastered: false,
           questionSnapshot: q,
         };
-        setMistakes((prev) => [...prev, mis]);
+        const nextMistakes = [...mistakes, mis];
+        setMistakes(nextMistakes);
         onMistake?.(mis);
       }
-    };
-
-    const handleNext = () => {
-      if (index + 1 < questions.length) {
-        setIndex((i) => i + 1);
-        setSelectedId(null);
-        setRevealedHints(0);
-        return;
-      }
-      const durationMs = Math.max(1000, Date.now() - startMsRef.current);
-      const topicMeta = QUANT_TEMPLATE_TOPICS.find((t) => t.id === topic);
-      const rec: PracticeRecord = {
-        id: uid('rec'),
-        timestamp: Date.now(),
-        category: 'basic_calc',
-        subType: `quant_${topic}`,
-        subTypeLabel: topicMeta ? `数量母题·${topicMeta.label}` : `数量 ${QUANT_TEMPLATE_TOPICS.length} 大母题混刷`,
-        totalCount: questions.length,
-        correctCount,
-        durationMs,
-        paceGrade: evaluatePace(durationMs, questions.length),
-        evaluationKind: 'objective',
-      };
-      setFinishedRecord(rec);
-      onCompleteSession(rec, mistakes);
     };
 
     return (
@@ -277,13 +379,23 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
         </div>
 
         <div className="card" style={{ padding: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
             <span className="chip chip--active" style={{ fontSize: 11, padding: '4px 10px' }}>
               {q.subTypeLabel}
             </span>
-            <span className="tabular" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              已对 {correctCount} 题
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button
+                type="button"
+                className={`chip ${fastFlow ? 'chip--active' : ''}`}
+                style={{ fontSize: 11, padding: '4px 10px' }}
+                onClick={toggleFastFlow}
+              >
+                <Zap size={12} /> 极速流 {fastFlow ? '开' : '关'}
+              </button>
+              <span className="tabular" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                已对 {correctCount} 题
+              </span>
+            </div>
           </div>
 
           <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', lineHeight: 1.5 }}>
@@ -323,6 +435,17 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
             {(q.options ?? []).map((opt) => {
               const isPicked = selectedId === opt.id;
               const isAns = opt.id === String(q.expectedValue);
+              const isElim = !answered && eliminated.has(opt.id);
+              const toggleElimOpt = () => {
+                if (answered) return;
+                triggerHaptic('light');
+                setEliminated((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(opt.id)) next.delete(opt.id);
+                  else next.add(opt.id);
+                  return next;
+                });
+              };
               let border = '1px solid var(--border-strong)';
               let bg = 'var(--surface)';
               if (answered) {
@@ -335,44 +458,72 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
                 }
               }
               return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  disabled={answered}
-                  onClick={() => handlePick(opt.id)}
-                  style={{
-                    border,
-                    background: bg,
-                    borderRadius: 14,
-                    padding: '12px 14px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    textAlign: 'left',
-                    cursor: answered ? 'default' : 'pointer',
-                  }}
-                >
-                  <span
+                <div key={opt.id} className="micro-option-row">
+                  <button
+                    type="button"
+                    disabled={answered}
+                    onClick={() => handlePick(opt.id)}
+                    onContextMenu={(e) => {
+                      if (answered) return;
+                      e.preventDefault();
+                      toggleElimOpt();
+                    }}
+                    className={isElim ? 'micro-option--eliminated' : undefined}
                     style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 999,
-                      background: answered && isAns ? 'var(--good)' : 'var(--accent-soft)',
-                      color: answered && isAns ? '#ffffff' : 'var(--accent)',
-                      fontSize: 12,
-                      fontWeight: 800,
-                      display: 'inline-flex',
+                      flex: 1,
+                      border,
+                      background: bg,
+                      borderRadius: 14,
+                      padding: '12px 14px',
+                      display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
+                      gap: 10,
+                      textAlign: 'left',
+                      cursor: answered ? 'default' : 'pointer',
                     }}
                   >
-                    {opt.id}
-                  </span>
-                  <span className="tabular" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
-                    {opt.label}
-                  </span>
-                </button>
+                    <span
+                      style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: 999,
+                        background: answered && isAns ? 'var(--good)' : 'var(--accent-soft)',
+                        color: answered && isAns ? '#ffffff' : 'var(--accent)',
+                        fontSize: 12,
+                        fontWeight: 800,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {opt.id}
+                    </span>
+                    <span
+                      className="tabular"
+                      style={{
+                        fontSize: 14,
+                        fontWeight: 700,
+                        color: 'var(--text)',
+                        textDecoration: isElim ? 'line-through' : 'none',
+                      }}
+                    >
+                      {opt.label}
+                    </span>
+                  </button>
+                  {!answered ? (
+                    <button
+                      type="button"
+                      className={`opt-elim-btn${isElim ? ' opt-elim-btn--active' : ''}`}
+                      aria-label={isElim ? `取消排除 ${opt.id}` : `排除选项 ${opt.id}`}
+                      aria-pressed={isElim}
+                      title={isElim ? '恢复此项' : '排除划掉'}
+                      onClick={toggleElimOpt}
+                    >
+                      ×
+                    </button>
+                  ) : null}
+                </div>
               );
             })}
           </div>

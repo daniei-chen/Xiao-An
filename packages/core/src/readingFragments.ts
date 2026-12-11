@@ -1,6 +1,6 @@
 import { shuffleArray } from './cognitive.js';
 import { PracticeQuestion } from './types.js';
-import { IdiomContextDrill } from './idiomContextDrills.js';
+import type { IdiomContextDrill } from './idiomContextDrills.js';
 import { CORPUS_CONFUSABLE_ADDITIONS } from './verbalVocabulary.js';
 import { formatContentSources, type ReviewedContent } from './contentReview.js';
 import { SAMPLE_CONFUSABLE_PAIRS, SAMPLE_READING_DRILLS } from './verbalReadingSamples.js';

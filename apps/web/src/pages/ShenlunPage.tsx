@@ -53,6 +53,7 @@ import {
 import { SegmentedControl } from '../components/SegmentedControl';
 import { ShenlunGridWorkshop } from '../components/ShenlunGridWorkshop';
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
+import { QuickFlashcardItem, QuickFlashcardStream } from '../components/QuickFlashcardStream';
 import { PaginationBar } from '../components/ui/PaginationBar';
 
 const ShenlunFormatBugView = lazy(() =>
@@ -338,6 +339,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
   // =========================================================================
   const [formatBugOpen, setFormatBugOpen] = useState(false);
   const [formalTermItems, setFormalTermItems] = useState<MicroDrillItem[] | null>(null);
+  const [termFlashItems, setTermFlashItems] = useState<QuickFlashcardItem[] | null>(null);
 
   const startFormalTermSpeed = () => {
     triggerHaptic('light');
@@ -377,6 +379,17 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
         onCompleteSession={(rec) => onSavePracticeRecord?.(rec)}
         onRestart={startFormalTermSpeed}
         onExit={() => setFormalTermItems(null)}
+      />
+    );
+  }
+
+  if (termFlashItems) {
+    return (
+      <QuickFlashcardStream
+        title="申论规范词闪卡"
+        backLabel="规范词"
+        items={termFlashItems}
+        onBack={() => setTermFlashItems(null)}
       />
     );
   }
@@ -1320,14 +1333,35 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
           {/* Interactive Casual -> Formal Term Converter (10 / page) */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <div className="section-label" style={{ margin: 0 }}>大白话 → 申论规范词速记（总库 {FORMAL_TERM_PAIRS.length} 组 · 本卷适配 {activeTerms.length} 组）</div>
-            <button
-              type="button"
-              className="chip chip--active"
-              style={{ fontSize: 12, padding: '4px 10px' }}
-              onClick={startFormalTermSpeed}
-            >
-              <Zap size={12} /> 5 秒快选 (10 题)
-            </button>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="chip"
+                style={{ fontSize: 12, padding: '4px 10px' }}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setTermFlashItems(
+                    activeTerms.map((pair) => ({
+                      id: pair.id,
+                      tag: pair.scene,
+                      front: `大白话：${pair.casual}`,
+                      hint: '先在脑中提炼申论规范表达，再翻卡核对',
+                      back: pair.formal,
+                    }))
+                  );
+                }}
+              >
+                <Sparkles size={12} /> 单手闪卡 ({activeTerms.length})
+              </button>
+              <button
+                type="button"
+                className="chip chip--active"
+                style={{ fontSize: 12, padding: '4px 10px' }}
+                onClick={startFormalTermSpeed}
+              >
+                <Zap size={12} /> 5 秒快选 (10 题)
+              </button>
+            </div>
           </div>
           <div className="tablet-2col" style={{ gap: 9 }}>
             {activeTerms.slice(termPage * 10, termPage * 10 + 10).map((pair) => {

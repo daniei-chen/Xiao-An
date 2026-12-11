@@ -56,6 +56,7 @@ import { scrollPageToTop } from '../utils/scroll';
 import { useChoiceProgress } from '../utils/choiceProgress';
 import { PracticeResumeCard } from '../components/PracticeResumeCard';
 import { AnswerReview } from '../components/AnswerReview';
+import { SettlementRing } from '../components/SettlementRing';
 
 const JudgmentMicroView = lazy(() =>
   import('./judgment/JudgmentMicroView').then((m) => ({ default: m.JudgmentMicroView }))
@@ -113,6 +114,17 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
   const [index, setIndex] = useState(0);
   const [selectedGraphicIdx, setSelectedGraphicIdx] = useState<number | null>(null);
   const [selectedChoiceId, setSelectedChoiceId] = useState<string | null>(null);
+  const [eliminated, setEliminated] = useState<Set<string>>(() => new Set());
+  const [fastFlow, setFastFlow] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('xiaoan_fast_flow_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const fastTimerRef = useRef<number | null>(null);
+  const [wrongGraphicBatch, setWrongGraphicBatch] = useState<GraphicReasoningQuestion[]>([]);
+  const [wrongChoiceBatch, setWrongChoiceBatch] = useState<PracticeQuestion[]>([]);
   const [correctCount, setCorrectCount] = useState(0);
   const [finishedRecord, setFinishedRecord] = useState<PracticeRecord | null>(null);
   const sessionStartRef = useRef<number>(Date.now());
@@ -152,10 +164,37 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
     });
   }, [finishedRecord, inSession, mode, onBack]);
 
+  const clearFastTimer = () => {
+    if (fastTimerRef.current !== null) {
+      window.clearTimeout(fastTimerRef.current);
+      fastTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => () => clearFastTimer(), []);
+
+  useEffect(() => {
+    setEliminated(new Set());
+  }, [index, graphicQuestions, choiceQuestions]);
+
+  const toggleFastFlow = () => {
+    const next = !fastFlow;
+    setFastFlow(next);
+    try {
+      localStorage.setItem('xiaoan_fast_flow_v1', next ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  };
+
   const resetRunnerState = () => {
+    clearFastTimer();
     setIndex(0);
     setSelectedGraphicIdx(null);
     setSelectedChoiceId(null);
+    setEliminated(new Set());
+    setWrongGraphicBatch([]);
+    setWrongChoiceBatch([]);
     setCorrectCount(0);
     setFinishedRecord(null);
     sessionStartRef.current = Date.now();
@@ -269,20 +308,80 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
         </div>
 
         <div className="card card-blue" style={{ padding: 20, textAlign: 'center' }}>
-          <div style={{ fontSize: 13, color: 'var(--accent)', fontWeight: 700 }}>
+          <div style={{ fontSize: 13, color: 'var(--accent)', fontWeight: 700, marginBottom: 8 }}>
             {finishedRecord.subTypeLabel}
           </div>
-          <div className="tabular" style={{ fontSize: 42, fontWeight: 800, marginTop: 6, color: 'var(--text)' }}>
-            {acc}%
+          <SettlementRing acc={acc} />
+          <div className="micro-stat-grid tabular" style={{ marginTop: 8 }}>
+            <div className="micro-stat-cell">
+              <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>
+                {finishedRecord.correctCount} / {finishedRecord.totalCount}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>答对题数</div>
+            </div>
+            <div className="micro-stat-cell">
+              <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--accent)' }}>{sec}s</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>总耗时</div>
+            </div>
+            <div className="micro-stat-cell">
+              <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--bad)' }}>
+                {wrongGraphicBatch.length + wrongChoiceBatch.length}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>本轮错题</div>
+            </div>
           </div>
-          <div className="tabular" style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-            答对 {finishedRecord.correctCount} / {finishedRecord.totalCount} 题 · 用时 {sec}s
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 18 }}>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 16 }}>
+            {wrongGraphicBatch.length > 0 ? (
+              <button
+                type="button"
+                className="btn btn-tonal btn-pill"
+                style={{ padding: '11px 16px', fontSize: 14, color: 'var(--bad)' }}
+                onClick={() => {
+                  const retry = [...wrongGraphicBatch];
+                  resetRunnerState();
+                  setChoiceQuestions(null);
+                  setGraphicQuestions(retry);
+                  progress.begin(
+                    retry.map((question) => ({
+                      id: question.id,
+                      category: 'judgment',
+                      subType: `graphic_${question.ruleKind}`,
+                      subTypeLabel: `图形推理·${question.ruleLabel}`,
+                      prompt: question.prompt,
+                      answerType: 'choice',
+                      expectedValue: OPTION_LETTERS[question.answerIndex],
+                      options: OPTION_LETTERS.map((letter) => ({ id: letter, label: letter })),
+                      formula: question.formula,
+                      explanation: question.explanation,
+                    })),
+                    `${finishedRecord.subTypeLabel}·错题重刷`,
+                    'graphic_reasoning',
+                    { graphics: retry }
+                  );
+                }}
+              >
+                <RotateCcw size={15} /> 只重刷 {wrongGraphicBatch.length} 道错题
+              </button>
+            ) : wrongChoiceBatch.length > 0 ? (
+              <button
+                type="button"
+                className="btn btn-tonal btn-pill"
+                style={{ padding: '11px 16px', fontSize: 14, color: 'var(--bad)' }}
+                onClick={() => {
+                  const retry = [...wrongChoiceBatch];
+                  resetRunnerState();
+                  setGraphicQuestions(null);
+                  setChoiceQuestions(retry);
+                  progress.begin(retry, `${finishedRecord.subTypeLabel}·错题重刷`, activeSubTypeKey);
+                }}
+              >
+                <RotateCcw size={15} /> 只重刷 {wrongChoiceBatch.length} 道错题
+              </button>
+            ) : null}
             <button
               type="button"
               className="btn btn-primary btn-pill"
-              style={{ padding: '12px', fontSize: 14 }}
+              style={{ padding: '11px 18px', fontSize: 14 }}
               onClick={() => {
                 if (graphicQuestions) {
                   startGraphicSession();
@@ -331,10 +430,26 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
       if (ok) {
         triggerHaptic('success');
         playCorrectSound(preferences.soundEnabled);
-        setCorrectCount((c) => c + 1);
+        const nextCorrect = correctCount + 1;
+        setCorrectCount(nextCorrect);
+        if (fastFlow) {
+          clearFastTimer();
+          fastTimerRef.current = window.setTimeout(() => {
+            if (index + 1 >= graphicQuestions.length) {
+              finishSession(graphicQuestions.length, nextCorrect);
+            } else {
+              const next = progress.advance();
+              if (typeof next === 'number') {
+                setIndex(next);
+                setSelectedGraphicIdx(null);
+              }
+            }
+          }, 450);
+        }
       } else {
         triggerHaptic('error');
         playWrongSound(preferences.soundEnabled);
+        setWrongGraphicBatch((prev) => [...prev, q]);
       }
     };
 
@@ -530,10 +645,26 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
       if (res.correct) {
         triggerHaptic('success');
         playCorrectSound(preferences.soundEnabled);
-        setCorrectCount((c) => c + 1);
+        const nextCorrect = correctCount + 1;
+        setCorrectCount(nextCorrect);
+        if (fastFlow) {
+          clearFastTimer();
+          fastTimerRef.current = window.setTimeout(() => {
+            if (index + 1 >= choiceQuestions.length) {
+              finishSession(choiceQuestions.length, nextCorrect);
+            } else {
+              const next = progress.advance();
+              if (typeof next === 'number') {
+                setIndex(next);
+                setSelectedChoiceId(null);
+              }
+            }
+          }, 450);
+        }
       } else {
         triggerHaptic('error');
         playWrongSound(preferences.soundEnabled);
+        setWrongChoiceBatch((prev) => [...prev, q]);
       }
     };
 
@@ -544,6 +675,7 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
             type="button"
             className="ios-back-btn"
             onClick={() => {
+              clearFastTimer();
               setChoiceQuestions(null);
             }}
           >
@@ -552,7 +684,15 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
           <span className="tabular" style={{ fontSize: 14, fontWeight: 700 }}>
             {activeSubTitle} · {index + 1}/{choiceQuestions.length}
           </span>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <button
+              type="button"
+              className={`chip ${fastFlow ? 'chip--active' : ''}`}
+              style={{ fontSize: 11, padding: '4px 10px' }}
+              onClick={toggleFastFlow}
+            >
+              {fastFlow ? '极速流开' : '极速流'}
+            </button>
             <button
               type="button"
               className="btn btn-icon"
@@ -618,6 +758,7 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
               const orthoOpt = q.spatialQuestion?.orthoData?.optionViews?.[optIdx];
               const isPicked = selectedChoiceId === opt.id;
               const isAns = opt.id === String(q.expectedValue);
+              const isElim = !answered && eliminated.has(opt.id);
               let border = '1px solid var(--border-strong)';
               let bg = 'var(--surface)';
               if (answered) {
@@ -629,52 +770,84 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
                   bg = 'rgba(255, 59, 48, 0.10)';
                 }
               }
+              const toggleElimOpt = () => {
+                if (answered) return;
+                triggerHaptic('light');
+                setEliminated((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(opt.id)) next.delete(opt.id);
+                  else next.add(opt.id);
+                  return next;
+                });
+              };
               return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  disabled={answered}
-                  onClick={() => handlePickChoice(opt.id)}
-                  style={{
-                    border,
-                    background: bg,
-                    borderRadius: 14,
-                    padding: '12px 14px',
-                    display: 'flex',
-                    alignItems: cubeOpt || orthoOpt ? 'center' : 'flex-start',
-                    justifyContent: cubeOpt || orthoOpt ? 'space-between' : 'flex-start',
-                    gap: 10,
-                    textAlign: 'left',
-                    cursor: answered ? 'default' : 'pointer',
-                  }}
-                >
-                  <span
+                <div key={opt.id} className="micro-option-row">
+                  <button
+                    type="button"
+                    disabled={answered}
+                    onClick={() => handlePickChoice(opt.id)}
+                    onContextMenu={(e) => {
+                      if (!answered) {
+                        e.preventDefault();
+                        toggleElimOpt();
+                      }
+                    }}
                     style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 999,
-                      background: answered && isAns ? 'var(--good)' : 'var(--accent-soft)',
-                      color: answered && isAns ? '#ffffff' : 'var(--accent)',
-                      fontSize: 12,
-                      fontWeight: 800,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
+                      flex: 1,
+                      border,
+                      background: bg,
+                      borderRadius: 14,
+                      padding: '12px 14px',
+                      display: 'flex',
+                      alignItems: cubeOpt || orthoOpt ? 'center' : 'flex-start',
+                      justifyContent: cubeOpt || orthoOpt ? 'space-between' : 'flex-start',
+                      gap: 10,
+                      textAlign: 'left',
+                      cursor: answered ? 'default' : 'pointer',
+                      opacity: isElim ? 0.44 : 1,
+                      textDecoration: isElim ? 'line-through' : undefined,
                     }}
                   >
-                    {opt.id}
-                  </span>
-                  {cubeOpt ? (
-                    <SpatialCubeCornerSvg faces={cubeOpt.faces} size={60} />
-                  ) : orthoOpt ? (
-                    <SpatialOrthoBarsSvg bars={orthoOpt} size={60} />
-                  ) : (
-                    <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', lineHeight: 1.5 }}>
-                      {opt.label}
+                    <span
+                      style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: 999,
+                        background: answered && isAns ? 'var(--good)' : 'var(--accent-soft)',
+                        color: answered && isAns ? '#ffffff' : 'var(--accent)',
+                        fontSize: 12,
+                        fontWeight: 800,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {opt.id}
                     </span>
-                  )}
-                </button>
+                    {cubeOpt ? (
+                      <SpatialCubeCornerSvg faces={cubeOpt.faces} size={60} />
+                    ) : orthoOpt ? (
+                      <SpatialOrthoBarsSvg bars={orthoOpt} size={60} />
+                    ) : (
+                      <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', lineHeight: 1.5 }}>
+                        {opt.label}
+                      </span>
+                    )}
+                  </button>
+                  {!answered ? (
+                    <button
+                      type="button"
+                      className={`opt-elim-btn${isElim ? ' opt-elim-btn--active' : ''}`}
+                      aria-label={isElim ? `取消排除 ${opt.id}` : `排除选项 ${opt.id}`}
+                      aria-pressed={isElim}
+                      title={isElim ? '恢复此项' : '排除划掉'}
+                      onClick={toggleElimOpt}
+                    >
+                      ×
+                    </button>
+                  ) : null}
+                </div>
               );
             })}
           </div>

@@ -89,7 +89,7 @@ interface IdiomStudyPageProps {
   xp: number;
   bestStreak: number;
   soundEnabled: boolean;
-  initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'library';
+  initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'library' | 'pair_nuance' | 'reading_structure';
   initialRoundSize?: number;
   initialScope?: StudyQueueScope;
   initialWordId?: string;
@@ -172,7 +172,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   onBack,
 }) => {
   const [view, setView] = useState<'hub' | 'memory' | 'library' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'sentence' | 'pair_nuance' | 'reading_structure' | 'summary' | 'corpus' | 'audit'>(
-    initialMode === 'context' || initialMode === 'reading' || initialMode === 'confusable' || initialMode === 'library' ? initialMode : 'hub'
+    initialMode === 'context' || initialMode === 'reading' || initialMode === 'confusable' || initialMode === 'library' || initialMode === 'pair_nuance' || initialMode === 'reading_structure' ? initialMode : 'hub'
   );
   const [confusableQuery, setConfusableQuery] = useState(initialConfusableQuery ?? '');
   const [confusablePage, setConfusablePage] = useState(0);

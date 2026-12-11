@@ -32,6 +32,7 @@ import {
   uid,
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
+import { QuickFlashcardItem, QuickFlashcardStream } from '../components/QuickFlashcardStream';
 import { SegmentedControl } from '../components/SegmentedControl';
 import {
   fetchRemoteTheoryPack,
@@ -56,7 +57,7 @@ interface TheoryPageProps {
   lectureProgress?: Record<string, LectureTopicProgress>;
   soundEnabled: boolean;
   initialCardId?: string;
-  initialSection?: 'lecture' | 'combo' | 'cards';
+  initialSection?: 'lecture' | 'combo' | 'cards' | 'redblue';
   initialLectureTopicId?: string;
   onMarkRead: (cardId: string, quizPassed?: boolean) => void;
   onToggleSaved: (cardId: string) => void;
@@ -94,6 +95,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
   const [rbFlipIds, setRbFlipIds] = useState<Set<string>>(() => new Set());
   const [rbTargetLectureTopic, setRbTargetLectureTopic] = useState<string | undefined>(initialLectureTopicId);
   const [oneWordItems, setOneWordItems] = useState<MicroDrillItem[] | null>(null);
+  const [flashItems, setFlashItems] = useState<QuickFlashcardItem[] | null>(null);
   const [cards, setCards] = useState<PoliticalTheoryCard[]>(POLITICAL_THEORY_CARDS);
   const [packVersion, setPackVersion] = useState<string>(THEORY_PACK_VERSION);
   const [syncState, setSyncState] = useState<'local' | 'syncing' | 'synced'>('local');
@@ -277,6 +279,17 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
   // =========================================================================
   // VIEW 1: SINGLE CARD READER + ORIGINAL BASIS + DISTINCTION + QUIZ
   // =========================================================================
+  if (flashItems) {
+    return (
+      <QuickFlashcardStream
+        title="红蓝辨析闪卡"
+        backLabel="红蓝"
+        items={flashItems}
+        onBack={() => setFlashItems(null)}
+      />
+    );
+  }
+
   if (activeCard) {
     const st = progress[activeCard.id];
     const isSaved = Boolean(st?.saved);
@@ -712,14 +725,37 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
               <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>
                 政治理论 {THEORY_RED_BLUE_CARDS.length} 组「红蓝一字之差」精辨
               </div>
-              <button
-                type="button"
-                className="btn btn-primary btn-pill"
-                style={{ fontSize: 12, padding: '6px 12px' }}
-                onClick={startOneWordDiff}
-              >
-                <Zap size={14} /> 一字之差 5 秒快判 (28 题)
-              </button>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-tonal btn-pill"
+                  style={{ fontSize: 12, padding: '6px 12px' }}
+                  onClick={() => {
+                    triggerHaptic('light');
+                    const pool = THEORY_RED_BLUE_CARDS.filter((item) => rbTag === '全部' || item.topicTag === rbTag);
+                    setFlashItems(
+                      pool.map((item) => ({
+                        id: item.id,
+                        tag: item.topicTag,
+                        front: item.concept,
+                        hint: `命题焦点：${item.highlightDiff}`,
+                        back: `正解：${item.blueAccurate}`,
+                        extra: `红字陷阱：${item.redTrap}`,
+                      }))
+                    );
+                  }}
+                >
+                  <Sparkles size={14} /> 单手闪卡
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-pill"
+                  style={{ fontSize: 12, padding: '6px 12px' }}
+                  onClick={startOneWordDiff}
+                >
+                  <Zap size={14} /> 一字之差 5 秒快判 (28 题)
+                </button>
+              </div>
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
               点开卡片对比准确表述与命题偷换坑，每张均支持一键跳至马克讲义对应原文专题。

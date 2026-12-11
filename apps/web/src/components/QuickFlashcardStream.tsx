@@ -1,0 +1,294 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, ChevronLeft, Eye, RotateCcw, Sparkles } from 'lucide-react';
+import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
+
+export interface QuickFlashcardItem {
+  id: string;
+  tag: string;
+  front: string;
+  hint?: string;
+  back: string;
+  extra?: string;
+}
+
+interface QuickFlashcardStreamProps {
+  title: string;
+  backLabel: string;
+  items: QuickFlashcardItem[];
+  onBack: () => void;
+}
+
+export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
+  title,
+  backLabel,
+  items,
+  onBack,
+}) => {
+  const [deck, setDeck] = useState<QuickFlashcardItem[]>(items);
+  const [cursor, setCursor] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [knownCount, setKnownCount] = useState(0);
+  const [vagueIds, setVagueIds] = useState<string[]>([]);
+  const [dragX, setDragX] = useState(0);
+  const startXRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setDeck(items);
+    setCursor(0);
+    setFlipped(false);
+    setKnownCount(0);
+    setVagueIds([]);
+    setDragX(0);
+  }, [items]);
+
+  useEffect(() => {
+    return registerBackHandler(() => {
+      onBack();
+      return true;
+    });
+  }, [onBack]);
+
+  const finished = deck.length === 0 || cursor >= deck.length;
+  const current = !finished ? deck[cursor] : null;
+
+  const markKnown = () => {
+    if (!current) return;
+    triggerHaptic('success');
+    setKnownCount((c) => c + 1);
+    setFlipped(false);
+    setDragX(0);
+    setCursor((i) => i + 1);
+  };
+
+  const markVague = () => {
+    if (!current) return;
+    triggerHaptic('light');
+    setVagueIds((prev) => (prev.includes(current.id) ? prev : [...prev, current.id]));
+    setFlipped(false);
+    setDragX(0);
+    setCursor((i) => i + 1);
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (finished) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setFlipped((v) => !v);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        markKnown();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        markVague();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  if (finished) {
+    const vagueItems = deck.filter((d) => vagueIds.includes(d.id));
+    const total = Math.max(1, deck.length);
+    const acc = Math.round((knownCount / total) * 100);
+    return (
+      <div className="app-shell app-shell--no-tab subject-page">
+        <div className="ios-nav-bar subject-nav">
+          <button type="button" className="ios-back-btn" onClick={onBack}>
+            <ChevronLeft size={20} /> {backLabel}
+          </button>
+          <span className="subject-nav__title">{title} · 结算</span>
+          <span style={{ width: 48 }} />
+        </div>
+
+        <div className="card card-blue" style={{ padding: 20, borderRadius: 24, textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>单手闪卡完成</div>
+          <div className="tabular" style={{ fontSize: 42, fontWeight: 800, color: 'var(--text)' }}>
+            {acc}%
+          </div>
+          <div className="tabular" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+            秒懂 {knownCount} 张 · 待巩固 {vagueItems.length} 张 · 共 {deck.length} 张
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 }}>
+            {vagueItems.length > 0 ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-pill"
+                style={{ width: '100%', padding: '12px', fontSize: 14 }}
+                onClick={() => {
+                  setDeck(vagueItems);
+                  setCursor(0);
+                  setFlipped(false);
+                  setKnownCount(0);
+                  setVagueIds([]);
+                }}
+              >
+                <RotateCcw size={15} /> 只刷 {vagueItems.length} 张模糊卡
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="btn btn-tonal btn-pill"
+              style={{ width: '100%', padding: '12px', fontSize: 14 }}
+              onClick={() => {
+                setDeck(items);
+                setCursor(0);
+                setFlipped(false);
+                setKnownCount(0);
+                setVagueIds([]);
+              }}
+            >
+              重新刷全部 {items.length} 张
+            </button>
+            <button
+              type="button"
+              className="btn btn-tonal btn-pill"
+              style={{ width: '100%', padding: '12px', fontSize: 14 }}
+              onClick={onBack}
+            >
+              返回列表
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const pct = Math.round(((cursor + 1) / deck.length) * 100);
+
+  return (
+    <div className="app-shell app-shell--no-tab subject-page">
+      <div className="ios-nav-bar subject-nav">
+        <button type="button" className="ios-back-btn" onClick={onBack}>
+          <ChevronLeft size={20} /> {backLabel}
+        </button>
+        <span className="subject-nav__title tabular">{title} · {cursor + 1}/{deck.length}</span>
+        <span className="chip" style={{ fontSize: 12, padding: '4px 10px' }}>
+          秒懂 {knownCount}
+        </span>
+      </div>
+
+      <div style={{ height: 6, borderRadius: 999, background: 'var(--border)', overflow: 'hidden' }}>
+        <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent)', transition: 'width 180ms ease' }} />
+      </div>
+
+      <div className="flash-stage">
+        <div
+          role="button"
+          tabIndex={0}
+          className="card flash-card"
+          style={{
+            padding: 20,
+            borderRadius: 24,
+            transform: `translateX(${dragX}px)`,
+            transition: dragX === 0 ? 'transform 180ms ease' : 'none',
+            cursor: 'pointer',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: 14,
+          }}
+          onClick={() => {
+            if (Math.abs(dragX) < 8) {
+              triggerHaptic('light');
+              setFlipped((v) => !v);
+            }
+          }}
+          onTouchStart={(e) => {
+            startXRef.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchMove={(e) => {
+            if (startXRef.current === null) return;
+            const dx = (e.touches[0]?.clientX ?? startXRef.current) - startXRef.current;
+            setDragX(Math.max(-120, Math.min(120, dx)));
+          }}
+          onTouchEnd={() => {
+            if (dragX >= 56) {
+              markKnown();
+            } else if (dragX <= -56) {
+              markVague();
+            } else {
+              setDragX(0);
+            }
+            startXRef.current = null;
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <span className="chip" style={{ fontSize: 11, padding: '3px 10px' }}>
+              {current?.tag}
+            </span>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              {flipped ? '已翻面 · 左滑模糊 / 右滑秒懂' : '点击翻看答案 · 左右滑动判别'}
+            </span>
+          </div>
+
+          <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--text)', lineHeight: 1.4 }}>
+            {current?.front}
+          </div>
+
+          {current?.hint ? (
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              {current.hint}
+            </div>
+          ) : null}
+
+          {flipped ? (
+            <div
+              style={{
+                padding: 14,
+                borderRadius: 18,
+                background: 'var(--accent-soft)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent)', lineHeight: 1.5 }}>
+                {current?.back}
+              </div>
+              {current?.extra ? (
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  {current.extra}
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-tonal btn-pill"
+              style={{ padding: '10px 14px', fontSize: 13 }}
+              onClick={(e) => {
+                e.stopPropagation();
+                triggerHaptic('light');
+                setFlipped(true);
+              }}
+            >
+              <Eye size={15} /> 点击翻看正面解析（空格）
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="flash-actions">
+        <button
+          type="button"
+          className="btn btn-tonal btn-pill"
+          style={{ flex: 1, padding: '12px', fontSize: 14 }}
+          onClick={markVague}
+        >
+          <Sparkles size={15} /> 模糊再背 (←)
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary btn-pill"
+          style={{ flex: 1, padding: '12px', fontSize: 14 }}
+          onClick={markKnown}
+        >
+          <Check size={15} /> 秒懂过关 (→)
+        </button>
+      </div>
+    </div>
+  );
+};

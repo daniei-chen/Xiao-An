@@ -13,10 +13,12 @@ import {
 import {
   DesiredRetention,
   FsrsRating,
+  MistakeItem,
   PracticeRecord,
   SyncPayload,
   UniversalRescueKind,
   UserPreferences,
+  buildFragmentMixBatch,
   buildUniversalTransferPlan,
   computeCircadianRhythm,
   computeForgettingForecast,
@@ -26,6 +28,7 @@ import {
   normalizeDesiredRetention,
   scheduleFsrsCardPro,
 } from '@xingce/core';
+import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
 import { triggerHaptic, registerBackHandler } from '../utils/nativeBridge';
 
 interface CognitiveRadarPageProps {
@@ -34,6 +37,8 @@ interface CognitiveRadarPageProps {
   onUpdatePrefs?: (patch: Partial<UserPreferences>) => void;
   onOpenMistakes?: () => void;
   onOpenFirstAid?: () => void;
+  onCompleteSession?: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
+  onMistake?: (mistake: MistakeItem) => void;
   onBack: () => void;
 }
 
@@ -101,6 +106,8 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   onUpdatePrefs,
   onOpenMistakes,
   onOpenFirstAid,
+  onCompleteSession,
+  onMistake,
   onBack,
 }) => {
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -109,6 +116,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   const [sprintActive, setSprintActive] = useState(false);
   const [sprintRemain, setSprintRemain] = useState(90);
   const [sprintDone, setSprintDone] = useState(0);
+  const [fragmentMixItems, setFragmentMixItems] = useState<MicroDrillItem[] | null>(null);
   const [extraAssets, setExtraAssets] = useState<{
     commonSenseCards: { id: string; category: string; title: string; subtitle: string; keyPoint: string }[];
     shenlunTerms: { id: string; spoken: string; formal: string; domain?: string }[];
@@ -116,6 +124,11 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   }>({ commonSenseCards: [], shenlunTerms: [], lectureWeakTopics: [] });
 
   const desiredRetention = normalizeDesiredRetention(payload.preferences?.fsrsDesiredRetention ?? 0.9);
+
+  const startFragmentMix = () => {
+    triggerHaptic('light');
+    setFragmentMixItems(buildFragmentMixBatch(10));
+  };
 
   useEffect(() => {
     return registerBackHandler(() => {
@@ -305,6 +318,29 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   const polygonStr = radarPoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
   const maxDailyDue = Math.max(1, ...forecast.dailyForecast.map((d) => d.dueCount));
 
+  if (fragmentMixItems) {
+    return (
+      <MicroDrillRunner
+        title="3 分钟碎片混刷"
+        backLabel="雷达"
+        category="idioms"
+        subType="fragment_mix_10"
+        items={fragmentMixItems}
+        soundEnabled={Boolean(payload.preferences?.soundEnabled)}
+        defaultFastFlow
+        onToggleSound={
+          onUpdatePrefs
+            ? () => onUpdatePrefs({ soundEnabled: !payload.preferences?.soundEnabled })
+            : undefined
+        }
+        onCompleteSession={(rec, mis) => onCompleteSession?.(rec, mis)}
+        onMistake={onMistake}
+        onRestart={startFragmentMix}
+        onExit={() => setFragmentMixItems(null)}
+      />
+    );
+  }
+
   return (
     <div className="app-shell app-shell--no-tab">
       <div className="ios-nav-bar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -342,7 +378,15 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
           <strong style={{ fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <Flame size={15} color="var(--warn)" /> 全域遗忘抢救队列
           </strong>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-primary btn-pill"
+              style={{ fontSize: 11, padding: '4px 10px' }}
+              onClick={startFragmentMix}
+            >
+              <Zap size={12} /> 3 分钟碎片混刷
+            </button>
             <button
               type="button"
               className={`chip ${sprintActive ? 'active' : ''}`}

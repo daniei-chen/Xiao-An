@@ -40,16 +40,16 @@ export type PracticeRoute =
   | { view: 'warmup' }
   | {
       view: 'idioms';
-      initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'library';
+      initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'library' | 'pair_nuance' | 'reading_structure';
       initialRoundSize?: number;
       initialScope?: StudyQueueScope;
       initialWordId?: string;
       initialConfusableQuery?: string;
       initialContextWords?: string[];
     }
-  | { view: 'theory'; initialCardId?: string; initialSection?: 'lecture' | 'combo' | 'cards'; initialLectureTopicId?: string }
+  | { view: 'theory'; initialCardId?: string; initialSection?: 'lecture' | 'combo' | 'cards' | 'redblue'; initialLectureTopicId?: string }
   | { view: 'shenlun'; initialTab?: ShenlunTab; initialPaper?: AnhuiPaperId; initialWorkshopId?: string }
-  | { view: 'judgment'; initialMode?: 'hub' | 'graphic' | 'logic' | 'analogy' | 'definition' }
+  | { view: 'judgment'; initialMode?: 'hub' | 'graphic' | 'logic' | 'analogy' | 'definition' | 'feature_trigger' | 'analogy_secondary' | 'def_component' }
   | { view: 'common_sense'; initialTopic?: CommonSenseTopic | 'all'; initialDetailId?: string }
   | { view: 'micro_mock' }
   | { view: 'genesis_lab' }

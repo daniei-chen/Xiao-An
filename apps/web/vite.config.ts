@@ -23,6 +23,13 @@ export default defineConfig({
             return 'data-idioms';
           }
           if (
+            normId.includes('/verbalQuality.') ||
+            normId.includes('/v023VerbalQuality.') ||
+            normId.includes('/v023VerbalSourceData.')
+          ) {
+            return 'data-verbal-shared';
+          }
+          if (
             normId.includes('/idiomContextDrills.') ||
             normId.includes('/v040VerbalTransferData.') ||
             normId.includes('/verbalXray.')
@@ -78,7 +85,8 @@ export default defineConfig({
           if (
             normId.includes('/packages/core/') &&
             (normId.includes('/v030VerbalJudgmentMicro.') ||
-              normId.includes('/v030ScienceHumanitiesMicro.'))
+              normId.includes('/v030ScienceHumanitiesMicro.') ||
+              normId.includes('/v030MicroHub.'))
           ) {
             return 'data-v030-drills';
           }

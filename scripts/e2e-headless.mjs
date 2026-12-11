@@ -405,14 +405,60 @@ async function run() {
     await assertNoOverflow('申论公文格式找茬');
     await backToHome();
 
-    // 7. 政治理论 -> 讲义与红蓝易混辨析页
+    // 7. 政治理论 -> 红蓝 -> 单手闪卡翻面
     await client.eval(`(() => {
       const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('政治理论'));
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('随堂测') || document.body.innerText.includes('讲义')`)
+      client.eval(`document.body.innerText.includes('红蓝')`)
     );
+    await client.eval(`(() => {
+      const tab = [...document.querySelectorAll('button')].find(b => b.textContent.includes('红蓝'));
+      if (tab) tab.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('单手闪卡')))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('单手闪卡'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('.flash-card'))`)
+    );
+    await client.eval(`document.querySelector('.flash-card')?.click()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('已翻面')`)
+    );
+    await assertNoOverflow('单手闪卡流');
+    await backToHome();
+
+    // 7b. FSRS 雷达 -> 3 分钟碎片混刷 -> 排除划线 + 单题配速胶囊
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('FSRS'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('3 分钟碎片混刷')))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('3 分钟碎片混刷'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('.opt-elim-btn') && document.querySelector('.micro-pace-pill'))`)
+    );
+    await client.eval(`document.querySelector('.opt-elim-btn')?.click()`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('.micro-option--eliminated'))`)
+    );
+    const paceBefore = await client.eval(`document.querySelector('.micro-pace-pill')?.textContent?.trim() || ''`);
+    await client.eval(`document.querySelector('.micro-pace-pill')?.click()`);
+    await waitUntil(() =>
+      client.eval(`(document.querySelector('.micro-pace-pill')?.textContent?.trim() || '') !== ${JSON.stringify(paceBefore)}`)
+    );
+    await assertNoOverflow('3 分钟碎片混刷');
     await backToHome();
 
     // 8. Global Search v2 (Ctrl+K 打开 -> 关闭)
@@ -441,10 +487,17 @@ async function run() {
       client.eval(`document.body.innerText.includes('25/5 番茄循环') && document.body.innerText.includes('音色：')`)
     );
 
-    // 10. Bottom tab -> 复盘标签页 (导出全部错题 .csv & 学习周报)
+    // 10. Bottom tab -> 复盘标签页 (导出全部错题 .csv + 错题本对症补漏微专练)
     await switchMobileTab('复盘');
     await waitUntil(() =>
       client.eval(`document.body.innerText.includes('导出全部错题 .csv')`)
+    );
+    await client.eval(`(() => {
+      const tab = [...document.querySelectorAll('button')].find(b => b.textContent.includes('错题本'));
+      if (tab) tab.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('对症补漏微专练')`)
     );
 
     // 11. Bottom tab -> 我的标签页 -> 离线题库缓存 & 本机档案与备份
