@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ChevronLeft, XCircle } from 'lucide-react';
 import { MistakeItem, PracticeQuestion, PracticeRecord, evaluatePace, gradeAnswer, uid } from '@xingce/core';
+import { QuestionErrataModal, QuestionErrataTarget } from '../../components/QuestionErrataModal';
 import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../../hooks/useUnifiedDrillFeedback';
 import { triggerHaptic } from '../../utils/nativeBridge';
 import { playCorrectSound, playWrongSound } from '../../utils/sound';
@@ -33,11 +34,89 @@ export const VerbalChoiceRunner: React.FC<VerbalChoiceRunnerProps> = ({
   const [rightCount, setRightCount] = useState(0);
   const [mistakes, setMistakes] = useState<MistakeItem[]>([]);
   const [doneRecord, setDoneRecord] = useState<PracticeRecord | null>(null);
+  const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const startRef = useRef<number>(Date.now());
 
   useEffect(() => {
     feedback.resetForQuestion();
   }, [idx, questions]);
+
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyHandlerRef.current = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || doneRecord || errataTarget) return;
+    const qCur = questions[idx];
+    if (!qCur) return;
+    const activeTag = document.activeElement?.tagName;
+    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+    if (document.querySelector('.modal-backdrop')) return;
+    const isAnsNow = picked !== null;
+    const opts = qCur.options ?? [];
+    const choiceMap: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3, A: 0, B: 1, C: 2, D: 3 };
+    const mapped = choiceMap[e.key.toUpperCase()];
+    if (mapped !== undefined && !isAnsNow && mapped < opts.length) {
+      e.preventDefault();
+      const chosen = opts[mapped];
+      if (!chosen || feedback.shouldSuppressClickAfterSwipe()) return;
+      setPicked(chosen.id);
+      const res = gradeAnswer(qCur, chosen.id);
+      feedback.commitOutcome(`verbal:${qCur.id}`, res.correct);
+      if (res.correct) {
+        triggerHaptic('success');
+        playCorrectSound(soundEnabled);
+        setRightCount((v) => v + 1);
+      } else {
+        triggerHaptic('error');
+        playWrongSound(soundEnabled);
+        setMistakes((prev) => [
+          ...prev,
+          {
+            id: uid('mis'),
+            timestamp: Date.now(),
+            category: 'idioms',
+            subType: qCur.subType,
+            subTypeLabel: qCur.subTypeLabel,
+            prompt: qCur.prompt,
+            userAnswer: res.userAnswer,
+            expectedAnswer: res.expectedDisplay,
+            formula: qCur.formula,
+            explanation: qCur.explanation,
+            mastered: false,
+            questionSnapshot: qCur,
+          },
+        ]);
+      }
+      return;
+    }
+    if ((e.key === 'Enter' || e.key === ' ') && isAnsNow) {
+      e.preventDefault();
+      if (idx + 1 >= questions.length) {
+        const durationMs = Math.max(1000, Date.now() - startRef.current);
+        const rec: PracticeRecord = {
+          id: uid('rec'),
+          timestamp: Date.now(),
+          category: 'idioms',
+          subType,
+          subTypeLabel: title,
+          totalCount: questions.length,
+          correctCount: rightCount,
+          durationMs,
+          paceGrade: evaluatePace(durationMs, questions.length),
+          evaluationKind: 'objective',
+        };
+        setDoneRecord(rec);
+        onComplete(rec, mistakes);
+      } else {
+        setIdx((i) => i + 1);
+        setPicked(null);
+      }
+    }
+  };
+
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, []);
 
   if (doneRecord) {
     const acc = Math.round((doneRecord.correctCount / Math.max(1, doneRecord.totalCount)) * 100);
@@ -88,8 +167,23 @@ export const VerbalChoiceRunner: React.FC<VerbalChoiceRunnerProps> = ({
         <span style={{ width: 48 }} />
       </div>
       <div className="card" style={{ padding: 16, borderRadius: 18 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', marginBottom: 6 }}>
-          {q.subTypeLabel}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>
+            {q.subTypeLabel}
+          </span>
+          <button
+            type="button"
+            className="errata-trigger-btn"
+            onClick={() =>
+              setErrataTarget({
+                questionId: q.id,
+                moduleTitle: q.subTypeLabel || title,
+                prompt: q.prompt,
+              })
+            }
+          >
+            纠错
+          </button>
         </div>
         <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.5, whiteSpace: 'pre-line' }}>{q.prompt}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
@@ -260,6 +354,7 @@ export const VerbalChoiceRunner: React.FC<VerbalChoiceRunnerProps> = ({
           </button>
         </div>
       )}
+      <QuestionErrataModal target={errataTarget} onClose={() => setErrataTarget(null)} />
     </div>
   );
 };

@@ -20,6 +20,7 @@ import {
   AuxiliaryStudyState,
   LectureTopicProgress,
   MistakeItem,
+  ONE_WORD_DIFF_DRILLS,
   POLITICAL_COMBO_DRILLS,
   POLITICAL_THEORY_CARDS,
   PoliticalTheoryCard,
@@ -28,9 +29,9 @@ import {
   THEORY_RED_BLUE_CARDS,
   THEORY_TO_LECTURE_LINK,
   TheoryMemoryState,
-  buildOneWordDiffBatch,
   computeTheorySummary,
   pickTodayTheoryCard,
+  prioritizeUnseenDrills,
   uid,
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
@@ -103,7 +104,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
   const [rbTag, setRbTag] = useState<string>('全部');
   const [rbFlipIds, setRbFlipIds] = useState<Set<string>>(() => new Set());
   const [rbTargetLectureTopic, setRbTargetLectureTopic] = useState<string | undefined>(initialLectureTopicId);
-  const [oneWordItems, setOneWordItems] = useState<MicroDrillItem[] | null>(null);
+  const [oneWordState, setOneWordState] = useState<{ items: MicroDrillItem[]; totalPoolCount: number } | null>(null);
   const [flashItems, setFlashItems] = useState<QuickFlashcardItem[] | null>(null);
   const [cards, setCards] = useState<PoliticalTheoryCard[]>(POLITICAL_THEORY_CARDS);
   const [packVersion, setPackVersion] = useState<string>(THEORY_PACK_VERSION);
@@ -250,9 +251,11 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
 
   const startOneWordDiff = () => {
     triggerHaptic('light');
-    const batch = buildOneWordDiffBatch('政治提法', 12);
-    setOneWordItems(
-      batch.map((d) => ({
+    const pool = ONE_WORD_DIFF_DRILLS.filter((d) => d.domain === '政治提法');
+    const { batch, totalPool } = prioritizeUnseenDrills(pool, auxiliaryState?.microSeenIds, 12);
+    setOneWordState({
+      totalPoolCount: totalPool,
+      items: batch.map((d) => ({
         id: d.id,
         tagLabel: `${d.domain} · ${d.point}`,
         prompt: d.prompt,
@@ -260,18 +263,19 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
         answerIndex: d.answerIndex,
         oneLineVerdict: d.oneLineVerdict,
         detailExplanation: d.explanation,
-      }))
-    );
+      })),
+    });
   };
 
-  if (oneWordItems) {
+  if (oneWordState) {
     return (
       <MicroDrillRunner
         title="政治提法 · 一字之差"
         backLabel="红蓝精辨"
         category="theory"
         subType="theory_one_word_diff"
-        items={oneWordItems}
+        items={oneWordState.items}
+        totalPoolCount={oneWordState.totalPoolCount}
         soundEnabled={soundEnabled}
         defaultFastFlow
         drillPrefs={auxiliaryState?.drillPrefs}
@@ -292,7 +296,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
         }}
         onMistake={onMistake}
         onRestart={startOneWordDiff}
-        onExit={() => setOneWordItems(null)}
+        onExit={() => setOneWordState(null)}
       />
     );
   }

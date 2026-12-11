@@ -778,6 +778,7 @@ export const App: React.FC = () => {
               onRecordFsrs={store.recordUnifiedFsrsOutcome}
               onAddCustomIdiom={store.addCustomIdiom}
               onSavePracticeRecord={store.addPracticeRecord}
+              onMistake={handleMistake}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -1191,7 +1192,7 @@ export const App: React.FC = () => {
             zIndex: 90,
             padding: 14,
             borderRadius: 18,
-            boxShadow: 'var(--shadow-floating)',
+            boxShadow: 'var(--shadow-elevated)',
             border: '1px solid var(--accent)',
             display: 'flex',
             flexDirection: 'column',

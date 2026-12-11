@@ -501,11 +501,22 @@ async function run() {
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`Boolean(document.querySelector('.flash-card'))`)
+      client.eval(`Boolean(document.querySelector('.flash-card')) && document.body.innerText.includes('朗读')`)
     );
     await client.eval(`document.querySelector('.flash-card')?.click()`);
     await waitUntil(() =>
       client.eval(`document.body.innerText.includes('已翻面')`)
+    );
+    await client.eval(`(() => {
+      const knownBtn = [...document.querySelectorAll('.flash-actions button')].find(b => b.textContent.includes('秒懂过关'));
+      if (knownBtn) knownBtn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('[aria-label="撤回上一张"]'))`)
+    );
+    await client.eval(`document.querySelector('[aria-label="撤回上一张"]')?.click()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('· 1/')`)
     );
     await assertNoOverflow('单手闪卡流');
     await client.eval(`(() => {
@@ -513,7 +524,7 @@ async function run() {
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`Boolean(document.querySelector('.audio-player-card'))`)
+      client.eval(`Boolean(document.querySelector('.audio-player-card')) && document.body.innerText.includes('重听本条')`)
     );
     await client.eval(`(() => {
       const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('开始磨耳朵'));
@@ -529,13 +540,13 @@ async function run() {
     await assertNoOverflow('随身磨耳朵模式');
     await backToHome();
 
-    // 7b. FSRS 雷达 -> 3 分钟碎片混刷 -> 排除划线 + 单题配速胶囊
+    // 7b. FSRS 雷达 -> 今日目标进度条 + 3 分钟碎片混刷 -> 排除划线 + 单题配速胶囊
     await client.eval(`(() => {
       const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('FSRS'));
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('3 分钟碎片混刷')))`)
+      client.eval(`Boolean(document.querySelector('[aria-label="今日刷题目标进度"]')) && Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('3 分钟碎片混刷')))`)
     );
     await client.eval(`(() => {
       const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('3 分钟碎片混刷'));
@@ -667,7 +678,7 @@ async function run() {
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('阅读排版密度') && document.body.innerText.includes('深色纯黑 OLED 护眼')`)
+      client.eval(`document.body.innerText.includes('阅读排版密度') && document.body.innerText.includes('深色纯黑 OLED 护眼') && document.body.innerText.includes('每日目标题量')`)
     );
     await client.eval(`(() => {
       const compactBtn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '紧凑');

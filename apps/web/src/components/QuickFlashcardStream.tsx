@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, Eye, Headphones, RotateCcw, Sparkles } from 'lucide-react';
+import { Check, ChevronLeft, Eye, Headphones, RotateCcw, Sparkles, Undo2, Volume2 } from 'lucide-react';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
+import { speakChinese, stopSpeech } from '../utils/speechEngine';
 import { AudioStudyPlayer } from './AudioStudyPlayer';
 
 export interface QuickFlashcardItem {
@@ -34,6 +35,7 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
   const [flipped, setFlipped] = useState(false);
   const [knownCount, setKnownCount] = useState(0);
   const [vagueIds, setVagueIds] = useState<string[]>([]);
+  const [undoStack, setUndoStack] = useState<{ cursor: number; knownCount: number; vagueIds: string[] }[]>([]);
   const [dragX, setDragX] = useState(0);
   const [audioMode, setAudioMode] = useState(false);
   const startXRef = useRef<number | null>(null);
@@ -46,8 +48,12 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
     setFlipped(false);
     setKnownCount(0);
     setVagueIds([]);
+    setUndoStack([]);
     setDragX(0);
+    stopSpeech();
   }, [items]);
+
+  useEffect(() => () => stopSpeech(), []);
 
   useEffect(() => {
     if (audioMode) return;
@@ -62,8 +68,10 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
 
   const markKnown = () => {
     if (!current) return;
+    stopSpeech();
     triggerHaptic('success');
     onRateFsrs?.(current.id, true);
+    setUndoStack((prev) => [...prev.slice(-19), { cursor, knownCount, vagueIds }]);
     setKnownCount((c) => c + 1);
     setFlipped(false);
     setDragX(0);
@@ -72,19 +80,45 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
 
   const markVague = () => {
     if (!current) return;
+    stopSpeech();
     triggerHaptic('light');
     onRateFsrs?.(current.id, false);
+    setUndoStack((prev) => [...prev.slice(-19), { cursor, knownCount, vagueIds }]);
     setVagueIds((prev) => (prev.includes(current.id) ? prev : [...prev, current.id]));
     setFlipped(false);
     setDragX(0);
     setCursor((i) => i + 1);
   };
 
+  const undoLast = () => {
+    const prev = undoStack[undoStack.length - 1];
+    if (!prev) return;
+    stopSpeech();
+    triggerHaptic('light');
+    setUndoStack((s) => s.slice(0, -1));
+    setCursor(prev.cursor);
+    setKnownCount(prev.knownCount);
+    setVagueIds(prev.vagueIds);
+    setFlipped(false);
+    setDragX(0);
+  };
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (audioMode || finished) return;
+      if (audioMode) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        undoLast();
+        return;
+      }
+      if (e.key === 'Backspace' && undoStack.length > 0) {
+        e.preventDefault();
+        undoLast();
+        return;
+      }
+      if (finished) return;
       if (e.code === 'Space') {
         e.preventDefault();
         setFlipped((v) => !v);
@@ -145,6 +179,7 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
                   setFlipped(false);
                   setKnownCount(0);
                   setVagueIds([]);
+                  setUndoStack([]);
                 }}
               >
                 <RotateCcw size={15} /> 只刷 {vagueItems.length} 张模糊卡
@@ -160,6 +195,7 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
                 setFlipped(false);
                 setKnownCount(0);
                 setVagueIds([]);
+                setUndoStack([]);
               }}
             >
               重新刷全部 {items.length} 张
@@ -290,9 +326,29 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
             <span className="chip" style={{ fontSize: 11, padding: '3px 10px' }}>
               {current?.tag}
             </span>
-            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              {flipped ? '已翻面 · 左滑模糊 / 右滑秒懂' : '点击翻看答案 · 左右滑动判别'}
-            </span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <button
+                type="button"
+                className="chip"
+                style={{ fontSize: 11, padding: '3px 8px' }}
+                aria-label="朗读当前卡片"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  triggerHaptic('light');
+                  if (!current) return;
+                  stopSpeech();
+                  const speechText = flipped
+                    ? [current.back, current.extra].filter(Boolean).join('。')
+                    : [current.front, current.hint].filter(Boolean).join('。');
+                  speakChinese(speechText);
+                }}
+              >
+                <Volume2 size={12} /> 朗读
+              </button>
+              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                {flipped ? '已翻面 · 左滑模糊 / 右滑秒懂' : '点击翻看答案 · 左右滑动判别'}
+              </span>
+            </div>
           </div>
 
           <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--text)', lineHeight: 1.4 }}>
@@ -343,6 +399,17 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
       </div>
 
       <div className="flash-actions">
+        {undoStack.length > 0 ? (
+          <button
+            type="button"
+            className="btn btn-soft btn-pill"
+            style={{ padding: '12px 14px', fontSize: 13 }}
+            aria-label="撤回上一张"
+            onClick={undoLast}
+          >
+            <Undo2 size={15} /> 撤回
+          </button>
+        ) : null}
         <button
           type="button"
           className="btn btn-tonal btn-pill"

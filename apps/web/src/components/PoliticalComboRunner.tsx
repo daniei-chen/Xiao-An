@@ -23,6 +23,7 @@ import { playCorrectSound, playStageChime, playWrongSound } from '../utils/sound
 import { useChoiceProgress } from '../utils/choiceProgress';
 import { PracticeResumeCard } from './PracticeResumeCard';
 import { AnswerReview } from './AnswerReview';
+import { QuestionErrataModal, QuestionErrataTarget } from './QuestionErrataModal';
 
 interface PoliticalComboRunnerProps {
   soundEnabled: boolean;
@@ -48,6 +49,7 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
   const [streak, setStreak] = useState<number>(0);
   const [finished, setFinished] = useState<boolean>(false);
   const [questions, setQuestions] = useState<PoliticalComboQuestion[]>([]);
+  const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const progress = useChoiceProgress('political', 'theory', (record, mistakes) => {
     onSavePracticeRecord(record);
     mistakes.forEach(mistake => onMistake?.(mistake));
@@ -251,18 +253,33 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
           >
             {current.topicTag}
           </span>
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              color: current.mode === 'incorrect' ? 'var(--bad)' : 'var(--good)',
-              background: current.mode === 'incorrect' ? 'rgba(255,59,48,0.1)' : 'rgba(52,199,89,0.12)',
-              padding: '3px 10px',
-              borderRadius: 999,
-            }}
-          >
-            {current.judgmentKind === 'match' ? (current.mode === 'incorrect' ? '选择不符合题意的组合' : '选择符合题意的组合') : (current.mode === 'incorrect' ? '选择错误表述的组合' : '选择正确表述的组合')}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                color: current.mode === 'incorrect' ? 'var(--bad)' : 'var(--good)',
+                background: current.mode === 'incorrect' ? 'rgba(255,59,48,0.1)' : 'rgba(52,199,89,0.12)',
+                padding: '3px 10px',
+                borderRadius: 999,
+              }}
+            >
+              {current.judgmentKind === 'match' ? (current.mode === 'incorrect' ? '选择不符合题意的组合' : '选择符合题意的组合') : (current.mode === 'incorrect' ? '选择错误表述的组合' : '选择正确表述的组合')}
+            </span>
+            <button
+              type="button"
+              className="errata-trigger-btn"
+              onClick={() =>
+                setErrataTarget({
+                  questionId: current.id,
+                  moduleTitle: `政治理论 · ${current.topicTag}`,
+                  prompt: `${current.title} ${current.stem}`,
+                })
+              }
+            >
+              纠错
+            </button>
+          </div>
         </div>
 
         <div>
@@ -437,6 +454,7 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
           </div>
         ) : null}
       </div>
+      <QuestionErrataModal target={errataTarget} onClose={() => setErrataTarget(null)} />
     </div>
   );
 };

@@ -15,6 +15,7 @@ import {
 import type {
   AuxiliaryDrillPrefs,
   GraphicPanelDescriptor,
+  MistakeCauseTag,
   MistakeItem,
   ModuleCategory,
   PracticeQuestion,
@@ -22,6 +23,7 @@ import type {
 } from '@xingce/core';
 import {
   classifyReactionLog,
+  getMistakeCauseTags,
   summarizeReactionDistribution,
   uid,
 } from '@xingce/core';
@@ -97,6 +99,7 @@ interface MicroLog {
   correct: boolean;
   elapsedSec: number;
   elimClicks: number;
+  causeTag?: MistakeCauseTag;
 }
 
 const FAST_FLOW_KEY = 'xiaoan_fast_flow_v1';
@@ -267,6 +270,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
   const [qElapsedSec, setQElapsedSec] = useState(0);
   const [sideSketchOpen, setSideSketchOpen] = useState(false);
   const [sideNote, setSideNote] = useState('');
+  const [causeTag, setCauseTag] = useState<MistakeCauseTag | undefined>(undefined);
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const feedback = useUnifiedDrillFeedback(onRecordFsrs);
 
@@ -291,6 +295,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
     feedback.resetForQuestion();
     feedback.resetCombo();
     setLogs([]);
+    setCauseTag(undefined);
     setStreak(0);
     setBestStreak(0);
     setDone(false);
@@ -306,6 +311,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
 
   useEffect(() => {
     feedback.resetForQuestion();
+    setCauseTag(undefined);
     qStartedAtRef.current = Date.now();
     setQElapsedSec(0);
   }, [cursor]);
@@ -368,7 +374,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
     }
   };
 
-  const buildMistake = (item: MicroDrillItem, pickedIdx: number): MistakeItem => {
+  const buildMistake = (item: MicroDrillItem, pickedIdx: number, selectedCause?: MistakeCauseTag): MistakeItem => {
     const snap = toSnapshotQuestion(item, category, subType);
     return {
       id: `${roundIdRef.current}:${item.id}`,
@@ -382,6 +388,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
       formula: item.oneLineVerdict,
       explanation: item.detailExplanation,
       mastered: false,
+      ...(selectedCause ? { causeTag: selectedCause } : {}),
       questionSnapshot: snap,
     };
   };
@@ -409,7 +416,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
     };
     const mistakes = onMistake
       ? []
-      : finalLogs.filter((l) => !l.correct).map((l) => buildMistake(l.item, l.pickedIndex));
+      : finalLogs.filter((l) => !l.correct).map((l) => buildMistake(l.item, l.pickedIndex, l.causeTag));
     onCompleteSession(record, mistakes);
     scrollPageToTop(false);
   };
@@ -525,6 +532,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
     setCursor(0);
     setPicked(null);
     setLogs([]);
+    setCauseTag(undefined);
     setStreak(0);
     setBestStreak(0);
     setDone(false);
@@ -890,6 +898,37 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
                   : `× 正解：${current.options[current.answerIndex]}`}
               </div>
               <div className="micro-verdict__summary">{current.oneLineVerdict}</div>
+              {picked !== current.answerIndex ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 2 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-muted)' }}>
+                    错因快速归因（可选，同步入错题手册）：
+                  </span>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {getMistakeCauseTags(category).map((tag) => {
+                      const active = causeTag === tag;
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          className={`chip ${active ? 'chip--active' : ''}`}
+                          style={{ fontSize: 11, padding: '3px 9px' }}
+                          aria-pressed={active}
+                          onClick={() => {
+                            const nextTag = active ? undefined : tag;
+                            setCauseTag(nextTag);
+                            setLogs((prev) =>
+                              prev.map((l) => (l.item.id === current.id ? { ...l, causeTag: nextTag } : l))
+                            );
+                            onMistake?.(buildMistake(current, picked, nextTag));
+                          }}
+                        >
+                          {tag}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
               {current.highlightSegments && current.highlightSegments.length > 0 ? (() => {
                 const seen = new Set<MicroHighlightRole>();
                 const legendItems: { role: MicroHighlightRole; label: string; color: string }[] = [];

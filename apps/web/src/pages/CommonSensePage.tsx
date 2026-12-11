@@ -26,16 +26,18 @@ import {
   CommonSenseTopic,
   CompareDomain,
   MistakeItem,
+  ONE_WORD_DIFF_DRILLS,
   PracticeQuestion,
   PracticeRecord,
   TimelineEra,
   UserPreferences,
   buildCommonSenseBatch,
-  buildOneWordDiffBatch,
   evaluatePace,
   gradeAnswer,
+  prioritizeUnseenDrills,
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
+import { QuestionErrataModal, QuestionErrataTarget } from '../components/QuestionErrataModal';
 import { QuickFlashcardItem, QuickFlashcardStream } from '../components/QuickFlashcardStream';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
@@ -98,8 +100,9 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
   const [cardQuickFilter, setCardQuickFilter] = useState<'全部' | CommonSenseQuickDomain>('全部');
   const [cardQuery, setCardQuery] = useState('');
   const [cardPage, setCardPage] = useState(0);
-  const [microItems, setMicroItems] = useState<MicroDrillItem[] | null>(null);
+  const [microState, setMicroState] = useState<{ items: MicroDrillItem[]; totalPoolCount: number } | null>(null);
   const [flashItems, setFlashItems] = useState<QuickFlashcardItem[] | null>(null);
+  const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
 
   useEffect(() => {
     if (!initialDetailId) return;
@@ -240,9 +243,11 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
 
   const startOneWordDiff = () => {
     triggerHaptic('light');
-    const batch = buildOneWordDiffBatch('常识节点', 12);
-    setMicroItems(
-      batch.map((d) => ({
+    const pool = ONE_WORD_DIFF_DRILLS.filter((d) => d.domain === '常识节点');
+    const { batch, totalPool } = prioritizeUnseenDrills(pool, seenIds, 12);
+    setMicroState({
+      totalPoolCount: totalPool,
+      items: batch.map((d) => ({
         id: d.id,
         tagLabel: `${d.domain} · ${d.point}`,
         prompt: d.prompt,
@@ -250,18 +255,19 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
         answerIndex: d.answerIndex,
         oneLineVerdict: d.oneLineVerdict,
         detailExplanation: d.explanation,
-      }))
-    );
+      })),
+    });
   };
 
-  if (microItems) {
+  if (microState) {
     return (
       <MicroDrillRunner
         title="常识节点 · 一字之差"
         backLabel="常识"
         category="common_sense"
         subType="cs_one_word_diff"
-        items={microItems}
+        items={microState.items}
+        totalPoolCount={microState.totalPoolCount}
         soundEnabled={preferences.soundEnabled}
         defaultFastFlow
         drillPrefs={drillPrefs}
@@ -273,7 +279,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
         onCompleteSession={onCompleteSession}
         onMistake={onMistake}
         onRestart={startOneWordDiff}
-        onExit={() => setMicroItems(null)}
+        onExit={() => setMicroState(null)}
       />
     );
   }
@@ -463,9 +469,24 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
             <span className="chip chip--active" style={{ fontSize: 11, padding: '4px 10px' }}>
               {q.subTypeLabel}
             </span>
-            <span className="tabular" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              已对 {correctCount} 题
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span className="tabular" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                已对 {correctCount} 题
+              </span>
+              <button
+                type="button"
+                className="errata-trigger-btn"
+                onClick={() =>
+                  setErrataTarget({
+                    questionId: q.id,
+                    moduleTitle: `常识判断·${q.subTypeLabel}`,
+                    prompt: q.prompt,
+                  })
+                }
+              >
+                纠错
+              </button>
+            </div>
           </div>
 
           <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', lineHeight: 1.5 }}>
@@ -589,6 +610,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
             </button>
           </div>
         )}
+        <QuestionErrataModal target={errataTarget} onClose={() => setErrataTarget(null)} />
       </div>
     );
   }

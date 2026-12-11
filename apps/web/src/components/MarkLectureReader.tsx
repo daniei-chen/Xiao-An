@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
   Award,
   BookOpen,
   Bookmark,
@@ -13,6 +14,8 @@ import {
   RotateCcw,
   Search,
   Sparkles,
+  Volume2,
+  VolumeX,
   XCircle,
 } from 'lucide-react';
 import {
@@ -30,6 +33,7 @@ import { XiaoAnMascotFx, pickXiaoAnSettlementLine } from './XiaoAnMascotFx';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import { playCorrectSound, playKeyTapSound, playStageChime, playWrongSound } from '../utils/sound';
+import { speakChinese, stopSpeech } from '../utils/speechEngine';
 
 interface MarkLectureReaderProps {
   lectureProgress: Record<string, LectureTopicProgress>;
@@ -81,6 +85,18 @@ function parseClozeSegments(block: string, blockIdx: number): {
 
 const LECTURE_BOOKMARK_KEY = 'xiaoan_lecture_bookmarks_v1';
 const LECTURE_WEAK_KEY = 'xiaoan_lecture_weak_v1';
+const LECTURE_SCALE_KEY = 'xiaoan_lecture_scale_v1';
+type ReaderScale = 'small' | 'medium' | 'large';
+const READER_SCALE_FACTOR: Record<ReaderScale, number> = { small: 0.9, medium: 1, large: 1.16 };
+
+function loadReaderScale(): ReaderScale {
+  try {
+    const v = localStorage.getItem(LECTURE_SCALE_KEY);
+    return v === 'small' || v === 'large' ? v : 'medium';
+  } catch {
+    return 'medium';
+  }
+}
 
 function loadStoredIdList(key: string): string[] {
   try {
@@ -125,6 +141,9 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
   const [activeTopicId, setActiveTopicId] = useState<string | null>(null);
   const [readMode, setReadMode] = useState<'cloze' | 'highlight'>('cloze');
   const [onlyKeyBlocks, setOnlyKeyBlocks] = useState(false);
+  const [readerScale, setReaderScale] = useState<ReaderScale>(() => loadReaderScale());
+  const [readingAloud, setReadingAloud] = useState(false);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
   const [revealedKeys, setRevealedKeys] = useState<Set<string>>(() => new Set());
   const [sectionQuiz, setSectionQuiz] = useState<{
     prompt: string;
@@ -137,6 +156,28 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
 
   const bookmarkSet = useMemo(() => new Set(bookmarkIds), [bookmarkIds]);
   const weakSet = useMemo(() => new Set(weakIds), [weakIds]);
+
+  useEffect(() => {
+    if (!storedBookmarkIds || storedBookmarkIds.length === 0) return;
+    setBookmarkIds((prev) => {
+      const merged = Array.from(new Set([...storedBookmarkIds, ...prev]));
+      return merged.length === prev.length ? prev : merged;
+    });
+  }, [storedBookmarkIds]);
+
+  useEffect(() => {
+    if (!storedWeakIds || storedWeakIds.length === 0) return;
+    setWeakIds((prev) => {
+      const merged = Array.from(new Set([...storedWeakIds, ...prev]));
+      return merged.length === prev.length ? prev : merged;
+    });
+  }, [storedWeakIds]);
+
+  useEffect(() => {
+    stopSpeech();
+    setReadingAloud(false);
+    return () => stopSpeech();
+  }, [activeTopicId]);
 
   const toggleBookmark = (topicId: string) => {
     triggerHaptic('light');
@@ -573,24 +614,87 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
                 { id: 'highlight', label: '原文精读' },
               ]}
             />
-            {readMode === 'cloze' ? (
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button type="button" className="chip" style={{ padding: '5px 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }} onClick={revealAll}>
-                  <Eye size={12.5} /> 全部翻开
-                </button>
-                <button type="button" className="chip" style={{ padding: '5px 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }} onClick={hideAll}>
-                  <EyeOff size={12.5} /> 全部隐藏
-                </button>
-                <button
-                  type="button"
-                  className={`chip ${onlyKeyBlocks ? 'active' : ''}`}
-                  style={{ padding: '5px 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }}
-                  onClick={() => setOnlyKeyBlocks((v) => !v)}
-                >
-                  <Filter size={12} /> 仅看考点段
-                </button>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              {readMode === 'cloze' ? (
+                <>
+                  <button type="button" className="chip" style={{ padding: '5px 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }} onClick={revealAll}>
+                    <Eye size={12.5} /> 全部翻开
+                  </button>
+                  <button type="button" className="chip" style={{ padding: '5px 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }} onClick={hideAll}>
+                    <EyeOff size={12.5} /> 全部隐藏
+                  </button>
+                  <button
+                    type="button"
+                    className={`chip ${onlyKeyBlocks ? 'active' : ''}`}
+                    style={{ padding: '5px 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                    onClick={() => setOnlyKeyBlocks((v) => !v)}
+                  >
+                    <Filter size={12} /> 仅看考点段
+                  </button>
+                  <button
+                    type="button"
+                    className="chip"
+                    style={{ padding: '5px 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                    onClick={() => {
+                      const nextBlank = bodyRef.current?.querySelector('.mark-cloze-btn--hidden') as HTMLElement | null;
+                      if (nextBlank) {
+                        nextBlank.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        nextBlank.focus({ preventScroll: true });
+                      }
+                    }}
+                  >
+                    <ArrowDown size={12} /> 下个未翻
+                  </button>
+                </>
+              ) : null}
+              <button
+                type="button"
+                className={`chip ${readingAloud ? 'chip--active' : ''}`}
+                style={{ padding: '5px 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                onClick={() => {
+                  triggerHaptic('light');
+                  if (readingAloud) {
+                    stopSpeech();
+                    setReadingAloud(false);
+                    return;
+                  }
+                  const keyLines = activeEntry.topic.blocks
+                    .filter((b) => b.includes('{{'))
+                    .slice(0, 6)
+                    .map((b) => b.replace(/\{\{([^}]+)\}\}/g, '$1').replace(/^#{1,4}\s*/, '').trim())
+                    .filter(Boolean);
+                  if (keyLines.length === 0) return;
+                  setReadingAloud(true);
+                  speakChinese(keyLines.join('。'), {
+                    onDone: () => setReadingAloud(false),
+                  });
+                }}
+              >
+                {readingAloud ? <VolumeX size={12} /> : <Volume2 size={12} />}
+                {readingAloud ? '停止朗读' : '朗读重点'}
+              </button>
+              <div style={{ display: 'inline-flex', gap: 3 }}>
+                {(['small', 'medium', 'large'] as const).map((sc) => (
+                  <button
+                    key={sc}
+                    type="button"
+                    className={`chip ${readerScale === sc ? 'chip--active' : ''}`}
+                    style={{ padding: '4px 7px', fontSize: 11 }}
+                    aria-label={`讲义字号 ${sc}`}
+                    onClick={() => {
+                      setReaderScale(sc);
+                      try {
+                        localStorage.setItem(LECTURE_SCALE_KEY, sc);
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                  >
+                    {sc === 'small' ? 'A-' : sc === 'medium' ? 'A' : 'A+'}
+                  </button>
+                ))}
               </div>
-            ) : null}
+            </div>
           </div>
 
           <div style={{ position: 'relative' }}>
@@ -634,6 +738,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
 
         {/* Lecture Body Blocks */}
         <div
+          ref={bodyRef}
           className="card mark-lecture-body"
           style={{
             padding: '18px 17px',
@@ -641,6 +746,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
             display: 'flex',
             flexDirection: 'column',
             gap: 11,
+            ['--reader-font-scale' as string]: READER_SCALE_FACTOR[readerScale],
           }}
         >
           {visibleBlocks.map((b, idx) => {

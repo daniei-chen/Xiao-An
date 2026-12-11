@@ -26,6 +26,7 @@ import {
   buildSmartRadioChannels,
   buildUniversalTransferPlan,
   computeCircadianRhythm,
+  computeDailyGoalProgress,
   computeForgettingForecast,
   computeMistakeQuadrants,
   computeScorePrediction,
@@ -135,6 +136,10 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   const [radioChannels, setRadioChannels] = useState<SmartRadioChannel[] | null>(null);
   const [onboardExam, setOnboardExam] = useState<'国考' | '安徽省考' | '其他省考'>('安徽省考');
   const [onboardGoal, setOnboardGoal] = useState<number>(20);
+  const dailyGoal = useMemo(
+    () => computeDailyGoalProgress(payload.records, payload.auxiliaryState?.drillPrefs?.dailyGoalQuestions),
+    [payload.records, payload.auxiliaryState?.drillPrefs?.dailyGoalQuestions]
+  );
   const [extraAssets, setExtraAssets] = useState<{
     commonSenseCards: { id: string; category: string; title: string; subtitle: string; keyPoint: string }[];
     shenlunTerms: { id: string; spoken: string; formal: string; domain?: string }[];
@@ -531,7 +536,55 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
           <strong style={{ fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <Zap size={15} color="var(--accent)" /> 此刻开刷 · 3 秒进入心流
           </strong>
-          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>免配置直达</span>
+          <span className="tabular" style={{ fontSize: 11, fontWeight: 700, color: dailyGoal.achieved ? 'var(--good)' : 'var(--accent)' }}>
+            {dailyGoal.achieved ? `今日达标 ${dailyGoal.todayDone}/${dailyGoal.goal} 题 ✓` : `今日已刷 ${dailyGoal.todayDone} / ${dailyGoal.goal} 题`}
+          </span>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div
+            role="progressbar"
+            aria-label="今日刷题目标进度"
+            aria-valuenow={dailyGoal.pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            style={{ width: '100%', height: 6, borderRadius: 999, background: 'var(--surface-alt)', overflow: 'hidden' }}
+          >
+            <div
+              style={{
+                width: `${dailyGoal.pct}%`,
+                height: '100%',
+                borderRadius: 999,
+                background: dailyGoal.achieved ? 'var(--good)' : 'var(--accent)',
+                transition: 'width 0.25s ease',
+              }}
+            />
+          </div>
+          {onUpdateAuxiliaryState ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                {dailyGoal.achieved ? '已达成今日定量目标' : `距今日目标还差 ${dailyGoal.remaining} 题`}
+              </span>
+              <div style={{ display: 'flex', gap: 4 }}>
+                {([10, 20, 30, 50] as const).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    className={`chip ${dailyGoal.goal === g ? 'chip--active' : ''}`}
+                    style={{ fontSize: 10.5, padding: '2px 8px' }}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      onUpdateAuxiliaryState((prev) => ({
+                        ...prev,
+                        drillPrefs: { ...(prev.drillPrefs ?? {}), dailyGoalQuestions: g },
+                      }));
+                    }}
+                  >
+                    目标 {g}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
           <button

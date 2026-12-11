@@ -32,6 +32,7 @@ import {
   CountermeasureItem,
   DocFormatQuizItem,
   FORMAL_TERM_PAIRS,
+  MistakeItem,
   OFFICIAL_DOC_FORMATS,
   OfficialDocFormat,
   PracticeRecord,
@@ -44,14 +45,15 @@ import {
   SHENLUN_EXAM_REDLINES,
   SHENLUN_FORMAT_QUICK_RULES,
   SHENLUN_POINT_SPOT_DRILLS,
+  SHENLUN_SUBHEADING_DRILLS,
   SHENLUN_SUPERORDINATE_DRILLS,
   ShenlunErrorCase,
   ShenlunExamRedline,
   buildDocFormatQuizBatch,
   buildFormalTermSpeedBatch,
-  buildShenlunSubheadingBatch,
   buildSuperordinateBatch,
   computeShenlunSpaceBudget,
+  prioritizeUnseenDrills,
 } from '@xingce/core';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { ShenlunGridWorkshop } from '../components/ShenlunGridWorkshop';
@@ -85,6 +87,7 @@ interface ShenlunPageProps {
   onRecordFsrs?: UnifiedFsrsRecorder;
   onAddCustomIdiom?: (input: { word: string; explanation: string }) => unknown;
   onSavePracticeRecord?: (record: PracticeRecord) => void;
+  onMistake?: (mistake: MistakeItem) => void;
   onBack: () => void;
 }
 
@@ -180,6 +183,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
   onRecordFsrs,
   onAddCustomIdiom,
   onSavePracticeRecord,
+  onMistake,
   onBack,
 }) => {
   const [tab, setTab] = useState<ShenlunTab>(initialWorkshopId ? 'workshop' : initialTab);
@@ -350,15 +354,17 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
   // FORMAT QUIZ SUB-VIEW
   // =========================================================================
   const [formatBugOpen, setFormatBugOpen] = useState(false);
-  const [formalTermItems, setFormalTermItems] = useState<MicroDrillItem[] | null>(null);
-  const [subheadingItems, setSubheadingItems] = useState<MicroDrillItem[] | null>(null);
+  const [formalTermState, setFormalTermState] = useState<{ items: MicroDrillItem[]; totalPoolCount: number } | null>(null);
+  const [subheadingState, setSubheadingState] = useState<{ items: MicroDrillItem[]; totalPoolCount: number } | null>(null);
   const [termFlashItems, setTermFlashItems] = useState<QuickFlashcardItem[] | null>(null);
 
   const startFormalTermSpeed = () => {
     triggerHaptic('light');
-    const batch = buildFormalTermSpeedBatch(10);
-    setFormalTermItems(
-      batch.map((d) => ({
+    const all = buildFormalTermSpeedBatch(FORMAL_TERM_PAIRS.length);
+    const { batch, totalPool } = prioritizeUnseenDrills(all, auxiliaryState?.microSeenIds, 10);
+    setFormalTermState({
+      totalPoolCount: totalPool,
+      items: batch.map((d) => ({
         id: d.id,
         tagLabel: d.scene,
         prompt: d.prompt,
@@ -366,15 +372,20 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
         answerIndex: d.answerIndex,
         oneLineVerdict: d.oneLineVerdict,
         detailExplanation: d.explanation,
-      }))
-    );
+      })),
+    });
   };
 
   const startSubheadingSpeed = () => {
     triggerHaptic('light');
-    const batch = buildShenlunSubheadingBatch('all', 10);
-    setSubheadingItems(
-      batch.map((d) => ({
+    const { batch, totalPool } = prioritizeUnseenDrills(
+      SHENLUN_SUBHEADING_DRILLS,
+      auxiliaryState?.microSeenIds,
+      10
+    );
+    setSubheadingState({
+      totalPoolCount: totalPool,
+      items: batch.map((d) => ({
         id: d.id,
         tagLabel: `小标题 · ${d.theme}`,
         prompt: d.prompt,
@@ -383,8 +394,8 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
         answerIndex: d.answerIndex,
         oneLineVerdict: d.oneLineVerdict,
         detailExplanation: d.explanation,
-      }))
-    );
+      })),
+    });
   };
 
   if (formatBugOpen) {
@@ -406,14 +417,15 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
     );
   }
 
-  if (formalTermItems) {
+  if (formalTermState) {
     return (
       <MicroDrillRunner
         title="规范词 5 秒快选"
         backLabel="申论"
         category="shenlun"
         subType="shenlun_formal_term_speed"
-        items={formalTermItems}
+        items={formalTermState.items}
+        totalPoolCount={formalTermState.totalPoolCount}
         soundEnabled={soundEnabled}
         defaultFastFlow
         drillPrefs={auxiliaryState?.drillPrefs}
@@ -429,21 +441,26 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
         }
         onRecordFsrs={onRecordFsrs}
         onToggleSound={onToggleSound}
-        onCompleteSession={(rec) => onSavePracticeRecord?.(rec)}
+        onCompleteSession={(rec, mistakes) => {
+          onSavePracticeRecord?.(rec);
+          mistakes.forEach((m) => onMistake?.(m));
+        }}
+        onMistake={onMistake}
         onRestart={startFormalTermSpeed}
-        onExit={() => setFormalTermItems(null)}
+        onExit={() => setFormalTermState(null)}
       />
     );
   }
 
-  if (subheadingItems) {
+  if (subheadingState) {
     return (
       <MicroDrillRunner
         title="材料提炼小标题"
         backLabel="申论"
         category="shenlun"
         subType="shenlun_subheading_speed"
-        items={subheadingItems}
+        items={subheadingState.items}
+        totalPoolCount={subheadingState.totalPoolCount}
         soundEnabled={soundEnabled}
         defaultFastFlow
         drillPrefs={auxiliaryState?.drillPrefs}
@@ -459,9 +476,13 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
         }
         onRecordFsrs={onRecordFsrs}
         onToggleSound={onToggleSound}
-        onCompleteSession={(rec) => onSavePracticeRecord?.(rec)}
+        onCompleteSession={(rec, mistakes) => {
+          onSavePracticeRecord?.(rec);
+          mistakes.forEach((m) => onMistake?.(m));
+        }}
+        onMistake={onMistake}
         onRestart={startSubheadingSpeed}
-        onExit={() => setSubheadingItems(null)}
+        onExit={() => setSubheadingState(null)}
       />
     );
   }
@@ -472,6 +493,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
         title="申论规范词闪卡"
         backLabel="规范词"
         items={termFlashItems}
+        onRateFsrs={(cardId, known) => onRecordFsrs?.(`shenlun_term:${cardId}`, { correct: known, elapsedSec: known ? 3 : 8 })}
         onBack={() => setTermFlashItems(null)}
       />
     );

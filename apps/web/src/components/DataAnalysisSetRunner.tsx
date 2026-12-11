@@ -25,6 +25,7 @@ import {
 import { useViewport } from '../hooks/useViewport';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
+import { QuestionErrataModal, QuestionErrataTarget } from './QuestionErrataModal';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 
 interface DataAnalysisSetRunnerProps {
@@ -53,6 +54,7 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
   const feedback = useUnifiedDrillFeedback(onRecordFsrs);
   const { isTablet } = useViewport();
   const [daSet, setDaSet] = useState<DataAnalysisSet>(() => initialSet ?? generateDataAnalysisSet());
+  const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const [qIdx, setQIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [materialCollapsed, setMaterialCollapsed] = useState(false);
@@ -71,6 +73,35 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
   useEffect(() => {
     feedback.resetForQuestion();
   }, [qIdx, daSet.id]);
+
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyHandlerRef.current = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || finishedRecord || errataTarget) return;
+    const activeTag = document.activeElement?.tagName;
+    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+    if (document.querySelector('.modal-backdrop')) return;
+    const qList = daSet.questions;
+    const qCur = qList[qIdx];
+    if (!qCur) return;
+    const chosenNow = answers[qIdx];
+    const isAnsNow = chosenNow !== undefined;
+    const opts = qCur.options ?? [];
+    const choiceMap: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3, A: 0, B: 1, C: 2, D: 3 };
+    const mapped = choiceMap[e.key.toUpperCase()];
+    if (mapped !== undefined && !isAnsNow && mapped < opts.length) {
+      e.preventDefault();
+      handleSelect(opts[mapped].id);
+    } else if ((e.key === 'Enter' || e.key === ' ') && isAnsNow) {
+      e.preventDefault();
+      handleNextOrFinish();
+    }
+  };
+
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, []);
 
   const restartNewSet = () => {
     triggerHaptic('light');
@@ -320,8 +351,23 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
       </div>
 
       <div className="card" style={{ padding: 16 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', marginBottom: 6 }}>
-          {q.subTypeLabel}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
+            {q.subTypeLabel}
+          </span>
+          <button
+            type="button"
+            className="errata-trigger-btn"
+            onClick={() =>
+              setErrataTarget({
+                questionId: q.id,
+                moduleTitle: q.subTypeLabel || '资料分析套组',
+                prompt: q.prompt,
+              })
+            }
+          >
+            纠错
+          </button>
         </div>
         <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', lineHeight: 1.5 }}>
           {q.prompt}
@@ -518,6 +564,7 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
           {questionCard}
         </div>
       )}
+      <QuestionErrataModal target={errataTarget} onClose={() => setErrataTarget(null)} />
     </div>
   );
 };

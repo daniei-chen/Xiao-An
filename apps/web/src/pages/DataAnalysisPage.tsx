@@ -4,6 +4,8 @@ import {
   AnswerInputMode,
   AuxiliaryDrillPrefs,
   DATA_ANALYSIS_ITEMS,
+  DATA_MENTAL_JUDGE_DRILLS,
+  DATA_QUICK_PITFALL_DRILLS,
   DataAnalysisType,
   Difficulty,
   FIXED_DATA_ANALYSIS_MATERIALS,
@@ -13,12 +15,11 @@ import {
   PresentationMode,
   TruncationTier,
   UserPreferences,
-  buildDataMentalJudgeBatch,
-  buildDataQuickPitfallBatch,
   buildFixedDataAnalysisSet,
   generateDataAnalysisBatch,
   generateDataTrapBatch,
   generateTruncationStrategyBatch,
+  prioritizeUnseenDrills,
 } from '@xingce/core';
 import { PracticeRunner } from '../components/PracticeRunner';
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
@@ -85,6 +86,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
     subType: string;
     mode: 'pitfall' | 'mental_judge' | 'trunc_all' | 'trunc_wide' | 'trunc_narrow';
     items: MicroDrillItem[];
+    totalPoolCount?: number;
   } | null>(null);
   const [configuringType, setConfiguringType] = useState<DataAnalysisType | null>(null);
   const [activeType, setActiveType] = useState<DataAnalysisType>(initialType ?? 'random');
@@ -126,11 +128,12 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   };
 
   const launchQuickPitfall = () => {
-    const batch = buildDataQuickPitfallBatch('all', 10);
+    const { batch, totalPool } = prioritizeUnseenDrills(DATA_QUICK_PITFALL_DRILLS, seenIds, 10);
     setMicroRunner({
       title: '5 秒微表找坑',
       subType: 'data_quick_pitfall',
       mode: 'pitfall',
+      totalPoolCount: totalPool,
       items: batch.map((d) => ({
         id: d.id,
         tagLabel: d.kind,
@@ -145,11 +148,12 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   };
 
   const launchMentalJudge = () => {
-    const batch = buildDataMentalJudgeBatch('all', 10);
+    const { batch, totalPool } = prioritizeUnseenDrills(DATA_MENTAL_JUDGE_DRILLS, seenIds, 10);
     setMicroRunner({
       title: '不动笔 10 秒速判',
       subType: 'data_mental_judge',
       mode: 'mental_judge',
+      totalPoolCount: totalPool,
       items: batch.map((d) => ({
         id: d.id,
         tagLabel: d.judgeKind,
@@ -191,6 +195,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
         category="data_analysis"
         subType={microRunner.subType}
         items={microRunner.items}
+        totalPoolCount={microRunner.totalPoolCount}
         soundEnabled={preferences.soundEnabled}
         defaultFastFlow
         drillPrefs={drillPrefs}

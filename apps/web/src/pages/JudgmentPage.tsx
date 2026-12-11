@@ -45,6 +45,7 @@ import {
   spatialQuestionToPracticeQuestion,
 } from '@xingce/core';
 import { GraphicReasoningSvg } from '../components/GraphicReasoningSvg';
+import { QuestionErrataModal, QuestionErrataTarget } from '../components/QuestionErrataModal';
 import {
   SpatialCubeCornerSvg,
   SpatialNetSvg,
@@ -129,6 +130,7 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
   const [index, setIndex] = useState(0);
   const [selectedGraphicIdx, setSelectedGraphicIdx] = useState<number | null>(null);
   const [selectedChoiceId, setSelectedChoiceId] = useState<string | null>(null);
+  const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const [eliminated, setEliminated] = useState<Set<string>>(() => new Set());
   const [fastFlow, setFastFlow] = useState<boolean>(() => {
     try {
@@ -506,9 +508,24 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
             <span className="chip chip--active" style={{ fontSize: 11, padding: '4px 10px' }}>
               {q.ruleLabel}
             </span>
-            <span className="tabular" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              已对 {correctCount} 题
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span className="tabular" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                已对 {correctCount} 题
+              </span>
+              <button
+                type="button"
+                className="errata-trigger-btn"
+                onClick={() =>
+                  setErrataTarget({
+                    questionId: q.id,
+                    moduleTitle: `图形推理·${q.ruleLabel}`,
+                    prompt: q.prompt,
+                  })
+                }
+              >
+                纠错
+              </button>
+            </div>
           </div>
 
           <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', lineHeight: 1.5, marginBottom: 12 }}>
@@ -645,6 +662,7 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
             </button>
           </div>
         )}
+        <QuestionErrataModal target={errataTarget} onClose={() => setErrataTarget(null)} />
       </div>
     );
   }
@@ -734,9 +752,24 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
             <span className="chip chip--active" style={{ fontSize: 11, padding: '4px 10px' }}>
               {q.subTypeLabel}
             </span>
-            <span className="tabular" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              已对 {correctCount} 题
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span className="tabular" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                已对 {correctCount} 题
+              </span>
+              <button
+                type="button"
+                className="errata-trigger-btn"
+                onClick={() =>
+                  setErrataTarget({
+                    questionId: q.id,
+                    moduleTitle: q.subTypeLabel || activeSubTitle,
+                    prompt: q.prompt,
+                  })
+                }
+              >
+                纠错
+              </button>
+            </div>
           </div>
 
           {q.materialText && (
@@ -896,6 +929,7 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
             </button>
           </div>
         )}
+        <QuestionErrataModal target={errataTarget} onClose={() => setErrataTarget(null)} />
       </div>
     );
   }

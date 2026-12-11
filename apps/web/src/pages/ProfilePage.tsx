@@ -1257,6 +1257,39 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
               <div className="inset-row">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span className="settings-icon" style={{ background: '#0070e0' }}>
+                    <Zap size={16} />
+                  </span>
+                  <div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>每日目标题量</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>驾驶舱联动展示今日达成进度</div>
+                  </div>
+                </div>
+                <SegmentedControl
+                  value={String(auxiliaryState?.drillPrefs?.dailyGoalQuestions ?? 20)}
+                  onChange={(v) =>
+                    onUpdateAuxiliaryState?.((prev) => ({
+                      ...prev,
+                      drillPrefs: {
+                        ...(prev.drillPrefs ?? {}),
+                        dailyGoalQuestions: Number(v),
+                      },
+                    }))
+                  }
+                  style={{ width: 176 }}
+                  options={[
+                    { id: '10', label: '10' },
+                    { id: '20', label: '20' },
+                    { id: '30', label: '30' },
+                    { id: '50', label: '50' },
+                  ]}
+                />
+              </div>
+
+              <div className="inset-divider" />
+
+              <div className="inset-row">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <span className="settings-icon" style={{ background: '#1D1D1F' }}>
                     <Sparkles size={16} />
                   </span>

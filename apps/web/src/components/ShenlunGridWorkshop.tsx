@@ -27,7 +27,7 @@ import {
   uid,
 } from '@xingce/core';
 import { useViewport } from '../hooks/useViewport';
-import { triggerHaptic } from '../utils/nativeBridge';
+import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { playStageChime } from '../utils/sound';
 
 interface ShenlunGridWorkshopProps {
@@ -94,6 +94,29 @@ export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
       // ignore storage quota errors
     }
   }, [drafts]);
+
+  useEffect(() => {
+    if (!savedDrafts) return;
+    setDrafts((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const [k, v] of Object.entries(savedDrafts)) {
+        if (v && !prev[k]) {
+          next[k] = v;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [savedDrafts]);
+
+  useEffect(() => {
+    if (activeId === null) return;
+    return registerBackHandler(() => {
+      setActiveId(null);
+      return true;
+    });
+  }, [activeId]);
 
   const filteredItems = useMemo(
     () =>

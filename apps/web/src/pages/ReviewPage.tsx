@@ -285,8 +285,23 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   const [posterOpen, setPosterOpen] = useState(false);
   const [cheatbookPreview, setCheatbookPreview] = useState<{
     markdown: string;
-    stats: { mistakeCount: number; customWordCount: number; weakLectureCount: number; dueFsrsCount: number };
+    stats: { mistakeCount: number; customWordCount: number; weakIdiomCount: number; weakLectureCount: number; dueFsrsCount: number };
   } | null>(null);
+
+  const buildRichCheatbook = () =>
+    import('@xingce/core').then(({ buildPreExamCheatbookMarkdown, MARK_LECTURE_PARTS, IDIOM_LIBRARY }) => {
+      const lectureTitleMap: Record<string, string> = {};
+      for (const part of MARK_LECTURE_PARTS ?? []) {
+        for (const topic of part.topics ?? []) {
+          lectureTitleMap[topic.id] = `${part.partTitle} · ${topic.title}`;
+        }
+      }
+      const idiomWordMap: Record<string, { word: string; explanation?: string }> = {};
+      for (const item of IDIOM_LIBRARY ?? []) {
+        idiomWordMap[item.id] = { word: item.word, explanation: item.explanation };
+      }
+      return buildPreExamCheatbookMarkdown(payload, { lectureTitleMap, idiomWordMap });
+    });
 
   const examLedger = useMemo(
     () => computeExamTimeSavingsLedger(payload.records, payload.mistakes, payload.fsrsStates),
@@ -836,8 +851,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                   className="btn btn-soft btn-pill"
                   style={{ fontSize: 11, padding: '5px 10px' }}
                   onClick={() => {
-                    void import('@xingce/core').then(({ buildPreExamCheatbookMarkdown }) => {
-                      const res = buildPreExamCheatbookMarkdown(payload);
+                    void buildRichCheatbook().then((res) => {
                       setCheatbookPreview(res);
                     });
                   }}
@@ -849,8 +863,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                   className="btn btn-tonal btn-pill"
                   style={{ fontSize: 11, padding: '5px 10px' }}
                   onClick={() => {
-                    void import('@xingce/core').then(({ buildPreExamCheatbookMarkdown }) => {
-                      const res = buildPreExamCheatbookMarkdown(payload);
+                    void buildRichCheatbook().then((res) => {
                       const blob = new Blob([res.markdown], { type: 'text/markdown;charset=utf-8' });
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement('a');
@@ -860,7 +873,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                       a.click();
                       document.body.removeChild(a);
                       URL.revokeObjectURL(url);
-                      setExportToast(`已生成考前手册（${res.stats.mistakeCount} 题 + ${res.stats.customWordCount} 词）`);
+                      setExportToast(`已生成考前手册（${res.stats.mistakeCount} 题 + ${res.stats.weakIdiomCount} 薄弱词）`);
                       window.setTimeout(() => setExportToast(''), 2600);
                     });
                   }}
@@ -1686,21 +1699,43 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         onClose={() => setPosterOpen(false)}
       />
       {cheatbookPreview ? (
-        <div className="modal-backdrop" onClick={() => setCheatbookPreview(null)}>
+        <div className="modal-backdrop cheatbook-print-overlay" onClick={() => setCheatbookPreview(null)}>
           <div
-            className="modal-sheet"
+            className="modal-sheet cheatbook-print-sheet"
             style={{ maxWidth: 640, maxHeight: '86vh', display: 'flex', flexDirection: 'column', gap: 10 }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="modal-grabber" />
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <div className="modal-grabber cheatbook-print-hide" />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <strong style={{ fontSize: 16 }}>考前 7 天专属易错手册</strong>
-              <div style={{ display: 'flex', gap: 6 }}>
+              <div className="cheatbook-print-hide" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-soft btn-pill"
+                  style={{ fontSize: 12, padding: '5px 10px' }}
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(cheatbookPreview.markdown).then(() => {
+                      setExportToast('已复制考前易错手册全文');
+                      window.setTimeout(() => setExportToast(''), 2200);
+                    });
+                  }}
+                >
+                  复制全文
+                </button>
                 <button
                   type="button"
                   className="btn btn-tonal btn-pill"
                   style={{ fontSize: 12, padding: '5px 10px' }}
-                  onClick={() => window.print()}
+                  onClick={() => {
+                    document.body.classList.add('printing-cheatbook');
+                    const cleanup = () => {
+                      document.body.classList.remove('printing-cheatbook');
+                      window.removeEventListener('afterprint', cleanup);
+                    };
+                    window.addEventListener('afterprint', cleanup);
+                    window.print();
+                    window.setTimeout(cleanup, 1000);
+                  }}
                 >
                   打印 / 存 PDF
                 </button>
@@ -1715,9 +1750,10 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
               </div>
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              未斩错题 {cheatbookPreview.stats.mistakeCount} 题 · 自录词条 {cheatbookPreview.stats.customWordCount} 条 · 讲义薄弱 {cheatbookPreview.stats.weakLectureCount} 节
+              未斩错题 {cheatbookPreview.stats.mistakeCount} 题 · 薄弱高频词 {cheatbookPreview.stats.weakIdiomCount} 个 · 自录词条 {cheatbookPreview.stats.customWordCount} 条 · 讲义薄弱 {cheatbookPreview.stats.weakLectureCount} 节
             </div>
             <pre
+              className="cheatbook-print-pre"
               style={{
                 margin: 0,
                 flex: 1,

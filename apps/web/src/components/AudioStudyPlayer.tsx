@@ -6,6 +6,7 @@ import {
   Pause,
   Play,
   Radio,
+  RotateCcw,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -36,7 +37,7 @@ interface AudioStudyPlayerProps {
 
 type BeatPhase = 'idle' | 'front' | 'recall_pause' | 'back';
 
-const RATES = [1.0, 1.25, 1.5] as const;
+const RATES = [0.85, 1.0, 1.25, 1.5] as const;
 const PAUSE_DURATIONS = [1.5, 2.5, 4.0] as const;
 const SLEEP_MINUTES = [0, 10, 20, 30] as const;
 
@@ -64,7 +65,7 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [phase, setPhase] = useState<BeatPhase>('idle');
-  const [rateIdx, setRateIdx] = useState(0);
+  const [rateIdx, setRateIdx] = useState(1);
   const [pauseIdx, setPauseIdx] = useState(1); // default 2.5s
   const [sleepIdx, setSleepIdx] = useState(0); // default off (0m)
   const [sleepRemainSec, setSleepRemainSec] = useState(0);
@@ -73,6 +74,7 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
   const [looped, setLooped] = useState(true);
   const [masteredIds, setMasteredIds] = useState<Set<string>>(() => new Set());
   const [pauseCountdown, setPauseCountdown] = useState(0);
+  const [replayTick, setReplayTick] = useState(0);
 
   const pauseTimerRef = useRef<number | null>(null);
   const cancelSpeakRef = useRef<(() => void) | null>(null);
@@ -266,7 +268,16 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
       cancelled = true;
       clearTimers();
     };
-  }, [playing, current?.id, safeIdx, rate, pauseSec, looped, activeDeck.length]);
+  }, [playing, current?.id, safeIdx, rate, pauseSec, looped, activeDeck.length, replayTick]);
+
+  const replayCurrent = () => {
+    if (!current) return;
+    triggerHaptic('light');
+    clearTimers();
+    setPhase('front');
+    setReplayTick((t) => t + 1);
+    setPlaying(true);
+  };
 
   const togglePlay = () => {
     triggerHaptic('light');
@@ -505,6 +516,14 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
                 onClick={() => setLooped((v) => !v)}
               >
                 {looped ? '循环开' : '单轮停'}
+              </button>
+              <button
+                type="button"
+                className="chip"
+                style={{ fontSize: 12, padding: '5px 10px' }}
+                onClick={replayCurrent}
+              >
+                <RotateCcw size={12} /> 重听本条
               </button>
               <button
                 type="button"

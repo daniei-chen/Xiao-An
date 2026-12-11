@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Plus, Sparkles, X } from 'lucide-react';
-import { PlanTimePeriod, PlanTodoItem } from '@xingce/core';
+import { PlanTimePeriod, PlanTodoItem, findOverdueTodos } from '@xingce/core';
 import { registerBackHandler } from '../utils/nativeBridge';
 import { playCorrectSound } from '../utils/sound';
 
@@ -195,6 +195,17 @@ export const PlanPage: React.FC<PlanPageProps> = ({
     [openTodos]
   );
   const showGroupHeadings = scheduledTodos.length > 0 && flexibleTodos.length > 0;
+  const overdueTodos = useMemo(() => findOverdueTodos(todos, todayIso, 7), [todos, todayIso]);
+
+  const carryOverOverdueToToday = () => {
+    if (overdueTodos.length === 0) return;
+    for (const item of overdueTodos) {
+      onUpsertTodo({ ...item, date: todayIso });
+    }
+    playCorrectSound(soundEnabled, 1);
+    setCheerMsg(`已将 ${overdueTodos.length} 项顺延到今天`);
+    window.setTimeout(() => setCheerMsg(null), 2200);
+  };
 
   const toggleTodo = (id: string) => {
     const target = todos.find((t) => t.id === id);
@@ -555,6 +566,33 @@ export const PlanPage: React.FC<PlanPageProps> = ({
           </button>
         </div>
       )}
+
+      {/* Overdue Carry-over Bar (Past 7 Days, Minimal Inline Pure-White Card) */}
+      {selectedDate === todayIso && overdueTodos.length > 0 ? (
+        <div
+          className="plan-card"
+          style={{
+            padding: '10px 14px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            flexWrap: 'wrap',
+          }}
+        >
+          <span style={{ fontSize: 12.5, color: 'var(--text-secondary)', fontWeight: 600 }}>
+            过去 7 天还有 <strong className="tabular" style={{ color: 'var(--warn)' }}>{overdueTodos.length}</strong> 项未完成
+          </span>
+          <button
+            type="button"
+            className="btn btn-tonal btn-pill"
+            style={{ fontSize: 12, padding: '5px 12px' }}
+            onClick={carryOverOverdueToToday}
+          >
+            顺延到今天
+          </button>
+        </div>
+      ) : null}
 
       {/* Scheduled Range Tasks */}
       {scheduledTodos.length > 0 ? (

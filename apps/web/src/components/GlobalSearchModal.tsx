@@ -105,7 +105,7 @@ function matchesQueryExtended(haystack: string, q: string): boolean {
 }
 
 type ShardScope = Exclude<SearchScope, 'all' | 'mistake'>;
-const SHARD_SCOPES: readonly ShardScope[] = ['verbal', 'judgment', 'common_sense', 'theory', 'shenlun', 'formula'];
+const SHARD_SCOPES: readonly ShardScope[] = ['formula', 'shenlun', 'theory', 'judgment', 'common_sense', 'verbal'];
 
 const SHARD_LOADERS: Record<ShardScope, () => Promise<unknown>> = {
   verbal: () => import('../data/searchIndex.verbal.generated.json'),
@@ -145,13 +145,18 @@ function loadSearchShard(sc: ShardScope): Promise<SearchIndexEntry[]> {
   if (hit) return Promise.resolve(hit);
   let p = shardPromises.get(sc);
   if (!p) {
-    p = SHARD_LOADERS[sc]().then((rawMod) => {
-      const mod = rawMod as { default?: { entries: CompiledRawEntry[] }; entries?: CompiledRawEntry[] };
-      const payload = (mod.default ?? mod) as { entries: CompiledRawEntry[] };
-      const hydrated = hydrateCompiled(payload.entries);
-      shardCache.set(sc, hydrated);
-      return hydrated;
-    });
+    p = SHARD_LOADERS[sc]()
+      .then((rawMod) => {
+        const mod = rawMod as { default?: { entries: CompiledRawEntry[] }; entries?: CompiledRawEntry[] };
+        const payload = (mod.default ?? mod) as { entries: CompiledRawEntry[] };
+        const hydrated = hydrateCompiled(payload.entries);
+        shardCache.set(sc, hydrated);
+        return hydrated;
+      })
+      .catch((err) => {
+        shardPromises.delete(sc);
+        throw err;
+      });
     shardPromises.set(sc, p);
   }
   return p;
@@ -174,6 +179,10 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const [history, setHistory] = useState<string[]>(() => loadSearchHistory());
   const [compiledEntries, setCompiledEntries] = useState<SearchIndexEntry[]>(() => getAllCachedCompiledEntries());
   const [indexLoading, setIndexLoading] = useState<boolean>(() => shardCache.size < SHARD_SCOPES.length);
+  const [loadedShardCount, setLoadedShardCount] = useState<number>(() => shardCache.size);
+  const [neededShardCount, setNeededShardCount] = useState<number>(SHARD_SCOPES.length);
+  const [shardFailedCount, setShardFailedCount] = useState<number>(0);
+  const [reloadTick, setReloadTick] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<SearchIndexEntry[]>([]);
   const activeIdxRef = useRef(0);
@@ -205,15 +214,36 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     const needed: ShardScope[] =
       scope === 'all' ? [...SHARD_SCOPES] : scope === 'mistake' ? [] : [scope];
     const missing = needed.filter((sc) => !shardCache.has(sc));
+    const readyCount = needed.length - missing.length;
+    setNeededShardCount(needed.length);
+    setLoadedShardCount(readyCount);
+    setShardFailedCount(0);
+    setCompiledEntries(getAllCachedCompiledEntries());
+
     if (missing.length === 0) {
-      setCompiledEntries(getAllCachedCompiledEntries());
       setIndexLoading(false);
     } else {
       setIndexLoading(true);
-      void Promise.all(missing.map(loadSearchShard)).then(() => {
-        if (!active) return;
-        setCompiledEntries(getAllCachedCompiledEntries());
-        setIndexLoading(false);
+      let done = readyCount;
+      let failed = 0;
+      let settled = 0;
+      missing.forEach((sc) => {
+        void loadSearchShard(sc)
+          .then(() => {
+            if (!active) return;
+            done += 1;
+            settled += 1;
+            setLoadedShardCount(done);
+            setCompiledEntries(getAllCachedCompiledEntries());
+            if (settled >= missing.length) setIndexLoading(false);
+          })
+          .catch(() => {
+            if (!active) return;
+            failed += 1;
+            settled += 1;
+            setShardFailedCount(failed);
+            if (settled >= missing.length) setIndexLoading(false);
+          });
       });
     }
     const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
@@ -221,7 +251,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [open, scope]);
+  }, [open, scope, reloadTick]);
 
   useEffect(() => {
     if (!open) return;
@@ -411,6 +441,26 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             </button>
           ))}
         </div>
+
+        {(indexLoading && neededShardCount > 0) || shardFailedCount > 0 ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 11.5, color: shardFailedCount > 0 ? 'var(--warn)' : 'var(--text-muted)', padding: '2px 2px 0' }}>
+            <span>
+              {shardFailedCount > 0
+                ? `${shardFailedCount} 份索引分片加载受阻（已就绪 ${totalReadyCount} 条可先检索）`
+                : `正在载入学科索引 (${loadedShardCount}/${neededShardCount})…`}
+            </span>
+            {shardFailedCount > 0 ? (
+              <button
+                type="button"
+                className="chip"
+                style={{ fontSize: 11, padding: '2px 8px' }}
+                onClick={() => setReloadTick((t) => t + 1)}
+              >
+                重试加载
+              </button>
+            ) : null}
+          </div>
+        ) : null}
 
         <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, minHeight: 220 }}>
           {!query.trim() ? (

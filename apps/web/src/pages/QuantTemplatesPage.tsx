@@ -16,17 +16,19 @@ import {
   MistakeItem,
   PracticeQuestion,
   PracticeRecord,
+  QUANT_EYE_DRILLS,
   QUANT_TEMPLATE_TOPICS,
   QuantEyeMethod,
   QuantTemplateTopic,
   UserPreferences,
-  buildQuantEyeBatch,
   evaluatePace,
   generateQuantTemplateBatch,
   gradeAnswer,
+  prioritizeUnseenDrills,
   uid,
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
+import { QuestionErrataModal, QuestionErrataTarget } from '../components/QuestionErrataModal';
 import { SettlementRing } from '../components/SettlementRing';
 import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
@@ -70,7 +72,7 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
   const [topicQuery, setTopicQuery] = useState('');
   const [batchSize, setBatchSize] = useState(8);
   const [eyeMethod, setEyeMethod] = useState<QuantEyeMethod | 'all'>('all');
-  const [eyeItems, setEyeItems] = useState<MicroDrillItem[] | null>(null);
+  const [eyeState, setEyeState] = useState<{ items: MicroDrillItem[]; totalPoolCount: number } | null>(null);
   const [questions, setQuestions] = useState<PracticeQuestion[] | null>(null);
   const [index, setIndex] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -78,6 +80,7 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
   const [correctCount, setCorrectCount] = useState(0);
   const [mistakes, setMistakes] = useState<MistakeItem[]>([]);
   const [finishedRecord, setFinishedRecord] = useState<PracticeRecord | null>(null);
+  const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const [eliminated, setEliminated] = useState<Set<string>>(() => new Set());
   const [fastFlow, setFastFlow] = useState<boolean>(() => {
     try {
@@ -180,9 +183,12 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
   const startEyeRound = (targetMethod: QuantEyeMethod | 'all' = eyeMethod) => {
     triggerHaptic('light');
     setEyeMethod(targetMethod);
-    const batch = buildQuantEyeBatch(targetMethod, 10);
-    setEyeItems(
-      batch.map((d) => ({
+    const pool =
+      targetMethod === 'all' ? QUANT_EYE_DRILLS : QUANT_EYE_DRILLS.filter((d) => d.method === targetMethod);
+    const { batch, totalPool } = prioritizeUnseenDrills(pool, seenIds, 10);
+    setEyeState({
+      totalPoolCount: totalPool,
+      items: batch.map((d) => ({
         id: d.id,
         tagLabel: d.method,
         prompt: d.prompt,
@@ -191,18 +197,19 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
         answerIndex: d.answerIndex,
         oneLineVerdict: d.oneLineVerdict,
         detailExplanation: d.explanation,
-      }))
-    );
+      })),
+    });
   };
 
-  if (eyeItems) {
+  if (eyeState) {
     return (
       <MicroDrillRunner
         title={eyeMethod === 'all' ? '秒杀题眼 5 法' : `题眼 · ${eyeMethod}`}
         backLabel="数量"
         category="basic_calc"
         subType={`quant_eye_${eyeMethod}`}
-        items={eyeItems}
+        items={eyeState.items}
+        totalPoolCount={eyeState.totalPoolCount}
         soundEnabled={preferences.soundEnabled}
         defaultFastFlow
         drillPrefs={drillPrefs}
@@ -214,7 +221,7 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
         onCompleteSession={onCompleteSession}
         onMistake={onMistake}
         onRestart={() => startEyeRound(eyeMethod)}
-        onExit={() => setEyeItems(null)}
+        onExit={() => setEyeState(null)}
       />
     );
   }
@@ -415,6 +422,19 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
               <span className="tabular" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                 已对 {correctCount} 题
               </span>
+              <button
+                type="button"
+                className="errata-trigger-btn"
+                onClick={() =>
+                  setErrataTarget({
+                    questionId: q.id,
+                    moduleTitle: `数量母题·${q.subTypeLabel}`,
+                    prompt: q.prompt,
+                  })
+                }
+              >
+                纠错
+              </button>
             </div>
           </div>
 
@@ -566,6 +586,7 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
             </button>
           </div>
         )}
+        <QuestionErrataModal target={errataTarget} onClose={() => setErrataTarget(null)} />
       </div>
     );
   }
