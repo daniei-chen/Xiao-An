@@ -108,6 +108,7 @@ export const ShenlunFormatBugView: React.FC<ShenlunFormatBugViewProps> = ({
       </div>
 
       <div className="doc-paper" role="group" aria-label="公文格式排查区域">
+        <div className="doc-paper__redhead">党政机关公文 · {cur.docType}格式核查</div>
         {cur.segments.map((seg) => {
           const isPicked = selectedIds.includes(seg.id);
           let cls = 'doc-hotspot';
@@ -153,7 +154,18 @@ export const ShenlunFormatBugView: React.FC<ShenlunFormatBugViewProps> = ({
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: 14, lineHeight: 1.5 }}>{seg.text}</div>
+              <div
+                className={
+                  /标题|发文字号/.test(seg.label)
+                    ? 'doc-hotspot__body--center'
+                    : /落款|日期|署名/.test(seg.label)
+                      ? 'doc-hotspot__body--right'
+                      : undefined
+                }
+                style={{ fontSize: 14, lineHeight: 1.5 }}
+              >
+                {seg.text}
+              </div>
               {submitted && seg.isBug && seg.fixNote ? (
                 <div
                   style={{

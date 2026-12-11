@@ -135,6 +135,29 @@ function renderPromptBody(item: MicroDrillItem, revealHighlights: boolean) {
   return <p className="micro-prompt">{item.prompt}</p>;
 }
 
+function roleLegendMeta(role: MicroHighlightRole): { label: string; color: string } | null {
+  switch (role) {
+    case 'setup':
+      return { label: '铺垫/背景', color: '#8e8e93' };
+    case 'core':
+      return { label: '主旨核心', color: 'var(--accent)' };
+    case 'subject':
+      return { label: '定义主体', color: 'var(--accent)' };
+    case 'result':
+      return { label: '行为结果', color: 'var(--accent)' };
+    case 'trap':
+      return { label: '干扰陷阱', color: 'var(--warn)' };
+    case 'condition':
+      return { label: '限定条件', color: 'var(--warn)' };
+    case 'eye':
+      return { label: '秒杀题眼', color: 'var(--good)' };
+    case 'method':
+      return { label: '方式特征', color: 'var(--good)' };
+    default:
+      return null;
+  }
+}
+
 function toSnapshotQuestion(
   item: MicroDrillItem,
   category: ModuleCategory,
@@ -353,6 +376,10 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
     const correctCount = logs.filter((l) => l.correct).length;
     const acc = total > 0 ? Math.round((correctCount / total) * 100) : 0;
     const avgSec = total > 0 ? (durationMs / 1000 / total).toFixed(1) : '0.0';
+    const ringRadius = 37;
+    const ringCircum = 2 * Math.PI * ringRadius;
+    const ringOffset = ringCircum * (1 - acc / 100);
+    const ringColor = acc >= 80 ? 'var(--good)' : acc >= 60 ? 'var(--accent)' : 'var(--warn)';
     return (
       <div className="app-shell app-shell--no-tab subject-page" style={{ gap: 14 }}>
         <div className="ios-nav-bar subject-nav">
@@ -363,10 +390,51 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
           <span style={{ width: 36 }} />
         </div>
 
-        <div className="card context-summary" style={{ textAlign: 'center' }}>
-          <div className="context-score tabular">{acc}%</div>
-          <div className="tabular" style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 600 }}>
-            答对 {correctCount} / {total} 题 · 均速 {avgSec}s/题 · 最高连对 {bestStreak}
+        <div className="card context-summary micro-card--enter" style={{ textAlign: 'center' }}>
+          <div className="micro-ring-wrap" aria-label={`本轮正确率 ${acc}%`}>
+            <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
+              <circle
+                cx="44"
+                cy="44"
+                r={ringRadius}
+                fill="none"
+                stroke="var(--surface-alt)"
+                strokeWidth="7"
+              />
+              <circle
+                cx="44"
+                cy="44"
+                r={ringRadius}
+                fill="none"
+                stroke={ringColor}
+                strokeWidth="7"
+                strokeLinecap="round"
+                strokeDasharray={ringCircum}
+                strokeDashoffset={ringOffset}
+              />
+            </svg>
+            <span className="micro-ring-label tabular">{acc}%</span>
+          </div>
+
+          <div className="micro-stat-grid tabular">
+            <div className="micro-stat-cell">
+              <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>
+                {correctCount} / {total}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>答对题数</div>
+            </div>
+            <div className="micro-stat-cell">
+              <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--accent)' }}>
+                {avgSec}s
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>平均每题</div>
+            </div>
+            <div className="micro-stat-cell">
+              <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--good)' }}>
+                {bestStreak}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>最高连对</div>
+            </div>
           </div>
 
           <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', width: '100%', marginTop: 4 }}>
@@ -465,7 +533,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
           </strong>
           <span style={{ color: 'var(--text-muted)' }}>{elapsedSec}s</span>
           {streak >= 2 ? (
-            <span className="context-streak" style={{ fontSize: 12, fontWeight: 700 }}>
+            <span key={streak} className="context-streak micro-streak-pop" style={{ fontSize: 12, fontWeight: 700 }}>
               <Flame size={13} /> ×{streak}
             </span>
           ) : null}
@@ -485,7 +553,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
         <div className="micro-progress-fill" style={{ width: `${pct}%` }} />
       </div>
 
-      <div className="micro-card">
+      <div key={current.id} className="micro-card micro-card--enter">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <span className="chip" style={{ fontSize: 11, padding: '4px 10px' }}>
             {current.tagLabel}
@@ -574,6 +642,27 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
                   : `× 正解：${current.options[current.answerIndex]}`}
               </div>
               <div className="micro-verdict__summary">{current.oneLineVerdict}</div>
+              {current.highlightSegments && current.highlightSegments.length > 0 ? (() => {
+                const seen = new Set<MicroHighlightRole>();
+                const legendItems: { role: MicroHighlightRole; label: string; color: string }[] = [];
+                for (const seg of current.highlightSegments) {
+                  if (seen.has(seg.role)) continue;
+                  seen.add(seg.role);
+                  const meta = roleLegendMeta(seg.role);
+                  if (meta) legendItems.push({ role: seg.role, ...meta });
+                }
+                if (legendItems.length === 0) return null;
+                return (
+                  <div className="micro-legend" aria-label="句段标注图例">
+                    {legendItems.map((lg) => (
+                      <span key={lg.role} className="micro-legend__item">
+                        <span className="micro-legend__dot" style={{ background: lg.color }} />
+                        <span>{lg.label}</span>
+                      </span>
+                    ))}
+                  </div>
+                );
+              })() : null}
               <details className="context-details">
                 <summary>查看详细判据</summary>
                 <div className="context-detail-body">
@@ -581,13 +670,15 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
                 </div>
               </details>
             </div>
-            <button
-              type="button"
-              className="btn btn-primary btn-pill context-next"
-              onClick={() => advanceNext(logs)}
-            >
-              {cursor + 1 >= activeItems.length ? '查看结算' : '下一题'}
-            </button>
+            <div className="micro-thumb-bar">
+              <button
+                type="button"
+                className="btn btn-primary btn-pill context-next"
+                onClick={() => advanceNext(logs)}
+              >
+                {cursor + 1 >= activeItems.length ? '查看结算' : '下一题'}
+              </button>
+            </div>
           </>
         ) : null}
       </div>
