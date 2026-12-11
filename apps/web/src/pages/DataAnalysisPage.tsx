@@ -32,11 +32,13 @@ interface DataAnalysisPageProps {
   preferences: UserPreferences;
   records?: PracticeRecord[];
   drillPrefs?: AuxiliaryDrillPrefs;
+  seenIds?: string[];
   initialType?: DataAnalysisType;
   initialCount?: number;
   initialMode?: 'hub' | 'full_set';
   autoStart?: boolean;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
+  onMarkSeen?: (ids: string[]) => void;
   onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
   onOpenScratchpad: () => void;
   onOpenCheatsheet: () => void;
@@ -57,11 +59,13 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   preferences,
   records = [],
   drillPrefs,
+  seenIds,
   initialType,
   initialCount,
   initialMode = 'hub',
   autoStart = false,
   onUpdatePrefs,
+  onMarkSeen,
   onUpdateDrillPrefs,
   onOpenScratchpad,
   onOpenCheatsheet,
@@ -190,6 +194,8 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
         soundEnabled={preferences.soundEnabled}
         defaultFastFlow
         drillPrefs={drillPrefs}
+        seenIds={seenIds}
+        onMarkSeen={onMarkSeen}
         onUpdateDrillPrefs={onUpdateDrillPrefs}
         onRecordFsrs={onRecordFsrs}
         onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}

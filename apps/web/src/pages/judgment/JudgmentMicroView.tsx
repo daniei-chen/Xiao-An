@@ -1,17 +1,18 @@
 import React, { useState } from 'react';
 import { ChevronLeft, Volume2, VolumeX, Zap } from 'lucide-react';
 import {
+  ANALOGY_SECONDARY_DRILLS,
+  ARGUMENT_PK_MICRO_DRILLS,
   AnalogySecondaryAxis,
   ArgumentPkKind,
   AuxiliaryDrillPrefs,
+  DEFINITION_COMPONENT_DRILLS,
+  GRAPHIC_FEATURE_TRIGGER_DRILLS,
+  LOGIC_TRANSLATION_MICRO_DRILLS,
   LogicTranslationKind,
   MistakeItem,
   PracticeRecord,
-  buildAnalogySecondaryBatch,
-  buildArgumentPkMicroBatch,
-  buildDefinitionComponentBatch,
-  buildGraphicFeatureTriggerBatch,
-  buildLogicTranslationMicroBatch,
+  prioritizeUnseenDrills,
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../../components/MicroDrillRunner';
 import { UnifiedFsrsRecorder } from '../../hooks/useUnifiedDrillFeedback';
@@ -29,6 +30,8 @@ interface JudgmentMicroViewProps {
   mode: JudgmentMicroMode;
   soundEnabled: boolean;
   drillPrefs?: AuxiliaryDrillPrefs;
+  seenIds?: string[];
+  onMarkSeen?: (ids: string[]) => void;
   onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
   onToggleSound: () => void;
@@ -68,6 +71,8 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
   mode,
   soundEnabled,
   drillPrefs,
+  seenIds,
+  onMarkSeen,
   onUpdateDrillPrefs,
   onRecordFsrs,
   onToggleSound,
@@ -92,10 +97,33 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
             ? '削弱加强力度 PK'
             : '定义成分高亮';
 
+  const featurePool = GRAPHIC_FEATURE_TRIGGER_DRILLS;
+  const analogyPool =
+    axis === 'all' ? ANALOGY_SECONDARY_DRILLS : ANALOGY_SECONDARY_DRILLS.filter((d) => d.axis === axis);
+  const logicPool =
+    logicKind === 'all'
+      ? LOGIC_TRANSLATION_MICRO_DRILLS
+      : LOGIC_TRANSLATION_MICRO_DRILLS.filter((d) => d.ruleKind === logicKind);
+  const pkPool =
+    pkKind === 'all' ? ARGUMENT_PK_MICRO_DRILLS : ARGUMENT_PK_MICRO_DRILLS.filter((d) => d.pkKind === pkKind);
+  const defPool = DEFINITION_COMPONENT_DRILLS;
+
+  const currentPool =
+    mode === 'feature_trigger'
+      ? featurePool
+      : mode === 'analogy_secondary'
+        ? analogyPool
+        : mode === 'logic_translation'
+          ? logicPool
+          : mode === 'argument_pk'
+            ? pkPool
+            : defPool;
+  const poolStats = prioritizeUnseenDrills<{ id: string }>(currentPool, seenIds, roundSize);
+
   const startRound = () => {
     triggerHaptic('light');
     if (mode === 'feature_trigger') {
-      const batch = buildGraphicFeatureTriggerBatch(roundSize);
+      const { batch } = prioritizeUnseenDrills(featurePool, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,
@@ -109,7 +137,7 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
         }))
       );
     } else if (mode === 'analogy_secondary') {
-      const batch = buildAnalogySecondaryBatch(axis, roundSize);
+      const { batch } = prioritizeUnseenDrills(analogyPool, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,
@@ -122,7 +150,7 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
         }))
       );
     } else if (mode === 'logic_translation') {
-      const batch = buildLogicTranslationMicroBatch(logicKind, roundSize);
+      const { batch } = prioritizeUnseenDrills(logicPool, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,
@@ -136,7 +164,7 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
         }))
       );
     } else if (mode === 'argument_pk') {
-      const batch = buildArgumentPkMicroBatch(pkKind, roundSize);
+      const { batch } = prioritizeUnseenDrills(pkPool, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,
@@ -150,7 +178,7 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
         }))
       );
     } else {
-      const batch = buildDefinitionComponentBatch(roundSize);
+      const { batch } = prioritizeUnseenDrills(defPool, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,
@@ -182,6 +210,9 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
         soundEnabled={soundEnabled}
         defaultFastFlow
         drillPrefs={drillPrefs}
+        seenIds={seenIds}
+        totalPoolCount={poolStats.totalPool}
+        onMarkSeen={onMarkSeen}
         onUpdateDrillPrefs={onUpdateDrillPrefs}
         onRecordFsrs={onRecordFsrs}
         onToggleSound={onToggleSound}
@@ -224,6 +255,9 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
                 : mode === 'argument_pk'
                   ? '直给论点与高纠结双选对比，训练否论点/他因/拆桥/搭桥/因果倒置最强力度秒判。'
                   : '先用四色要素拆「主体 / 条件 / 方式 / 结果」，判题后再对照避坑细节。'}
+          <span style={{ marginLeft: 8, color: 'var(--accent)', fontWeight: 700 }}>
+            已刷 {poolStats.seenInPool}/{poolStats.totalPool} 题（优先抽未刷）
+          </span>
         </p>
 
         {mode === 'logic_translation' ? (

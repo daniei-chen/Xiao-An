@@ -283,6 +283,10 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   const activeRetry = useRef<ReviewRound | null>(null);
   const [exportToast, setExportToast] = useState('');
   const [posterOpen, setPosterOpen] = useState(false);
+  const [cheatbookPreview, setCheatbookPreview] = useState<{
+    markdown: string;
+    stats: { mistakeCount: number; customWordCount: number; weakLectureCount: number; dueFsrsCount: number };
+  } | null>(null);
 
   const examLedger = useMemo(
     () => computeExamTimeSavingsLedger(payload.records, payload.mistakes, payload.fsrsStates),
@@ -628,6 +632,13 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         soundEnabled={preferences.soundEnabled}
         defaultFastFlow
         drillPrefs={auxiliaryState?.drillPrefs}
+        seenIds={auxiliaryState?.microSeenIds}
+        onMarkSeen={(ids) =>
+          onUpdateAuxiliaryState?.((prev) => ({
+            ...prev,
+            microSeenIds: Array.from(new Set([...ids, ...(prev.microSeenIds ?? [])])).slice(0, 1200),
+          }))
+        }
         onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
           onUpdateAuxiliaryState?.((prev) => ({ ...prev, drillPrefs: { ...(prev.drillPrefs ?? {}), ...patch } }))
         }
@@ -815,6 +826,49 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                 </button>
               </div>
             ) : null}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 4, borderTop: '1px solid var(--border)', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                考前 7 天专属易错手册（整合错题/词条/讲义）
+              </span>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  type="button"
+                  className="btn btn-soft btn-pill"
+                  style={{ fontSize: 11, padding: '5px 10px' }}
+                  onClick={() => {
+                    void import('@xingce/core').then(({ buildPreExamCheatbookMarkdown }) => {
+                      const res = buildPreExamCheatbookMarkdown(payload);
+                      setCheatbookPreview(res);
+                    });
+                  }}
+                >
+                  预览手册
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-tonal btn-pill"
+                  style={{ fontSize: 11, padding: '5px 10px' }}
+                  onClick={() => {
+                    void import('@xingce/core').then(({ buildPreExamCheatbookMarkdown }) => {
+                      const res = buildPreExamCheatbookMarkdown(payload);
+                      const blob = new Blob([res.markdown], { type: 'text/markdown;charset=utf-8' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `小岸考前专属易错手册-${new Date().toISOString().slice(0, 10)}.md`;
+                      document.body.appendChild(a);
+                      a.click();
+                      document.body.removeChild(a);
+                      URL.revokeObjectURL(url);
+                      setExportToast(`已生成考前手册（${res.stats.mistakeCount} 题 + ${res.stats.customWordCount} 词）`);
+                      window.setTimeout(() => setExportToast(''), 2600);
+                    });
+                  }}
+                >
+                  <Download size={12} /> 导出 .md
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="card" style={{ padding: 14 }}>
@@ -1631,6 +1685,59 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         streakDays={readCheckIn(payload).streakDays}
         onClose={() => setPosterOpen(false)}
       />
+      {cheatbookPreview ? (
+        <div className="modal-backdrop" onClick={() => setCheatbookPreview(null)}>
+          <div
+            className="modal-sheet"
+            style={{ maxWidth: 640, maxHeight: '86vh', display: 'flex', flexDirection: 'column', gap: 10 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-grabber" />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <strong style={{ fontSize: 16 }}>考前 7 天专属易错手册</strong>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  type="button"
+                  className="btn btn-tonal btn-pill"
+                  style={{ fontSize: 12, padding: '5px 10px' }}
+                  onClick={() => window.print()}
+                >
+                  打印 / 存 PDF
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-soft btn-pill"
+                  style={{ fontSize: 12, padding: '5px 10px' }}
+                  onClick={() => setCheatbookPreview(null)}
+                >
+                  关闭
+                </button>
+              </div>
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              未斩错题 {cheatbookPreview.stats.mistakeCount} 题 · 自录词条 {cheatbookPreview.stats.customWordCount} 条 · 讲义薄弱 {cheatbookPreview.stats.weakLectureCount} 节
+            </div>
+            <pre
+              style={{
+                margin: 0,
+                flex: 1,
+                overflowY: 'auto',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+                fontSize: 12,
+                lineHeight: 1.7,
+                padding: 12,
+                borderRadius: 14,
+                background: 'var(--surface-alt)',
+                color: 'var(--text)',
+                fontFamily: 'inherit',
+              }}
+            >
+              {cheatbookPreview.markdown}
+            </pre>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 };

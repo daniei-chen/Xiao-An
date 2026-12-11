@@ -20,6 +20,8 @@ interface QuickFlashcardStreamProps {
   onBack: () => void;
 }
 
+const EDGE_SAFE_PX = 24;
+
 export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
   title,
   backLabel,
@@ -35,6 +37,8 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
   const [dragX, setDragX] = useState(0);
   const [audioMode, setAudioMode] = useState(false);
   const startXRef = useRef<number | null>(null);
+  const startYRef = useRef<number | null>(null);
+  const axisRef = useRef<'x' | 'y' | null>(null);
 
   useEffect(() => {
     setDeck(items);
@@ -235,22 +239,51 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
             }
           }}
           onTouchStart={(e) => {
-            startXRef.current = e.touches[0]?.clientX ?? null;
+            if (e.touches.length !== 1) return;
+            const cx = e.touches[0].clientX;
+            const vw = typeof window !== 'undefined' ? window.innerWidth : 9999;
+            if (cx < EDGE_SAFE_PX || cx > vw - EDGE_SAFE_PX) {
+              startXRef.current = null;
+              startYRef.current = null;
+              axisRef.current = null;
+              return;
+            }
+            startXRef.current = cx;
+            startYRef.current = e.touches[0].clientY;
+            axisRef.current = null;
           }}
           onTouchMove={(e) => {
-            if (startXRef.current === null) return;
-            const dx = (e.touches[0]?.clientX ?? startXRef.current) - startXRef.current;
-            setDragX(Math.max(-120, Math.min(120, dx)));
+            if (startXRef.current === null || startYRef.current === null || e.touches.length !== 1) return;
+            const dx = e.touches[0].clientX - startXRef.current;
+            const dy = e.touches[0].clientY - startYRef.current;
+            if (!axisRef.current && Math.hypot(dx, dy) >= 10) {
+              axisRef.current = Math.abs(dy) >= Math.abs(dx) * 0.85 ? 'y' : 'x';
+            }
+            if (axisRef.current === 'x') {
+              setDragX(Math.max(-120, Math.min(120, dx)));
+            }
           }}
           onTouchEnd={() => {
-            if (dragX >= 56) {
-              markKnown();
-            } else if (dragX <= -56) {
-              markVague();
+            if (axisRef.current === 'x') {
+              if (dragX >= 60) {
+                markKnown();
+              } else if (dragX <= -60) {
+                markVague();
+              } else {
+                setDragX(0);
+              }
             } else {
               setDragX(0);
             }
             startXRef.current = null;
+            startYRef.current = null;
+            axisRef.current = null;
+          }}
+          onTouchCancel={() => {
+            setDragX(0);
+            startXRef.current = null;
+            startYRef.current = null;
+            axisRef.current = null;
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>

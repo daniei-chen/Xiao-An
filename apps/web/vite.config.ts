@@ -39,6 +39,10 @@ export default defineConfig({
           if (normId.includes('/readingFragments.') || normId.includes('/verbalReadingV020.')) {
             return 'data-reading-fragments';
           }
+          const shardMatch = normId.match(/\/searchIndex\.([a-z_]+)\.generated\.json$/);
+          if (shardMatch) {
+            return `data-search-index-${shardMatch[1]}`;
+          }
           if (normId.includes('/searchIndex.generated.json')) {
             return 'data-search-index';
           }
@@ -89,7 +93,8 @@ export default defineConfig({
               normId.includes('/v030MicroHub.') ||
               normId.includes('/v040ExamMicro.') ||
               normId.includes('/v040MasteryDiagnostics.') ||
-              normId.includes('/v100UnifiedEngine.'))
+              normId.includes('/v100UnifiedEngine.') ||
+              normId.includes('/v050MaturityEngine.'))
           ) {
             return 'data-v030-drills';
           }

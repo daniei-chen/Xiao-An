@@ -37,6 +37,8 @@ interface QuantTemplatesPageProps {
   records: PracticeRecord[];
   initialTopic?: QuantTemplateTopic | 'all';
   drillPrefs?: AuxiliaryDrillPrefs;
+  seenIds?: string[];
+  onMarkSeen?: (ids: string[]) => void;
   onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onOpenScratchpad: () => void;
@@ -52,6 +54,8 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
   records,
   initialTopic = 'all',
   drillPrefs,
+  seenIds,
+  onMarkSeen,
   onUpdateDrillPrefs,
   onUpdatePrefs,
   onOpenScratchpad,
@@ -202,6 +206,8 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
         soundEnabled={preferences.soundEnabled}
         defaultFastFlow
         drillPrefs={drillPrefs}
+        seenIds={seenIds}
+        onMarkSeen={onMarkSeen}
         onUpdateDrillPrefs={onUpdateDrillPrefs}
         onRecordFsrs={onRecordFsrs}
         onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}

@@ -42,6 +42,7 @@ declare global {
     __xiaoanSharedText?: (text: string) => void;
     __xiaoanLaunchRoute?: (route: string) => void;
     __xiaoanTtsDone?: () => void;
+    __xiaoanTtsFallback?: () => void;
   }
 }
 

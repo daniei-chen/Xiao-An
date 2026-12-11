@@ -16,8 +16,6 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.provider.Settings;
-import android.speech.tts.TextToSpeech;
-import android.speech.tts.UtteranceProgressListener;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.Window;
@@ -70,10 +68,7 @@ public class MainActivity extends BridgeActivity {
     private volatile String pendingLaunchRoute = null;
     private AudioFocusRequest activeAudioFocusRequest = null;
     private final AudioManager.OnAudioFocusChangeListener audioFocusListener = focusChange -> {};
-    private TextToSpeech nativeTts = null;
-    private volatile boolean nativeTtsReady = false;
-    private volatile String pendingTtsText = null;
-    private volatile float pendingTtsRate = 1.0f;
+    private NativeTtsHelper ttsHelper = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -207,13 +202,9 @@ public class MainActivity extends BridgeActivity {
     public void onDestroy() {
         downloadCancelFlag.set(true);
         abandonNativeAudioFocus();
-        if (nativeTts != null) {
-            try {
-                nativeTts.stop();
-                nativeTts.shutdown();
-            } catch (Throwable ignored) {}
-            nativeTts = null;
-            nativeTtsReady = false;
+        if (ttsHelper != null) {
+            ttsHelper.shutdown();
+            ttsHelper = null;
         }
         super.onDestroy();
     }
@@ -905,48 +896,31 @@ public class MainActivity extends BridgeActivity {
             return LearningStorageDbHelper.getInstance(MainActivity.this).getStatsJson(MainActivity.this);
         }
 
-        private void ensureTtsInitialized() {
-            if (nativeTts != null) return;
-            nativeTts = new TextToSpeech(getApplicationContext(), status -> {
-                if (status == TextToSpeech.SUCCESS && nativeTts != null) {
-                    int langRes = nativeTts.setLanguage(Locale.SIMPLIFIED_CHINESE);
-                    if (langRes != TextToSpeech.LANG_MISSING_DATA && langRes != TextToSpeech.LANG_NOT_SUPPORTED) {
-                        nativeTtsReady = true;
-                        nativeTts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                            @Override
-                            public void onStart(String utteranceId) {}
-
-                            @Override
-                            public void onDone(String utteranceId) {
-                                runOnUiThread(() -> {
-                                    WebView webView = bridge != null ? bridge.getWebView() : null;
-                                    if (webView != null) {
-                                        webView.evaluateJavascript("if(window.__xiaoanTtsDone)window.__xiaoanTtsDone();", null);
-                                    }
-                                });
-                            }
-
-                            @Override
-                            public void onError(String utteranceId) {
-                                onDone(utteranceId);
+        private NativeTtsHelper getOrCreateTtsHelper() {
+            if (ttsHelper == null) {
+                ttsHelper = new NativeTtsHelper(getApplicationContext(), new NativeTtsHelper.Listener() {
+                    @Override
+                    public void onDone() {
+                        runOnUiThread(() -> {
+                            WebView webView = bridge != null ? bridge.getWebView() : null;
+                            if (webView != null) {
+                                webView.evaluateJavascript("if(window.__xiaoanTtsDone)window.__xiaoanTtsDone();", null);
                             }
                         });
-                        String queued = pendingTtsText;
-                        if (queued != null) {
-                            pendingTtsText = null;
-                            speakNowInternal(queued, pendingTtsRate);
-                        }
                     }
-                }
-            });
-        }
 
-        private void speakNowInternal(String text, float rate) {
-            if (nativeTts == null || !nativeTtsReady) return;
-            nativeTts.setSpeechRate(Math.max(0.7f, Math.min(2.0f, rate)));
-            Bundle params = new Bundle();
-            String uid = "xiaoan_" + System.currentTimeMillis();
-            nativeTts.speak(text, TextToSpeech.QUEUE_FLUSH, params, uid);
+                    @Override
+                    public void onUnavailable() {
+                        runOnUiThread(() -> {
+                            WebView webView = bridge != null ? bridge.getWebView() : null;
+                            if (webView != null) {
+                                webView.evaluateJavascript("if(window.__xiaoanTtsFallback)window.__xiaoanTtsFallback();", null);
+                            }
+                        });
+                    }
+                });
+            }
+            return ttsHelper;
         }
 
         @JavascriptInterface
@@ -955,12 +929,11 @@ public class MainActivity extends BridgeActivity {
             final String clean = text.trim();
             runOnUiThread(() -> {
                 try {
-                    ensureTtsInitialized();
-                    if (nativeTtsReady) {
-                        speakNowInternal(clean, rate);
-                    } else {
-                        pendingTtsText = clean;
-                        pendingTtsRate = rate;
+                    if (!getOrCreateTtsHelper().speak(clean, rate)) {
+                        WebView webView = bridge != null ? bridge.getWebView() : null;
+                        if (webView != null) {
+                            webView.evaluateJavascript("if(window.__xiaoanTtsFallback)window.__xiaoanTtsFallback();", null);
+                        }
                     }
                 } catch (Throwable ignored) {}
             });
@@ -969,11 +942,10 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void stopSpeech() {
-            pendingTtsText = null;
             runOnUiThread(() -> {
-                try {
-                    if (nativeTts != null) nativeTts.stop();
-                } catch (Throwable ignored) {}
+                if (ttsHelper != null) {
+                    ttsHelper.stop();
+                }
             });
         }
 

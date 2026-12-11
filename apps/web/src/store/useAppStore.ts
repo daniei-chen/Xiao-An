@@ -1556,6 +1556,25 @@ export function useAppStore() {
     []
   );
 
+  const recordMicroSeenIds = useCallback((ids: string[]) => {
+    const clean = ids.map((s) => s.trim()).filter(Boolean);
+    if (clean.length === 0) return;
+    const now = Date.now();
+    setPayload((prev) => {
+      const aux = prev.auxiliaryState ?? {};
+      const merged = Array.from(new Set([...clean, ...(aux.microSeenIds ?? [])])).slice(0, 1200);
+      return {
+        ...prev,
+        updatedAt: now,
+        auxiliaryState: {
+          ...aux,
+          microSeenIds: merged,
+          updatedAt: now,
+        },
+      };
+    });
+  }, []);
+
   const recordUnifiedFsrsOutcome = useCallback(
     (cardId: string, outcome: { correct: boolean; elapsedSec: number; elimClicks?: number }) => {
       if (!cardId) return;
@@ -1733,6 +1752,7 @@ export function useAppStore() {
     deletePlanTodo,
     saveFsrsState,
     updateAuxiliaryState,
+    recordMicroSeenIds,
     recordUnifiedFsrsOutcome,
     saveCustomClozeNote,
     deleteCustomClozeNote,

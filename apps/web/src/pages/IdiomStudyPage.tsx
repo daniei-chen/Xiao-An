@@ -118,6 +118,8 @@ interface IdiomStudyPageProps {
   onAddMistakes?: (mistakes: MistakeItem[]) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
   drillPrefs?: AuxiliaryDrillPrefs;
+  seenIds?: string[];
+  onMarkSeen?: (ids: string[]) => void;
   onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
   onBack: () => void;
 }
@@ -176,6 +178,8 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   onAddMistakes,
   onRecordFsrs,
   drillPrefs,
+  seenIds,
+  onMarkSeen,
   onUpdateDrillPrefs,
   onBack,
 }) => {
@@ -854,6 +858,8 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
           mode={view}
           soundEnabled={soundEnabled}
           drillPrefs={drillPrefs}
+          seenIds={seenIds}
+          onMarkSeen={onMarkSeen}
           onUpdateDrillPrefs={onUpdateDrillPrefs}
           onRecordFsrs={onRecordFsrs}
           onToggleSound={onToggleSound}

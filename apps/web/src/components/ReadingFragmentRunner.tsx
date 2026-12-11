@@ -3,6 +3,7 @@ import {
   ArrowRight,
   CheckCircle2,
   ChevronLeft,
+  Flag,
   Flame,
   RotateCcw,
   Volume2,
@@ -23,6 +24,7 @@ import {
   readingFragmentToPracticeQuestion,
 } from '@xingce/core';
 import { XiaoAnMascotFx, pickXiaoAnReactionLine, pickXiaoAnSettlementLine } from './XiaoAnMascotFx';
+import { QuestionErrataModal, QuestionErrataTarget } from './QuestionErrataModal';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
 import { scrollPageToTop } from '../utils/scroll';
@@ -68,6 +70,7 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
   const [microPicked, setMicroPicked] = useState<number | null>(null);
   const [microHits, setMicroHits] = useState(0);
   const [microDone, setMicroDone] = useState(false);
+  const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const [fastFlow, setFastFlow] = useState<boolean>(() => {
     try {
       return localStorage.getItem('xiaoan_fast_flow_v1') === '1';
@@ -491,6 +494,20 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
           ) : null}
           <button
             type="button"
+            className="errata-trigger-btn"
+            onClick={() =>
+              setErrataTarget({
+                questionId: cur.id,
+                moduleTitle: '片段阅读',
+                prompt: cur.passage,
+              })
+            }
+            title="报告本题解析或题干问题"
+          >
+            <Flag size={11} /> 纠错
+          </button>
+          <button
+            type="button"
             className={`chip ${fastFlow ? 'chip--active' : ''}`}
             style={{ fontSize: 11, padding: '4px 10px' }}
             onClick={() => {
@@ -622,6 +639,7 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
           ) : null}
         </div>
       </div>
+      <QuestionErrataModal target={errataTarget} onClose={() => setErrataTarget(null)} />
     </div>
   );
 };

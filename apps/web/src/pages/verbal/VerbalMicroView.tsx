@@ -4,10 +4,11 @@ import {
   AuxiliaryDrillPrefs,
   MistakeItem,
   PracticeRecord,
+  READING_STRUCTURE_DRILLS,
   ReadingStructureKind,
+  VERBAL_PAIR_NUANCE_DRILLS,
   VerbalNuanceKind,
-  buildReadingStructureBatch,
-  buildVerbalPairNuanceBatch,
+  prioritizeUnseenDrills,
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../../components/MicroDrillRunner';
 import { UnifiedFsrsRecorder } from '../../hooks/useUnifiedDrillFeedback';
@@ -20,6 +21,8 @@ interface VerbalMicroViewProps {
   mode: VerbalMicroMode;
   soundEnabled: boolean;
   drillPrefs?: AuxiliaryDrillPrefs;
+  seenIds?: string[];
+  onMarkSeen?: (ids: string[]) => void;
   onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
   onToggleSound: () => void;
@@ -49,6 +52,8 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
   mode,
   soundEnabled,
   drillPrefs,
+  seenIds,
+  onMarkSeen,
   onUpdateDrillPrefs,
   onRecordFsrs,
   onToggleSound,
@@ -63,11 +68,22 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
 
   const isNuance = mode === 'pair_nuance';
   const title = isNuance ? '双词微差快判' : '主旨结构快刷';
+  const nuancePool =
+    nuanceKind === 'all'
+      ? VERBAL_PAIR_NUANCE_DRILLS
+      : VERBAL_PAIR_NUANCE_DRILLS.filter((d) => d.nuanceKind === nuanceKind);
+  const structurePool =
+    structureKind === 'all'
+      ? READING_STRUCTURE_DRILLS
+      : READING_STRUCTURE_DRILLS.filter((d) => d.structure === structureKind);
+  const poolStats = isNuance
+    ? prioritizeUnseenDrills(nuancePool, seenIds, roundSize)
+    : prioritizeUnseenDrills(structurePool, seenIds, roundSize);
 
   const startRound = () => {
     triggerHaptic('light');
     if (isNuance) {
-      const batch = buildVerbalPairNuanceBatch(nuanceKind, roundSize);
+      const { batch } = prioritizeUnseenDrills(nuancePool, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,
@@ -80,7 +96,7 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
         }))
       );
     } else {
-      const batch = buildReadingStructureBatch(structureKind, roundSize);
+      const { batch } = prioritizeUnseenDrills(structurePool, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,
@@ -108,6 +124,9 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
         soundEnabled={soundEnabled}
         defaultFastFlow
         drillPrefs={drillPrefs}
+        seenIds={seenIds}
+        totalPoolCount={poolStats.totalPool}
+        onMarkSeen={onMarkSeen}
         onUpdateDrillPrefs={onUpdateDrillPrefs}
         onRecordFsrs={onRecordFsrs}
         onToggleSound={onToggleSound}
@@ -147,6 +166,9 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
           {isNuance
             ? '聚焦二选一高频易混微差，每题仅判 1 个决定性语境特征。'
             : '判题后即时高亮「铺垫 / 主旨 / 陷阱」三色结构，一眼锁定重心句。'}
+          <span style={{ marginLeft: 8, color: 'var(--accent)', fontWeight: 700 }}>
+            已刷 {poolStats.seenInPool}/{poolStats.totalPool} 题（优先抽未刷）
+          </span>
         </p>
 
         <fieldset className="subject-fieldset">

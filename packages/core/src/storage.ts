@@ -531,6 +531,13 @@ function sanitizeDrillPrefs(raw: unknown): AuxiliaryDrillPrefs | undefined {
     out.readingDensity = obj.readingDensity;
   }
   if (typeof obj.oledBlack === 'boolean') out.oledBlack = obj.oledBlack;
+  if (
+    typeof obj.dailyGoalQuestions === 'number' &&
+    Number.isFinite(obj.dailyGoalQuestions) &&
+    Number.isInteger(obj.dailyGoalQuestions)
+  ) {
+    out.dailyGoalQuestions = Math.max(5, Math.min(100, obj.dailyGoalQuestions));
+  }
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
@@ -542,6 +549,8 @@ function sanitizeAuxiliaryState(raw: unknown): AuxiliaryStudyState | undefined {
   const lectureBookmarks = sanitizeIdList(obj.lectureBookmarks);
   const lectureWeakIds = sanitizeIdList(obj.lectureWeakIds);
   const cheatsheetPins = sanitizeIdList(obj.cheatsheetPins);
+  const microSeenIds = sanitizeIdList(obj.microSeenIds, 1200);
+  const onboardingDone = typeof obj.onboardingDone === 'boolean' ? obj.onboardingDone : undefined;
   const drillPrefs = sanitizeDrillPrefs(obj.drillPrefs);
   const updatedAt =
     typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) && obj.updatedAt > 0
@@ -553,6 +562,8 @@ function sanitizeAuxiliaryState(raw: unknown): AuxiliaryStudyState | undefined {
     !lectureBookmarks &&
     !lectureWeakIds &&
     !cheatsheetPins &&
+    !microSeenIds &&
+    onboardingDone === undefined &&
     !drillPrefs &&
     updatedAt === undefined
   ) {
@@ -564,6 +575,8 @@ function sanitizeAuxiliaryState(raw: unknown): AuxiliaryStudyState | undefined {
     ...(lectureBookmarks ? { lectureBookmarks } : {}),
     ...(lectureWeakIds ? { lectureWeakIds } : {}),
     ...(cheatsheetPins ? { cheatsheetPins } : {}),
+    ...(microSeenIds ? { microSeenIds } : {}),
+    ...(onboardingDone !== undefined ? { onboardingDone } : {}),
     ...(drillPrefs ? { drillPrefs } : {}),
     ...(updatedAt !== undefined ? { updatedAt } : {}),
   };
@@ -987,8 +1000,8 @@ export function mergeAuxiliaryState(
   const primary = bTs >= aTs ? sb : sa;
   const secondary = bTs >= aTs ? sa : sb;
 
-  const mergeIds = (xs?: string[], ys?: string[]): string[] | undefined => {
-    const merged = Array.from(new Set([...(xs ?? []), ...(ys ?? [])])).slice(0, 300);
+  const mergeIds = (xs?: string[], ys?: string[], maxLen = 300): string[] | undefined => {
+    const merged = Array.from(new Set([...(xs ?? []), ...(ys ?? [])])).slice(0, maxLen);
     return merged.length > 0 ? merged : undefined;
   };
 
@@ -1013,6 +1026,8 @@ export function mergeAuxiliaryState(
   const lectureBookmarks = mergeIds(sa.lectureBookmarks, sb.lectureBookmarks);
   const lectureWeakIds = mergeIds(sa.lectureWeakIds, sb.lectureWeakIds);
   const cheatsheetPins = mergeIds(sa.cheatsheetPins, sb.cheatsheetPins);
+  const microSeenIds = mergeIds(sa.microSeenIds, sb.microSeenIds, 1200);
+  const onboardingDone = sa.onboardingDone || sb.onboardingDone ? true : undefined;
   const hasDrafts = Object.keys(limitedDrafts).length > 0;
   const hasPrefs = Object.keys(drillPrefs).length > 0;
   const maxUpdatedAt = Math.max(aTs, bTs);
@@ -1023,6 +1038,8 @@ export function mergeAuxiliaryState(
     ...(lectureBookmarks ? { lectureBookmarks } : {}),
     ...(lectureWeakIds ? { lectureWeakIds } : {}),
     ...(cheatsheetPins ? { cheatsheetPins } : {}),
+    ...(microSeenIds ? { microSeenIds } : {}),
+    ...(onboardingDone !== undefined ? { onboardingDone } : {}),
     ...(hasPrefs ? { drillPrefs } : {}),
     ...(maxUpdatedAt > 0 ? { updatedAt: maxUpdatedAt } : {}),
   };

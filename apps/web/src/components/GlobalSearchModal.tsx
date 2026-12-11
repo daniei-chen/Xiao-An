@@ -104,8 +104,20 @@ function matchesQueryExtended(haystack: string, q: string): boolean {
   return false;
 }
 
-let cachedCompiledIndex: SearchIndexEntry[] | null = null;
-let loadingIndexPromise: Promise<SearchIndexEntry[]> | null = null;
+type ShardScope = Exclude<SearchScope, 'all' | 'mistake'>;
+const SHARD_SCOPES: readonly ShardScope[] = ['verbal', 'judgment', 'common_sense', 'theory', 'shenlun', 'formula'];
+
+const SHARD_LOADERS: Record<ShardScope, () => Promise<unknown>> = {
+  verbal: () => import('../data/searchIndex.verbal.generated.json'),
+  judgment: () => import('../data/searchIndex.judgment.generated.json'),
+  common_sense: () => import('../data/searchIndex.common_sense.generated.json'),
+  theory: () => import('../data/searchIndex.theory.generated.json'),
+  shenlun: () => import('../data/searchIndex.shenlun.generated.json'),
+  formula: () => import('../data/searchIndex.formula.generated.json'),
+};
+
+const shardCache = new Map<ShardScope, SearchIndexEntry[]>();
+const shardPromises = new Map<ShardScope, Promise<SearchIndexEntry[]>>();
 
 function hydrateCompiled(rawEntries: CompiledRawEntry[]): SearchIndexEntry[] {
   return rawEntries.map((e) => ({
@@ -119,16 +131,30 @@ function hydrateCompiled(rawEntries: CompiledRawEntry[]): SearchIndexEntry[] {
   }));
 }
 
-function loadCompiledSearchIndex(): Promise<SearchIndexEntry[]> {
-  if (cachedCompiledIndex) return Promise.resolve(cachedCompiledIndex);
-  if (!loadingIndexPromise) {
-    loadingIndexPromise = import('../data/searchIndex.generated.json').then((mod) => {
-      const payload = (mod.default ?? mod) as { entries: CompiledRawEntry[] };
-      cachedCompiledIndex = hydrateCompiled(payload.entries);
-      return cachedCompiledIndex;
-    });
+function getAllCachedCompiledEntries(): SearchIndexEntry[] {
+  const out: SearchIndexEntry[] = [];
+  for (const sc of SHARD_SCOPES) {
+    const list = shardCache.get(sc);
+    if (list) out.push(...list);
   }
-  return loadingIndexPromise;
+  return out;
+}
+
+function loadSearchShard(sc: ShardScope): Promise<SearchIndexEntry[]> {
+  const hit = shardCache.get(sc);
+  if (hit) return Promise.resolve(hit);
+  let p = shardPromises.get(sc);
+  if (!p) {
+    p = SHARD_LOADERS[sc]().then((rawMod) => {
+      const mod = rawMod as { default?: { entries: CompiledRawEntry[] }; entries?: CompiledRawEntry[] };
+      const payload = (mod.default ?? mod) as { entries: CompiledRawEntry[] };
+      const hydrated = hydrateCompiled(payload.entries);
+      shardCache.set(sc, hydrated);
+      return hydrated;
+    });
+    shardPromises.set(sc, p);
+  }
+  return p;
 }
 
 export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
@@ -146,8 +172,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const [scope, setScope] = useState<SearchScope>('all');
   const [activeIdx, setActiveIdx] = useState(0);
   const [history, setHistory] = useState<string[]>(() => loadSearchHistory());
-  const [compiledEntries, setCompiledEntries] = useState<SearchIndexEntry[]>(() => cachedCompiledIndex ?? []);
-  const [indexLoading, setIndexLoading] = useState<boolean>(() => !cachedCompiledIndex);
+  const [compiledEntries, setCompiledEntries] = useState<SearchIndexEntry[]>(() => getAllCachedCompiledEntries());
+  const [indexLoading, setIndexLoading] = useState<boolean>(() => shardCache.size < SHARD_SCOPES.length);
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<SearchIndexEntry[]>([]);
   const activeIdxRef = useRef(0);
@@ -175,19 +201,27 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    if (!cachedCompiledIndex) {
+    let active = true;
+    const needed: ShardScope[] =
+      scope === 'all' ? [...SHARD_SCOPES] : scope === 'mistake' ? [] : [scope];
+    const missing = needed.filter((sc) => !shardCache.has(sc));
+    if (missing.length === 0) {
+      setCompiledEntries(getAllCachedCompiledEntries());
+      setIndexLoading(false);
+    } else {
       setIndexLoading(true);
-      void loadCompiledSearchIndex().then((entries) => {
-        setCompiledEntries(entries);
+      void Promise.all(missing.map(loadSearchShard)).then(() => {
+        if (!active) return;
+        setCompiledEntries(getAllCachedCompiledEntries());
         setIndexLoading(false);
       });
-    } else if (compiledEntries.length === 0) {
-      setCompiledEntries(cachedCompiledIndex);
-      setIndexLoading(false);
     }
     const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
-    return () => window.clearTimeout(timer);
-  }, [open]);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [open, scope]);
 
   useEffect(() => {
     if (!open) return;

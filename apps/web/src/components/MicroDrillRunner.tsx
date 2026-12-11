@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   Clock3,
+  Flag,
   Flame,
   PenTool,
   RotateCcw,
@@ -25,6 +26,7 @@ import {
   uid,
 } from '@xingce/core';
 import { GraphicReasoningSvg } from './GraphicReasoningSvg';
+import { QuestionErrataModal, QuestionErrataTarget } from './QuestionErrataModal';
 import { SettlementRing } from './SettlementRing';
 import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
@@ -77,6 +79,9 @@ interface MicroDrillRunnerProps {
   soundEnabled: boolean;
   defaultFastFlow?: boolean;
   drillPrefs?: AuxiliaryDrillPrefs;
+  seenIds?: string[];
+  totalPoolCount?: number;
+  onMarkSeen?: (ids: string[]) => void;
   onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
   onToggleSound?: () => void;
@@ -230,6 +235,9 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
   soundEnabled,
   defaultFastFlow = true,
   drillPrefs,
+  seenIds,
+  totalPoolCount,
+  onMarkSeen,
   onUpdateDrillPrefs,
   onRecordFsrs,
   onToggleSound,
@@ -259,6 +267,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
   const [qElapsedSec, setQElapsedSec] = useState(0);
   const [sideSketchOpen, setSideSketchOpen] = useState(false);
   const [sideNote, setSideNote] = useState('');
+  const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const feedback = useUnifiedDrillFeedback(onRecordFsrs);
 
   const startedAtRef = useRef<number>(Date.now());
@@ -422,6 +431,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
     if (!current || picked !== null || done) return;
     if (feedback.shouldSuppressClickAfterSwipe()) return;
     setPicked(optIdx);
+    onMarkSeen?.([current.id]);
     const correct = optIdx === current.answerIndex;
     const stats = feedback.commitOutcome(`micro:${subType}:${current.id}`, correct, timedSec > 0 ? timedSec : 6);
     const nextLogs = [
@@ -705,6 +715,27 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
           ) : null}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {typeof totalPoolCount === 'number' && totalPoolCount > 0 && seenIds ? (
+            <span className="micro-pace-pill" title="当前专题已累计刷过题数">
+              已刷 {Math.min(totalPoolCount, seenIds.filter((id) => activeItems.some((it) => it.id === id) || id.startsWith(current?.id?.split('_')[0] ?? '__')).length)}/{totalPoolCount}
+            </span>
+          ) : null}
+          {current ? (
+            <button
+              type="button"
+              className="errata-trigger-btn"
+              onClick={() =>
+                setErrataTarget({
+                  questionId: current.id,
+                  moduleTitle: title,
+                  prompt: current.prompt,
+                })
+              }
+              title="报告本题解析或题干问题"
+            >
+              <Flag size={11} /> 纠错
+            </button>
+          ) : null}
           <button
             type="button"
             className={`chip ${sideSketchOpen ? 'chip--active' : ''}`}
@@ -921,6 +952,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
         </aside>
       ) : null}
       </div>
+      <QuestionErrataModal target={errataTarget} onClose={() => setErrataTarget(null)} />
     </div>
   );
 };

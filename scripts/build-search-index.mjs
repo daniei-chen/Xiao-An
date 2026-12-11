@@ -52,6 +52,11 @@ const ROOT = path.resolve(__dirname, '..');
 const DATA_DIR = path.join(ROOT, 'apps', 'web', 'src', 'data');
 const SEARCH_INDEX_PATH = path.join(DATA_DIR, 'searchIndex.generated.json');
 const VERBAL_LINK_PATH = path.join(DATA_DIR, 'verbalLinkIndex.generated.json');
+export const SEARCH_SHARD_SCOPES = ['verbal', 'judgment', 'common_sense', 'theory', 'shenlun', 'formula'];
+
+function shardIndexPath(scope) {
+  return path.join(DATA_DIR, `searchIndex.${scope}.generated.json`);
+}
 
 function normSpace(value) {
   return String(value ?? '').replace(/\s+/g, ' ').trim();
@@ -60,6 +65,24 @@ function normSpace(value) {
 function clip(value, maxLen) {
   const s = normSpace(value);
   return s.length > maxLen ? `${s.slice(0, maxLen - 1)}…` : s;
+}
+
+function dedupHaystack(rawHay, title, snippet, maxLen = 78) {
+  let clean = normSpace(rawHay).toLowerCase();
+  const tLow = normSpace(title).toLowerCase();
+  const nLow = normSpace(snippet).toLowerCase();
+  if (!clean) return '';
+  if (clean === tLow || clean === nLow || tLow.includes(clean) || nLow.includes(clean)) {
+    return '';
+  }
+  if (tLow.length >= 4 && clean.includes(tLow)) {
+    clean = clean.split(tLow).join(' ');
+  }
+  if (nLow.length >= 6 && clean.includes(nLow)) {
+    clean = clean.split(nLow).join(' ');
+  }
+  clean = normSpace(clean);
+  return clean ? clip(clean, maxLen) : '';
 }
 
 function stripClozeMarks(value) {
@@ -569,11 +592,35 @@ export function buildSearchIndexPayload() {
     });
   }
 
+  for (const e of entries) {
+    e.n = clip(e.n, 72);
+    e.h = dedupHaystack(e.h, e.t, e.n, 78);
+  }
+
   return {
     version: 1,
     total: entries.length,
     entries,
   };
+}
+
+export function buildSearchIndexShards(searchPayload) {
+  const map = new Map(SEARCH_SHARD_SCOPES.map((sc) => [sc, []]));
+  for (const entry of searchPayload.entries) {
+    const bucket = map.get(entry.s);
+    if (bucket) bucket.push(entry);
+  }
+  const shards = {};
+  for (const sc of SEARCH_SHARD_SCOPES) {
+    const list = map.get(sc) ?? [];
+    shards[sc] = {
+      version: 1,
+      scope: sc,
+      total: list.length,
+      entries: list,
+    };
+  }
+  return shards;
 }
 
 export function buildVerbalLinkIndexPayload() {
@@ -605,6 +652,7 @@ function readNorm(filePath) {
 function main() {
   const checkOnly = process.argv.includes('--check');
   const searchPayload = buildSearchIndexPayload();
+  const shards = buildSearchIndexShards(searchPayload);
   const verbalLinkPayload = buildVerbalLinkIndexPayload();
 
   const nextSearchJson = `${JSON.stringify(searchPayload)}\n`;
@@ -626,8 +674,18 @@ function main() {
       );
       process.exit(1);
     }
+    for (const sc of SEARCH_SHARD_SCOPES) {
+      const p = shardIndexPath(sc);
+      const expected = `${JSON.stringify(shards[sc])}\n`;
+      if (readNorm(p) !== expected) {
+        console.error(
+          `[build-search-index] ❌ ${path.relative(ROOT, p)} 已过期，请运行 npm run build:search-index`
+        );
+        process.exit(1);
+      }
+    }
     console.log(
-      `[build-search-index] ✅ 索引一致（${searchPayload.total} 条全站索引，${verbalLinkPayload.contextWords.length} 语境关联词，${verbalLinkPayload.confusableWords.length} 易混词）`
+      `[build-search-index] ✅ 索引一致（${searchPayload.total} 条全站索引 / ${SEARCH_SHARD_SCOPES.length} 分片，${verbalLinkPayload.contextWords.length} 语境关联词，${verbalLinkPayload.confusableWords.length} 易混词）`
     );
     process.exit(0);
   }
@@ -642,12 +700,20 @@ function main() {
     fs.writeFileSync(VERBAL_LINK_PATH, nextVerbalLinkJson, 'utf8');
     updated += 1;
   }
+  for (const sc of SEARCH_SHARD_SCOPES) {
+    const p = shardIndexPath(sc);
+    const nextShardJson = `${JSON.stringify(shards[sc])}\n`;
+    if (readNorm(p) !== nextShardJson) {
+      fs.writeFileSync(p, nextShardJson, 'utf8');
+      updated += 1;
+    }
+  }
   const searchBytes = Buffer.byteLength(nextSearchJson, 'utf8');
   const linkBytes = Buffer.byteLength(nextVerbalLinkJson, 'utf8');
   console.log(
     `[build-search-index] ✅ 完成（${updated > 0 ? '已更新' : '无变化'}）：${searchPayload.total} 条（${(
       searchBytes / 1024
-    ).toFixed(1)} KB），关联词索引 ${(linkBytes / 1024).toFixed(1)} KB`
+    ).toFixed(1)} KB / ${SEARCH_SHARD_SCOPES.length} 分片），关联词索引 ${(linkBytes / 1024).toFixed(1)} KB`
   );
 }
 

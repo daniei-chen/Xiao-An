@@ -312,7 +312,7 @@ async function run() {
     await assertNoOverflow('言语双词微差快判');
     await backToHome();
 
-    // 3. FSRS 抢救 & 雷达 (未来 14 天遗忘预测 + 四象限诊断 + 90 秒冲刺)
+    // 3. FSRS 抢救 & 雷达 (15 秒首次定标卡 + 未来 14 天遗忘预测 + 四象限诊断 + 90 秒冲刺)
     await client.eval(`(() => {
       const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('FSRS'));
       if (!btn) throw new Error('找不到 FSRS 入口卡片');
@@ -322,6 +322,10 @@ async function run() {
       await waitUntil(() =>
         client.eval(`document.body.innerText.includes('未来 14 天遗忘负荷预测') && document.body.innerText.includes('错题四象限诊断聚类') && document.body.innerText.includes('90 秒冲刺')`)
       );
+      await client.eval(`(() => {
+        const saveBtn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('保存并开始'));
+        if (saveBtn) saveBtn.click();
+      })()`);
     } catch (err) {
       const snap = await client.eval(`document.body.innerText.slice(0, 300)`).catch(() => '');
       throw new Error(`${err.message} | screen=${JSON.stringify(snap)}`);
@@ -549,14 +553,30 @@ async function run() {
     await waitUntil(() =>
       client.eval(`(document.querySelector('.micro-pace-pill')?.textContent?.trim() || '') !== ${JSON.stringify(paceBefore)}`)
     );
+    await client.eval(`document.querySelector('.errata-trigger-btn')?.click()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('单题快速纠错')`)
+    );
+    await client.eval(`document.querySelector('[aria-label="关闭纠错"]')?.click()`);
+    await waitUntil(() =>
+      client.eval(`!document.body.innerText.includes('单题快速纠错')`)
+    );
     await assertNoOverflow('3 分钟碎片混刷');
     await backToHome();
 
-    // 8. Global Search v2 (Ctrl+K 打开 -> 关闭)
+    // 8. Global Search v2 分片按需加载 (Ctrl+K 打开 -> 切换公式/陷阱分片搜「增长」-> 关闭)
     await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'k', code: 'KeyK', windowsVirtualKeyCode: 75, modifiers: 2 });
     await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'k', code: 'KeyK', windowsVirtualKeyCode: 75, modifiers: 2 });
     await waitUntil(() =>
       client.eval(`Boolean(document.querySelector('.modal-backdrop input'))`)
+    );
+    await client.eval(`(() => {
+      const chip = [...document.querySelectorAll('.modal-backdrop button.chip')].find(b => b.textContent.includes('公式/陷阱'));
+      if (chip) chip.click();
+    })()`);
+    await client.send('Input.insertText', { text: '增长' });
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('公式')`)
     );
     await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'k', code: 'KeyK', windowsVirtualKeyCode: 75, modifiers: 2 });
     await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'k', code: 'KeyK', windowsVirtualKeyCode: 75, modifiers: 2 });
@@ -578,10 +598,24 @@ async function run() {
       client.eval(`document.body.innerText.includes('25/5 番茄循环') && document.body.innerText.includes('音色：')`)
     );
 
-    // 10. Bottom tab -> 复盘标签页 (考场提分省时账本 + 导出全部错题 .csv + 错题本对症补漏微专练)
+    // 10. Bottom tab -> 复盘标签页 (考场提分省时账本 + 考前7天专属易错手册 + 导出全部错题 .csv + 错题本对症补漏微专练)
     await switchMobileTab('复盘');
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('考场提分') && document.body.innerText.includes('导出全部错题 .csv')`)
+      client.eval(`document.body.innerText.includes('考场提分') && document.body.innerText.includes('导出全部错题 .csv') && document.body.innerText.includes('预览手册')`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('预览手册'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('打印 / 存 PDF')`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.modal-backdrop button')].find(b => b.textContent.trim() === '关闭');
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`!document.body.innerText.includes('打印 / 存 PDF')`)
     );
     await client.eval(`(() => {
       const tab = [...document.querySelectorAll('button')].find(b => b.textContent.includes('错题本'));

@@ -364,6 +364,7 @@ export interface AuxiliaryDrillPrefs {
   timedSec?: number;
   readingDensity?: 'compact' | 'comfort' | 'large';
   oledBlack?: boolean;
+  dailyGoalQuestions?: number;
 }
 
 export interface AuxiliaryStudyState {
@@ -372,6 +373,8 @@ export interface AuxiliaryStudyState {
   lectureBookmarks?: string[];
   lectureWeakIds?: string[];
   cheatsheetPins?: string[];
+  microSeenIds?: string[];
+  onboardingDone?: boolean;
   drillPrefs?: AuxiliaryDrillPrefs;
   updatedAt?: number;
 }

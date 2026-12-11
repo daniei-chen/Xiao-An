@@ -54,6 +54,8 @@ interface CommonSensePageProps {
   initialTopic?: CommonSenseTopic | 'all';
   initialDetailId?: string;
   drillPrefs?: AuxiliaryDrillPrefs;
+  seenIds?: string[];
+  onMarkSeen?: (ids: string[]) => void;
   onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onOpenScratchpad: () => void;
@@ -70,6 +72,8 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
   initialTopic = 'all',
   initialDetailId,
   drillPrefs,
+  seenIds,
+  onMarkSeen,
   onUpdateDrillPrefs,
   onUpdatePrefs,
   onOpenScratchpad,
@@ -261,6 +265,8 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
         soundEnabled={preferences.soundEnabled}
         defaultFastFlow
         drillPrefs={drillPrefs}
+        seenIds={seenIds}
+        onMarkSeen={onMarkSeen}
         onUpdateDrillPrefs={onUpdateDrillPrefs}
         onRecordFsrs={onRecordFsrs}
         onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}

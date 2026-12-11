@@ -9,6 +9,7 @@ import {
   uid,
 } from '@xingce/core';
 import { PracticeDraftScope } from './utils/practiceDraft';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { SlidingPillTabBar } from './components/SlidingPillTabBar';
 import { TabletSidebar } from './components/TabletSidebar';
 import {
@@ -239,6 +240,7 @@ export const App: React.FC = () => {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const [siteAnnouncement, setSiteAnnouncement] = useState<SiteAnnouncement | null>(null);
+  const [swWaitingWorker, setSwWaitingWorker] = useState<ServiceWorker | null>(null);
   const lastBackAtRef = useRef<number>(0);
 
   const resolvedServerBaseUrl =
@@ -291,6 +293,15 @@ export const App: React.FC = () => {
     }
     return total;
   }, [store.payload.mistakes, store.payload.idiomProgress, store.payload.fsrsStates]);
+
+  useEffect(() => {
+    const onSwReady = (e: Event) => {
+      const worker = (e as CustomEvent<{ worker?: ServiceWorker }>).detail?.worker ?? null;
+      if (worker) setSwWaitingWorker(worker);
+    };
+    window.addEventListener('xiaoan:sw-update-ready', onSwReady);
+    return () => window.removeEventListener('xiaoan:sw-update-ready', onSwReady);
+  }, []);
 
   useEffect(() => {
     const prefs = store.payload.auxiliaryState?.drillPrefs;
@@ -660,6 +671,13 @@ export const App: React.FC = () => {
           onOpenShortcuts={() => setShortcutHelpOpen(true)}
         />
       )}
+      <AppErrorBoundary
+        scopeLabel="当前页面"
+        onResetToHome={() => {
+          setPracticeRoute({ view: 'home' });
+          setActiveTab('practice');
+        }}
+      >
       {activeTab === 'practice' && (
         <Suspense fallback={<PageFallback />}>
           {practiceRoute.view === 'home' && (
@@ -712,6 +730,8 @@ export const App: React.FC = () => {
               onAddMistakes={store.addMistakes}
               onRecordFsrs={store.recordUnifiedFsrsOutcome}
               drillPrefs={store.payload.auxiliaryState?.drillPrefs}
+              seenIds={store.payload.auxiliaryState?.microSeenIds}
+              onMarkSeen={store.recordMicroSeenIds}
               onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
                 store.updateAuxiliaryState((prev) => ({
                   ...prev,
@@ -799,11 +819,13 @@ export const App: React.FC = () => {
               preferences={store.payload.preferences}
               records={store.payload.records}
               drillPrefs={store.payload.auxiliaryState?.drillPrefs}
+              seenIds={store.payload.auxiliaryState?.microSeenIds}
               initialType={practiceRoute.initialType}
               initialCount={practiceRoute.initialCount}
               initialMode={practiceRoute.initialMode}
               autoStart={practiceRoute.autoStart}
               onUpdatePrefs={store.updatePreferences}
+              onMarkSeen={store.recordMicroSeenIds}
               onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
                 store.updateAuxiliaryState((prev) => ({
                   ...prev,
@@ -859,6 +881,8 @@ export const App: React.FC = () => {
               records={store.payload.records}
               initialMode={practiceRoute.initialMode}
               drillPrefs={store.payload.auxiliaryState?.drillPrefs}
+              seenIds={store.payload.auxiliaryState?.microSeenIds}
+              onMarkSeen={store.recordMicroSeenIds}
               onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
                 store.updateAuxiliaryState((prev) => ({
                   ...prev,
@@ -881,6 +905,8 @@ export const App: React.FC = () => {
               initialTopic={practiceRoute.initialTopic}
               initialDetailId={practiceRoute.initialDetailId}
               drillPrefs={store.payload.auxiliaryState?.drillPrefs}
+              seenIds={store.payload.auxiliaryState?.microSeenIds}
+              onMarkSeen={store.recordMicroSeenIds}
               onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
                 store.updateAuxiliaryState((prev) => ({
                   ...prev,
@@ -902,6 +928,8 @@ export const App: React.FC = () => {
               records={store.payload.records}
               initialTopic={practiceRoute.initialTopic}
               drillPrefs={store.payload.auxiliaryState?.drillPrefs}
+              seenIds={store.payload.auxiliaryState?.microSeenIds}
+              onMarkSeen={store.recordMicroSeenIds}
               onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
                 store.updateAuxiliaryState((prev) => ({
                   ...prev,
@@ -1066,6 +1094,7 @@ export const App: React.FC = () => {
           />
         </Suspense>
       )}
+      </AppErrorBoundary>
 
       {!inPracticeSubpage && (
         <SlidingPillTabBar<MainTab>
@@ -1273,6 +1302,23 @@ export const App: React.FC = () => {
           }}
         >
           <span style={{ fontSize: 13, fontWeight: 600 }}>再按一次返回退出小岸</span>
+        </div>
+      ) : null}
+
+      {swWaitingWorker ? (
+        <div className="sw-update-bar anim-pop" role="status">
+          <span style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>发现网页版新版本，刷新即可使用最新资源</span>
+          <button
+            type="button"
+            className="btn btn-primary btn-pill"
+            style={{ padding: '6px 12px', fontSize: 12, flexShrink: 0 }}
+            onClick={() => {
+              swWaitingWorker.postMessage({ type: 'SKIP_WAITING' });
+              setSwWaitingWorker(null);
+            }}
+          >
+            立即更新
+          </button>
         </div>
       ) : null}
 

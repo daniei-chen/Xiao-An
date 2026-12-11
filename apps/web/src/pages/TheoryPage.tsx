@@ -275,6 +275,13 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
         soundEnabled={soundEnabled}
         defaultFastFlow
         drillPrefs={auxiliaryState?.drillPrefs}
+        seenIds={auxiliaryState?.microSeenIds}
+        onMarkSeen={(ids) =>
+          onUpdateAuxiliaryState?.((prev) => ({
+            ...prev,
+            microSeenIds: Array.from(new Set([...ids, ...(prev.microSeenIds ?? [])])).slice(0, 1200),
+          }))
+        }
         onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
           onUpdateAuxiliaryState?.((prev) => ({ ...prev, drillPrefs: { ...(prev.drillPrefs ?? {}), ...patch } }))
         }

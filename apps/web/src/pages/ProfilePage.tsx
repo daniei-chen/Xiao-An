@@ -460,13 +460,38 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
           {/* 入口 2-7 */}
           <div className="card profile-list">
-            <EntryRow
-              icon={<Cloud size={15.5} />}
-              tint="#007AFF"
-              title="账号与云同步"
-              value={accountValue}
-              onClick={() => setSection('account')}
-            />
+            <button type="button" className="profile-entry" onClick={() => setSection('account')}>
+              <span className="settings-icon" style={{ background: '#007AFF', flexShrink: 0 }}>
+                <Cloud size={15.5} />
+              </span>
+              <span className="profile-entry-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                账号与云同步
+                <span
+                  className="sync-status-dot"
+                  style={{
+                    background: !authUser
+                      ? 'var(--text-muted)'
+                      : syncStatus === 'syncing'
+                        ? 'var(--accent)'
+                        : syncStatus === 'error'
+                          ? 'var(--warn)'
+                          : 'var(--good)',
+                  }}
+                />
+              </span>
+              <span className="profile-entry-value tabular">
+                {authUser
+                  ? syncStatus === 'syncing'
+                    ? '同步中…'
+                    : syncStatus === 'error'
+                      ? '本机已存 · 待同步'
+                      : lastSyncedAt
+                        ? '已同步'
+                        : accountValue
+                  : accountValue}
+              </span>
+              <ChevronRight size={16} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+            </button>
             <div className="inset-divider" />
             <EntryRow
               icon={<Calendar size={15.5} />}

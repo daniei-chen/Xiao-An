@@ -82,6 +82,8 @@ interface JudgmentPageProps {
   records: PracticeRecord[];
   initialMode?: JudgmentMode;
   drillPrefs?: AuxiliaryDrillPrefs;
+  seenIds?: string[];
+  onMarkSeen?: (ids: string[]) => void;
   onUpdateDrillPrefs?: (patch: AuxiliaryDrillPrefs) => void;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onOpenScratchpad: () => void;
@@ -99,6 +101,8 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
   records,
   initialMode = 'hub',
   drillPrefs,
+  seenIds,
+  onMarkSeen,
   onUpdateDrillPrefs,
   onUpdatePrefs,
   onOpenScratchpad,
@@ -925,6 +929,8 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
           mode={mode}
           soundEnabled={preferences.soundEnabled}
           drillPrefs={drillPrefs}
+          seenIds={seenIds}
+          onMarkSeen={onMarkSeen}
           onUpdateDrillPrefs={onUpdateDrillPrefs}
           onRecordFsrs={onRecordFsrs}
           onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}

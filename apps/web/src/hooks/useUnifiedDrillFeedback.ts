@@ -16,16 +16,19 @@ export interface CommittedOutcomeStats {
   flashCombo: number;
 }
 
+export const EDGE_SAFE_PX = 24;
+
 /**
  * 全站 7 大刷题器共享的答题心流引擎 Hook：
  * - 单题反应时统计
  * - 选项排雷集合 + 犹疑次数追踪
- * - 移动端选项左滑（> 42px）一划排雷手势
+ * - 移动端选项左滑（> 46px）一划排雷手势（带边缘防误触与水平/垂直轴锁定）
  * - 秒杀连击计数（Combo）与 FSRS 自动写回
  */
 export function useUnifiedDrillFeedback(onRecordFsrs?: UnifiedFsrsRecorder) {
   const questionStartRef = useRef<number>(Date.now());
   const swipeStartRef = useRef<{ id: string; x: number; y: number } | null>(null);
+  const swipeAxisRef = useRef<'x' | 'y' | null>(null);
   const swipeHandledRef = useRef<boolean>(false);
 
   const [eliminatedIds, setEliminatedIds] = useState<Set<string>>(() => new Set());
@@ -57,10 +60,18 @@ export function useUnifiedDrillFeedback(onRecordFsrs?: UnifiedFsrsRecorder) {
     (optId: string, disabled = false) => ({
       onTouchStart: (e: TouchEvent<HTMLElement>) => {
         if (disabled || e.touches.length !== 1) return;
+        const clientX = e.touches[0].clientX;
+        const vw = typeof window !== 'undefined' ? window.innerWidth : 9999;
+        if (clientX < EDGE_SAFE_PX || clientX > vw - EDGE_SAFE_PX) {
+          swipeStartRef.current = null;
+          swipeAxisRef.current = null;
+          return;
+        }
         swipeHandledRef.current = false;
+        swipeAxisRef.current = null;
         swipeStartRef.current = {
           id: optId,
-          x: e.touches[0].clientX,
+          x: clientX,
           y: e.touches[0].clientY,
         };
       },
@@ -71,14 +82,24 @@ export function useUnifiedDrillFeedback(onRecordFsrs?: UnifiedFsrsRecorder) {
         if (swipeStartRef.current.id !== optId) return;
         const dx = e.touches[0].clientX - swipeStartRef.current.x;
         const dy = e.touches[0].clientY - swipeStartRef.current.y;
-        if (dx < -42 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        if (!swipeAxisRef.current && Math.hypot(dx, dy) >= 10) {
+          swipeAxisRef.current = Math.abs(dy) >= Math.abs(dx) * 0.85 ? 'y' : 'x';
+        }
+        if (swipeAxisRef.current === 'x' && dx < -46) {
           swipeHandledRef.current = true;
           swipeStartRef.current = null;
+          swipeAxisRef.current = null;
           toggleEliminate(optId);
         }
       },
       onTouchEnd: () => {
         swipeStartRef.current = null;
+        swipeAxisRef.current = null;
+      },
+      onTouchCancel: () => {
+        swipeStartRef.current = null;
+        swipeAxisRef.current = null;
+        swipeHandledRef.current = false;
       },
     }),
     [toggleEliminate]

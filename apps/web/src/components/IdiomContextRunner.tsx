@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Flag,
   Flame,
   Plus,
   RotateCcw,
@@ -30,6 +31,7 @@ import {
   uid,
 } from '@xingce/core';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
+import { QuestionErrataModal, QuestionErrataTarget } from './QuestionErrataModal';
 import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
 import { scrollPageToTop } from '../utils/scroll';
 import { playCorrectSound, playRecordBreakSound, playStageChime, playWrongSound } from '../utils/sound';
@@ -186,6 +188,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
   const [causeTag, setCauseTag] = useState<MistakeCauseTag | undefined>();
   const [keptUncertain, setKeptUncertain] = useState(false);
   const [xrayOn, setXrayOn] = useState(false);
+  const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const [fastFlow, setFastFlow] = useState<boolean>(() => {
     try {
       return localStorage.getItem('xiaoan_fast_flow_v1') === '1';
@@ -570,6 +573,20 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
           {feedback.flashCombo >= 2 ? <span className="combo-pill">秒杀×{feedback.flashCombo}</span> : null}
           <button
             type="button"
+            className="errata-trigger-btn"
+            onClick={() =>
+              setErrataTarget({
+                questionId: current.id,
+                moduleTitle: '逻辑填空',
+                prompt: current.sentence,
+              })
+            }
+            title="报告本题解析或答案问题"
+          >
+            <Flag size={11} /> 纠错
+          </button>
+          <button
+            type="button"
             className={`chip ${fastFlow ? 'chip--active' : ''}`}
             style={{ fontSize: 11, padding: '4px 10px' }}
             onClick={() => {
@@ -734,6 +751,7 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
           <button type="button" className="btn btn-primary btn-pill context-next" onClick={handleNext}>{cursor + 1 >= drills.length ? '查看本轮结果' : '下一题'} <ArrowRight size={16} /></button>
         </section>
       ) : null}
+      <QuestionErrataModal target={errataTarget} onClose={() => setErrataTarget(null)} />
     </div>
   );
 };

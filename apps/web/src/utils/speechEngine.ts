@@ -2,7 +2,7 @@ import { speakNativeText, stopNativeSpeech } from './nativeBridge';
 
 /**
  * 零依赖中文语音朗读（随身磨耳朵引擎）：
- * 优先调用 Android 原生 TextToSpeech 桥接 -> Web Speech API (zh-CN) -> 静默时长计时器兜底。
+ * 优先调用 Android 原生 TextToSpeech 桥接（无中文包即刻降级） -> Web Speech API (zh-CN) -> 静默时长计时器兜底。
  */
 export interface SpeakOptions {
   rate?: number;
@@ -12,15 +12,19 @@ export interface SpeakOptions {
 let activeTimer: number | null = null;
 let activeToken = 0;
 
+function clearCallbacks(): void {
+  if (typeof window === 'undefined') return;
+  if (window.__xiaoanTtsDone) delete window.__xiaoanTtsDone;
+  if (window.__xiaoanTtsFallback) delete window.__xiaoanTtsFallback;
+}
+
 export function stopSpeech(): void {
   activeToken += 1;
   if (activeTimer !== null && typeof window !== 'undefined') {
     window.clearTimeout(activeTimer);
     activeTimer = null;
   }
-  if (typeof window !== 'undefined' && window.__xiaoanTtsDone) {
-    delete window.__xiaoanTtsDone;
-  }
+  clearCallbacks();
   stopNativeSpeech();
   try {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -31,52 +35,8 @@ export function stopSpeech(): void {
   }
 }
 
-export function speakChinese(text: string, opts: SpeakOptions = {}): () => void {
-  stopSpeech();
-  const token = activeToken;
-  const rate = typeof opts.rate === 'number' && Number.isFinite(opts.rate) ? opts.rate : 1.0;
-  const clean = String(text || '').trim();
-  const finish = () => {
-    if (token !== activeToken) return;
-    opts.onDone?.();
-  };
-
-  if (!clean || typeof window === 'undefined') {
-    activeTimer = typeof window !== 'undefined' ? window.setTimeout(finish, 300) : null;
-    return () => {
-      if (token === activeToken) stopSpeech();
-    };
-  }
-
-  // Fallback estimated reading duration (ms) when browser/headless lacks TTS engine
-  const fallbackMs = Math.max(1200, Math.min(7000, Math.round((clean.length * 165) / Math.max(0.75, rate))));
-
-  // 1. Prefer Android Capacitor Native TextToSpeech bridge (survives screen-off / webview restrictions)
-  try {
-    let nativeSettled = false;
-    const nativeDone = () => {
-      if (nativeSettled || token !== activeToken) return;
-      nativeSettled = true;
-      if (activeTimer !== null) {
-        window.clearTimeout(activeTimer);
-        activeTimer = null;
-      }
-      if (window.__xiaoanTtsDone) delete window.__xiaoanTtsDone;
-      finish();
-    };
-    window.__xiaoanTtsDone = nativeDone;
-    if (speakNativeText(clean, Math.max(0.7, Math.min(2.0, rate)))) {
-      activeTimer = window.setTimeout(nativeDone, fallbackMs + 4500);
-      return () => {
-        if (token === activeToken) stopSpeech();
-      };
-    }
-    if (window.__xiaoanTtsDone) delete window.__xiaoanTtsDone;
-  } catch {
-    // ignore native TTS bridge failure
-  }
-
-  // 2. Web SpeechSynthesis API
+function speakWithWebOrTimer(clean: string, rate: number, token: number, fallbackMs: number, finish: () => void): void {
+  if (token !== activeToken || typeof window === 'undefined') return;
   try {
     if ('speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
       const synth = window.speechSynthesis;
@@ -101,19 +61,72 @@ export function speakChinese(text: string, opts: SpeakOptions = {}): () => void 
       };
       utt.onend = doneOnce;
       utt.onerror = doneOnce;
-
-      // Guard against engines that stay silent and never fire onend
       activeTimer = window.setTimeout(doneOnce, fallbackMs + 2500);
       synth.speak(utt);
+      return;
+    }
+  } catch {
+    // fall through to silent timer
+  }
+  activeTimer = window.setTimeout(finish, fallbackMs);
+}
+
+export function speakChinese(text: string, opts: SpeakOptions = {}): () => void {
+  stopSpeech();
+  const token = activeToken;
+  const rate = typeof opts.rate === 'number' && Number.isFinite(opts.rate) ? opts.rate : 1.0;
+  const clean = String(text || '').trim();
+  const finish = () => {
+    if (token !== activeToken) return;
+    opts.onDone?.();
+  };
+
+  if (!clean || typeof window === 'undefined') {
+    activeTimer = typeof window !== 'undefined' ? window.setTimeout(finish, 300) : null;
+    return () => {
+      if (token === activeToken) stopSpeech();
+    };
+  }
+
+  const fallbackMs = Math.max(1200, Math.min(7000, Math.round((clean.length * 165) / Math.max(0.75, rate))));
+
+  // 1. Prefer Android Capacitor Native TextToSpeech bridge; instant fallback if ROM lacks Chinese TTS
+  try {
+    let nativeSettled = false;
+    const clearNativeTimer = () => {
+      if (activeTimer !== null) {
+        window.clearTimeout(activeTimer);
+        activeTimer = null;
+      }
+      clearCallbacks();
+    };
+    const nativeDone = () => {
+      if (nativeSettled || token !== activeToken) return;
+      nativeSettled = true;
+      clearNativeTimer();
+      finish();
+    };
+    const nativeFallback = () => {
+      if (nativeSettled || token !== activeToken) return;
+      nativeSettled = true;
+      clearNativeTimer();
+      speakWithWebOrTimer(clean, rate, token, fallbackMs, finish);
+    };
+    window.__xiaoanTtsDone = nativeDone;
+    window.__xiaoanTtsFallback = nativeFallback;
+    if (speakNativeText(clean, Math.max(0.7, Math.min(2.0, rate)))) {
+      activeTimer = window.setTimeout(nativeDone, fallbackMs + 4500);
       return () => {
         if (token === activeToken) stopSpeech();
       };
     }
+    clearCallbacks();
   } catch {
-    // fall through to silent timer fallback
+    clearCallbacks();
   }
 
-  activeTimer = window.setTimeout(finish, fallbackMs);
+  // 2. Web SpeechSynthesis API or silent timer fallback
+  speakWithWebOrTimer(clean, rate, token, fallbackMs, finish);
   return () => {
     if (token === activeToken) stopSpeech();
   };

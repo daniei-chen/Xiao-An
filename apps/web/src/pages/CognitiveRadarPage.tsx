@@ -133,6 +133,8 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   const [fragmentMixItems, setFragmentMixItems] = useState<MicroDrillItem[] | null>(null);
   const [mixTitle, setMixTitle] = useState('3 分钟碎片混刷');
   const [radioChannels, setRadioChannels] = useState<SmartRadioChannel[] | null>(null);
+  const [onboardExam, setOnboardExam] = useState<'国考' | '安徽省考' | '其他省考'>('安徽省考');
+  const [onboardGoal, setOnboardGoal] = useState<number>(20);
   const [extraAssets, setExtraAssets] = useState<{
     commonSenseCards: { id: string; category: string; title: string; subtitle: string; keyPoint: string }[];
     shenlunTerms: { id: string; spoken: string; formal: string; domain?: string }[];
@@ -400,6 +402,13 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
         soundEnabled={Boolean(payload.preferences?.soundEnabled)}
         defaultFastFlow
         drillPrefs={payload.auxiliaryState?.drillPrefs}
+        seenIds={payload.auxiliaryState?.microSeenIds}
+        onMarkSeen={(ids) =>
+          onUpdateAuxiliaryState?.((prev) => ({
+            ...prev,
+            microSeenIds: Array.from(new Set([...ids, ...(prev.microSeenIds ?? [])])).slice(0, 1200),
+          }))
+        }
         onUpdateDrillPrefs={(patch: AuxiliaryDrillPrefs) =>
           onUpdateAuxiliaryState?.((prev) => ({ ...prev, drillPrefs: { ...(prev.drillPrefs ?? {}), ...patch } }))
         }
@@ -447,6 +456,74 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
           <span style={{ width: 48 }} />
         )}
       </div>
+
+      {/* -1. 15s First-Run Calibration Card (only for fresh local users) */}
+      {payload.records.length === 0 && !payload.auxiliaryState?.onboardingDone ? (
+        <div className="card" style={{ padding: 14, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <strong style={{ fontSize: 14 }}>15 秒定制你的每日备考目标</strong>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ fontSize: 11, padding: '2px 8px' }}
+              onClick={() => onUpdateAuxiliaryState?.((prev) => ({ ...prev, onboardingDone: true }))}
+            >
+              暂不设置
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {(['安徽省考', '国考', '其他省考'] as const).map((ex) => (
+              <button
+                key={ex}
+                type="button"
+                className={`chip ${onboardExam === ex ? 'chip--active' : ''}`}
+                style={{ fontSize: 12, padding: '4px 10px' }}
+                onClick={() => setOnboardExam(ex)}
+              >
+                2027 {ex}
+              </button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 6 }}>
+              {[10, 20, 30].map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  className={`chip ${onboardGoal === g ? 'chip--active' : ''}`}
+                  style={{ fontSize: 12, padding: '4px 10px' }}
+                  onClick={() => setOnboardGoal(g)}
+                >
+                  每天 {g} 题
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-pill"
+              style={{ fontSize: 12, padding: '6px 14px' }}
+              onClick={() => {
+                triggerHaptic('success');
+                const examName =
+                  onboardExam === '国考'
+                    ? '2027年国考(预计)'
+                    : onboardExam === '安徽省考'
+                      ? '2027安徽省考'
+                      : '2027省考联考';
+                const examDate = onboardExam === '国考' ? '2026-11-29' : '2027-03-14';
+                onUpdatePrefs?.({ targetExamName: examName, targetExamDate: examDate });
+                onUpdateAuxiliaryState?.((prev) => ({
+                  ...prev,
+                  onboardingDone: true,
+                  drillPrefs: { ...(prev.drillPrefs ?? {}), dailyGoalQuestions: onboardGoal },
+                }));
+              }}
+            >
+              保存并开始
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {/* 0. Today 3-Second Flow Cockpit */}
       <div className="card" style={{ padding: 14, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
