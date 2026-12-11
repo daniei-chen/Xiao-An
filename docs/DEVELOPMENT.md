@@ -9,15 +9,23 @@
 
 | 维度 | 当前值 |
 |---|---|
-| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.5.0`** / `versionCode: 44` |
-| 发布基线 | 官网与 GitHub 已正式发布 v0.5.0，发布源码提交为 `0539d05`（Tag `v0.5.0`），正式发布回执已随 `main` 同步 |
+| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.5.1`** / `versionCode: 45` |
+| 发布基线 | 官网与 GitHub 已正式发布 v0.5.1，发布源码提交为 `3f6d722`（Tag `v0.5.1`），正式发布回执已随 `main` 同步 |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
-| 自动化门禁 | `npm test` 共 **331 项**（含 `v030-micro-drills.test.mjs`、`v030-workflow-polish.test.mjs`、`v040-exam-micro.test.mjs`、`v100-unified-engine.test.mjs`、`v050-maturity-engine.test.mjs` 在内的来源、旧快照判分、续做、同步、原生存档、字体/架构/批量守卫及 20,000 次 Fuzz 压测） |
+| 自动化门禁 | `npm test` 共 **336 项**（含 `v030-micro-drills.test.mjs`、`v030-workflow-polish.test.mjs`、`v040-exam-micro.test.mjs`、`v100-unified-engine.test.mjs`、`v050-maturity-engine.test.mjs` 在内的来源、旧快照判分、续做、同步、原生存档、字体/架构/批量守卫及 20,000 次 Fuzz 压测） |
 | Node 22 服务端门禁 | `npm run test:server:node22` 共 **33 项**（含 `sqlite`/`json` 双引擎云同步 v2 gzip、5 快照上限、快照备注与空间统计） |
-| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，当前构建实测 `164,314 B`（离线清单 109 项 / `27.76 MB`，搜索索引 12,970 条 / 6 学科分片，Vite 构建零循环分包警告） |
+| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，当前构建实测 `164,562 B`（离线清单 109 项 / `27.78 MB`，搜索索引 12,970 条 / 6 学科分片，Vite 构建零循环分包警告） |
 | 发布分支 | `main` |
 | 当前正式内容 | **4,410 个**学习词条（221 组）、**1,877 道**正式逻辑填空、**633 组**辨析、**453 道**片段阅读 + **60 道**阅读微技、**523 道**可练类比、**640 道**定义、**1,193 道**常识（含 **160 张**历史时间轴/对比/速记卡）、**229 道**政治组合 + **80 组**红蓝易混辨析、**200 组**申论规范词 + **50 例**错因 + **60 道**上位词概括 + **50 题**格子纸工坊 + **12 份**公文格式找茬 + **30 题**材料提炼小标题、**36 组 180 道**固定材料资料题 + **32 题**不动笔速判 + **24 大**数量母题 + **24 条**图推规律 + **3D 空间 / 6 类逻辑 Pro / 翻译推理 40 题 / 力度 PK 36 题**（全科迁移考点 **209 项**）。另有 18 道类比与 20 道逻辑填空待核 |
-| APK 构建核验 | v0.5.0 / versionCode 44，`12,461,784 B`，SHA-256 `9bcf0a0936bb31c16c2c7b8c754f7cef95fc15c1518dfd468390c44a174a45fe`，签名沿用原证书 |
+| APK 构建核验 | v0.5.1 / versionCode 45，`12,467,879 B`，SHA-256 `7e9f46a8fd9e277ec665273d5413d280e76cd0e58a2d5ebb64068a9c6496b32f`，签名沿用原证书 |
+
+### v0.5.1 正式发布（两轮极限打磨 · 每日目标闭环、流式搜索、全刷题器纠错与手册 2.0）
+
+- **每日目标闭环与逾期顺延**：`v050MaturityEngine.ts` 新增 `computeDailyGoalProgress` 与 `findOverdueTodos`；`CognitiveRadarPage.tsx` 驾驶舱新增今日目标进度条及 `10/20/30/50` 快捷切换，`ProfilePage.tsx` 学习偏好新增「每日目标题量」，`PlanPage.tsx` 支持近 7 天未完成计划一键「顺延到今天」。
+- **流式搜索、全站纠错、未刷优先与微专练即时错因**：`GlobalSearchModal.tsx` 改为小分片优先流式加载并支持失败重试；`QuestionErrataModal` 扩展接入 `VerbalChoiceRunner.tsx`、`PoliticalComboRunner.tsx`、`DataAnalysisSetRunner.tsx`、`JudgmentPage.tsx`、`CommonSensePage.tsx` 与 `QuantTemplatesPage.tsx`（覆盖全站 9 套刷题器）；`DataAnalysisPage.tsx`、`QuantTemplatesPage.tsx`、`CommonSensePage.tsx`、`TheoryPage.tsx` 与 `ShenlunPage.tsx` 全部切入 `prioritizeUnseenDrills` 并修复申论错题/闪卡 FSRS 回写；`MicroDrillRunner.tsx` 答错支持直接点选 `getMistakeCauseTags` 归因。
+- **易错手册 2.0 · 闪卡撤回朗读 · 电台慢速重听 · 讲义精读 2.0**：`buildPreExamCheatbookMarkdown` 支持错因频次 Top 诊断、`idiomProgress` + `IDIOM_LIBRARY` 薄弱高频成语与 `MARK_LECTURE_PARTS` 讲义真实中文标题；`ReviewPage.tsx` + `theme.css` 支持一键复制全文与 `body.printing-cheatbook` 纯净打印隔离；`QuickFlashcardStream.tsx` 新增「撤回」（`Ctrl+Z`/`Backspace`）与「朗读」；`AudioStudyPlayer.tsx` 新增 `0.85x` 与「重听本条」；`MarkLectureReader.tsx` 新增「下个未翻」、重点朗读、`A-/A/A+` 字号调节及云同步状态水合。
+- **样式与返回栈加固**：修复 `--surface-card` 与 `--shadow-floating` 未定义变量并补深 `[data-theme='dark'][data-oled='1']` 卡片层级；`ShenlunGridWorkshop.tsx` 接入单题返回栈与 `savedDrafts` 水合；`VerbalChoiceRunner.tsx` 与 `DataAnalysisSetRunner.tsx` 补齐 `1-4 / A-D` 与 `Enter / Space` 快捷键。
+- **验收与发布回执**：`npm test` 336/336（含 `v050-maturity-engine.test.mjs` 两轮单测与两次真文件变异验证）、`test:server:node22` 33/33、`build-verbal-corpus.mjs --check` 与 `e2e-headless.mjs` 全部通过；Android 15 模拟器（未连接物理真机）完成 `v0.5.0 → v0.5.1` 不卸载覆盖安装与 `ACTION_SEND` 实测（`FATAL_COUNT=0`）；GitHub Release [v0.5.1](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.5.1) 与生产均已正式上线（源码提交 `3f6d722`），`/api/health` 返回 `apkReady=true`、`apkVersion="0.5.1"`、`releaseMismatch=false`、`strictMode=true`、`storageEngine="sqlite"`，`/api/release` 返回 `0.5.1 / 45`，`/app/sw.js` 为 `xiaoan-web-assets-v0.5.1-45`、`/app/offline-manifest.json` 总计 `29,128,410 B`（109 项），双源完整下载 APK 均核验为 `12,467,879 B`、SHA-256 `7e9f46a8fd9e277ec665273d5413d280e76cd0e58a2d5ebb64068a9c6496b32f`。APK 需更新到 0.5.1 才能获得上述客户端完整交互打磨、Android 返回栈与原生 TTS 全链路更新；网页版打开即可使用。
 
 ### v0.5.0 正式发布（100 分成熟打磨版 · 分片搜索、崩溃自救、题目纠错与考前易错手册）
 
