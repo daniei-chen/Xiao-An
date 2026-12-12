@@ -26,12 +26,14 @@ import {
   COMMON_SENSE_DRILLS,
   PRACTICE_ANALOGY_DRILLS,
   buildCommonSenseBatch,
+  applyMistakeReviewOutcome,
   buildAnalogyBatch,
   buildKnowledgeLinksForMistake,
   buildPersonalConfusionCards,
   buildRelatedIdiomBatch,
   buildSmartRadioChannels,
   buildUniversalTransferPlan,
+  classifyMistakeMasteryState,
   idiomDrillToPracticeQuestion,
   recommendTargetedMicroDrill,
   TRANSFER_SKILL_SUMMARY,
@@ -45,6 +47,7 @@ import {
   computeWeeklyGrowthSnapshot,
   computeWeeklyStudyReport,
   formatMistakesForExport,
+  generateAutoDraftCardsFromMistakes,
   getMistakeCauseTags,
   readCheckIn,
   uid,
@@ -55,6 +58,7 @@ import { PracticeRunner } from '../components/PracticeRunner';
 import { QuickFlashcardStream } from '../components/QuickFlashcardStream';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { StudyPosterModal } from '../components/StudyPosterModal';
+import { BottomSheet } from '../components/ui/BottomSheet';
 import { ReviewDiagnosisSection } from './review/ReviewDiagnosisSection';
 import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
 import type { PracticeRoute } from './PracticeHome';
@@ -75,6 +79,8 @@ interface ReviewPageProps {
   onToggleMastered: (id: string) => void;
   onSetMistakeCauseTag?: (id: string, causeTag?: MistakeCauseTag) => void;
   onUpdateMistakeMnemonic?: (id: string, userMnemonic: string) => void;
+  onReplaceMistakeItem?: (nextItem: MistakeItem) => void;
+  onDismissAutoDraft?: (id: string) => void;
   onRecordMistakeRetryOutcome?: (id: string, correct: boolean, retryId: string, createdAt: number, transferQuestionId?: string) => void;
   onDeleteMistake: (id: string) => void;
   onClearMastered: () => void;
@@ -209,6 +215,8 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   onToggleMastered,
   onSetMistakeCauseTag,
   onUpdateMistakeMnemonic,
+  onReplaceMistakeItem,
+  onDismissAutoDraft,
   onRecordMistakeRetryOutcome,
   onDeleteMistake,
   onClearMastered,
@@ -240,6 +248,28 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
 
   useEffect(() => {
     if (!initialMistakeId) return;
+    if (initialMistakeId === '__filter__') {
+      setSection('mistakes');
+      setMistakeCat('all');
+      setMistakeSubType('all');
+      setMistakeCause('all');
+      setMistakeDue('all');
+      setMistakeQuery('');
+      setMistakePage(0);
+      if (initialMistakeQuery === 'red_card') {
+        setMistakeStatus('active');
+        setMistakeRedOnly(true);
+        setMistakeUncertainOnly(false);
+      } else if (initialMistakeQuery === 'uncertain') {
+        setMistakeStatus('uncertain');
+        setMistakeRedOnly(false);
+      } else if (initialMistakeQuery === 'auto_draft') {
+        setMistakeStatus('active');
+        setDraftSheetOpen(true);
+      }
+      onClearInitialMistake?.();
+      return;
+    }
     const target = payload.mistakes.find((m) => m.id === initialMistakeId);
     pendingExpandMistakeIdRef.current = initialMistakeId;
     setSection('mistakes');
@@ -263,6 +293,10 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   const [mistakeDue, setMistakeDue] = useState<'all' | 'due' | 'later'>('all');
   const [mistakeUntriedOnly, setMistakeUntriedOnly] = useState(false);
   const [mistakeUncertainOnly, setMistakeUncertainOnly] = useState(false);
+  const [mistakeRedOnly, setMistakeRedOnly] = useState(false);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [draftSheetOpen, setDraftSheetOpen] = useState(false);
+  const [mnemonicLockToast, setMnemonicLockToast] = useState<string | null>(null);
   const [mnemonicDrafts, setMnemonicDrafts] = useState<Record<string, string>>({});
   const [filteredAudioOpen, setFilteredAudioOpen] = useState(false);
   const [mistakePage, setMistakePage] = useState(0);
@@ -431,6 +465,18 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
 
   const nowMs = Date.now();
   const [, setTransferClock] = useState(0);
+  const autoDraftCards = useMemo(
+    () =>
+      generateAutoDraftCardsFromMistakes(
+        payload.mistakes,
+        auxiliaryState?.customMemoryCards ?? []
+      ),
+    [payload.mistakes, auxiliaryState?.customMemoryCards]
+  );
+  const redCardTotal = useMemo(
+    () => payload.mistakes.filter((m) => classifyMistakeMasteryState(m) === 'red_card').length,
+    [payload.mistakes]
+  );
   const causeOptions = useMemo(() => [...new Set(catScopedMistakes.flatMap(item => item.causeTag ? [item.causeTag] : []))], [catScopedMistakes]);
   const search = mistakeQuery.trim().toLowerCase();
   const filteredMistakes = catScopedMistakes.filter(item => {
@@ -438,6 +484,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
     if (mistakeCause !== 'all' && (item.causeTag ?? 'untagged') !== mistakeCause) return false;
     if (mistakeUntriedOnly && (item.reviewCount ?? 0) > 0) return false;
     if (mistakeUncertainOnly && !item.uncertain) return false;
+    if (mistakeRedOnly && classifyMistakeMasteryState(item) !== 'red_card') return false;
     if (mistakeDue !== 'all' && (item.mastered || (mistakeDue === 'due') !== (!item.nextReviewAt || item.nextReviewAt <= nowMs))) return false;
     return !search || `${item.prompt} ${item.expectedAnswer} ${item.materialText ?? ''}`.toLowerCase().includes(search);
   });
@@ -452,7 +499,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
     } else {
       setExpandedMistake(null);
     }
-  }, [mistakeStatus, mistakeCat, mistakeSubType, mistakeCause, mistakeDue, mistakeUntriedOnly, mistakeUncertainOnly, search]);
+  }, [mistakeStatus, mistakeCat, mistakeSubType, mistakeCause, mistakeDue, mistakeUntriedOnly, mistakeUncertainOnly, mistakeRedOnly, search]);
 
   const seedMistake = filteredMistakes.find(item => item.id === expandedMistake);
   const related = useMemo(() => {
@@ -1051,45 +1098,30 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
             </div>
 
             <input className="input-field" aria-label="搜索错题" placeholder="搜索题干、材料或答案" value={mistakeQuery} onChange={event => setMistakeQuery(event.target.value)} />
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <select className="input-field" aria-label="按错因筛选" value={mistakeCause} onChange={event => setMistakeCause(event.target.value)} style={{ flex: 1, minWidth: 0 }}>
-                <option value="all">全部错因</option>
-                <option value="untagged">未标错因</option>
-                {causeOptions.map(cause => <option key={cause} value={cause}>{cause}</option>)}
-              </select>
-              <select className="input-field" aria-label="按到期状态筛选" value={mistakeDue} onChange={event => setMistakeDue(event.target.value as typeof mistakeDue)} style={{ flex: 1, minWidth: 0 }}>
-                <option value="all">全部到期状态</option>
-                <option value="due">今日到期</option>
-                <option value="later">尚未到期</option>
-              </select>
-            </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               <button
                 type="button"
-                className={`chip ${mistakeCause === 'untagged' ? 'chip--active' : ''}`}
+                className={`chip ${mistakeRedOnly ? 'chip--active' : ''}`}
                 style={{ fontSize: 11, padding: '4px 10px' }}
-                aria-pressed={mistakeCause === 'untagged'}
-                onClick={() => setMistakeCause((prev) => (prev === 'untagged' ? 'all' : 'untagged'))}
+                onClick={() => setMistakeRedOnly((v) => !v)}
               >
-                仅未标错因
+                顽固红牌 ({redCardTotal})
               </button>
               <button
                 type="button"
-                className={`chip ${mistakeUntriedOnly ? 'chip--active' : ''}`}
+                className="chip"
                 style={{ fontSize: 11, padding: '4px 10px' }}
-                aria-pressed={mistakeUntriedOnly}
-                onClick={() => setMistakeUntriedOnly((v) => !v)}
+                onClick={() => setDraftSheetOpen(true)}
               >
-                仅未复测 (0次)
+                待确认草稿卡 ({autoDraftCards.length})
               </button>
               <button
                 type="button"
-                className={`chip ${mistakeUncertainOnly ? 'chip--active' : ''}`}
+                className={`chip ${(mistakeCause !== 'all' || mistakeDue !== 'all' || mistakeUntriedOnly || mistakeUncertainOnly) ? 'chip--active' : ''}`}
                 style={{ fontSize: 11, padding: '4px 10px' }}
-                aria-pressed={mistakeUncertainOnly}
-                onClick={() => setMistakeUncertainOnly((v) => !v)}
+                onClick={() => setFilterSheetOpen(true)}
               >
-                ? 犹豫/蒙对
+                高级筛选
               </button>
               {filteredMistakes.length > 0 ? (
                 <button
@@ -1098,10 +1130,15 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                   style={{ fontSize: 11, padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
                   onClick={() => setFilteredAudioOpen(true)}
                 >
-                  <Headphones size={12} /> 听背筛选错题 ({Math.min(40, filteredMistakes.length)})
+                  <Headphones size={12} /> 听背 ({Math.min(40, filteredMistakes.length)})
                 </button>
               ) : null}
             </div>
+            {mnemonicLockToast && (
+              <div role="status" className="explanation-box" style={{ fontSize: 12, padding: '8px 12px', color: 'var(--accent)', fontWeight: 600 }}>
+                {mnemonicLockToast}
+              </div>
+            )}
 
             {storageWarning || retryDraft.warning ? <div role="status" style={{ fontSize: 12 }}>{storageWarning || retryDraft.warning}</div> : null}
             {retryDraft.saved ? (
@@ -1374,16 +1411,85 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                         >
                           {srs.label}
                         </span>
+                        {(() => {
+                          const mState = classifyMistakeMasteryState(m);
+                          if (mState === 'red_card') {
+                            return (
+                              <span
+                                style={{
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                  color: '#ffffff',
+                                  background: 'var(--bad)',
+                                  padding: '2px 7px',
+                                  borderRadius: 999,
+                                }}
+                              >
+                                红牌 ×{m.wrongCount ?? 1}
+                              </span>
+                            );
+                          }
+                          if (mState === 'desensitized') {
+                            return (
+                              <span
+                                style={{
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                  color: 'var(--good)',
+                                  background: 'var(--good-soft)',
+                                  padding: '2px 7px',
+                                  borderRadius: 999,
+                                }}
+                              >
+                                已脱敏斩杀
+                              </span>
+                            );
+                          }
+                          if (!m.mastered && (m.desensitizedStreak ?? 0) > 0) {
+                            return (
+                              <span style={{ fontSize: 10, color: 'var(--accent)', fontWeight: 700 }}>
+                                脱敏 {m.desensitizedStreak}/3
+                              </span>
+                            );
+                          }
+                          return null;
+                        })()}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <button
                           type="button"
                           className={`chip ${m.mastered ? 'active' : ''}`}
                           style={{ padding: '4px 10px', fontSize: 11 }}
-                          onClick={() => onToggleMastered(m.id)}
+                          onClick={() => {
+                            if (m.mastered) {
+                              onToggleMastered(m.id);
+                              return;
+                            }
+                            if (onReplaceMistakeItem) {
+                              const draftMemo = mnemonicDrafts[m.id] ?? m.userMnemonic;
+                              const outcome = applyMistakeReviewOutcome(m, true, false, draftMemo);
+                              if (outcome.needsMnemonicLock) {
+                                setExpandedMistake(m.id);
+                                setMnemonicLockToast('该题为顽固红牌（错 ≥3 次），请先在展开区写 ≥6 字防坑口诀后再继续脱敏斩杀！');
+                                window.setTimeout(() => setMnemonicLockToast(null), 4000);
+                                onReplaceMistakeItem({ ...outcome.item, mastered: false });
+                                return;
+                              }
+                              if (outcome.newlyDesensitized) {
+                                setMnemonicLockToast('连续 3 次自信全对，已触发脱敏斩杀归档！');
+                                window.setTimeout(() => setMnemonicLockToast(null), 3500);
+                              } else {
+                                setMnemonicLockToast(`复测通过 (${outcome.streak}/3)，连续 3 次非犹豫即自动脱敏斩杀`);
+                                window.setTimeout(() => setMnemonicLockToast(null), 2600);
+                              }
+                              onReplaceMistakeItem(outcome.item);
+                              return;
+                            }
+                            onToggleMastered(m.id);
+                          }}
                         >
                           <Check size={11} style={{ marginRight: 2, verticalAlign: '-1px' }} />
-                          {m.mastered ? '已掌握' : '掌握'}
+                          {m.mastered ? '已掌握' : '复测过'}
                         </button>
                         <button
                           type="button"
@@ -1677,6 +1783,122 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
           </div>
         </div>
       ) : null}
+
+      <BottomSheet
+        open={filterSheetOpen}
+        title="错题高级筛选"
+        subtitle="收纳次级过滤项，保持手机首屏整洁"
+        onClose={() => setFilterSheetOpen(false)}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <select className="input-field" aria-label="按错因筛选" value={mistakeCause} onChange={(event) => setMistakeCause(event.target.value)}>
+            <option value="all">全部错因</option>
+            <option value="untagged">未标错因</option>
+            {causeOptions.map((cause) => <option key={cause} value={cause}>{cause}</option>)}
+          </select>
+          <select className="input-field" aria-label="按到期状态筛选" value={mistakeDue} onChange={(event) => setMistakeDue(event.target.value as typeof mistakeDue)}>
+            <option value="all">全部到期状态</option>
+            <option value="due">今日到期</option>
+            <option value="later">尚未到期</option>
+          </select>
+          <div className="chip-row">
+            <button
+              type="button"
+              className={`chip ${mistakeCause === 'untagged' ? 'chip--active' : ''}`}
+              aria-pressed={mistakeCause === 'untagged'}
+              onClick={() => setMistakeCause((prev) => (prev === 'untagged' ? 'all' : 'untagged'))}
+            >
+              仅未标错因
+            </button>
+            <button
+              type="button"
+              className={`chip ${mistakeUntriedOnly ? 'chip--active' : ''}`}
+              aria-pressed={mistakeUntriedOnly}
+              onClick={() => setMistakeUntriedOnly((v) => !v)}
+            >
+              仅未复测 (0次)
+            </button>
+            <button
+              type="button"
+              className={`chip ${mistakeUncertainOnly ? 'chip--active' : ''}`}
+              aria-pressed={mistakeUncertainOnly}
+              onClick={() => setMistakeUncertainOnly((v) => !v)}
+            >
+              ? 犹豫/蒙对
+            </button>
+            <button
+              type="button"
+              className={`chip ${mistakeRedOnly ? 'chip--active' : ''}`}
+              aria-pressed={mistakeRedOnly}
+              onClick={() => setMistakeRedOnly((v) => !v)}
+            >
+              仅看顽固红牌
+            </button>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-pill"
+            onClick={() => setFilterSheetOpen(false)}
+          >
+            查看结果 ({filteredMistakes.length} 题)
+          </button>
+        </div>
+      </BottomSheet>
+
+      <BottomSheet
+        open={draftSheetOpen}
+        title="错题自动生成的待确认草稿卡"
+        subtitle="多次错题与标定犹豫题已自动提取 {{关键词}} 正解，可一键收编进记忆 OS"
+        onClose={() => setDraftSheetOpen(false)}
+      >
+        {autoDraftCards.length === 0 ? (
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)', padding: '12px 0' }}>
+            暂无新的自动草稿卡。遇到错 ≥2 次或标「? 犹豫」的未掌握错题时，会自动在这里汇总待收编。
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {autoDraftCards.map((draft) => (
+              <div key={draft.id} className="surface-pill" style={{ padding: 12, borderRadius: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span className="pill-tag">{draft.reasonLabel}</span>
+                  <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{draft.tag}</span>
+                </div>
+                <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.5 }}>{draft.front}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{draft.back}</div>
+                <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                  {onSaveMemoryCard && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => {
+                        onSaveMemoryCard({
+                          front: draft.front,
+                          back: draft.back,
+                          tag: draft.tag,
+                          source: draft.source,
+                        });
+                        setExportToast('草稿卡已收进个人记忆 OS');
+                        window.setTimeout(() => setExportToast(''), 2000);
+                      }}
+                    >
+                      ✓ 收进记忆 OS
+                    </button>
+                  )}
+                  {onDismissAutoDraft && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => onDismissAutoDraft(draft.mistakeId)}
+                    >
+                      × 忽略
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </BottomSheet>
     </div>
   );
 };

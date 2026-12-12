@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import {
   AnswerInputMode,
   AuxiliaryDrillPrefs,
+  DATA_3STEP_CHAIN_DRILLS,
   DATA_ANALYSIS_ITEMS,
   DATA_FORMULA_REFLEX_DRILLS,
   DATA_MENTAL_JUDGE_DRILLS,
@@ -34,6 +35,10 @@ import { PaginationBar } from '../components/ui/PaginationBar';
 import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
 import { registerBackHandler } from '../utils/nativeBridge';
 
+const DataThreeStepRunner = lazy(() =>
+  import('../components/DataThreeStepRunner').then((m) => ({ default: m.DataThreeStepRunner }))
+);
+
 interface DataAnalysisPageProps {
   preferences: UserPreferences;
   records?: PracticeRecord[];
@@ -41,7 +46,7 @@ interface DataAnalysisPageProps {
   seenIds?: string[];
   initialType?: DataAnalysisType;
   initialCount?: number;
-  initialMode?: 'hub' | 'full_set';
+  initialMode?: 'hub' | 'full_set' | 'data_3step';
   autoStart?: boolean;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onMarkSeen?: (ids: string[]) => void;
@@ -84,6 +89,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   onBack,
 }) => {
   const [fullSetMode, setFullSetMode] = useState(initialMode === 'full_set');
+  const [threeStepMode, setThreeStepMode] = useState(initialMode === 'data_3step');
   const [materialPicker, setMaterialPicker] = useState(false);
   const [materialPage, setMaterialPage] = useState(0);
   const [fixedMaterialId, setFixedMaterialId] = useState<string | null>(null);
@@ -272,6 +278,21 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
       })),
     });
   };
+
+  if (threeStepMode) {
+    return (
+      <Suspense fallback={<div className="app-shell" role="status">正在载入三步连环训练…</div>}>
+        <DataThreeStepRunner
+          backLabel="资料分析"
+          soundEnabled={preferences.soundEnabled}
+          onRecord={(r) => onCompleteSession(r, [])}
+          onMistake={(m) => onMistake?.(m)}
+          onSaveCard={(card) => onSaveMemoryCard?.(card)}
+          onBack={() => setThreeStepMode(false)}
+        />
+      </Suspense>
+    );
+  }
 
   if (microRunner) {
     return (
@@ -513,6 +534,14 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
         <strong>不动笔 10 秒速判</strong>
         <span className="home-module__right">
           <span className="home-module__meta">两期比重/间隔/混合/列式 · 32 题</span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </span>
+      </button>
+
+      <button type="button" className="home-module" onClick={() => setThreeStepMode(true)}>
+        <strong>10 秒三步连环（不动笔）</strong>
+        <span className="home-module__right">
+          <span className="home-module__meta">判题型 → 选列式 → 挑估算 · {DATA_3STEP_CHAIN_DRILLS.length} 题</span>
           <ChevronRight size={16} aria-hidden="true" />
         </span>
       </button>

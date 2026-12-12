@@ -2811,57 +2811,6 @@ html {
   font-size: 16px;
 }
 
-@media print {
-  .tablet-sidebar,
-  .floating-tab-wrap,
-  .floating-tab-scrim,
-  .ios-nav-bar button {
-    display: none !important;
-  }
-
-  .app-shell {
-    max-width: 100% !important;
-    padding: 0 !important;
-  }
-
-  body.printing-cheatbook * {
-    visibility: hidden !important;
-  }
-
-  body.printing-cheatbook .cheatbook-print-overlay,
-  body.printing-cheatbook .cheatbook-print-overlay * {
-    visibility: visible !important;
-  }
-
-  body.printing-cheatbook .cheatbook-print-overlay {
-    position: static !important;
-    background: transparent !important;
-    padding: 0 !important;
-  }
-
-  body.printing-cheatbook .cheatbook-print-sheet {
-    position: static !important;
-    max-width: 100% !important;
-    max-height: none !important;
-    box-shadow: none !important;
-    border: none !important;
-    padding: 0 !important;
-  }
-
-  body.printing-cheatbook .cheatbook-print-pre {
-    overflow: visible !important;
-    max-height: none !important;
-    background: #ffffff !important;
-    color: #000000 !important;
-    font-size: 11px !important;
-    line-height: 1.65 !important;
-  }
-
-  body.printing-cheatbook .cheatbook-print-hide {
-    display: none !important;
-  }
-}
-
 /* ==================== v0.3.0 Visual Craft & Fast-Flow Micro-Drills ==================== */
 .chip {
   transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
@@ -3659,43 +3608,6 @@ html {
   color: #ffffff;
   background: linear-gradient(135deg, #0070e0 0%, #5b5fe3 55%, #7c3aed 100%);
   animation: comboPulse 1.6s ease-in-out infinite;
-}
-
-.flashcard-3d-stage {
-  perspective: 1100px;
-  position: relative;
-}
-
-.flashcard-3d-inner {
-  transform-style: preserve-3d;
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
-}
-
-.flashcard-3d-inner--flipped {
-  box-shadow: 0 8px 24px -6px rgba(var(--accent-rgb), 0.22), var(--shadow-elevated);
-}
-
-.flashcard-3d-badge {
-  position: absolute;
-  top: 14px;
-  padding: 4px 10px;
-  border-radius: 99px;
-  font-size: 12px;
-  font-weight: 800;
-  pointer-events: none;
-  z-index: 4;
-}
-
-.flashcard-3d-badge--known {
-  right: 14px;
-  color: #ffffff;
-  background: var(--good);
-}
-
-.flashcard-3d-badge--vague {
-  left: 14px;
-  color: #ffffff;
-  background: var(--warn);
 }
 
 .clear-zero-badge {

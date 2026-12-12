@@ -53,9 +53,13 @@ import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner
 import { QuickFlashcardItem, QuickFlashcardStream } from '../components/QuickFlashcardStream';
 import { PaginationBar } from '../components/ui/PaginationBar';
 import { ShenlunPracticePanels } from './shenlun/ShenlunPracticePanels';
+import { BottomSheet } from '../components/ui/BottomSheet';
 
 const ShenlunFormatBugView = lazy(() =>
   import('../components/ShenlunFormatBugView').then((m) => ({ default: m.ShenlunFormatBugView }))
+);
+const ShenlunHighlightTranslateView = lazy(() =>
+  import('../components/ShenlunHighlightTranslateView').then((m) => ({ default: m.ShenlunHighlightTranslateView }))
 );
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
@@ -69,6 +73,7 @@ interface ShenlunPageProps {
   initialTab?: ShenlunTab;
   initialPaper?: AnhuiPaperId;
   initialWorkshopId?: string;
+  initialMode?: 'translate';
   savedIds: string[];
   masteredIds: string[];
   auxiliaryState?: AuxiliaryStudyState;
@@ -166,6 +171,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
   initialTab = 'countermeasures',
   initialPaper = 'A',
   initialWorkshopId,
+  initialMode,
   savedIds,
   masteredIds,
   auxiliaryState,
@@ -182,7 +188,9 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
   onBack,
 }) => {
   const [tab, setTab] = useState<ShenlunTab>(initialWorkshopId ? 'workshop' : initialTab);
+  const [translateOpen, setTranslateOpen] = useState(initialMode === 'translate');
   const [cmCat, setCmCat] = useState<'全部' | CountermeasureItem['category']>('全部');
+  const [cmFilterSheetOpen, setCmFilterSheetOpen] = useState(false);
   const [cmSearch, setCmSearch] = useState('');
   const [clozeMode, setClozeMode] = useState(false);
   const [revealedCloze, setRevealedCloze] = useState<Set<string>>(() => new Set());
@@ -660,6 +668,24 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
     );
   }
 
+  if (translateOpen) {
+    return (
+      <Suspense fallback={<div className="app-shell" role="status">正在载入划词规范转译…</div>}>
+        <ShenlunHighlightTranslateView
+          backLabel="申论"
+          soundEnabled={soundEnabled}
+          onRecord={(r) => onSavePracticeRecord?.(r)}
+          onMistake={(m) => onMistake?.(m)}
+          onSaveCard={(card) => onSaveMemoryCard?.({ ...card, tag: card.tag || '申论划词转译' })}
+          onBack={() => {
+            setTranslateOpen(false);
+            scrollPageToTop(false);
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   return (
     <div className="app-shell app-shell--no-tab" style={{ gap: 12 }}>
       {copyToast ? (
@@ -780,9 +806,9 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
             ) : null}
           </div>
 
-          {/* Search + Category Pills */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ position: 'relative' }}>
+          {/* Search + Category BottomSheet Trigger */}
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div style={{ position: 'relative', flex: 1 }}>
               <Search
                 size={15}
                 color="var(--text-muted)"
@@ -790,25 +816,20 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
               />
               <input
                 className="input-field"
-                style={{ paddingLeft: 35, paddingTop: 9, paddingBottom: 9, fontSize: 13.5 }}
-                placeholder="搜痛点词或对策（如：推诿、首违不罚、资金、老人、滞销）"
+                style={{ paddingLeft: 35, paddingTop: 9, paddingBottom: 9, fontSize: 13 }}
+                placeholder="搜痛点词或对策（如：推诿、首违不罚、资金、老人）"
                 value={cmSearch}
                 onChange={(e) => setCmSearch(e.target.value)}
               />
             </div>
-            <div className="pill-scroll">
-              {(['全部', ...COUNTERMEASURE_CATEGORIES] as const).map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  className={`chip ${cmCat === cat ? 'active' : ''}`}
-                  style={{ padding: '5px 12px', fontSize: 12 }}
-                  onClick={() => setCmCat(cat)}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
+            <button
+              type="button"
+              className={`chip ${cmCat !== '全部' ? 'chip--active' : ''}`}
+              style={{ padding: '8px 12px', fontSize: 12, flexShrink: 0 }}
+              onClick={() => setCmFilterSheetOpen(true)}
+            >
+              分类：{cmCat}
+            </button>
           </div>
 
           {/* Countermeasure Cards */}
@@ -1532,6 +1553,17 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                 style={{ fontSize: 12, padding: '4px 10px' }}
                 onClick={() => {
                   triggerHaptic('light');
+                  setTranslateOpen(true);
+                }}
+              >
+                <Sparkles size={12} /> 微段落划词→规范转译 (30 题)
+              </button>
+              <button
+                type="button"
+                className="chip"
+                style={{ fontSize: 12, padding: '4px 10px' }}
+                onClick={() => {
+                  triggerHaptic('light');
                   setTermFlashItems(
                     SHENLUN_DOC_BLOCK_CARDS.map((c) => ({
                       id: c.id,
@@ -1689,6 +1721,28 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
           )}
         </>
       )}
+
+      <BottomSheet
+        open={cmFilterSheetOpen}
+        title="筛选申论对策分类"
+        onClose={() => setCmFilterSheetOpen(false)}
+      >
+        <div className="chip-row">
+          {(['全部', ...COUNTERMEASURE_CATEGORIES] as const).map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              className={`chip ${cmCat === cat ? 'chip--active' : ''}`}
+              onClick={() => {
+                setCmCat(cat);
+                setCmFilterSheetOpen(false);
+              }}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+      </BottomSheet>
     </div>
   );
 };

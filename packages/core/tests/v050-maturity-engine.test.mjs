@@ -345,7 +345,11 @@ test('v0.5.0+ 全量成熟守卫: 渐进搜索重试、闪卡撤回朗读、电�
   const shenlunSrc = fs.readFileSync(path.join(REPO_DIR, 'apps', 'web', 'src', 'pages', 'ShenlunPage.tsx'), 'utf8');
   assert.ok(shenlunSrc.includes('onMistake={onMistake}') && shenlunSrc.includes('onRateFsrs='));
 
-  const themeCss = fs.readFileSync(path.join(REPO_DIR, 'apps', 'web', 'src', 'styles', 'theme.css'), 'utf8');
+  const mainSrc = fs.readFileSync(path.join(REPO_DIR, 'apps', 'web', 'src', 'main.tsx'), 'utf8');
+  assert.ok(mainSrc.includes("import './styles/print.css'"));
+  const themeCss = fs.readFileSync(path.join(REPO_DIR, 'apps', 'web', 'src', 'styles', 'theme.css'), 'utf8')
+    + '\n'
+    + fs.readFileSync(path.join(REPO_DIR, 'apps', 'web', 'src', 'styles', 'print.css'), 'utf8');
   assert.ok(themeCss.includes('body.printing-cheatbook') && themeCss.includes('.cheatbook-print-overlay'));
 
   const errataHosts = [

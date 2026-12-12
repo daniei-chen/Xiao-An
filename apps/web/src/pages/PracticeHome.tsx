@@ -32,7 +32,7 @@ import { ShenlunTab } from './ShenlunPage';
 export type PracticeRoute =
   | { view: 'home' }
   | { view: 'basic_calc'; initialType?: BasicCalcType; initialCount?: number; autoStart?: boolean }
-  | { view: 'data_analysis'; initialType?: DataAnalysisType; initialCount?: number; initialMode?: 'hub' | 'full_set'; autoStart?: boolean }
+  | { view: 'data_analysis'; initialType?: DataAnalysisType; initialCount?: number; initialMode?: 'hub' | 'full_set' | 'data_3step'; autoStart?: boolean }
   | { view: 'quant_templates'; initialTopic?: QuantTemplateTopic | 'all' }
   | { view: 'one_table' }
   | { view: 'cognitive'; initialGameId?: CognitiveGameId }
@@ -40,7 +40,7 @@ export type PracticeRoute =
   | { view: 'warmup' }
   | {
       view: 'idioms';
-      initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'library' | 'pair_nuance' | 'reading_structure' | 'order_anchor';
+      initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'library' | 'pair_nuance' | 'reading_structure' | 'order_anchor' | 'reading_distractor' | 'word_chain';
       initialRoundSize?: number;
       initialScope?: StudyQueueScope;
       initialWordId?: string;
@@ -48,8 +48,8 @@ export type PracticeRoute =
       initialContextWords?: string[];
     }
   | { view: 'theory'; initialCardId?: string; initialSection?: 'lecture' | 'combo' | 'cards' | 'redblue'; initialLectureTopicId?: string }
-  | { view: 'shenlun'; initialTab?: ShenlunTab; initialPaper?: AnhuiPaperId; initialWorkshopId?: string }
-  | { view: 'judgment'; initialMode?: 'hub' | 'graphic' | 'logic' | 'analogy' | 'definition' | 'feature_trigger' | 'analogy_secondary' | 'def_component' | 'logic_translation' | 'argument_pk' | 'logic_breakthrough' }
+  | { view: 'shenlun'; initialTab?: ShenlunTab; initialPaper?: AnhuiPaperId; initialWorkshopId?: string; initialMode?: 'translate' }
+  | { view: 'judgment'; initialMode?: 'hub' | 'graphic' | 'logic' | 'analogy' | 'definition' | 'feature_trigger' | 'analogy_secondary' | 'def_component' | 'logic_translation' | 'argument_pk' | 'logic_breakthrough' | 'logic_fallacy' | 'argument_killshot' | 'graphic_twin' }
   | { view: 'common_sense'; initialTopic?: CommonSenseTopic | 'all'; initialDetailId?: string }
   | { view: 'micro_mock' }
   | { view: 'genesis_lab' }

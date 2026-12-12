@@ -41,13 +41,15 @@ import {
   buildPocketFoldableHtml,
   exportMemoryCardsToMarkdown,
   generateCubeFoldQuestion,
-  parseBulkMemoryCards,
   parseCustomClozeNote,
+  parseExternalStudyNotes,
+  type ExternalNoteFormat,
   uid,
 } from '@xingce/core';
 import { AudioStudyPlayer } from '../components/AudioStudyPlayer';
 import { QuickFlashcardStream } from '../components/QuickFlashcardStream';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { BottomSheet } from '../components/ui/BottomSheet';
 import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 
@@ -193,7 +195,9 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
     '两期比重差 :: (A/B)×(a-b)/(1+a) :: 资料分析\n只能说“推动”，不能说“主导” :: 市场对资源配置起决定性作用 :: 政治理论'
   );
   const [bulkTag, setBulkTag] = useState('批量笔记');
+  const [bulkFormat, setBulkFormat] = useState<ExternalNoteFormat>('auto');
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [deckFilterSheetOpen, setDeckFilterSheetOpen] = useState(false);
   const [cardDeckFilter, setCardDeckFilter] = useState<string>('all');
   const [cardStarOnly, setCardStarOnly] = useState(false);
   const [cardFlashOpen, setCardFlashOpen] = useState(false);
@@ -207,7 +211,11 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
   );
   const [revealedBlanks, setRevealedBlanks] = useState<Record<number, boolean>>({});
   const parsedPreview = useMemo(() => parseCustomClozeNote(noteRaw, noteTitle), [noteRaw, noteTitle]);
-  const parsedBulkPreview = useMemo(() => parseBulkMemoryCards(bulkRaw, bulkTag), [bulkRaw, bulkTag]);
+  const parsedExternalResult = useMemo(
+    () => parseExternalStudyNotes(bulkRaw, bulkFormat),
+    [bulkRaw, bulkFormat]
+  );
+  const parsedBulkPreview = parsedExternalResult.cards;
 
   useEffect(() => {
     if (cardFlashOpen || cardAudioOpen) return;
@@ -1070,9 +1078,17 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
                       type="button"
                       className={`chip ${bulkOpen ? 'chip--active' : ''}`}
                       style={{ fontSize: 11, padding: '4px 9px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
-                      onClick={() => setBulkOpen((v) => !v)}
+                      onClick={() => setBulkOpen(true)}
                     >
-                      <Upload size={12} /> {bulkOpen ? '收起批量粘贴' : 'Markdown / CSV 批量导入'}
+                      <Upload size={12} /> 智能导入 (粉笔/微信读书/Anki)
+                    </button>
+                    <button
+                      type="button"
+                      className="chip"
+                      style={{ fontSize: 11, padding: '4px 9px' }}
+                      onClick={() => setDeckFilterSheetOpen(true)}
+                    >
+                      筛选卡组 ({cardDeckFilter === 'all' ? '全部' : cardDeckFilter})
                     </button>
                     {customMemoryCards.length > 0 ? (
                       <>
@@ -1160,40 +1176,6 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
                   </div>
                 ) : null}
 
-                {bulkOpen ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4, borderTop: '1px solid var(--border)' }}>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                      每行一张：支持 <code style={{ fontWeight: 700 }}>正面 :: 背面 :: 标签</code>、CSV <code style={{ fontWeight: 700 }}>正面,背面,标签</code> 或 <code style={{ fontWeight: 700 }}>|</code> / Tab 分隔，将自动打通 FSRS、单手闪卡与「我的私人笔记台」电台。
-                    </div>
-                    <input
-                      className="input-field"
-                      value={bulkTag}
-                      onChange={(e) => setBulkTag(e.target.value)}
-                      placeholder="默认标签（行内未写标签时使用）"
-                    />
-                    <textarea
-                      className="input-field"
-                      rows={5}
-                      value={bulkRaw}
-                      onChange={(e) => setBulkRaw(e.target.value)}
-                      placeholder="粘贴 Markdown/CSV 记忆卡文本…"
-                      style={{ fontSize: 12.5, lineHeight: 1.5 }}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-pill"
-                      disabled={parsedBulkPreview.length === 0 || !onAddMemoryCardsBulk}
-                      onClick={() => {
-                        if (parsedBulkPreview.length === 0) return;
-                        triggerHaptic('success');
-                        onAddMemoryCardsBulk?.(parsedBulkPreview);
-                        setBulkOpen(false);
-                      }}
-                    >
-                      <Plus size={14} /> 解析预览 {parsedBulkPreview.length} 张 · 一键导入云同步卡库
-                    </button>
-                  </div>
-                ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <input
                       className="input-field"
@@ -1253,7 +1235,6 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
                       <Plus size={14} /> 存入私人卡库（支持 **关键词** / {'{{关键词}}'}）
                     </button>
                   </div>
-                )}
               </div>
 
               {customMemoryCards.length > 0 ? (
@@ -1431,6 +1412,127 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
           )}
         </div>
       )}
+
+      <BottomSheet
+        open={bulkOpen}
+        title="智能切卡批量导入"
+        subtitle="支持粉笔错题解析 / 微信读书笔记 / Anki Tab / Markdown CSV（全本地零依赖）"
+        onClose={() => setBulkOpen(false)}
+        footer={
+          <button
+            type="button"
+            className="btn btn-primary btn-pill"
+            style={{ width: '100%' }}
+            disabled={parsedBulkPreview.length === 0 || !onAddMemoryCardsBulk}
+            onClick={() => {
+              if (parsedBulkPreview.length === 0) return;
+              triggerHaptic('success');
+              onAddMemoryCardsBulk?.(parsedBulkPreview);
+              setBulkOpen(false);
+            }}
+          >
+            <Plus size={14} /> 导入 {parsedBulkPreview.length} 张记忆卡（格式：{parsedExternalResult.formatDetected}）
+          </button>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="chip-row">
+            {[
+              { id: 'auto' as const, label: '自动识别' },
+              { id: 'fenbi' as const, label: '粉笔错题' },
+              { id: 'weread' as const, label: '微信读书' },
+              { id: 'anki' as const, label: 'Anki 制表符' },
+            ].map((fmt) => (
+              <button
+                key={fmt.id}
+                type="button"
+                className={`chip ${bulkFormat === fmt.id ? 'chip--active' : ''}`}
+                onClick={() => setBulkFormat(fmt.id)}
+              >
+                {fmt.label}
+              </button>
+            ))}
+          </div>
+          <input
+            className="input-field"
+            value={bulkTag}
+            onChange={(e) => setBulkTag(e.target.value)}
+            placeholder="默认标签（行内未带标签时使用）"
+          />
+          <textarea
+            className="input-field"
+            rows={6}
+            value={bulkRaw}
+            onChange={(e) => setBulkRaw(e.target.value)}
+            placeholder="粘贴粉笔【题目】【答案】【解析】、微信读书 ◆ 划线、Anki Tab 或 正面::背面…"
+            style={{ fontSize: 12, lineHeight: 1.5 }}
+          />
+          {parsedBulkPreview.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
+                预览首 {Math.min(3, parsedBulkPreview.length)} 张（共解析 {parsedBulkPreview.length} 张）
+              </div>
+              {parsedBulkPreview.slice(0, 3).map((card) => (
+                <div
+                  key={card.id}
+                  style={{
+                    padding: 10,
+                    borderRadius: 14,
+                    background: 'var(--surface-alt)',
+                    fontSize: 12,
+                    lineHeight: 1.5,
+                  }}
+                >
+                  <div style={{ fontWeight: 700 }}>{card.front}</div>
+                  <div style={{ color: 'var(--text-secondary)', marginTop: 2 }}>{card.back}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </BottomSheet>
+
+      <BottomSheet
+        open={deckFilterSheetOpen}
+        title="筛选记忆卡组"
+        onClose={() => setDeckFilterSheetOpen(false)}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <button
+            type="button"
+            className={`chip ${cardStarOnly ? 'chip--active' : ''}`}
+            style={{ justifyContent: 'center' }}
+            onClick={() => setCardStarOnly((v) => !v)}
+          >
+            <Star size={12} /> {cardStarOnly ? '已启用：仅看标星卡' : '全部（含未标星）'}
+          </button>
+          <div className="chip-row">
+            <button
+              type="button"
+              className={`chip ${cardDeckFilter === 'all' ? 'chip--active' : ''}`}
+              onClick={() => {
+                setCardDeckFilter('all');
+                setDeckFilterSheetOpen(false);
+              }}
+            >
+              全部卡组 ({customMemoryCards.length})
+            </button>
+            {availableDecks.map((dk) => (
+              <button
+                key={dk}
+                type="button"
+                className={`chip ${cardDeckFilter === dk ? 'chip--active' : ''}`}
+                onClick={() => {
+                  setCardDeckFilter(dk);
+                  setDeckFilterSheetOpen(false);
+                }}
+              >
+                {dk}
+              </button>
+            ))}
+          </div>
+        </div>
+      </BottomSheet>
     </div>
   );
 };

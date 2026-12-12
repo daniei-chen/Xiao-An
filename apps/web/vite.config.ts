@@ -124,6 +124,12 @@ export default defineConfig({
           if (normId.includes('/packages/core/') && normId.includes('/v070MemoryOs.')) {
             return 'data-v070-memory-os';
           }
+          if (normId.includes('/packages/core/') && normId.includes('/v080CoachEngine.')) {
+            return 'data-v080-coach';
+          }
+          if (normId.includes('/packages/core/') && normId.includes('/v080AdvancedDrills.')) {
+            return 'data-v080-drills';
+          }
           if (
             normId.includes('/packages/core/') &&
             (normId.includes('/commonSense.') ||

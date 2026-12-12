@@ -65,6 +65,9 @@ import { SettlementRing } from '../components/SettlementRing';
 const JudgmentMicroView = lazy(() =>
   import('./judgment/JudgmentMicroView').then((m) => ({ default: m.JudgmentMicroView }))
 );
+const GraphicTwinBranchView = lazy(() =>
+  import('../components/GraphicTwinBranchView').then((m) => ({ default: m.GraphicTwinBranchView }))
+);
 
 type JudgmentMode =
   | 'hub'
@@ -80,7 +83,8 @@ type JudgmentMode =
   | 'argument_pk'
   | 'logic_breakthrough'
   | 'argument_killshot'
-  | 'logic_fallacy';
+  | 'logic_fallacy'
+  | 'graphic_twin';
 
 interface JudgmentPageProps {
   preferences: UserPreferences;
@@ -1055,6 +1059,7 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
 
   const modes = [
     { id: 'graphic' as const, title: '图形推理', meta: `${Object.keys(GRAPHIC_RULE_LABELS).length} 类规律`, tint: '#007AFF', Icon: Shapes },
+    { id: 'graphic_twin' as const, title: '易混特征图·双图分流树', meta: '24 组对照', tint: '#2563EB', Icon: Shapes },
     { id: 'feature_trigger' as const, title: '特征图 3 秒反应', meta: '24 题', tint: '#0EA5E9', Icon: Zap },
     { id: 'spatial' as const, title: '空间重构', meta: `${SPATIAL_NET_TYPES.length + 1} 类展开/三视图`, tint: '#AF52DE', Icon: Box },
     { id: 'logic' as const, title: '逻辑判断', meta: `${LOGIC_SUBTOPICS.length + LOGIC_PRO_TOPICS.length} 类题型`, tint: '#5856D6', Icon: Compass },
@@ -1069,6 +1074,24 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
     { id: 'def_component' as const, title: '定义成分高亮', meta: '24 题', tint: '#10B981', Icon: Sparkles },
   ];
   const activeMode = modes.find((item) => item.id === mode);
+
+  if (!inSession && !finishedRecord && mode === 'graphic_twin') {
+    return (
+      <Suspense fallback={<div className="app-shell" role="status">正在载入双图分流对照…</div>}>
+        <GraphicTwinBranchView
+          backLabel="判断推理"
+          soundEnabled={preferences.soundEnabled}
+          onRecord={(r) => onCompleteSession(r, [])}
+          onMistake={(m) => onMistake?.(m)}
+          onSaveCard={(card) => onSaveMemoryCard?.(card)}
+          onBack={() => {
+            setMode('hub');
+            scrollPageToTop(false);
+          }}
+        />
+      </Suspense>
+    );
+  }
 
   if (
     !inSession &&

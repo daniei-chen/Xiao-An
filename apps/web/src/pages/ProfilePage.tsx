@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Cloud,
   Database,
+  Eye,
   Gauge,
   Globe,
   HardDrive,
@@ -19,6 +20,7 @@ import {
   MessageSquarePlus,
   Moon,
   PenTool,
+  Smartphone,
   Sparkles,
   Sun,
   Trash2,
@@ -1313,6 +1315,66 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     }))
                   }
                   aria-label="深色纯黑 OLED 护眼"
+                >
+                  <span className="toggle-thumb" />
+                </button>
+              </div>
+
+              <div className="inset-divider" />
+
+              <div className="inset-row">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span className="settings-icon" style={{ background: '#F59E0B' }}>
+                    <Eye size={16} />
+                  </span>
+                  <div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>护眼暖纸色主题</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>浅色模式下切换米黄暖纸底护眼</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={'toggle-switch' + (auxiliaryState?.drillPrefs?.warmPaper ? ' on' : '')}
+                  onClick={() =>
+                    onUpdateAuxiliaryState?.((prev) => ({
+                      ...prev,
+                      drillPrefs: {
+                        ...(prev.drillPrefs ?? {}),
+                        warmPaper: !prev.drillPrefs?.warmPaper,
+                      },
+                    }))
+                  }
+                  aria-label="护眼暖纸色主题"
+                >
+                  <span className="toggle-thumb" />
+                </button>
+              </div>
+
+              <div className="inset-divider" />
+
+              <div className="inset-row">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span className="settings-icon" style={{ background: '#0EA5E9' }}>
+                    <Smartphone size={16} />
+                  </span>
+                  <div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>通勤单手拇指模式</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>小屏刷题把核心操作栏下沉至底部拇指区</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={'toggle-switch' + (auxiliaryState?.drillPrefs?.oneHandMode ? ' on' : '')}
+                  onClick={() =>
+                    onUpdateAuxiliaryState?.((prev) => ({
+                      ...prev,
+                      drillPrefs: {
+                        ...(prev.drillPrefs ?? {}),
+                        oneHandMode: !prev.drillPrefs?.oneHandMode,
+                      },
+                    }))
+                  }
+                  aria-label="通勤单手拇指模式"
                 >
                   <span className="toggle-thumb" />
                 </button>

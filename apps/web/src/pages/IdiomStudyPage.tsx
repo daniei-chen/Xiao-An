@@ -82,8 +82,12 @@ const VerbalChoiceRunner = lazy(() =>
 const VerbalMicroView = lazy(() =>
   import('./verbal/VerbalMicroView').then((m) => ({ default: m.VerbalMicroView }))
 );
+const WordExamChainView = lazy(() =>
+  import('./verbal/WordExamChainView').then((m) => ({ default: m.WordExamChainView }))
+);
 const VerbalCorpusPage = lazy(() => import('./VerbalCorpusPage').then((module) => ({ default: module.VerbalCorpusPage })));
 const ContentAuditPage = lazy(() => import('./ContentAuditPage').then((module) => ({ default: module.ContentAuditPage })));
+import { BottomSheet } from '../components/ui/BottomSheet';
 
 interface IdiomStudyPageProps {
   progress: Record<string, IdiomMemoryState>;
@@ -91,7 +95,7 @@ interface IdiomStudyPageProps {
   xp: number;
   bestStreak: number;
   soundEnabled: boolean;
-  initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'library' | 'pair_nuance' | 'reading_structure' | 'order_anchor' | 'reading_distractor';
+  initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'library' | 'pair_nuance' | 'reading_structure' | 'order_anchor' | 'reading_distractor' | 'word_chain';
   initialRoundSize?: number;
   initialScope?: StudyQueueScope;
   initialWordId?: string;
@@ -173,8 +177,8 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   onUpdateDrillPrefs,
   onBack,
 }) => {
-  const [view, setView] = useState<'hub' | 'memory' | 'library' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'sentence' | 'pair_nuance' | 'reading_structure' | 'order_anchor' | 'reading_distractor' | 'summary' | 'corpus' | 'audit'>(
-    initialMode === 'context' || initialMode === 'reading' || initialMode === 'confusable' || initialMode === 'library' || initialMode === 'pair_nuance' || initialMode === 'reading_structure' || initialMode === 'order_anchor' || initialMode === 'reading_distractor' ? initialMode : 'hub'
+  const [view, setView] = useState<'hub' | 'memory' | 'library' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'sentence' | 'pair_nuance' | 'reading_structure' | 'order_anchor' | 'reading_distractor' | 'word_chain' | 'summary' | 'corpus' | 'audit'>(
+    initialMode === 'context' || initialMode === 'reading' || initialMode === 'confusable' || initialMode === 'library' || initialMode === 'pair_nuance' || initialMode === 'reading_structure' || initialMode === 'order_anchor' || initialMode === 'reading_distractor' || initialMode === 'word_chain' ? initialMode : 'hub'
   );
   const [confusableQuery, setConfusableQuery] = useState(initialConfusableQuery ?? '');
   const [confusablePage, setConfusablePage] = useState(0);
@@ -196,6 +200,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   // Library browser state
   const [searchQuery, setSearchQuery] = useState('');
   const [libFilter, setLibFilter] = useState<'groups' | 'custom' | 'due' | 'weak' | 'unseen' | 'slashed'>('groups');
+  const [libFilterSheetOpen, setLibFilterSheetOpen] = useState(false);
   const [expandedGroup, setExpandedGroup] = useState<number | null>(null);
   const [libraryPage, setLibraryPage] = useState(0);
   const [inspectIdiom, setInspectIdiom] = useState<IdiomEntry | null>(null);
@@ -834,6 +839,29 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
           onAddMistakes={onAddMistakes}
           onRecordFsrs={onRecordFsrs}
           onSaveMemoryCard={onSaveMemoryCard}
+          onBack={() => {
+            setView('hub');
+            scrollPageToTop(false);
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  if (view === 'word_chain') {
+    const idiomMap = new Map(getAllIdioms().map((it) => [it.id, it.word]));
+    const weakWordList = Object.values(progress)
+      .filter((p) => p.wrongCount > 0)
+      .map((p) => idiomMap.get(p.idiomId) ?? '')
+      .filter(Boolean);
+    return (
+      <Suspense fallback={<div className="app-shell" role="status">正在载入一词多题真题对比…</div>}>
+        <WordExamChainView
+          weakWords={weakWordList}
+          soundEnabled={soundEnabled}
+          onRecord={onSavePracticeRecord}
+          onMistake={(m) => onAddMistakes?.([m])}
+          onSaveCard={(card) => onSaveMemoryCard?.(card)}
           onBack={() => {
             setView('hub');
             scrollPageToTop(false);
@@ -1591,6 +1619,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   if (view === 'hub') {
     const entries = [
       { title: '逻辑填空', meta: `${CONTENT_STATS.logicFillDrills} 题`, target: 'context' as const, tint: '#007AFF', Icon: Sparkles },
+      { title: '十年真题·一词多题串刷', meta: '对比练', target: 'word_chain' as const, tint: '#0284C7', Icon: Layers },
       { title: '词语记忆', meta: `${summary.totalCount} 词`, target: 'memory' as const, tint: '#5856D6', Icon: Layers },
       { title: '易混词辨析', meta: `${CONTENT_STATS.confusablePairs} 组`, target: 'confusable' as const, tint: '#FF9500', Icon: Lightbulb },
       { title: '片段阅读', meta: `${CONTENT_STATS.readingFragments} 题`, target: 'reading' as const, tint: '#34C759', Icon: BookOpen },
@@ -1699,19 +1728,26 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
               onChange={(e) => { setSearchQuery(e.target.value); setLibraryPage(0); setExpandedGroup(null); }}
             />
           </div>
-          <select className="input-field" aria-label="词库筛选" value={libFilter} onChange={(e) => {
-            setSearchQuery('');
-            setLibFilter(e.target.value as typeof libFilter);
-            setLibraryPage(0);
-            setExpandedGroup(null);
-          }}>
-            <option value="groups">{IDIOM_GROUPS.length} 组主题</option>
-            <option value="custom">个人清单 ({customIdioms.length})</option>
-            <option value="due">待复习 ({summary.dueCount})</option>
-            <option value="weak">易错 ({summary.weakCount})</option>
-            <option value="unseen">未学</option>
-            <option value="slashed">已斩 ({summary.slashedCount})</option>
-          </select>
+          <button
+            type="button"
+            className={`chip ${libFilter !== 'groups' ? 'chip--active' : ''}`}
+            style={{ fontSize: 12, padding: '8px 12px', flexShrink: 0 }}
+            onClick={() => setLibFilterSheetOpen(true)}
+            aria-label="打开词库筛选"
+          >
+            筛选：
+            {libFilter === 'groups'
+              ? `${IDIOM_GROUPS.length} 组主题`
+              : libFilter === 'custom'
+                ? `个人 (${customIdioms.length})`
+                : libFilter === 'due'
+                  ? `待复习 (${summary.dueCount})`
+                  : libFilter === 'weak'
+                    ? `易错 (${summary.weakCount})`
+                    : libFilter === 'unseen'
+                      ? '未学'
+                      : `已斩 (${summary.slashedCount})`}
+          </button>
         </div>
 
         {/* Search Results or Status Filtered List */}
@@ -1941,6 +1977,38 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
 
       {/* Add Personal Memory Word / Concept Sheet (Strict Real-Time Dedup) */}
       {addCustomModalNode}
+
+      <BottomSheet
+        open={libFilterSheetOpen}
+        title="筛选成语与实词库"
+        onClose={() => setLibFilterSheetOpen(false)}
+      >
+        <div className="chip-row">
+          {[
+            { id: 'groups' as const, label: `${IDIOM_GROUPS.length} 组主题` },
+            { id: 'custom' as const, label: `个人清单 (${customIdioms.length})` },
+            { id: 'due' as const, label: `待复习 (${summary.dueCount})` },
+            { id: 'weak' as const, label: `易错 (${summary.weakCount})` },
+            { id: 'unseen' as const, label: '未学' },
+            { id: 'slashed' as const, label: `已斩 (${summary.slashedCount})` },
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className={`chip ${libFilter === opt.id ? 'chip--active' : ''}`}
+              onClick={() => {
+                setSearchQuery('');
+                setLibFilter(opt.id);
+                setLibraryPage(0);
+                setExpandedGroup(null);
+                setLibFilterSheetOpen(false);
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </BottomSheet>
     </div>
   );
 };

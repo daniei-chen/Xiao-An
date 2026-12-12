@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.7.0"><img src="https://img.shields.io/badge/最新版本-v0.7.0-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.7.0" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.8.0"><img src="https://img.shields.io/badge/最新版本-v0.8.0-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.8.0" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -32,9 +32,13 @@
 
 ---
 
+## v0.8.0 大版本 · 备考阶段自适应教练 × 错题脱敏闭环 × 高阶肌肉专练 × 单手护眼架构升级
+
+v0.8.0 / `versionCode 48` 已正式发布至 GitHub 与生产环境（APK 大小为 `12,808,747 B`，SHA-256 为 `0539b1b5e92265fe275730ad5dcc0e7a600ebf06a3e3e3ac64bf14e146f81c8e`，沿用原签名）：`v080CoachEngine` 上线基础/强化/冲刺三阶段动态配比、FSRS 雷达 3 步每日处方、错题红/黄牌/脱敏/归档四态演化（连对 3 次脱敏，红牌需填 >=6 字记忆锚解锁）与自动生成私人记忆草稿卡；新增四大高阶肌肉专练（言语一词一串考法链、资料三步速算串联 30 题、图推孪生母题对比分支 24 题、申论高光句规范词转译 30 题）及 `shuffleDrillOptions` 防位置记忆，全站离线索引扩至 **13,489 条**；上线 `<BottomSheet />` 单手抽屉、护眼暖纸色主题、通勤单手拇指模式、电台睡前极简 OLED 模式及粉笔/微信读书/Anki/通用笔记四格式导入；完成 `server/lib/*`、CSS 样式分片、Vite 懒分包（`data-v080-coach` / `data-v080-drills`）与 `NativeApkUpdaterHelper.java` 模块化重构，桌面小组件新增备考阶段标签。离线清单 **124 项** / `30,001,382 B`（`28.61 MB`），首屏 5 文件 gzip `168,607 B`，全量单测 **358/358**、Node 22 服务端 **33/33**、无头 Chrome E2E **24 路径**零异常零溢出通过。APK 需更新到 0.8.0 才能获得 Android 原生升级组件与桌面小组件阶段标签等全链路更新，网页版打开即可使用。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.8.0) · [完整发布说明](releases/release-notes-v0.8.0.md)
+
 ## v0.7.0 大版本 · 个人记忆 OS 2.0 × 255 题条件反射 + 90 卡 × 电台 3.0 × 原生媒体通知控制
 
-v0.7.0 / `versionCode 47` 已正式发布至 GitHub 与生产环境（APK 大小为 `12,723,597 B`，SHA-256 为 `169b04c565f6907d11248e4c9e47f226967d66927c0b2a4f4235fdb772956cd5`，沿用原签名）：`QuickFlashcardStream` 上线真蓝字逐项点击揭晓与反向自测、卡组/星标筛选、行内防坑口诀笔记及 A4 双栏口袋折页（`.html`）导出，全站 9 套刷题器与讲义全部打通一键收卡及 `? 犹豫(U)` / `S` 快捷键；新增 255 道 5 秒条件反射微专练（资料定性 45 题、论证杀招 45 题、集合谬误 35 题、片段排雷 40 题、申论采分词改写 50 题、带法律依据的法条数字 40 题）、60 张法条数字卡、30 张公文模板卡及 3 类资料程序化再生器；FSRS 雷达上线「今日黄金 5/10/15m 通关流」与考前冲刺，离线公考电台扩至 **6 频道**新增「法条数字 & 资料公式台」与单条循环/反向盲听；Android 新增通知栏媒体控制、开机/更新恢复闹钟、动态定量提醒与智能分享分类；言语离线索引拆分为双子片流式加载（全站 **13,405 条**），复盘上线「本周 vs 上周同环比」，导入 JSON 前新增 6 维差异对照确认。离线清单 117 项 / `29,783,652 B`（`28.40 MB`），首屏 5 文件 gzip `167,456 B`，全量单测 **351/351**、Node 22 服务端 **33/33**、无头 Chrome E2E 20 路径零异常零溢出通过。APK 需更新到 0.7.0 才能获得 Android 通知栏媒体控制、开机恢复每日闹钟、动态提醒、智能分享分类与上述全链路更新；网页版打开即可使用。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.7.0) · [完整发布说明](releases/release-notes-v0.7.0.md)
+v0.7.0 / `versionCode 47` 已正式发布至 GitHub 与生产环境（APK 大小为 `12,723,597 B`，SHA-256 为 `169b04c565f6907d11248e4c9e47f226967d66927c0b2a4f4235fdb772956cd5`，沿用原签名）：`QuickFlashcardStream` 上线真蓝字逐项点击揭晓与反向自测、卡组/星标筛选、行内防坑口诀笔记及 A4 双栏口袋折页（`.html`）导出，全站 9 套刷题器与讲义全部打通一键收卡及 `? 犹豫(U)` / `S` 快捷键；新增 255 道 5 秒条件反射微专练（资料定性 45 题、论证杀招 45 题、集合谬误 35 题、片段排雷 40 题、申论采分词改写 50 题、带法律依据的法条数字 40 题）、60 张法条数字卡、30 张公文模板卡及 3 类资料程序化再生器；FSRS 雷达上线「今日黄金 5/10/15m 通关流」与考前冲刺，离线公考电台扩至 **6 频道**新增「法条数字 & 资料公式台」与单条循环/反向盲听；Android 新增通知栏媒体控制、开机/更新恢复闹钟、动态定量提醒与智能分享分类；言语离线索引拆分为双子片流式加载（全站 **13,405 条**），复盘上线「本周 vs 上周同环比」，导入 JSON 前新增 6 维差异对照确认。离线清单 117 项 / `29,783,652 B`（`28.40 MB`），首屏 5 文件 gzip `167,456 B`，全量单测 **351/351**、Node 22 服务端 **33/33**、无头 Chrome E2E 20 路径零异常零溢出通过。APK 需更新到 0.7.0 才能获得 Android 通知栏媒体控制、开机恢复每日闹钟、动态提醒、智能分享分类与上述全链路更新；网页版打开即可使用。[完整发布说明](releases/release-notes-v0.7.0.md)
 
 ## v0.6.0 大版本 · 个人记忆资产全链路 × 90 题 5 秒条件反射 × 复盘 3.0 × Android 原生 2.0
 

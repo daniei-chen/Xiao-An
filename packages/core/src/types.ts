@@ -206,6 +206,12 @@ export interface MistakeItem {
   uncertain?: boolean;
   /** User-written考场防坑口诀 for quick active recall. */
   userMnemonic?: string;
+  /** Consecutive confident correct review passes; reaches 3 for automatic desensitization. */
+  desensitizedStreak?: number;
+  /** Accumulated wrong count; reaches 3 to trigger red-card mnemonic lock. */
+  wrongCount?: number;
+  /** Explicitly dismissed auto-generated draft card suggestion. */
+  autoCardDismissed?: boolean;
 }
 
 export interface FocusSession {
@@ -388,6 +394,9 @@ export interface AuxiliaryDrillPrefs {
   dailyGoalQuestions?: number;
   sprintMode?: boolean;
   dailyComboMinutes?: 5 | 10 | 15;
+  oneHandMode?: boolean;
+  warmPaper?: boolean;
+  bedtimeAudioMode?: boolean;
 }
 
 export interface AuxiliaryStudyState {

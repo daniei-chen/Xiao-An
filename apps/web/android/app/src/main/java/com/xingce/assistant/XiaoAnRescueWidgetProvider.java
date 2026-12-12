@@ -38,8 +38,9 @@ public class XiaoAnRescueWidgetProvider extends AppWidgetProvider {
                 String examName = obj.optString("examName", "备考");
                 int daysLeft = obj.optInt("daysLeft", -1);
                 int rescueTotal = Math.max(0, obj.optInt("rescueCount", 0));
-                header = (daysLeft >= 0 ? (examName + " 剩 " + daysLeft + " 天") : examName)
-                    + " · 待抢救 " + rescueTotal + " 项";
+                String phaseTag = daysLeft < 0 ? "" : (daysLeft > 60 ? "夯实 · " : (daysLeft > 14 ? "提速 · " : "冲刺 · "));
+                header = (daysLeft >= 0 ? (phaseTag + examName + " 剩 " + daysLeft + " 天") : examName)
+                    + " · 处方 " + rescueTotal + " 项";
                 JSONArray items = obj.optJSONArray("rescueItems");
                 if (items != null && items.length() > 0) {
                     line1 = "1. " + items.optString(0, line1);

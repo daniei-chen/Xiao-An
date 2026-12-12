@@ -544,6 +544,9 @@ function sanitizeDrillPrefs(raw: unknown): AuxiliaryDrillPrefs | undefined {
   if (obj.dailyComboMinutes === 5 || obj.dailyComboMinutes === 10 || obj.dailyComboMinutes === 15) {
     out.dailyComboMinutes = obj.dailyComboMinutes;
   }
+  if (typeof obj.oneHandMode === 'boolean') out.oneHandMode = obj.oneHandMode;
+  if (typeof obj.warmPaper === 'boolean') out.warmPaper = obj.warmPaper;
+  if (typeof obj.bedtimeAudioMode === 'boolean') out.bedtimeAudioMode = obj.bedtimeAudioMode;
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
@@ -933,6 +936,11 @@ function mergeMistakesWithDropped(
         : null;
       const mergedReview = Math.max(prev.reviewCount ?? 0, m.reviewCount ?? 0);
       const mergedNext = Math.max(prev.nextReviewAt ?? 0, m.nextReviewAt ?? 0);
+      const mergedWrongCount = Math.max(prev.wrongCount ?? 0, m.wrongCount ?? 0, latestReview?.wrongCount ?? 0);
+      const mergedStreak = latestReview
+        ? latestReview.desensitizedStreak
+        : Math.max(prev.desensitizedStreak ?? 0, m.desensitizedStreak ?? 0);
+      const mergedDismissed = Boolean(prev.autoCardDismissed || m.autoCardDismissed);
       const causeTag = m.causeTag ?? prev.causeTag;
       const mergedMnemonic = latestReview?.userMnemonic ?? m.userMnemonic ?? prev.userMnemonic;
       const transferAttempts = new Map<string, NonNullable<MistakeItem['transferAttempts']>[number]>();
@@ -955,6 +963,9 @@ function mergeMistakesWithDropped(
         ...(mergedMnemonic ? { userMnemonic: mergedMnemonic } : {}),
         ...(mergedReview > 0 ? { reviewCount: mergedReview } : {}),
         ...(mergedNext > 0 ? { nextReviewAt: mergedNext } : {}),
+        ...(mergedWrongCount > 0 ? { wrongCount: mergedWrongCount } : {}),
+        ...(typeof mergedStreak === 'number' && mergedStreak > 0 ? { desensitizedStreak: mergedStreak } : {}),
+        ...(mergedDismissed ? { autoCardDismissed: true } : {}),
         ...(latestReview ? {
           mastered: latestReview.mastered,
           reviewCount: latestReview.reviewCount,
@@ -962,6 +973,9 @@ function mergeMistakesWithDropped(
           lastRetryId: latestReview.lastRetryId,
           lastRetryAt: latestReview.lastRetryAt,
           reviewUpdatedAt: latestReview.reviewUpdatedAt,
+          ...(typeof latestReview.desensitizedStreak === 'number'
+            ? { desensitizedStreak: latestReview.desensitizedStreak }
+            : {}),
         } : {}),
       };
       if (mergedItem.mastered && (prev.snapshotCompacted || m.snapshotCompacted)) {

@@ -13,6 +13,42 @@ import {
   mergeSyncPayloadsWithStats,
 } from '../packages/core/dist/esm/index.js';
 
+import {
+  generateInviteCode,
+  hashPassword,
+  hashToken,
+  normalizeInviteCode,
+  publicUserView,
+  safeTokenEquals,
+  sanitizeAvatarPreset,
+  sanitizeAvatarUrl,
+  sanitizeNickname,
+  sanitizeUsername,
+  verifyPassword,
+} from './lib/cryptoAuth.mjs';
+import {
+  ADMIN_SESSION_COOKIE,
+  ADMIN_SESSION_TTL_MS,
+  DEFAULT_RATE_LIMITS,
+  MIME_TYPES,
+  createAdminSessionStore,
+  createRateLimiter,
+  formatBytes,
+  getClientIp,
+  isHttpsRequest,
+  readCookie,
+  sendJson,
+} from './lib/httpHelpers.mjs';
+import {
+  extractVersionFromFilename,
+  getFileSha256,
+  getShaCacheStats,
+  readReleaseManifest,
+  resolveLatestApk,
+} from './lib/releaseHelpers.mjs';
+
+export { getShaCacheStats };
+
 let DatabaseSync = null;
 try {
   const sqliteMod = await import('node:sqlite');
@@ -27,193 +63,6 @@ const defaultWebDist = path.join(rootDir, 'apps', 'web', 'dist');
 const defaultPortalDir = path.join(__dirname, 'portal');
 const defaultReleasesDir = path.join(rootDir, 'releases');
 const defaultReleasesManifest = path.join(__dirname, 'releases.json');
-
-const MIME_TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.mjs': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2',
-  '.apk': 'application/vnd.android.package-archive',
-  '.txt': 'text/plain; charset=utf-8',
-  '.xml': 'text/xml; charset=utf-8',
-};
-
-const shaCache = new Map();
-const shaCacheStats = { hits: 0, misses: 0, fresh: 0 };
-
-// 缓存命中统计：只用于诊断与测试（证明 /api/release 真的走了缓存而不是每次重算）。
-export function getShaCacheStats() {
-  return { ...shaCacheStats, size: shaCache.size };
-}
-
-// 缓存键必须包含 ctimeMs：`cp -p` / `rsync -a` 会保留 mtime，新包字节数相同时
-// 旧的 size+mtime 键会命中旧 hash，把上一个包的 SHA 发出去 → 客户端校验失败拒装，
-// 而服务端日志一切正常。ctimeMs 无法被 utimes/cp -p 伪造，能挡住这条路径。
-// options.fresh=true 时跳过缓存直接重算——只留给显式对账（/api/release?reconcile=1，
-// 需管理凭据）：APK 5MB+ 时每次同步读盘 + SHA256 要 10–25ms，公开端点扛不住刷。
-function getFileSha256(filePath, stat, options = {}) {
-  const key = `${filePath}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
-  if (!options.fresh) {
-    const cached = shaCache.get(key);
-    if (cached) {
-      shaCacheStats.hits += 1;
-      return cached;
-    }
-    shaCacheStats.misses += 1;
-  } else {
-    shaCacheStats.fresh += 1;
-  }
-  const hash = crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
-  if (shaCache.size > 16) shaCache.clear();
-  shaCache.set(key, hash);
-  return hash;
-}
-
-function formatBytes(bytes) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-// 读不到（或读坏）发布清单时返回 null，由调用方决定降级方式。
-// 以前这里返回一份编造的 2.2.0-beta.1 / versionCode 7 清单，会把一个根本不存在的
-// 版本发给客户端，客户端拿着假版本号永远检测不到更新。
-function readReleaseManifest(manifestPath) {
-  try {
-    if (!fs.existsSync(manifestPath)) return null;
-    const parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    if (!parsed || typeof parsed !== 'object' || !parsed.latest) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-// 严格模式（RELEASE_STRICT=1）：只认清单里点名的那个 APK，绝不按 mtime 猜。
-// 非严格模式（默认）保留历史行为：清单点名的文件不在时，取 releases/ 里 mtime 最新的 APK。
-function resolveLatestApk(releasesDir, manifest, strictMode = false) {
-  const declaredName = manifest?.latest?.filename;
-  if (declaredName) {
-    const declaredPath = path.join(releasesDir, declaredName);
-    if (fs.existsSync(declaredPath) && fs.statSync(declaredPath).isFile()) {
-      return {
-        filename: declaredName,
-        fullPath: declaredPath,
-        stat: fs.statSync(declaredPath),
-      };
-    }
-  }
-  if (strictMode) return null;
-  if (!fs.existsSync(releasesDir)) return null;
-  const apks = fs
-    .readdirSync(releasesDir)
-    .filter((f) => f.toLowerCase().endsWith('.apk'))
-    .map((f) => {
-      const fullPath = path.join(releasesDir, f);
-      return { filename: f, fullPath, stat: fs.statSync(fullPath) };
-    })
-    .filter((x) => x.stat.isFile())
-    .sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs);
-  return apks[0] ?? null;
-}
-
-function extractVersionFromFilename(filename, fallback) {
-  const stem = String(filename || '').replace(/\.apk$/i, '');
-  const m = stem.match(/v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)/i);
-  return m ? m[1] : fallback;
-}
-
-function hashToken(token) {
-  return crypto.createHash('sha256').update(String(token)).digest('hex');
-}
-
-function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
-  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
-  return { salt, hash };
-}
-
-function verifyPassword(password, salt, expectedHash) {
-  if (!salt || !expectedHash) return false;
-  try {
-    const derived = crypto.scryptSync(String(password), String(salt), 64);
-    const expected = Buffer.from(String(expectedHash), 'hex');
-    if (derived.length !== expected.length) return false;
-    return crypto.timingSafeEqual(derived, expected);
-  } catch {
-    return false;
-  }
-}
-
-// ===== 内测邀请码：8 位，去掉易混字符 0/O/1/I/L，展示与存储格式为 XXXX-XXXX =====
-const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-
-function normalizeInviteCode(raw) {
-  const cleaned = String(raw || '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '');
-  if (cleaned.length !== 8) return null;
-  return `${cleaned.slice(0, 4)}-${cleaned.slice(4)}`;
-}
-
-function generateInviteCode() {
-  let out = '';
-  while (out.length < 8) {
-    const byte = crypto.randomInt(0, 256);
-    if (byte >= 248) continue; // 31 * 8 = 248，丢弃尾部避免取模偏差
-    out += INVITE_ALPHABET[byte % INVITE_ALPHABET.length];
-  }
-  return `${out.slice(0, 4)}-${out.slice(4)}`;
-}
-
-function sanitizeUsername(raw) {
-  const cleaned = String(raw || '').trim().toLowerCase();
-  if (!/^[a-z0-9_]{3,24}$/.test(cleaned)) return null;
-  return cleaned;
-}
-
-function sanitizeNickname(raw, fallback = DEFAULT_PROFILE.nickname) {
-  const cleaned = String(raw ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 24);
-  return cleaned || fallback;
-}
-
-function sanitizeAvatarUrl(raw) {
-  if (raw == null || raw === '') return undefined;
-  const str = String(raw).trim();
-  if (!str) return undefined;
-  if (str.length > 360 * 1024) return null; // invalid: too large
-  if (/^https?:\/\/[^\s]{4,1024}$/i.test(str)) return str;
-  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(str)) return str;
-  return null;
-}
-
-function sanitizeAvatarPreset(raw) {
-  const allowed = ['bear-default', 'bear-scholar', 'bear-calm', 'bear-spark', 'bear-night', 'bear-lotus'];
-  const s = String(raw || '').trim();
-  return allowed.includes(s) ? s : 'bear-default';
-}
-
-function publicUserView(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    username: row.username || undefined,
-    nickname: row.nickname || DEFAULT_PROFILE.nickname,
-    avatarUrl: row.avatar_url || undefined,
-    avatarPreset: row.avatar_preset || 'bear-default',
-    authProvider: row.auth_provider || 'account',
-    wechatBound: Boolean(row.wechat_openid),
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
 
 function getLocalDayKey(nowMs = Date.now()) {
   const d = new Date(nowMs);
@@ -1745,78 +1594,6 @@ function sanitizeSyncKey(raw) {
   return cleaned;
 }
 
-// ===== Lightweight in-memory rate limiting (single process, zero dependency) =====
-const DEFAULT_RATE_LIMITS = {
-  loginPerIp: { max: 20, windowMs: 10 * 60_000 },
-  loginPerAccount: { max: 8, windowMs: 15 * 60_000 },
-  registerPerIp: { max: 10, windowMs: 60 * 60_000 },
-  feedbackPerIp: { max: 30, windowMs: 60 * 60_000 },
-  syncPerIp: { max: 120, windowMs: 60_000 },
-};
-
-// ===== 管理后台会话：登录后发 HttpOnly Cookie（8 小时），同时返回 token 供脚本使用 =====
-const ADMIN_SESSION_TTL_MS = 8 * 3600_000;
-const ADMIN_SESSION_COOKIE = 'xiaoan_admin_session';
-
-function createAdminSessionStore() {
-  const sessions = new Map();
-  const prune = (now) => {
-    for (const [k, s] of sessions) {
-      if (s.expiresAt <= now) sessions.delete(k);
-    }
-  };
-  return {
-    create(username) {
-      const now = Date.now();
-      prune(now);
-      const token = crypto.randomBytes(32).toString('base64url');
-      sessions.set(hashToken(token), { username, createdAt: now, expiresAt: now + ADMIN_SESSION_TTL_MS });
-      return { token, expiresAt: now + ADMIN_SESSION_TTL_MS };
-    },
-    resolve(token) {
-      if (!token) return null;
-      const key = hashToken(token);
-      const s = sessions.get(key);
-      if (!s) return null;
-      if (s.expiresAt <= Date.now()) {
-        sessions.delete(key);
-        return null;
-      }
-      return s;
-    },
-    revoke(token) {
-      if (token) sessions.delete(hashToken(token));
-    },
-    size() {
-      prune(Date.now());
-      return sessions.size;
-    },
-  };
-}
-
-function readCookie(req, name) {
-  const raw = String(req.headers.cookie || '');
-  for (const part of raw.split(';')) {
-    const idx = part.indexOf('=');
-    if (idx < 0) continue;
-    if (part.slice(0, idx).trim() === name) {
-      try {
-        return decodeURIComponent(part.slice(idx + 1).trim());
-      } catch {
-        return '';
-      }
-    }
-  }
-  return '';
-}
-
-function isHttpsRequest(req) {
-  return (
-    String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https' ||
-    Boolean(req.socket && req.socket.encrypted)
-  );
-}
-
 // 近 N 天按天计数（服务端本地时区的自然日）
 function buildDailySeries(timestamps, days, nowMs) {
   const dayMs = 24 * 3600_000;
@@ -1831,85 +1608,6 @@ function buildDailySeries(timestamps, days, nowMs) {
     if (idx >= 0) buckets[idx] += 1;
   }
   return { start, buckets };
-}
-
-function createRateLimiter() {
-  const buckets = new Map();
-  function prune(now) {
-    for (const [key, entry] of buckets) {
-      if (entry.resetAt <= now) buckets.delete(key);
-    }
-  }
-  return {
-    check(key, maxHits, windowMs) {
-      const now = Date.now();
-      if (buckets.size > 4096) prune(now);
-      const entry = buckets.get(key);
-      if (!entry || entry.resetAt <= now) {
-        buckets.set(key, { hits: 1, resetAt: now + windowMs });
-        return { allowed: true, remaining: maxHits - 1, retryAfterSec: 0 };
-      }
-      entry.hits += 1;
-      if (entry.hits > maxHits) {
-        return {
-          allowed: false,
-          remaining: 0,
-          retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)),
-        };
-      }
-      return { allowed: true, remaining: maxHits - entry.hits, retryAfterSec: 0 };
-    },
-    // Read-only lock probe used before verifying a password, so a locked account is
-    // rejected even when the submitted password happens to be correct.
-    peek(key, maxHits) {
-      const now = Date.now();
-      const entry = buckets.get(key);
-      if (!entry || entry.resetAt <= now) return { locked: false, retryAfterSec: 0 };
-      if (entry.hits >= maxHits) {
-        return { locked: true, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
-      }
-      return { locked: false, retryAfterSec: 0 };
-    },
-    reset(key) {
-      buckets.delete(key);
-    },
-    size() {
-      return buckets.size;
-    },
-  };
-}
-
-// Behind Nginx: X-Real-IP is overwritten by the proxy, and the last X-Forwarded-For entry is
-// the address Nginx appended. Anything a client sends itself comes first and is not trusted.
-function getClientIp(req) {
-  const realIp = String(req.headers['x-real-ip'] || '').trim();
-  if (realIp) return realIp;
-  const forwarded = String(req.headers['x-forwarded-for'] || '')
-    .split(',')
-    .map((part) => part.trim())
-    .filter(Boolean);
-  if (forwarded.length > 0) return forwarded[forwarded.length - 1];
-  return req.socket?.remoteAddress || 'unknown';
-}
-
-function safeTokenEquals(a, b) {
-  const bufA = Buffer.from(String(a || ''), 'utf8');
-  const bufB = Buffer.from(String(b || ''), 'utf8');
-  if (bufA.length === 0 || bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
-}
-
-function sendJson(res, status, data, extraHeaders = {}) {
-  res.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-cache',
-    'X-Content-Type-Options': 'nosniff',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, HEAD, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Content-Encoding, X-Sync-Key, X-Admin-Token, Authorization, X-App-Version, X-App-Version-Code',
-    ...extraHeaders,
-  });
-  res.end(JSON.stringify(data));
 }
 
 const SYNC_BUCKETS = [

@@ -621,6 +621,26 @@ export function useAppStore() {
     }));
   }, []);
 
+  const replaceMistakeItem = useCallback((nextItem: MistakeItem) => {
+    const now = Date.now();
+    setPayload((prev) => ({
+      ...prev,
+      updatedAt: now,
+      mistakes: prev.mistakes.map((m) => (m.id === nextItem.id ? nextItem : m)),
+    }));
+  }, []);
+
+  const dismissAutoMistakeCard = useCallback((id: string) => {
+    const now = Date.now();
+    setPayload((prev) => ({
+      ...prev,
+      updatedAt: now,
+      mistakes: prev.mistakes.map((m) =>
+        m.id === id ? { ...m, autoCardDismissed: true, reviewUpdatedAt: now } : m
+      ),
+    }));
+  }, []);
+
   const recordMistakeRetryOutcome = useCallback((id: string, correct: boolean, retryId?: string, retryAt?: number, transferQuestionId?: string) => {
     const now = Date.now();
     setPayload((prev) => ({
@@ -1915,6 +1935,8 @@ export function useAppStore() {
     setMistakeCauseTag,
     updateMistakeMnemonic,
     markMistakeUncertain,
+    replaceMistakeItem,
+    dismissAutoMistakeCard,
     recordMistakeRetryOutcome,
     deleteMistake,
     clearMasteredMistakes,

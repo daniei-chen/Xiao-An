@@ -1,0 +1,12 @@
+{
+  "appName": "小岸",
+  "version": "0.8.0",
+  "versionCode": 48,
+  "filename": "小岸-v0.8.0.apk",
+  "downloadName": "xiaoan-v0.8.0.apk",
+  "sizeBytes": 12808747,
+  "sha256": "0539b1b5e92265fe275730ad5dcc0e7a600ebf06a3e3e3ac64bf14e146f81c8e",
+  "signerSha256": "029ce0db5bff74afea2efcc10dff0f1b80a55d874dcf63b6dfde0ceba18d1c0b",
+  "generatedAt": "2026-12-12T07:09:06.283Z",
+  "generatedBy": "scripts/make-release-manifest.mjs"
+}

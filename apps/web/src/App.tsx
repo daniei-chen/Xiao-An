@@ -314,7 +314,22 @@ export const App: React.FC = () => {
     } else {
       delete document.documentElement.dataset.oled;
     }
-  }, [store.payload.auxiliaryState?.drillPrefs?.readingDensity, store.payload.auxiliaryState?.drillPrefs?.oledBlack]);
+    if (prefs?.oneHandMode) {
+      document.documentElement.dataset.onehand = '1';
+    } else {
+      delete document.documentElement.dataset.onehand;
+    }
+    if (prefs?.warmPaper) {
+      document.documentElement.dataset.paper = '1';
+    } else {
+      delete document.documentElement.dataset.paper;
+    }
+  }, [
+    store.payload.auxiliaryState?.drillPrefs?.readingDensity,
+    store.payload.auxiliaryState?.drillPrefs?.oledBlack,
+    store.payload.auxiliaryState?.drillPrefs?.oneHandMode,
+    store.payload.auxiliaryState?.drillPrefs?.warmPaper,
+  ]);
 
   useEffect(() => {
     if (!sharedText) {
@@ -778,6 +793,7 @@ export const App: React.FC = () => {
               initialTab={practiceRoute.initialTab}
               initialPaper={practiceRoute.initialPaper}
               initialWorkshopId={practiceRoute.initialWorkshopId}
+              initialMode={practiceRoute.initialMode}
               savedIds={store.payload.shenlunSavedIds ?? []}
               masteredIds={store.payload.shenlunMasteredIds ?? []}
               auxiliaryState={store.payload.auxiliaryState}
@@ -1002,11 +1018,15 @@ export const App: React.FC = () => {
               onSaveMemoryCard={store.addCustomMemoryCard}
               onUpdateAuxiliaryState={store.updateAuxiliaryState}
               onUpdatePrefs={store.updatePreferences}
-              onOpenMistakes={() => {
+              onOpenMistakes={(filterHint) => {
                 setReviewInitialSection('mistakes');
+                if (filterHint) {
+                  setReviewInitialMistake({ id: '__filter__', query: filterHint });
+                }
                 setActiveTab('review');
                 scrollPageToTop(false);
               }}
+              onJumpPracticeRoute={(route) => handleNavigate(route)}
               onOpenFirstAid={() => setFirstAidOpen(true)}
               onCompleteSession={handleCompleteSession}
               onMistake={handleMistake}
@@ -1065,6 +1085,8 @@ export const App: React.FC = () => {
             onToggleMastered={store.toggleMistakeMastered}
             onSetMistakeCauseTag={store.setMistakeCauseTag}
             onUpdateMistakeMnemonic={store.updateMistakeMnemonic}
+            onReplaceMistakeItem={store.replaceMistakeItem}
+            onDismissAutoDraft={store.dismissAutoMistakeCard}
             onRecordMistakeRetryOutcome={store.recordMistakeRetryOutcome}
             storageWarning={store.storageWarning}
             onDeleteMistake={store.deleteMistake}

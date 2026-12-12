@@ -22,6 +22,7 @@ import {
   SyncPayload,
   UniversalRescueKind,
   UserPreferences,
+  buildDailyCoachPrescription,
   buildDailyGoldenCombo,
   buildFragmentMixBatch,
   buildSmartRadioChannels,
@@ -40,6 +41,7 @@ import {
 import { AudioStudyPlayer } from '../components/AudioStudyPlayer';
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
 import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
+import type { PracticeRoute } from './PracticeHome';
 import { triggerHaptic, registerBackHandler } from '../utils/nativeBridge';
 
 interface CognitiveRadarPageProps {
@@ -49,7 +51,8 @@ interface CognitiveRadarPageProps {
   onSaveMemoryCard?: (card: { front: string; back: string; tag: string; source?: string }) => void;
   onUpdateAuxiliaryState?: (updater: (prev: AuxiliaryStudyState) => AuxiliaryStudyState) => void;
   onUpdatePrefs?: (patch: Partial<UserPreferences>) => void;
-  onOpenMistakes?: () => void;
+  onOpenMistakes?: (filterHint?: string) => void;
+  onJumpPracticeRoute?: (route: PracticeRoute) => void;
   onOpenFirstAid?: () => void;
   onCompleteSession?: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
@@ -126,6 +129,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   onUpdateAuxiliaryState,
   onUpdatePrefs,
   onOpenMistakes,
+  onJumpPracticeRoute,
   onOpenFirstAid,
   onCompleteSession,
   onMistake,
@@ -341,6 +345,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   );
 
   const weaknessList = useMemo(() => computeWeaknessRanking(payload.records), [payload.records]);
+  const coachPrescription = useMemo(() => buildDailyCoachPrescription(payload), [payload]);
   const goldenCombo = useMemo(
     () =>
       buildDailyGoldenCombo({
@@ -576,8 +581,83 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
         </div>
       ) : null}
 
-      {/* 0. Today 3-Second Flow Cockpit */}
+      {/* 0. Today 3-Second Flow Cockpit + Adaptive Exam-Phase Prescription */}
       <div className="card" style={{ padding: 14, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div
+          style={{
+            padding: '10px 12px',
+            borderRadius: 18,
+            background: 'var(--accent-soft)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: 13, color: 'var(--accent)' }}>
+              {coachPrescription.strategy.label}
+            </strong>
+            <span className="pill-tag">{coachPrescription.strategy.focusBadge}</span>
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            {coachPrescription.strategy.summary}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {coachPrescription.steps.map((step) => (
+              <button
+                key={step.id}
+                type="button"
+                className="surface-pill"
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 14,
+                  border: 'none',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+                onClick={() => {
+                  triggerHaptic('light');
+                  if (step.routeHint === 'red_cards' || step.routeHint === 'auto_drafts') {
+                    onOpenMistakes?.(step.filterHint ?? 'red_card');
+                  } else if (step.routeHint === 'rescue') {
+                    setFilterKind('all');
+                    setRevealed(true);
+                  } else if (step.routeHint === 'verbal_chain' && onJumpPracticeRoute) {
+                    onJumpPracticeRoute({ view: 'idioms', initialMode: 'word_chain' });
+                  } else if (step.routeHint === 'data_3step' && onJumpPracticeRoute) {
+                    onJumpPracticeRoute({ view: 'data_analysis', initialMode: 'data_3step' });
+                  } else if (step.routeHint === 'graphic_twin' && onJumpPracticeRoute) {
+                    onJumpPracticeRoute({ view: 'judgment', initialMode: 'graphic_twin' });
+                  } else if (step.routeHint === 'shenlun_translate' && onJumpPracticeRoute) {
+                    onJumpPracticeRoute({ view: 'shenlun', initialMode: 'translate' });
+                  } else if (step.routeHint === 'legal_cards' && onJumpPracticeRoute) {
+                    onJumpPracticeRoute({ view: 'common_sense' });
+                  } else if (onJumpPracticeRoute) {
+                    onJumpPracticeRoute({ view: 'basic_calc' });
+                  } else {
+                    startFragmentMix(8, step.title);
+                  }
+                }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
+                    第{step.stepOrder}步 · {step.title}
+                    <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--accent)' }}>[{step.badge}]</span>
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {step.estMinutes} 分钟 · {step.reason}
+                  </div>
+                </div>
+                <ChevronRight size={14} color="var(--text-muted)" />
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <strong style={{ fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <Zap size={15} color="var(--accent)" /> 此刻开刷 · 3 秒进入心流
@@ -906,7 +986,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
                 type="button"
                 className="btn btn-tonal btn-pill"
                 style={{ padding: '8px 14px', fontSize: 13, marginTop: 4 }}
-                onClick={onOpenMistakes}
+                onClick={() => onOpenMistakes?.()}
               >
                 去复盘错题本 <ChevronRight size={14} />
               </button>
@@ -934,7 +1014,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
               type="button"
               className="btn btn-tonal btn-pill"
               style={{ padding: '5px 11px', fontSize: 12, flexShrink: 0 }}
-              onClick={onOpenMistakes}
+              onClick={() => onOpenMistakes?.()}
             >
               去处理
             </button>
@@ -986,7 +1066,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
                 type="button"
                 className="btn btn-tonal btn-pill"
                 style={{ fontSize: 11, padding: '4px 10px' }}
-                onClick={onOpenMistakes}
+                onClick={() => onOpenMistakes?.()}
               >
                 去专项处理
               </button>

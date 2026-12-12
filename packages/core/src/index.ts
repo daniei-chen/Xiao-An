@@ -66,3 +66,5 @@ export * from './v060ReflexMicro.js';
 export * from './v070MemoryOs.js';
 export * from './v070ReflexScience.js';
 export * from './v070ReflexHumanities.js';
+export * from './v080CoachEngine.js';
+export * from './v080AdvancedDrills.js';

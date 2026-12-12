@@ -645,7 +645,21 @@ async function run() {
       if (tab) tab.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('对症补漏微专练') && document.body.innerText.includes('仅未复测 (0次)')`)
+      client.eval(`document.body.innerText.includes('对症补漏微专练') && document.body.innerText.includes('顽固红牌') && document.body.innerText.includes('高级筛选')`)
+    );
+    await client.eval(`(() => {
+      const fbtn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '高级筛选');
+      if (fbtn) fbtn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('错题高级筛选') && document.body.innerText.includes('仅未复测 (0次)')`)
+    );
+    await client.eval(`(() => {
+      const cbtn = document.querySelector('button[aria-label="关闭错题高级筛选"]');
+      if (cbtn) cbtn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`!document.body.innerText.includes('错题高级筛选')`)
     );
     await client.eval(`(() => {
       const heatTab = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '数据概览');
@@ -669,14 +683,14 @@ async function run() {
       client.eval(`!document.body.innerText.includes('点按任意日期格子可查看当日明细')`)
     );
 
-    // 10b. 学习页 -> FSRS 抢救 & 雷达 -> 今日黄金通关流 + 「此刻开刷」3 切片驾驶舱 + 睡前 6 频道公考电台 + 定时/单条循环/反向盲听
+    // 10b. 学习页 -> FSRS 抢救 & 雷达 -> 考期阶段胶囊/今日提分处方 + 黄金通关流 + 「此刻开刷」3 切片 + 6 频道睡前极简 OLED 电台
     await switchMobileTab('学习');
     await client.eval(`(() => {
       const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('FSRS'));
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('此刻开刷') && document.body.innerText.includes('今日黄金') && document.body.innerText.includes('通勤 3 分钟') && document.body.innerText.includes('睡前磨耳朵')`)
+      client.eval(`document.body.innerText.includes('此刻开刷') && document.body.innerText.includes('今日黄金') && document.body.innerText.includes('第1步 ·') && document.body.innerText.includes('睡前磨耳朵')`)
     );
     await assertNoOverflow('390x844 FSRS驾驶舱');
     await client.eval(`(() => {
@@ -684,24 +698,30 @@ async function run() {
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('政治红蓝秒判台') && document.body.innerText.includes('法条数字 & 资料公式台') && document.body.innerText.includes('单条循环') && document.body.innerText.includes('反向盲听') && document.body.innerText.includes('白噪伴读') && document.body.innerText.includes('定时关')`)
+      client.eval(`document.body.innerText.includes('政治红蓝秒判台') && document.body.innerText.includes('法条数字 & 资料公式台') && document.body.innerText.includes('睡前极简') && document.body.innerText.includes('单条循环')`)
     );
     await assertNoOverflow('390x844 6频道离线电台');
     await client.eval(`(() => {
-      const ch = [...document.querySelectorAll('button')].find(b => b.textContent.includes('政治红蓝秒判台'));
-      if (ch) ch.click();
-      const timerBtn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('定时关'));
-      if (timerBtn) timerBtn.click();
+      const minBtn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('睡前极简'));
+      if (minBtn) minBtn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('定时 10m')`)
+      client.eval(`document.body.innerText.includes('退出极简') && document.body.innerText.includes('已听懂')`)
+    );
+    await assertNoOverflow('390x844 睡前极简OLED电台');
+    await client.eval(`(() => {
+      const exitMin = [...document.querySelectorAll('button')].find(b => b.textContent.includes('退出极简'));
+      if (exitMin) exitMin.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('政治红蓝秒判台')`)
     );
     await client.eval(`document.querySelector('.ios-back-btn')?.click()`);
     await new Promise((r) => setTimeout(r, 200));
     await client.eval(`document.querySelector('.ios-nav-bar button')?.click()`);
     await new Promise((r) => setTimeout(r, 200));
 
-    // 10c. 学习页 -> 硬核小题实验室 -> 私人记忆卡批量导入 + 3D 闪卡/电台验证；资料分析 5 秒公式瞬识 + 收进记忆卡
+    // 10c. 学习页 -> 硬核小题实验室 -> 智能切卡批量导入 BottomSheet；资料10秒三步连环 / 判断双图分流 / 申论划词转译 / 言语一词多题串刷
     await switchMobileTab('学习');
     await client.eval(`(() => {
       const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('硬核'));
@@ -718,14 +738,14 @@ async function run() {
       client.eval(`document.body.innerText.includes('私人记忆卡资产库')`)
     );
     await client.eval(`(() => {
-      const b = [...document.querySelectorAll('button')].find(x => x.textContent.includes('Markdown / CSV 批量导入'));
+      const b = [...document.querySelectorAll('button')].find(x => x.textContent.includes('智能导入'));
       if (b) b.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('一键导入云同步卡库')`)
+      client.eval(`document.body.innerText.includes('智能切卡批量导入') && document.body.innerText.includes('粉笔错题')`)
     );
     await client.eval(`(() => {
-      const b = [...document.querySelectorAll('button')].find(x => x.textContent.includes('一键导入云同步卡库'));
+      const b = [...document.querySelectorAll('button')].find(x => x.textContent.includes('导入 ') && x.textContent.includes('张记忆卡'));
       if (b) b.click();
     })()`);
     await waitUntil(() =>
@@ -733,6 +753,7 @@ async function run() {
     );
     await backToHome();
 
+    // 10d. 资料分析 -> 10 秒三步连环（不动笔）
     await client.eval(`(() => {
       const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('行测速算'));
       if (btn) btn.click();
@@ -745,26 +766,76 @@ async function run() {
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`Boolean([...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('5 秒公式瞬识')))`)
+      client.eval(`Boolean([...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('10 秒三步连环')))`)
     );
     await client.eval(`(() => {
-      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('5 秒公式瞬识'));
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('10 秒三步连环'));
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`Boolean(document.querySelector('.micro-card') && document.querySelectorAll('.micro-option').length === 4)`)
+      client.eval(`document.body.innerText.includes('资料 10 秒三步连环') && document.body.innerText.includes('第1步（3秒判题型）')`)
     );
-    await client.eval(`document.querySelectorAll('.micro-option')[1]?.click()`);
-    await waitUntil(() =>
-      client.eval(`Boolean(document.querySelector('.micro-verdict')) && document.body.innerText.includes('收进记忆卡')`)
-    );
+    await assertNoOverflow('390x844 资料10秒三步连环');
+    await backToHome();
+
+    // 10e. 判断推理 -> 易混特征图·双图分流树
     await client.eval(`(() => {
-      const b = [...document.querySelectorAll('button')].find(x => x.textContent.includes('收进记忆卡'));
-      if (b) b.click();
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('判断推理'));
+      if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('已收进记忆卡')`)
+      client.eval(`Boolean([...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('双图分流树')))`)
     );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('双图分流树'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('图 A') && document.body.innerText.includes('图 B') && document.querySelectorAll('.twin-graphic-pane svg').length === 2`)
+    );
+    await assertNoOverflow('390x844 图推双图分流树');
+    await backToHome();
+
+    // 10f. 言语 -> 十年真题·一词多题串刷 & 申论 -> 微段落划词→规范转译
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('言语理解与表达'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('一词多题串刷')))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('一词多题串刷'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('选择高频实词/成语连续对比') && document.body.innerText.includes('第 1 /')`)
+    );
+    await assertNoOverflow('390x844 一词多题串刷');
+    await backToHome();
+
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('申论'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('安徽')))`)
+    );
+    await client.eval(`(() => {
+      const tab = [...document.querySelectorAll('button')].find(b => b.textContent.includes('安徽'));
+      if (tab) tab.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('微段落划词')))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('微段落划词'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('微段落划词') && document.querySelectorAll('.shenlun-seg-btn').length >= 2`)
+    );
+    await assertNoOverflow('390x844 申论划词规范转译');
     await backToHome();
 
     // 11. Bottom tab -> 我的标签页 -> 阅读排版密度/OLED护眼 & 离线题库缓存 & 本机档案与备份
@@ -836,7 +907,7 @@ async function run() {
     assert.equal(client.exceptions.length, 0, `未捕获异常: ${client.exceptions.join('; ')}`);
     assert.equal(client.consoleErrors.length, 0, `控制台错误: ${client.consoleErrors.join('; ')}`);
 
-    console.log('[e2e-headless] ✅ 20 条端到端路径（v0.7.0 记忆OS/6频道电台/黄金通关/同环比/A4折页/零横向溢出检查）全部通过，0 异常 0 报错');
+    console.log('[e2e-headless] ✅ 24 条端到端路径（v0.8.0 考期处方/BottomSheet/睡前OLED/三步连环/双图分流/一词多题/划词转译/零横向溢出）全部通过，0 异常 0 报错');
   } finally {
     if (client) {
       try {

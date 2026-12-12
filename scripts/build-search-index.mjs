@@ -17,6 +17,7 @@ import {
   CONFUSABLE_WORD_PAIRS,
   CORE_FORMULAS,
   DATA_FORMULA_REFLEX_DRILLS,
+  DATA_3STEP_CHAIN_DRILLS,
   DATA_MENTAL_JUDGE_DRILLS,
   DATA_QUALITATIVE_DRILLS,
   DATA_QUICK_PITFALL_DRILLS,
@@ -25,6 +26,7 @@ import {
   EXAM_TRAPS,
   FORMAL_TERM_PAIRS,
   GRAPHIC_FEATURE_TRIGGER_DRILLS,
+  GRAPHIC_TWIN_BRANCH_DRILLS,
   IDIOM_CONTEXT_DRILLS,
   IDIOM_LIBRARY,
   LEGAL_NUMBERS_MICRO_DRILLS,
@@ -49,6 +51,7 @@ import {
   SHENLUN_EXAM_REDLINES,
   SHENLUN_FORMAT_BUG_CASES,
   SHENLUN_KEYWORDS_REWRITE_DRILLS,
+  SHENLUN_HIGHLIGHT_TRANSLATE_DRILLS,
   SHENLUN_SUBHEADING_DRILLS,
   SHENLUN_SUPERORDINATE_DRILLS,
   SHENLUN_WORKSHOP_ITEMS,
@@ -733,6 +736,42 @@ export function buildSearchIndexPayload() {
       n: clip(d.oneLineVerdict, 96),
       h: clip(`${d.prompt} ${d.detailExplanation}`, 120).toLowerCase(),
       a: { kind: 'route', route: { view: 'common_sense' } },
+    });
+  }
+
+  for (const d of DATA_3STEP_CHAIN_DRILLS) {
+    entries.push({
+      k: `da3_${d.id}`,
+      s: 'formula',
+      b: `资料三步连环 · ${d.topic}`,
+      t: clip(d.question, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.material} ${d.detailExplanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'data_analysis' } },
+    });
+  }
+
+  for (const d of GRAPHIC_TWIN_BRANCH_DRILLS) {
+    entries.push({
+      k: `gtb_${d.id}`,
+      s: 'judgment',
+      b: `双图分流树 · ${d.pairTitle}`,
+      t: clip(d.triggerCue, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.panelAHint} ${d.panelBHint} ${d.detailExplanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'judgment' } },
+    });
+  }
+
+  for (const d of SHENLUN_HIGHLIGHT_TRANSLATE_DRILLS) {
+    entries.push({
+      k: `slht_${d.id}`,
+      s: 'shenlun',
+      b: `划词转译 · ${d.theme}`,
+      t: clip(`${d.colloquialPhrase} → ${d.normativeTerm}`, 44),
+      n: clip(d.scoringSentence, 96),
+      h: clip(`${d.colloquialPhrase} ${d.normativeTerm} ${d.detailExplanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'shenlun', initialTab: 'anhui' } },
     });
   }
 

@@ -17,6 +17,7 @@ const v040ExamMicro_js_1 = require("./v040ExamMicro.js");
 const v060ReflexMicro_js_1 = require("./v060ReflexMicro.js");
 const v070ReflexScience_js_1 = require("./v070ReflexScience.js");
 const v070ReflexHumanities_js_1 = require("./v070ReflexHumanities.js");
+const v080AdvancedDrills_js_1 = require("./v080AdvancedDrills.js");
 function fromVerbalPair(perCount) {
     return (0, v030VerbalJudgmentMicro_js_1.buildVerbalPairNuanceBatch)('all', perCount).map((d) => ({
         id: d.id,
@@ -211,6 +212,65 @@ function fromReflexPool(pool, sourceModule, category, perCount) {
         detailExplanation: d.detailExplanation,
     }));
 }
+function fromData3Step(perCount) {
+    return (0, cognitive_js_1.shuffleArray)(v080AdvancedDrills_js_1.DATA_3STEP_CHAIN_DRILLS)
+        .slice(0, perCount)
+        .map((d) => {
+        const shuffled = (0, v080AdvancedDrills_js_1.shuffleDrillOptions)(d.step2Formula.options, d.step2Formula.answerIndex);
+        return {
+            id: d.id,
+            sourceModule: '资料三步连环',
+            category: 'data_analysis',
+            tagLabel: `3步快判 · ${d.topic}`,
+            prompt: `${d.material}\n${d.question}\n${d.step2Formula.prompt}`,
+            options: shuffled.options,
+            answerIndex: shuffled.answerIndex,
+            oneLineVerdict: d.oneLineVerdict,
+            detailExplanation: d.detailExplanation,
+        };
+    });
+}
+function fromGraphicTwin(perCount) {
+    return (0, cognitive_js_1.shuffleArray)(v080AdvancedDrills_js_1.GRAPHIC_TWIN_BRANCH_DRILLS)
+        .slice(0, perCount)
+        .map((d) => {
+        const shuffled = (0, v080AdvancedDrills_js_1.shuffleDrillOptions)(d.options, d.answerIndex);
+        return {
+            id: d.id,
+            sourceModule: '双图分流树',
+            category: 'judgment',
+            tagLabel: d.pairTitle,
+            prompt: d.prompt,
+            graphicPanels: [d.panelA, d.panelB],
+            options: shuffled.options,
+            answerIndex: shuffled.answerIndex,
+            oneLineVerdict: d.oneLineVerdict,
+            detailExplanation: d.detailExplanation,
+        };
+    });
+}
+function fromShenlunTranslate(perCount) {
+    return (0, cognitive_js_1.shuffleArray)(v080AdvancedDrills_js_1.SHENLUN_HIGHLIGHT_TRANSLATE_DRILLS)
+        .slice(0, perCount)
+        .map((d) => {
+        const shuffled = (0, v080AdvancedDrills_js_1.shuffleDrillOptions)(d.options, d.answerIndex);
+        return {
+            id: d.id,
+            sourceModule: '申论划词转译',
+            category: 'shenlun',
+            tagLabel: `划词转译 · ${d.theme}`,
+            prompt: `口语现象「${d.colloquialPhrase}」对应申论规范词？`,
+            highlightSegments: d.segments.map((seg) => ({
+                text: seg.text,
+                role: seg.isTarget ? 'trap' : 'plain',
+            })),
+            options: shuffled.options,
+            answerIndex: shuffled.answerIndex,
+            oneLineVerdict: d.oneLineVerdict,
+            detailExplanation: d.detailExplanation,
+        };
+    });
+}
 function buildFragmentMixBatch(count = 10) {
     if (!Number.isInteger(count) || count < 0) {
         throw new Error(`buildFragmentMixBatch: count 必须是 ≥0 的整数，实际收到 ${count}`);
@@ -241,6 +301,9 @@ function buildFragmentMixBatch(count = 10) {
         fromReflexPool(v070ReflexHumanities_js_1.READING_DISTRACTOR_DRILLS, '干扰项5秒排雷', 'idioms', sliceEach),
         fromReflexPool(v070ReflexHumanities_js_1.SHENLUN_KEYWORDS_REWRITE_DRILLS, '10秒采分词改写', 'shenlun', sliceEach),
         fromReflexPool(v070ReflexHumanities_js_1.LEGAL_NUMBERS_MICRO_DRILLS, '高频法条数字', 'common_sense', sliceEach),
+        fromData3Step(sliceEach),
+        fromGraphicTwin(sliceEach),
+        fromShenlunTranslate(sliceEach),
     ]);
     const interleaved = [];
     let round = 0;
@@ -282,7 +345,10 @@ function recommendTargetedMicroDrill(mistakes, count = 10) {
         const sub = `${m.subType ?? ''} ${m.subTypeLabel ?? ''}`.toLowerCase();
         let bucket;
         if (cat === 'data_analysis' || cat === 'one_table') {
-            bucket = /比重|混合|隔年|平均数|倍数/.test(sub) ? 'data_qualitative' : 'data_pitfall';
+            if (/列式|估算|公式|三步/.test(sub))
+                bucket = 'data_3step';
+            else
+                bucket = /比重|混合|隔年|平均数|倍数/.test(sub) ? 'data_qualitative' : 'data_pitfall';
         }
         else if (cat === 'idioms') {
             if (/排序|衔接/.test(sub))
@@ -295,7 +361,9 @@ function recommendTargetedMicroDrill(mistakes, count = 10) {
                 bucket = 'verbal_nuance';
         }
         else if (cat === 'judgment') {
-            if (/graphic|spatial|图推|空间/.test(sub))
+            if (/双图|分流/.test(sub))
+                bucket = 'graphic_twin';
+            else if (/graphic|spatial|图推|空间/.test(sub))
                 bucket = 'graphic_feature';
             else if (/def|定义/.test(sub))
                 bucket = 'def_component';
@@ -320,7 +388,10 @@ function recommendTargetedMicroDrill(mistakes, count = 10) {
             bucket = /法|宪|民法|刑法|行政|公务员/.test(sub) ? 'legal_numbers' : 'cs_diff';
         }
         else if (cat === 'shenlun') {
-            bucket = /改写|采分|概括|规范/.test(sub) ? 'shenlun_rewrite' : 'shenlun_subheading';
+            if (/转译|划词/.test(sub))
+                bucket = 'shenlun_translate';
+            else
+                bucket = /改写|采分|概括|规范/.test(sub) ? 'shenlun_rewrite' : 'shenlun_subheading';
         }
         else {
             bucket = 'fragment_mix';
@@ -529,6 +600,36 @@ function recommendTargetedMicroDrill(mistakes, count = 10) {
                 mistakeCount: topCount,
                 category: 'common_sense',
                 items: fromReflexPool(v070ReflexHumanities_js_1.LEGAL_NUMBERS_MICRO_DRILLS, '高频法条数字', 'common_sense', count),
+            };
+        case 'data_3step':
+            return {
+                targetKey: topKey,
+                title: '资料 10 秒三步连环',
+                badge: '列式提速',
+                reason: `未掌握错题中资料列式与估算占 ${topCount} 道，用「判题型→选列式→挑口诀」三步消除算错算慢。`,
+                mistakeCount: topCount,
+                category: 'data_analysis',
+                items: fromData3Step(count),
+            };
+        case 'graphic_twin':
+            return {
+                targetKey: topKey,
+                title: '图推双图分流树',
+                badge: '特征辨析',
+                reason: `未掌握错题中图推特征图分流占 ${topCount} 道，把长得像但走不同规律的双图并排比对。`,
+                mistakeCount: topCount,
+                category: 'judgment',
+                items: fromGraphicTwin(count),
+            };
+        case 'shenlun_translate':
+            return {
+                targetKey: topKey,
+                title: '微段落划词→规范转译',
+                badge: '规范升格',
+                reason: `未掌握错题中申论转译占 ${topCount} 道，练“划出基层口语→一键转译规范得分词”。`,
+                mistakeCount: topCount,
+                category: 'shenlun',
+                items: fromShenlunTranslate(count),
             };
         default:
             return {

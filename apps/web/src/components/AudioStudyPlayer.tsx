@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Check,
   ChevronLeft,
   Clock3,
   Headphones,
+  Moon,
   Pause,
   Play,
   Radio,
@@ -84,6 +86,7 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
   const [masteredIds, setMasteredIds] = useState<Set<string>>(() => new Set());
   const [pauseCountdown, setPauseCountdown] = useState(0);
   const [replayTick, setReplayTick] = useState(0);
+  const [bedtimeMinimal, setBedtimeMinimal] = useState(false);
 
   const pauseTimerRef = useRef<number | null>(null);
   const cancelSpeakRef = useRef<(() => void) | null>(null);
@@ -412,6 +415,62 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
         ? `定时 ${Math.ceil(sleepRemainSec / 60)}m`
         : `定时 ${sleepMin}m`;
 
+  if (bedtimeMinimal && current) {
+    return (
+      <div className="bedtime-oled-overlay">
+        <div className="bedtime-oled-top">
+          <button
+            type="button"
+            className="bedtime-oled-pill"
+            onClick={() => setBedtimeMinimal(false)}
+          >
+            退出极简
+          </button>
+          <span className="bedtime-oled-meta tabular">
+            {activeChannel ? activeChannel.title : title} · {safeIdx + 1}/{activeDeck.length}
+            {sleepRemainSec > 0 ? ` · ${Math.ceil(sleepRemainSec / 60)}m` : ''}
+          </span>
+        </div>
+
+        <div className="bedtime-oled-stage">
+          <div className="bedtime-oled-tag">{current.tag}</div>
+          <div className="bedtime-oled-front">{current.front}</div>
+          <div className="bedtime-oled-back">{current.back}</div>
+        </div>
+
+        <div className="bedtime-oled-controls">
+          <button
+            type="button"
+            className={`bedtime-oled-btn ${singleLoop ? 'active' : ''}`}
+            onClick={() => {
+              triggerHaptic('light');
+              setSingleLoop((v) => !v);
+            }}
+          >
+            <Repeat size={20} />
+            <span>{singleLoop ? '单条循环中' : '单条循环'}</span>
+          </button>
+          <button
+            type="button"
+            className="bedtime-oled-btn primary"
+            onClick={togglePlay}
+          >
+            {playing ? <Pause size={24} /> : <Play size={24} />}
+            <span>{playing ? '暂停' : '播放'}</span>
+          </button>
+          <button
+            type="button"
+            className="bedtime-oled-btn"
+            onClick={skipCurrentAsMastered}
+          >
+            <Check size={20} />
+            <span>已听懂</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="app-shell app-shell--no-tab subject-page">
       <div className="ios-nav-bar subject-nav">
@@ -429,9 +488,22 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
         <span className="subject-nav__title">
           {activeChannel ? activeChannel.title : `${title} · 磨耳朵`}
         </span>
-        <span className="chip tabular" style={{ fontSize: 12, padding: '4px 10px' }}>
-          {activeDeck.length > 0 ? `${safeIdx + 1}/${activeDeck.length}` : '0/0'}
-        </span>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <button
+            type="button"
+            className="chip"
+            style={{ fontSize: 12, padding: '4px 10px' }}
+            onClick={() => {
+              triggerHaptic('light');
+              setBedtimeMinimal(true);
+            }}
+          >
+            <Moon size={12} /> 睡前极简
+          </button>
+          <span className="chip tabular" style={{ fontSize: 12, padding: '4px 10px' }}>
+            {activeDeck.length > 0 ? `${safeIdx + 1}/${activeDeck.length}` : '0/0'}
+          </span>
+        </div>
       </div>
 
       {channels && channels.length > 0 ? (
