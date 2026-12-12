@@ -5,19 +5,26 @@
 
 ---
 
-## 1. 当前版本基线（2026-12-11）
+## 1. 当前版本基线（2026-12-12）
 
 | 维度 | 当前值 |
 |---|---|
-| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.6.0`** / `versionCode: 46` |
-| 发布基线 | 官网与 GitHub 已正式发布 v0.6.0，发布源码提交为 `2feb7aa`（Tag `v0.6.0`），正式发布回执已随 `main` 同步 |
+| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.7.0`** / `versionCode: 47` |
+| 发布基线 | 官网与 GitHub 已正式发布 v0.7.0，发布源码提交为 `930f963`（Tag `v0.7.0`），正式发布回执已随 `main` 同步 |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
-| 自动化门禁 | `npm test` 共 **342 项**（含 `v030-micro-drills.test.mjs`、`v030-workflow-polish.test.mjs`、`v040-exam-micro.test.mjs`、`v100-unified-engine.test.mjs`、`v050-maturity-engine.test.mjs`、`v060-personal-reflex.test.mjs` 在内的来源、旧快照判分、续做、同步、原生存档、字体/架构/批量守卫及 20,000 次 Fuzz 压测） |
+| 自动化门禁 | `npm test` 共 **351 项**（含 `v030-*`、`v040-*`、`v100-*`、`v050-*`、`v060-*`、`v070-memory-reflex-os.test.mjs` 在内的来源、旧快照判分、续做、同步、原生存档、字体/架构/批量守卫及 20,000 次 Fuzz 压测） |
 | Node 22 服务端门禁 | `npm run test:server:node22` 共 **33 项**（含 `sqlite`/`json` 双引擎云同步 v2 gzip、5 快照上限、快照备注与空间统计） |
-| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，当前构建实测 `165,946 B`（离线清单 110 项 / `27.92 MB`，搜索索引 13,060 条 / 6 学科分片，Vite 构建零循环分包警告） |
+| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，当前构建实测 `167,456 B`（离线清单 117 项 / `28.40 MB`，搜索索引 13,405 条 / 6 主分片 + 言语双子片，Vite 构建零循环分包警告） |
 | 发布分支 | `main` |
-| 当前正式内容 | **4,410 个**学习词条（221 组）、**1,877 道**正式逻辑填空、**633 组**辨析、**453 道**片段阅读 + **60 道**阅读微技、**523 道**可练类比、**640 道**定义、**1,193 道**常识（含 **160 张**历史时间轴/对比/速记卡）、**229 道**政治组合 + **80 组**红蓝易混辨析、**200 组**申论规范词 + **50 例**错因 + **60 道**上位词概括 + **50 题**格子纸工坊 + **12 份**公文格式找茬 + **30 题**材料提炼小标题、**36 组 180 道**固定材料资料题 + **32 题**不动笔速判 + **32 题** 5 秒公式瞬识与避坑 + **30 题**语句排序·首句与捆绑 + **28 题**朴素逻辑·突破口秒锁 + **24 大**数量母题 + **24 条**图推规律 + **3D 空间 / 6 类逻辑 Pro / 翻译推理 40 题 / 力度 PK 36 题**（全科迁移考点 **209 项**，另有云同步私人记忆卡库）。另有 18 道类比与 20 道逻辑填空待核 |
-| APK 构建核验 | v0.6.0 / versionCode 46，`12,526,426 B`，SHA-256 `976c566cb20993e554d1bfad23aa5d0c49cb44aa13198bc59cf8b0de7b3699e3`，签名沿用原证书 |
+| 当前正式内容 | **4,410 个**学习词条（221 组）、**1,877 道**正式逻辑填空、**633 组**辨析、**453 道**片段阅读 + **60 道**阅读微技 + **40 题**干扰排雷、**523 道**可练类比、**640 道**定义、**1,193 道**常识（含 **160 张**历史时间轴/对比/速记卡）、**60 张**法条数字卡 + **40 题**快判（均注明法条依据）、**229 道**政治组合 + **80 组**红蓝易混辨析、**200 组**申论规范词 + **50 例**错因 + **60 道**上位词概括 + **50 题**格子纸工坊 + **12 份**公文找茬 + **30 题**小标题 + **50 题**采分词改写 + **30 张**公文模板卡、**36 组 180 道**资料分析 + **109 题**资料微专项（含混合/两期/隔年增长再生器）+ **24 大**数量母题 + **24 条**图推规律 + **3D 空间 / 6 类逻辑 Pro / 翻译 40 题 / 力度 PK 36 题 / 论证杀招 45 题 / 集合谬误 35 题 / 语句排序 30 题 / 朴素逻辑 28 题**（全科迁移考点 **209 项**，另有云同步个人记忆 OS 2.0 卡库）。另有 18 道类比与 20 道逻辑填空待核 |
+| APK 构建核验 | v0.7.0 / versionCode 47，`12,723,597 B`，SHA-256 `169b04c565f6907d11248e4c9e47f226967d66927c0b2a4f4235fdb772956cd5`，签名沿用原证书 |
+
+### v0.7.0 正式发布（个人记忆 OS 2.0 × 255 题 5 秒条件反射 + 90 卡 × 黄金流程 × 电台/原生 3.0）
+
+- **个人记忆 OS 2.0 闭环**：`types.ts`、`storage.ts` 与新模块 `v070MemoryOs.ts` 支持 `starred`/`deck`/`mnemonic`、错题 `userMnemonic`、`parseClozeSegments` 真蓝字逐项挖空解析、`buildCustomReviewBatchFromMistakes`、`buildPocketFoldableHtml`、6 维 `computeSyncDiffSummary`、`computeWeeklyComparison`、`buildDailyGoldenCombo` 与 `classifySharedImportText`；`QuickFlashcardStream.tsx`、`GenesisLabPage.tsx`、`MarkLectureReader.tsx`、`ReviewPage.tsx` 与全站刷题器打通一键收卡、反向抽测、`? 犹豫 (U)` 标定、快捷键与 A4 双栏口袋折页打印导出，导入备份前强制确认 6 维差异。
+- **255 题 5 秒条件反射 + 90 卡 + 3 类资料程序化题库**：`v070ReflexScience.ts`（资料 3 秒定性快判 45、论证杀招 45、集合谬误 35 + 混合/两期/隔年增长随机再生器）与 `v070ReflexHumanities.ts`（片段干扰排雷 40、申论 10 秒采分词改写 50、公文段落模板 30 卡、注明法律依据的高频法条数字 60 卡 + 40 题快判），由 `data-v070-reflex-sci`/`hum`/`memory-os` 懒分包承载（保持 Vite 零循环），搜索索引扩至 **13,405 条** 且言语分片均衡拆分为 `verbal_words`（`1,820,861 B`）+ `verbal_context`（`1,864,914 B`）。
+- **黄金通关流 × 电台 3.0 × Android 媒体控制与开机续闹**：`CognitiveRadarPage.tsx` 上线「今日黄金 5/10/15m 通关流」与「考前冲刺」；`v100UnifiedEngine.ts` & `AudioStudyPlayer.tsx` 新增第 6 频道「法条数字 & 资料公式台」、单条循环与反向盲听；Android 新增 `AudioControlService.java`、`BootReminderReceiver.java`、升级 `DailyReminderReceiver.java` 与 `MainActivity.java`（Android 13+ 通知权限与 `ACTION_SEND` 智能入卡）；抽离 `ReviewDiagnosisSection.tsx`、`ShenlunPracticePanels.tsx` 与 `IdiomDeckViews.tsx`。
+- **验收与发布回执**：`npm test` 351/351（含 `v070-memory-reflex-os.test.mjs` 与 `parseClozeSegments` 真文件变异验证）、`test:server:node22` 33/33、`build-verbal-corpus.mjs --check` 与 `e2e-headless.mjs`（20 条端到端路径 0 异常 0 报错）全部通过；Gradle 编译与签名验签通过，本轮发版未连接物理真机或模拟器执行安装实测（`adb devices` 无在线设备）；GitHub Release [v0.7.0](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.7.0) 与生产均已正式上线（源码提交 `930f963`），`/api/health` 返回 `apkReady=true`、`apkVersion="0.7.0"`、`releaseMismatch=false`、`strictMode=true`、`storageEngine="sqlite"`，`/api/release` 返回 `0.7.0 / 47`，`/app/sw.js` 为 `xiaoan-web-assets-v0.7.0-47`、`/app/offline-manifest.json` 总计 `29,783,652 B`（117 项），双源完整下载 APK 均核验为 `12,723,597 B`、SHA-256 `169b04c565f6907d11248e4c9e47f226967d66927c0b2a4f4235fdb772956cd5`。APK 需更新到 0.7.0 才能获得 Android 通知栏媒体控制、开机/更新续闹与全链路离线更新；网页版打开即可使用。
 
 ### v0.6.0 正式发布（个人记忆资产全链路 × 5 秒条件反射 × 复盘 3.0 × Android 原生 2.0）
 
