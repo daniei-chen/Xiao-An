@@ -1356,8 +1356,18 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
 
           <div className="card" style={{ padding: 14 }}>
             {filteredMistakes.length === 0 ? (
-              <div style={{ textAlign: 'center', fontSize: 13, color: 'var(--text-muted)', padding: '26px 0' }}>
-                当前分类下暂无错题记录
+              <div style={{ textAlign: 'center', fontSize: 13, color: 'var(--text-muted)', padding: '26px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+                <span>当前分类下暂无错题记录</span>
+                {onJumpPracticeRoute && payload.mistakes.length === 0 ? (
+                  <button
+                    type="button"
+                    className="btn btn-soft btn-pill"
+                    style={{ fontSize: 12, padding: '7px 14px' }}
+                    onClick={() => onJumpPracticeRoute({ view: 'cognitive_radar' })}
+                  >
+                    <Play size={12} /> 去做 5 题热身
+                  </button>
+                ) : null}
               </div>
             ) : (
               <div className="tablet-2col" style={{ gap: 10 }}>

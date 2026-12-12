@@ -774,6 +774,9 @@
               (e.kind === 'invite' && !handled
                 ? '<button class="btn btn-soft btn-sm" data-fb-issue="' + esc(e.id) + '" data-fb-label="' + esc(inv ? ((inv.channel || '官网') + '·' + (inv.nickname || inv.contact || '申请')) : '邀请码申请') + '" type="button">生成并复制邀请码</button>'
                 : '') +
+              (e.kind === 'errata'
+                ? '<button class="btn btn-soft btn-sm" data-fb-patch="' + esc(e.id) + '" type="button">转为勘误补丁</button>'
+                : '') +
               '<button class="btn ' + (handled ? 'btn-secondary' : 'btn-primary') + ' btn-sm" data-fb-toggle="' + esc(e.id) + '" data-status="' + (handled ? 'open' : 'handled') + '" type="button">' + (handled ? '退回待处理' : '标记已处理') + '</button>' +
             '</div>' +
           '</div>' +
@@ -818,6 +821,55 @@
       });
       return;
     }
+    var patchBtn = ev.target.closest('[data-fb-patch]');
+    if (patchBtn) {
+      var patchId = patchBtn.getAttribute('data-fb-patch');
+      var fbEntry = state.feedback.filter(function (x) { return x.id === patchId; })[0];
+      if (!fbEntry) return;
+      openModal(
+        '<h3 class="modal-title">发布轻量勘误补丁</h3>' +
+        '<p class="modal-sub">仅同步题号对应勘误补充文案，不改动随包题库。</p>' +
+        '<form id="errataPatchForm" class="stack">' +
+          '<label class="field"><span>题号 (questionId)</span><input id="epQid" type="text" required maxlength="100" value="' + esc(fbEntry.targetId || '') + '" placeholder="如 ic_0123 / lg_45" /></label>' +
+          '<label class="field"><span>模块名称</span><input id="epMod" type="text" maxlength="80" value="' + esc(fbEntry.targetTitle || '') + '" placeholder="如 逻辑填空" /></label>' +
+          '<label class="field"><span>勘误要点（展示给用户）</span><textarea id="epNote" rows="3" required maxlength="600">' + esc(fbEntry.message || '') + '</textarea></label>' +
+          '<label class="field"><span>核验依据/出处（可选）</span><input id="epSrc" type="text" maxlength="200" placeholder="如 《现代汉语词典》第7版 / 官方真题校对" /></label>' +
+          '<div class="modal-actions">' +
+            '<button type="button" class="btn btn-secondary btn-sm" data-modal-close="1">取消</button>' +
+            '<button type="submit" class="btn btn-primary btn-sm">发布勘误补丁</button>' +
+          '</div>' +
+        '</form>',
+        false
+      );
+      if ($('errataPatchForm')) {
+        $('errataPatchForm').addEventListener('submit', function (subEv) {
+          subEv.preventDefault();
+          var qid = $('epQid').value.trim();
+          var note = $('epNote').value.trim();
+          if (!qid || !note) return;
+          api('/api/admin/errata', {
+            method: 'PUT',
+            body: {
+              questionId: qid,
+              moduleTitle: $('epMod').value.trim(),
+              correctionNote: note,
+              verifiedSource: $('epSrc').value.trim()
+            }
+          }).then(function () {
+            toast('勘误补丁已发布：' + qid);
+            closeModal();
+            return api('/api/admin/feedback', {
+              method: 'PATCH',
+              body: { id: patchId, status: 'handled', adminNote: '已转为线上勘误补丁 ' + qid }
+            });
+          }).then(function () {
+            loadFeedback();
+            refreshBadge();
+          }).catch(function (err) { toast(err.message, false); });
+        });
+      }
+      return;
+    }
     var toggle = ev.target.closest('[data-fb-toggle]');
     if (toggle) {
       var toggleId = toggle.getAttribute('data-fb-toggle');
@@ -846,6 +898,8 @@
     delete_user: '删除用户',
     update_feedback: '处理反馈',
     update_announcement: '更新公告',
+    publish_errata_patch: '发布勘误补丁',
+    delete_errata_patch: '下线勘误补丁',
   };
   function loadSystem() {
     $('sysKv').innerHTML = '<div class="loading">加载中…</div>';
@@ -891,6 +945,65 @@
         $('auditRows').innerHTML = '<tr><td colspan="5" class="empty">读取失败：' + esc(err.message) + '</td></tr>';
       });
     }
+    if ($('errataPatchRows')) {
+      $('errataPatchRows').innerHTML = '<tr><td colspan="5" class="loading">加载中…</td></tr>';
+      api('/api/admin/errata').then(function (d) {
+        var list = Array.isArray(d && d.patches) ? d.patches : [];
+        if ($('errataPatchMeta')) $('errataPatchMeta').textContent = '共 ' + list.length + ' 条轻量勘误补丁';
+        if (!list.length) {
+          $('errataPatchRows').innerHTML = '<tr><td colspan="5" class="empty">暂无已发布的轻量勘误补丁</td></tr>';
+          return;
+        }
+        $('errataPatchRows').innerHTML = list.map(function (p) {
+          return '<tr>' +
+            '<td class="code">' + esc(p.questionId) + '</td>' +
+            '<td>' + esc(p.moduleTitle || '—') + '</td>' +
+            '<td>' + esc(p.correctionNote) + (p.verifiedSource ? '<div class="card-sub">依据：' + esc(p.verifiedSource) + '</div>' : '') + '</td>' +
+            '<td class="num">' + fmtTime(p.updatedAt) + '</td>' +
+            '<td><button class="btn btn-secondary btn-sm" type="button" data-del-patch="' + esc(p.questionId) + '">下线</button></td>' +
+          '</tr>';
+        }).join('');
+      }).catch(function (err) {
+        $('errataPatchRows').innerHTML = '<tr><td colspan="5" class="empty">读取失败：' + esc(err.message) + '</td></tr>';
+      });
+    }
+    if ($('diagRows')) {
+      $('diagRows').innerHTML = '<tr><td colspan="5" class="loading">加载中…</td></tr>';
+      api('/api/admin/diagnostics?limit=30').then(function (d) {
+        var sum = (d && d.summary) || {};
+        if ($('diagSummaryText')) {
+          var vers = sum.byVersion ? Object.keys(sum.byVersion).map(function (k) { return k + '(' + sum.byVersion[k] + ')'; }).join(' · ') : '—';
+          $('diagSummaryText').textContent = '近 24 小时 ' + (sum.last24h || 0) + ' 条 · 累计缓冲 ' + (sum.total || 0) + ' 条 · 版本分布：' + vers;
+        }
+        var entries = Array.isArray(d && d.entries) ? d.entries : [];
+        if (!entries.length) {
+          $('diagRows').innerHTML = '<tr><td colspan="5" class="empty">暂无客户端脱敏诊断上报</td></tr>';
+          return;
+        }
+        $('diagRows').innerHTML = entries.map(function (item) {
+          return '<tr>' +
+            '<td class="num">' + fmtTime(item.receivedAt || item.createdAt) + '</td>' +
+            '<td class="code">' + esc(item.appVersion) + '</td>' +
+            '<td>' + esc(item.scope) + '</td>' +
+            '<td>' + esc((item.platform || 'web') + ' / ' + (item.syncStatus || 'idle')) + '</td>' +
+            '<td>' + esc(item.errorMessage) + '</td>' +
+          '</tr>';
+        }).join('');
+      }).catch(function (err) {
+        $('diagRows').innerHTML = '<tr><td colspan="5" class="empty">读取失败：' + esc(err.message) + '</td></tr>';
+      });
+    }
+  }
+  if ($('errataPatchRows')) {
+    $('errataPatchRows').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-del-patch]');
+      if (!btn) return;
+      var qid = btn.getAttribute('data-del-patch');
+      api('/api/admin/errata?questionId=' + encodeURIComponent(qid), { method: 'DELETE' }).then(function () {
+        toast('已下线勘误补丁 ' + qid);
+        loadSystem();
+      }).catch(function (err) { toast(err.message, false); });
+    });
   }
   $('sysRefreshBtn').addEventListener('click', loadSystem);
 

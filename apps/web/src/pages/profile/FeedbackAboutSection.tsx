@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Download, ExternalLink, Globe, MessageSquarePlus, RefreshCw, Send } from 'lucide-react';
+import { Download, ExternalLink, Globe, MessageSquarePlus, RefreshCw, Send, ShieldCheck } from 'lucide-react';
 import { SegmentedControl } from '../../components/SegmentedControl';
+import { submitDiagnosticSnapshot } from '../../utils/clientDiagnostics';
 import {
   APP_VERSION,
   UpdateCheckResult,
@@ -10,14 +11,25 @@ import {
 
 interface FeedbackSectionProps {
   initialKind?: 'suggestion' | 'errata' | 'bug';
+  syncStatus?: string;
+  diagnosticStats?: {
+    records?: number;
+    mistakes?: number;
+    cards?: number;
+  };
 }
 
 /**
  * 「我的 → 勘误与建议」子页。
  */
-export const FeedbackSection: React.FC<FeedbackSectionProps> = ({ initialKind = 'suggestion' }) => {
+export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
+  initialKind = 'suggestion',
+  syncStatus = 'idle',
+  diagnosticStats,
+}) => {
   const [feedbackKind, setFeedbackKind] = useState<'suggestion' | 'errata' | 'bug'>(initialKind);
   const [feedbackMsg, setFeedbackMsg] = useState<string>('');
+  const [attachDiag, setAttachDiag] = useState<boolean>(false);
   const [feedbackState, setFeedbackState] = useState<{ status: 'idle' | 'sending' | 'ok' | 'err'; text?: string }>({
     status: 'idle',
   });
@@ -30,8 +42,19 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({ initialKind = 
       kind: feedbackKind,
       message: feedbackMsg.trim(),
     });
+    if (res.ok && attachDiag) {
+      await submitDiagnosticSnapshot({
+        scope: `feedback:${feedbackKind}`,
+        errorMessage: feedbackKind === 'bug' ? feedbackMsg.trim().slice(0, 120) : 'user_opted_in_snapshot',
+        syncStatus,
+        stats: diagnosticStats,
+      });
+    }
     if (res.ok) {
-      setFeedbackState({ status: 'ok', text: res.message });
+      setFeedbackState({
+        status: 'ok',
+        text: attachDiag ? `${res.message}（已附带脱敏环境快照）` : res.message,
+      });
       setFeedbackMsg('');
     } else {
       setFeedbackState({ status: 'err', text: res.message });
@@ -70,6 +93,23 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({ initialKind = 
           onChange={(e) => setFeedbackMsg(e.target.value)}
           required
         />
+        <label
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            fontSize: 12,
+            color: 'var(--text-secondary)',
+            cursor: 'pointer',
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={attachDiag}
+            onChange={(e) => setAttachDiag(e.target.checked)}
+          />
+          <span>附带脱敏运行环境快照（不含学习笔记，帮助定位问题）</span>
+        </label>
         {feedbackState.text ? (
           <div
             style={{
@@ -99,6 +139,7 @@ interface AboutSectionProps {
   checkingUpdate: boolean;
   onCheckUpdate: () => void;
   onOpenUpdateModal: () => void;
+  onOpenPrivacyModal?: () => void;
 }
 
 /**
@@ -109,6 +150,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
   checkingUpdate,
   onCheckUpdate,
   onOpenUpdateModal,
+  onOpenPrivacyModal,
 }) => {
   const [otaInfo, setOtaInfo] = useState<string | null>(null);
   const portalOrigin = useMemo(() => getOfficialPortalOrigin(), []);
@@ -189,6 +231,17 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
         <div style={{ fontSize: 12, color: 'var(--accent)', background: 'var(--accent-soft)', borderRadius: 14, padding: '8px 11px' }}>
           {otaInfo}
         </div>
+      ) : null}
+
+      {onOpenPrivacyModal ? (
+        <button
+          type="button"
+          className="btn btn-soft btn-pill"
+          style={{ width: '100%', fontSize: 13, padding: '9px 12px' }}
+          onClick={onOpenPrivacyModal}
+        >
+          <ShieldCheck size={14} /> 隐私与数据主权说明（含 38 题透明隔离说明）
+        </button>
       ) : null}
 
       {updateResult ? (

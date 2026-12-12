@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Flag, Send, X } from 'lucide-react';
+import { getErrataPatchForQuestion } from '../utils/errataPatches';
 import { APP_VERSION, registerBackHandler, submitFeedbackToPortal, triggerHaptic } from '../utils/nativeBridge';
 
 export interface QuestionErrataTarget {
@@ -30,6 +31,11 @@ export const QuestionErrataModal: React.FC<QuestionErrataModalProps> = ({ target
       return true;
     });
   }, [target, onClose]);
+
+  const existingPatch = useMemo(
+    () => (target ? getErrataPatchForQuestion(target.questionId) : null),
+    [target]
+  );
 
   if (!target) return null;
 
@@ -108,6 +114,18 @@ export const QuestionErrataModal: React.FC<QuestionErrataModalProps> = ({ target
           </div>
           <div style={{ marginTop: 2 }}>{target.prompt.slice(0, 84)}{target.prompt.length > 84 ? '…' : ''}</div>
         </div>
+
+        {existingPatch ? (
+          <div className="v090-patch-box">
+            <div className="v090-patch-tag">官方已核勘误补充</div>
+            <div>{existingPatch.correctionNote}</div>
+            {existingPatch.verifiedSource ? (
+              <div style={{ marginTop: 4, fontSize: 11, color: 'var(--text-muted)' }}>
+                依据：{existingPatch.verifiedSource}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

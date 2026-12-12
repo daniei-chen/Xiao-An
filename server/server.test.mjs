@@ -2860,6 +2860,126 @@ for (const engine of ['sqlite', 'json']) {
   });
 }
 
+for (const engine of ['sqlite', 'json']) {
+  test(`v0.9.0 [${engine}] 轻量勘误热修补丁 + 脱敏诊断上报与后台聚合`, async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), `xingce-v090-${engine}-`));
+    const dbPath = path.join(tmpDir, 'test.sqlite');
+    const adminToken = 'xiaoan_v090_admin_secret_token_99';
+    const created = createSyncServer({
+      dataDir: tmpDir,
+      dbPath,
+      storeEngine: engine,
+      adminToken,
+      rateLimits: {
+        diagnosticsPerIp: { max: 3, windowMs: 60_000 },
+      },
+      accessLog: false,
+    });
+    await new Promise((resolve) => created.server.listen(0, '127.0.0.1', resolve));
+    const baseUrl = `http://127.0.0.1:${created.server.address().port}`;
+
+    try {
+      // 1. Public errata patches initially empty
+      const p0 = await (await fetch(`${baseUrl}/api/errata/patches`)).json();
+      assert.equal(p0.ok, true);
+      assert.equal(p0.count, 0);
+
+      // 2. Unauthenticated admin PUT must fail 401
+      const unauthPut = await fetch(`${baseUrl}/api/admin/errata`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ questionId: 'ic_1', correctionNote: 'nope' }),
+      });
+      assert.equal(unauthPut.status, 401);
+
+      // 3. Admin publishes patch -> public sees it -> admin deletes -> public removes it
+      const putRes = await fetch(`${baseUrl}/api/admin/errata`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+        body: JSON.stringify({
+          questionId: 'ic_901',
+          moduleTitle: '逻辑填空',
+          correctionNote: '依据词典补充常见搭配差异。',
+          verifiedSource: '现代汉语词典第7版',
+        }),
+      });
+      assert.equal(putRes.status, 200);
+      const putJson = await putRes.json();
+      assert.equal(putJson.ok, true);
+      assert.equal(putJson.count, 1);
+
+      const p1 = await (await fetch(`${baseUrl}/api/errata/patches`)).json();
+      assert.equal(p1.count, 1);
+      assert.equal(p1.patches[0].questionId, 'ic_901');
+
+      // 4. Client diagnostics POST scrubs tokens & respects rate limit
+      const d1 = await fetch(`${baseUrl}/api/diagnostics`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          appVersion: '0.9.0',
+          versionCode: 49,
+          platform: 'web',
+          viewport: '390x844',
+          scope: 'ReviewPage',
+          errorMessage: 'Boom Bearer secret_token_xyz 13900001111',
+          syncStatus: 'error',
+          stats: { records: 5, mistakes: 2, cards: 3 },
+        }),
+      });
+      assert.equal(d1.status, 200);
+      await fetch(`${baseUrl}/api/diagnostics`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appVersion: '0.9.0', scope: 'Home', errorMessage: 'warn2' }),
+      });
+      await fetch(`${baseUrl}/api/diagnostics`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appVersion: '0.9.0', scope: 'Home', errorMessage: 'warn3' }),
+      });
+      const dLimited = await fetch(`${baseUrl}/api/diagnostics`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appVersion: '0.9.0', scope: 'Home', errorMessage: 'warn4' }),
+      });
+      assert.equal(dLimited.status, 429);
+
+      const adminDiag = await (
+        await fetch(`${baseUrl}/api/admin/diagnostics`, {
+          headers: { 'X-Admin-Token': adminToken },
+        })
+      ).json();
+      assert.equal(adminDiag.ok, true);
+      assert.equal(adminDiag.summary.total, 3);
+      assert.equal(adminDiag.summary.byVersion['0.9.0'], 3);
+      assert.equal(adminDiag.entries.some((e) => e.errorMessage.includes('secret_token_xyz')), false);
+
+      // 5. Delete errata patch & verify audit log
+      const delRes = await fetch(`${baseUrl}/api/admin/errata?questionId=ic_901`, {
+        method: 'DELETE',
+        headers: { 'X-Admin-Token': adminToken },
+      });
+      assert.equal(delRes.status, 200);
+      const p2 = await (await fetch(`${baseUrl}/api/errata/patches`)).json();
+      assert.equal(p2.count, 0);
+
+      const audit = await (
+        await fetch(`${baseUrl}/api/admin/audit-logs?limit=10`, {
+          headers: { 'X-Admin-Token': adminToken },
+        })
+      ).json();
+      assert.ok(audit.logs.some((l) => l.action === 'publish_errata_patch'));
+      assert.ok(audit.logs.some((l) => l.action === 'delete_errata_patch'));
+    } finally {
+      created.server.closeAllConnections?.();
+      await new Promise((resolve) => created.server.close(resolve));
+      created.db?.close?.();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+}
+
 
 
 

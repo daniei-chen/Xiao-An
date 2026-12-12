@@ -9,7 +9,8 @@
     "check:copy": "node scripts/check-section-names.mjs",
     "preview": "vite preview",
     "android:sync": "npx cap sync android",
-    "android:build": "npx cap sync android && cd android && gradlew.bat assembleDebug"
+    "android:build": "npx cap sync android && cd android && gradlew.bat assembleDebug",
+    "android:build:release": "npx cap sync android && cd android && gradlew.bat assembleRelease"
   },
   "dependencies": {
     "@capacitor/android": "^7.2.0",

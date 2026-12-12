@@ -130,6 +130,9 @@ export default defineConfig({
           if (normId.includes('/packages/core/') && normId.includes('/v080AdvancedDrills.')) {
             return 'data-v080-drills';
           }
+          if (normId.includes('/packages/core/') && normId.includes('/v090MaturityOs.')) {
+            return 'data-v090-maturity';
+          }
           if (
             normId.includes('/packages/core/') &&
             (normId.includes('/commonSense.') ||

@@ -1,4 +1,5 @@
 import React from 'react';
+import { recordClientError, submitDiagnosticSnapshot } from '../utils/clientDiagnostics';
 
 interface AppErrorBoundaryProps {
   scopeLabel?: string;
@@ -11,6 +12,8 @@ interface AppErrorBoundaryState {
   errorMessage: string;
   isChunkError: boolean;
   copied: boolean;
+  diagStatus: 'idle' | 'sending' | 'ok' | 'err';
+  diagMsg: string;
 }
 
 const STORAGE_KEY = 'xingce_assistant_v1';
@@ -34,6 +37,8 @@ export class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, App
       errorMessage: '',
       isChunkError: false,
       copied: false,
+      diagStatus: 'idle',
+      diagMsg: '',
     };
   }
 
@@ -43,16 +48,38 @@ export class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, App
       errorMessage: error?.message || '未知界面异常',
       isChunkError: isChunkLoadFailure(error),
       copied: false,
+      diagStatus: 'idle',
+      diagMsg: '',
     };
   }
 
-  componentDidCatch(_error: Error): void {
-    // 异常详情已在界面保留给用户复制反馈
+  componentDidCatch(error: Error): void {
+    recordClientError(this.props.scopeLabel || 'AppErrorBoundary', error);
   }
 
   private handleReset = () => {
-    this.setState({ hasError: false, errorMessage: '', isChunkError: false, copied: false });
+    this.setState({
+      hasError: false,
+      errorMessage: '',
+      isChunkError: false,
+      copied: false,
+      diagStatus: 'idle',
+      diagMsg: '',
+    });
     this.props.onResetToHome?.();
+  };
+
+  private handleReportDiagnostics = async () => {
+    this.setState({ diagStatus: 'sending', diagMsg: '' });
+    const res = await submitDiagnosticSnapshot({
+      scope: this.props.scopeLabel || 'AppErrorBoundary',
+      errorMessage: this.state.errorMessage || 'boundary_caught',
+      syncStatus: 'unknown',
+    });
+    this.setState({
+      diagStatus: res.ok ? 'ok' : 'err',
+      diagMsg: res.message,
+    });
   };
 
   private handleHardRefresh = async () => {
@@ -166,6 +193,24 @@ export class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, App
             >
               导出本机救命备份 (.json)
             </button>
+            <button
+              type="button"
+              className="btn btn-soft btn-pill"
+              style={{ padding: '10px', fontSize: 13 }}
+              disabled={this.state.diagStatus === 'sending' || this.state.diagStatus === 'ok'}
+              onClick={() => void this.handleReportDiagnostics()}
+            >
+              {this.state.diagStatus === 'sending'
+                ? '正在发送脱敏诊断…'
+                : this.state.diagStatus === 'ok'
+                  ? '✓ 已提交脱敏诊断'
+                  : '一键上报脱敏诊断（不含笔记与账号）'}
+            </button>
+            {this.state.diagMsg ? (
+              <div style={{ fontSize: 12, textAlign: 'center', color: this.state.diagStatus === 'ok' ? 'var(--good)' : 'var(--text-muted)' }}>
+                {this.state.diagMsg}
+              </div>
+            ) : null}
             <button
               type="button"
               className="btn btn-ghost btn-pill"

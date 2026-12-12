@@ -1,0 +1,42 @@
+name: xiaoan-ci
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify unit tests and core build
+        run: npm test
+
+      - name: Verify verbal corpus checksum and ledger
+        run: node scripts/build-verbal-corpus.mjs --check
+
+      - name: Verify offline search index consistency
+        run: node scripts/build-search-index.mjs --check
+
+      - name: Build web bundle and verify budget
+        run: npm run build:web
+
+      - name: Run Node 22 server test suite
+        run: node --test server/server.test.mjs

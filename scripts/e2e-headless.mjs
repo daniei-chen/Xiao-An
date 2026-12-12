@@ -62,6 +62,11 @@ function startStaticServer() {
         res.end(JSON.stringify({ ok: true, announcement: { enabled: false, title: '', body: '', updatedAt: null } }));
         return;
       }
+      if (reqUrl.pathname === '/api/errata/patches') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, updatedAt: 0, count: 0, patches: [] }));
+        return;
+      }
       if (reqUrl.pathname.startsWith('/api/')) {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true }));
@@ -236,6 +241,19 @@ async function run() {
 
     await assertNoOverflow('390x844 手机首页');
 
+    // 1b. v0.9.0 新用户 30 秒极简建档（冷启动 0 记录自动弹出 → 勾选载入 10 张起步记忆卡并进入雷达）
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('30 秒极简建档') && document.body.innerText.includes('开启今日第 1 步')`)
+    );
+    await assertNoOverflow('390x844 30 秒建档弹窗');
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('开启今日第 1 步'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('未来 14 天遗忘负荷预测')`)
+    );
+
     // Helper to return to 8-card Home cleanly
     const isHomeReady = `Boolean(document.querySelectorAll('.home-module').length === 8 && document.body.innerText.includes('言语理解与表达') && document.body.innerText.includes('FSRS'))`;
     const backToHome = async () => {
@@ -247,6 +265,8 @@ async function run() {
       }
       await waitUntil(() => client.eval(isHomeReady));
     };
+
+    await backToHome();
 
     // 2. Navigate into 常识判断 -> 时间轴与对比卡 (v0.2.0 扩容后)
     await client.eval(`(() => {
@@ -873,10 +893,42 @@ async function run() {
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('纯本地安全存储')`)
+      client.eval(`document.body.innerText.includes('纯本地安全存储') && document.body.innerText.includes('导出 Anki 卡片包 (.tsv)') && document.body.innerText.includes('查看隐私与数据主权说明')`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('查看隐私与数据主权说明'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('隐私与数据主权说明') && document.body.innerText.includes('38 题')`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('我已了解'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`!document.body.innerText.includes('题库隔离与不编造边界')`)
     );
     await client.eval(`(document.querySelector('[aria-label="返回我的"]') || document.querySelector('.ios-back-btn') || document.querySelector('.ios-nav-bar button'))?.click()`);
     await new Promise((r) => setTimeout(r, 200));
+
+    // 11b. 复盘 -> 纯本地备考战报图 Canvas
+    await switchMobileTab('复盘');
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('生成战报图')))`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('生成战报图'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`(() => { const c = document.querySelector('.v090-report-canvas-wrap canvas'); return Boolean(c && c.width === 750 && c.height === 1000); })()`)
+    );
+    await assertNoOverflow('390x844 备考战报图弹窗');
+    await client.eval(`document.querySelector('[aria-label="关闭战报"]')?.click()`);
+    await waitUntil(() =>
+      client.eval(`!document.body.innerText.includes('纯本地备考战报图')`)
+    );
 
     // 12. Switch to Wide Tablet viewport (1180x820) and test global ? & Esc shortcuts
     await switchMobileTab('学习');
@@ -907,7 +959,7 @@ async function run() {
     assert.equal(client.exceptions.length, 0, `未捕获异常: ${client.exceptions.join('; ')}`);
     assert.equal(client.consoleErrors.length, 0, `控制台错误: ${client.consoleErrors.join('; ')}`);
 
-    console.log('[e2e-headless] ✅ 24 条端到端路径（v0.8.0 考期处方/BottomSheet/睡前OLED/三步连环/双图分流/一词多题/划词转译/零横向溢出）全部通过，0 异常 0 报错');
+    console.log('[e2e-headless] ✅ 27 条端到端路径（v0.9.0 30秒建档/Anki导出/隐私说明/Canvas战报 + v0.8.0 全能力/零横向溢出）全部通过，0 异常 0 报错');
   } finally {
     if (client) {
       try {

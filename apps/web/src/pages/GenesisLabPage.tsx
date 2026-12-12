@@ -37,6 +37,7 @@ import {
   PracticeRecord,
   QUANT_INSTANT_KILL_DRILLS,
   SHENLUN_FOUR_STEP_CASES,
+  STARTER_MEMORY_CARDS,
   VERBAL_XRAY_CASES,
   buildPocketFoldableHtml,
   exportMemoryCardsToMarkdown,
@@ -1310,7 +1311,36 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
                     </div>
                   ))}
                 </div>
-              ) : null}
+              ) : (
+                <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <strong style={{ fontSize: 13 }}>还没有私人记忆卡？一键载入起步卡包</strong>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                    精选 {STARTER_MEMORY_CARDS.length} 张成语对比、两期比重/隔年增长公式、宪法/行政法高频数字与申论规范词卡片，随时可删改。
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-soft btn-pill"
+                    style={{ fontSize: 12, padding: '8px 12px', alignSelf: 'flex-start' }}
+                    disabled={!onAddMemoryCard}
+                    onClick={() => {
+                      if (!onAddMemoryCard) return;
+                      triggerHaptic('success');
+                      for (const c of STARTER_MEMORY_CARDS) {
+                        onAddMemoryCard({
+                          front: c.front,
+                          back: c.back,
+                          tag: c.tag,
+                          deck: c.deck,
+                          mnemonic: c.mnemonic,
+                          starred: c.starred,
+                        });
+                      }
+                    }}
+                  >
+                    <Plus size={13} /> 一键载入 {STARTER_MEMORY_CARDS.length} 张起步记忆卡
+                  </button>
+                </div>
+              )}
             </>
           ) : (
             <>
@@ -1407,7 +1437,36 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
                     </div>
                   ))}
                 </div>
-              ) : null}
+              ) : (
+                <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <strong style={{ fontSize: 13 }}>还没有私人记忆卡？一键载入起步卡包</strong>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                    精选 {STARTER_MEMORY_CARDS.length} 张成语对比、两期比重/隔年增长公式、宪法/行政法高频数字与申论规范词卡片，随时可删改。
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-soft btn-pill"
+                    style={{ fontSize: 12, padding: '8px 12px', alignSelf: 'flex-start' }}
+                    disabled={!onAddMemoryCard}
+                    onClick={() => {
+                      if (!onAddMemoryCard) return;
+                      triggerHaptic('success');
+                      for (const c of STARTER_MEMORY_CARDS) {
+                        onAddMemoryCard({
+                          front: c.front,
+                          back: c.back,
+                          tag: c.tag,
+                          deck: c.deck,
+                          mnemonic: c.mnemonic,
+                          starred: c.starred,
+                        });
+                      }
+                    }}
+                  >
+                    <Plus size={13} /> 一键载入 {STARTER_MEMORY_CARDS.length} 张起步记忆卡
+                  </button>
+                </div>
+              )}
             </>
           )}
         </div>

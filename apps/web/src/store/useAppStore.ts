@@ -19,17 +19,31 @@ import {
   PlanTodoItem,
   PracticeRecord,
   SyncPayload,
-  SYNC_LIMITS,
   UserPreferences,
   UserProfile,
   createEmptyPayload,
   mergeAuxiliaryState,
   mergeSyncPayloads,
-  normalizeIdiomProgress,
   recordIdiomReview,
   sanitizeImportedPayload,
   uid,
 } from '@xingce/core';
+import {
+  AUTH_TOKEN_KEY,
+  AUTH_USER_KEY,
+  AccountUser,
+  CloudSnapshotMeta,
+  CloudSyncStats,
+  DEFAULT_READER_FONT_SCALE,
+  ReaderFontScale,
+  STORAGE_KEY,
+  SYNC_CAPACITY_WARNING,
+  exceedsSyncCapacity,
+  hydratePayload,
+  loadSavedAuth,
+  readerFontScalePatch,
+  resolveReaderFontScale,
+} from './appStoreHelpers';
 import {
   getOfficialPortalOrigin,
   isRunningInCapacitor,
@@ -41,116 +55,28 @@ import {
 import { APP_VERSION, APP_VERSION_CODE } from '../utils/version.generated';
 import { readLearningStorage, writeLearningStorage } from '../utils/learningStorage';
 
+export {
+  DEFAULT_READER_FONT_SCALE,
+  readerFontScalePatch,
+  resolveReaderFontScale,
+};
+export type {
+  AccountUser,
+  CloudSnapshotMeta,
+  CloudSyncStats,
+  ReaderFontScale,
+};
+
 const CLIENT_VERSION_HEADERS = {
   'X-App-Version': APP_VERSION,
   'X-App-Version-Code': String(APP_VERSION_CODE),
 };
 
-const STORAGE_KEY = 'xingce_minimal_payload_v2';
-const SYNC_BODY_LIMIT = 4 * 1024 * 1024;
-const SYNC_CAPACITY_WARNING = '学习数据已超过云端同步容量，请在「我的 → 本地备份」导出 JSON。';
-
-function exceedsSyncCapacity(payload: SyncPayload, body: string) {
-  return payload.mistakes.length > SYNC_LIMITS.mistakes || new Blob([body]).size > SYNC_BODY_LIMIT;
-}
 const LEGACY_PLAN_KEY_V2 = 'xiaoan_plan_todos_v2';
 const LEGACY_PLAN_KEY_V1 = 'xiaoan_plan_todos_v1';
 const PLAN_MIGRATED_FLAG = 'xiaoan_plan_todos_migrated_v3';
 const THEME_AUTO_MIGRATED_FLAG = 'xiaoan_theme_auto_migrated_v1';
 const AUX_MIGRATED_FLAG = 'xiaoan_aux_migrated_v1';
-const AUTH_TOKEN_KEY = 'xiaoan_auth_token_v1';
-const AUTH_USER_KEY = 'xiaoan_auth_user_v1';
-
-export interface AccountUser {
-  id: string;
-  username?: string;
-  nickname: string;
-  avatarUrl?: string;
-  avatarPreset?: string;
-  authProvider: 'local' | 'account' | 'wechat';
-  wechatBound?: boolean;
-  createdAt?: number;
-  updatedAt?: number;
-}
-
-export interface CloudSnapshotMeta {
-  id: string;
-  label: string;
-  note?: string;
-  sizeBytes: number;
-  createdAt: number;
-  recordCount: number;
-  mistakeCount: number;
-}
-
-export interface CloudSyncStats {
-  profileBytes: number;
-  updatedAt: number | null;
-  snapshotCount: number;
-  snapshotBytes: number;
-  maxSnapshots: number;
-}
-
-/**
- * 讲义阅读字号档位。
- *
- * 存在 `preferences.readerFontScale`：core 的 `migratePayload` / `mergeSyncPayloads`
- * 都用对象展开合并 preferences，未知键会原样保留并随备份/云同步带走，因此无需改 core 类型。
- */
-export type ReaderFontScale = 'small' | 'medium' | 'large';
-
-export const DEFAULT_READER_FONT_SCALE: ReaderFontScale = 'medium';
-
-type ReaderPreferences = UserPreferences & { readerFontScale?: ReaderFontScale };
-
-export function resolveReaderFontScale(prefs: UserPreferences | null | undefined): ReaderFontScale {
-  const raw = (prefs as ReaderPreferences | null | undefined)?.readerFontScale;
-  return raw === 'small' || raw === 'large' ? raw : DEFAULT_READER_FONT_SCALE;
-}
-
-/** 生成可传给 updatePreferences 的补丁（带额外键，避免调用处做类型断言） */
-export function readerFontScalePatch(
-  scale: ReaderFontScale
-): Partial<UserPreferences> & { readerFontScale: ReaderFontScale } {
-  return { readerFontScale: scale };
-}
-
-function loadSavedAuth(): { token: string | null; user: AccountUser | null } {
-  try {
-    const token = localStorage.getItem(AUTH_TOKEN_KEY) || null;
-    const rawUser = localStorage.getItem(AUTH_USER_KEY);
-    const user = rawUser ? (JSON.parse(rawUser) as AccountUser) : null;
-    return { token, user };
-  } catch {
-    return { token: null, user: null };
-  }
-}
-
-function hydratePayload(parsed: Partial<SyncPayload>): SyncPayload {
-  const mergedPrefs: UserPreferences = { ...DEFAULT_PREFERENCES, ...(parsed.preferences ?? {}) };
-  if (mergedPrefs.targetExamName === '2027安徽省考' && mergedPrefs.targetExamDate === '2027-03-13') {
-    mergedPrefs.targetExamDate = '2027-03-14';
-  }
-  const mergedProfile: UserProfile = { ...DEFAULT_PROFILE, ...(parsed.profile ?? {}) };
-  return {
-    ...createEmptyPayload(),
-    ...parsed,
-    preferences: mergedPrefs,
-    profile: mergedProfile,
-    // 老存档里可能有改名前的旧 id（视如敝履 / 百家齐放）。不归一的话，改名后的成语会变成
-    // 两个键并存：复习只写新键、详情读旧键，于是「复习完仍待复习」，同步还会把旧键反复带回。
-    // 归一必须在「读进内存」这一层完成，UI 只拿得到一份正确的 map。
-    idiomProgress: normalizeIdiomProgress(parsed.idiomProgress ?? {}),
-    idiomXp: parsed.idiomXp ?? 0,
-    idiomBestStreak: parsed.idiomBestStreak ?? 0,
-    customIdioms: parsed.customIdioms ?? [],
-    shenlunSavedIds: parsed.shenlunSavedIds ?? [],
-    shenlunMasteredIds: parsed.shenlunMasteredIds ?? [],
-    theoryProgress: parsed.theoryProgress ?? {},
-    lectureProgress: parsed.lectureProgress ?? {},
-    planTodos: Array.isArray(parsed.planTodos) ? parsed.planTodos : [],
-  };
-}
 
 function normalizeLegacyPlanPeriod(rawPeriod?: unknown, startTime?: unknown): PlanTimePeriod {
   if (rawPeriod === 'dawn' || rawPeriod === 'morning' || rawPeriod === 'afternoon' || rawPeriod === 'evening' || rawPeriod === 'none') {

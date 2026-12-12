@@ -30,6 +30,7 @@ export const DEFAULT_RATE_LIMITS = {
   loginPerAccount: { max: 8, windowMs: 15 * 60_000 },
   registerPerIp: { max: 10, windowMs: 60 * 60_000 },
   feedbackPerIp: { max: 30, windowMs: 60 * 60_000 },
+  diagnosticsPerIp: { max: 30, windowMs: 60 * 60_000 },
   syncPerIp: { max: 120, windowMs: 60_000 },
 };
 

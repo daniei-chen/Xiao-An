@@ -5,6 +5,7 @@ import { AppErrorBoundary } from './components/AppErrorBoundary';
 import './styles/theme.css';
 import './styles/flashcard.css';
 import './styles/v080-ui.css';
+import './styles/v090-ui.css';
 import './styles/print.css';
 import { isRunningInCapacitor } from './utils/nativeBridge';
 

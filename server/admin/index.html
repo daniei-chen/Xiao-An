@@ -327,6 +327,34 @@
           </div>
         </div>
         <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">已发布轻量勘误补丁</h2>
+              <span class="card-sub" id="errataPatchMeta">用于题库只读勘误热修（零全量题库下发，最多 200 条）</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>题号</th><th>模块</th><th>勘误要点</th><th>更新时间</th><th>操作</th></tr></thead>
+              <tbody id="errataPatchRows"><tr><td colspan="5" class="loading">加载中…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">客户端脱敏诊断聚合</h2>
+              <span class="card-sub" id="diagSummaryText">用户主动触发上报的脱敏运行快照（不含个人笔记与账号）</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>时间</th><th>版本</th><th>位置</th><th>同步/平台</th><th>脱敏错误摘要</th></tr></thead>
+              <tbody id="diagRows"><tr><td colspan="5" class="loading">加载中…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
           <div class="card-head"><h2 class="card-title">管理说明</h2></div>
           <ul class="rule-list">
             <li><b>邀请码</b>只卡「新注册」，已注册账号的登录与云同步不受影响。</li>

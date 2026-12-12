@@ -58,6 +58,9 @@ import {
   syncNativeDailyReminder,
 } from '../utils/nativeBridge';
 
+const PrivacySovereigntyModal = lazy(() =>
+  import('../components/PrivacySovereigntyModal').then((m) => ({ default: m.PrivacySovereigntyModal }))
+);
 const BackupSection = lazy(() =>
   import('./profile/BackupSection').then((m) => ({ default: m.BackupSection }))
 );
@@ -210,6 +213,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteNotice, setDeleteNotice] = useState('');
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
 
   const [calendarOpen, setCalendarOpen] = useState<boolean>(false);
   const examPresets = useMemo(() => getUpcomingExamPresets(), []);
@@ -665,13 +669,28 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 </div>
               </div>
 
+              <div className="v090-sync-card-grid tabular">
+                <div className="v090-sync-stat">
+                  <strong>{payload.records.length}</strong>
+                  <span>做题记录</span>
+                </div>
+                <div className="v090-sync-stat">
+                  <strong>{payload.mistakes.length}</strong>
+                  <span>本机错题</span>
+                </div>
+                <div className="v090-sync-stat">
+                  <strong>{payload.auxiliaryState?.customMemoryCards?.length ?? 0}</strong>
+                  <span>私人记忆卡</span>
+                </div>
+              </div>
+
               {authUser ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {/* 同步是全自动的（每次练习结束自动上传），不再需要手动按钮；这里只显示状态 */}
                   <div
                     style={{
                       display: 'flex',
                       alignItems: 'center',
+                      justifyContent: 'space-between',
                       gap: 7,
                       padding: '9px 12px',
                       borderRadius: 14,
@@ -681,14 +700,25 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                       fontWeight: 600,
                     }}
                   >
-                    <Cloud size={15} />
-                    {syncStatus === 'syncing'
-                      ? '正在自动同步到云端…'
-                      : syncStatus === 'error'
-                        ? '自动同步暂时失败，稍后会自动重试'
-                        : lastSyncedAt
-                          ? `已自动同步 · ${new Date(lastSyncedAt).toLocaleTimeString()}`
-                          : '已开启自动同步（每次练习结束自动上传）'}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                      <Cloud size={15} />
+                      {syncStatus === 'syncing'
+                        ? '正在同步到云端…'
+                        : syncStatus === 'error'
+                          ? '同步暂未成功（可能离线）'
+                          : lastSyncedAt
+                            ? `已同步 · ${new Date(lastSyncedAt).toLocaleTimeString()}`
+                            : '已开启自动同步（练习结束自动上传）'}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-soft btn-pill"
+                      style={{ fontSize: 11, padding: '4px 10px' }}
+                      disabled={syncStatus === 'syncing'}
+                      onClick={() => void onSyncAccountNow()}
+                    >
+                      {syncStatus === 'error' ? '立即重试' : '立即同步'}
+                    </button>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
                     <button
@@ -1505,6 +1535,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 onFetchCloudSyncStats={onFetchCloudSyncStats}
                 onImportJson={onImportJson}
                 onClearRecords={onClearRecords}
+                onOpenPrivacyModal={() => setPrivacyModalOpen(true)}
               />
             </Suspense>
           ) : null}
@@ -1517,7 +1548,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
           {section === 'feedback' ? (
             <Suspense fallback={<div className="card" style={{ padding: 20, textAlign: 'center', fontSize: 13, color: 'var(--text-muted)' }}>加载中…</div>}>
-              <FeedbackSection />
+              <FeedbackSection
+                syncStatus={syncStatus}
+                diagnosticStats={{
+                  records: payload.records.length,
+                  mistakes: payload.mistakes.length,
+                  cards: payload.auxiliaryState?.customMemoryCards?.length ?? 0,
+                }}
+              />
             </Suspense>
           ) : null}
 
@@ -1528,12 +1566,19 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 checkingUpdate={checkingUpdate}
                 onCheckUpdate={onCheckUpdate}
                 onOpenUpdateModal={onOpenUpdateModal}
+                onOpenPrivacyModal={() => setPrivacyModalOpen(true)}
               />
             </Suspense>
           ) : null}
 
         </>
       )}
+
+      {privacyModalOpen ? (
+        <Suspense fallback={null}>
+          <PrivacySovereigntyModal open={privacyModalOpen} onClose={() => setPrivacyModalOpen(false)} />
+        </Suspense>
+      ) : null}
 
       {/* __PART3__ */}
     </div>

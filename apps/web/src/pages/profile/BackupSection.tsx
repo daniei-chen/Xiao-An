@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Cloud, Copy, Database, Download, RotateCcw, Trash2, Upload, X } from 'lucide-react';
+import { Cloud, Copy, Database, Download, RotateCcw, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import {
   SyncDiffSummary,
   SyncPayload,
   computeSyncDiffSummary,
+  exportPersonalAssetsToAnkiTsv,
   sanitizeImportedPayload,
 } from '@xingce/core';
 import { CloudSnapshotMeta, CloudSyncStats } from '../../store/useAppStore';
@@ -28,6 +29,7 @@ interface BackupSectionProps {
   onFetchCloudSyncStats?: () => Promise<CloudSyncStats | null>;
   onImportJson: (text: string) => { ok: boolean; summary?: string };
   onClearRecords: () => void;
+  onOpenPrivacyModal?: () => void;
 }
 
 /**
@@ -44,6 +46,7 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
   onFetchCloudSyncStats,
   onImportJson,
   onClearRecords,
+  onOpenPrivacyModal,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [backupMsg, setBackupMsg] = useState<string>('');
@@ -109,6 +112,26 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
       setBackupMsg('完整数据 JSON 已复制到剪贴板');
     } catch {
       setJsonSheetOpen(true);
+    }
+  };
+
+  const handleExportAnkiTsv = () => {
+    const cards = payload.auxiliaryState?.customMemoryCards ?? [];
+    const mistakes = payload.mistakes ?? [];
+    const tsv = exportPersonalAssetsToAnkiTsv(cards, mistakes);
+    try {
+      const blob = new Blob([tsv], { type: 'text/tab-separated-values;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'xiaoan-anki-' + new Date().toISOString().slice(0, 10) + '.tsv';
+      a.click();
+      URL.revokeObjectURL(url);
+      setBackupMsg(`已导出 Anki 卡包 (.tsv)：含 ${cards.length} 张记忆卡与活跃错题`);
+    } catch {
+      void navigator.clipboard?.writeText(tsv).then(() => {
+        setBackupMsg('Anki TSV 内容已复制到剪贴板');
+      });
     }
   };
 
@@ -228,6 +251,24 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
             <Upload size={14} /> 粘贴文本恢复
           </button>
         </div>
+        <button
+          type="button"
+          className="btn btn-soft"
+          style={{ fontSize: 13 }}
+          onClick={handleExportAnkiTsv}
+        >
+          <Download size={14} /> 导出 Anki 卡片包 (.tsv)
+        </button>
+        {onOpenPrivacyModal ? (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            style={{ fontSize: 12 }}
+            onClick={onOpenPrivacyModal}
+          >
+            <ShieldCheck size={14} /> 查看隐私与数据主权说明
+          </button>
+        ) : null}
         <input
           ref={fileInputRef}
           type="file"

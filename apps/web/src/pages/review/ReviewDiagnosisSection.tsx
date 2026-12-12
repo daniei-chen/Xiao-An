@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Download, Play, Plus, Trash2, TrendingUp } from 'lucide-react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
+import { Download, Play, Plus, Share2, Trash2, TrendingUp } from 'lucide-react';
 import {
   SyncPayload,
   TargetedMicroRecommendation,
@@ -22,6 +22,10 @@ import { Heatmap28 } from '../../components/Heatmap28';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { TrendChart } from '../../components/TrendChart';
 import type { PracticeRoute } from '../PracticeHome';
+
+const StudyReportCardModal = lazy(() =>
+  import('../../components/StudyReportCardModal').then((m) => ({ default: m.StudyReportCardModal }))
+);
 
 export interface ReviewDiagnosisSectionProps {
   payload: SyncPayload;
@@ -80,6 +84,7 @@ export const ReviewDiagnosisSection: React.FC<ReviewDiagnosisSectionProps> = ({
 }) => {
   const [chartTab, setChartTab] = useState<'weekly' | 'trend' | 'heatmap' | 'weakness' | 'mocks'>('weekly');
   const [selectedHeatKey, setSelectedHeatKey] = useState<string | null>(null);
+  const [reportCardOpen, setReportCardOpen] = useState(false);
 
   const weeklyComparison = useMemo(
     () => computeWeeklyComparison(payload.records, payload.focusSessions),
@@ -226,9 +231,28 @@ export const ReviewDiagnosisSection: React.FC<ReviewDiagnosisSectionProps> = ({
             >
               <Download size={12} /> A4 折页
             </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-pill"
+              style={{ fontSize: 11, padding: '5px 10px' }}
+              onClick={() => setReportCardOpen(true)}
+            >
+              <Share2 size={12} /> 生成战报图
+            </button>
           </div>
         </div>
       </div>
+
+      {reportCardOpen ? (
+        <Suspense fallback={null}>
+          <StudyReportCardModal
+            open={reportCardOpen}
+            payload={payload}
+            onClose={() => setReportCardOpen(false)}
+            onToast={onToast}
+          />
+        </Suspense>
+      ) : null}
 
       {/* Wave 6: Rolling 7d vs previous 7d comparison */}
       <div className="card tabular" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>

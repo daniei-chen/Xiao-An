@@ -11,8 +11,11 @@ import {
 } from '@xingce/core';
 import { PracticeDraftScope } from './utils/practiceDraft';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
+import { InstallGuideBanner } from './components/InstallGuideBanner';
 import { SlidingPillTabBar } from './components/SlidingPillTabBar';
 import { TabletSidebar } from './components/TabletSidebar';
+import { ensureClientErrorBuffer } from './utils/clientDiagnostics';
+import { refreshErrataPatches } from './utils/errataPatches';
 import {
   IconFocus,
   IconPlan,
@@ -62,6 +65,9 @@ const UpdateModal = lazy(() =>
 );
 const ShortcutHelpModal = lazy(() =>
   import('./components/ShortcutHelpModal').then((m) => ({ default: m.ShortcutHelpModal }))
+);
+const OnboardingWizardModal = lazy(() =>
+  import('./components/OnboardingWizardModal').then((m) => ({ default: m.OnboardingWizardModal }))
 );
 const BasicCalcPage = lazy(() =>
   import('./pages/BasicCalcPage').then((m) => ({ default: m.BasicCalcPage }))
@@ -241,6 +247,7 @@ export const App: React.FC = () => {
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [siteAnnouncement, setSiteAnnouncement] = useState<SiteAnnouncement | null>(null);
   const [swWaitingWorker, setSwWaitingWorker] = useState<ServiceWorker | null>(null);
   const lastBackAtRef = useRef<number>(0);
@@ -527,8 +534,10 @@ export const App: React.FC = () => {
 
   // Automatically check server release API on every app launch (non-blocking)
   useEffect(() => {
+    ensureClientErrorBuffer();
     const timer = window.setTimeout(() => {
       void runUpdateCheck(false);
+      void refreshErrataPatches();
     }, 900);
     return () => window.clearTimeout(timer);
   }, []);
@@ -704,6 +713,11 @@ export const App: React.FC = () => {
           setActiveTab('practice');
         }}
       >
+      {activeTab === 'practice' && practiceRoute.view === 'home' ? (
+        <div style={{ width: 'min(96vw, 480px)', margin: '8px auto 0' }}>
+          <InstallGuideBanner />
+        </div>
+      ) : null}
       {activeTab === 'practice' && (
         <Suspense fallback={<PageFallback />}>
           {practiceRoute.view === 'home' && (
@@ -1403,6 +1417,52 @@ export const App: React.FC = () => {
             onIgnoreVersion={(ver) => {
               setIgnoredUpdateVersion(ver);
               setUpdateModalOpen(false);
+            }}
+          />
+        </Suspense>
+      ) : null}
+
+      {!launching &&
+      !onboardingDismissed &&
+      !store.payload.auxiliaryState?.onboardingDone &&
+      store.payload.records.length === 0 &&
+      store.payload.mistakes.length === 0 &&
+      (store.payload.auxiliaryState?.customMemoryCards?.length ?? 0) === 0 ? (
+        <Suspense fallback={null}>
+          <OnboardingWizardModal
+            open
+            existingCards={store.payload.auxiliaryState?.customMemoryCards ?? []}
+            onSkip={() => {
+              setOnboardingDismissed(true);
+              store.updateAuxiliaryState((prev) => ({
+                ...prev,
+                onboardingDone: true,
+              }));
+            }}
+            onComplete={(setup, goRadar) => {
+              setOnboardingDismissed(true);
+              store.updatePreferences(setup.preferencesPatch);
+              store.updateAuxiliaryState((prev) => {
+                const existingCards = prev.customMemoryCards ?? [];
+                const existingIds = new Set(existingCards.map((c) => c.id));
+                const nextCards = [
+                  ...setup.starterCardsToAdd.filter((c) => !existingIds.has(c.id)),
+                  ...existingCards,
+                ].slice(0, 500);
+                return {
+                  ...prev,
+                  onboardingDone: true,
+                  drillPrefs: {
+                    ...(prev.drillPrefs ?? {}),
+                    ...setup.drillPrefsPatch,
+                  },
+                  customMemoryCards: nextCards,
+                };
+              });
+              if (goRadar) {
+                setActiveTab('practice');
+                handleNavigate({ view: 'cognitive_radar' });
+              }
             }}
           />
         </Suspense>

@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.8.0"><img src="https://img.shields.io/badge/最新版本-v0.8.0-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.8.0" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.9.0"><img src="https://img.shields.io/badge/最新版本-v0.9.0-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.9.0" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -32,9 +32,13 @@
 
 ---
 
+## v0.9.0 大版本 · 商业级成熟与信任打磨版（新用户激活 × 勘误热修 × 脱敏诊断 × 同签名 release）
+
+v0.9.0 / `versionCode 49` 已正式发布至 GitHub 与生产环境（同证书 `release` 包 APK 大小为 `10,792,601 B` 且已移除 `debuggable` 标记，SHA-256 为 `a81629541b747fd49834324793407e2d3a86584b62fa7dfd9bf936445619c65e`，签名保持 `029ce0db5bff74afea2efcc10dff0f1b80a55d874dcf63b6dfde0ceba18d1c0b`）：上线新用户 30 秒极简建档弹窗（支持跳过与一键载入 10 张精选起步记忆卡）及空白状态热身入口；打通全栈「纠错 → 轻量勘误热修补丁」闭环（仅同步已核单题勘误备注，保持零全量题库下发）；新增用户主动勾选的脱敏运行诊断上报与管理后台聚合视图；新增《隐私与数据主权说明》（含 38 题待核题库透明隔离说明）、账号同步状态透明度面板、Anki 卡包（`.tsv`）导出与复盘纯本地 Canvas 阶段战报图（`.png`）；补齐微信内置浏览器/iOS Safari 添桌面轻引导、服务端 `server/lib/*` 拆分、`appStoreHelpers.ts` 抽离、`scripts/sign-release-apk.mjs` 外部同证书签名与自动化 CI 模板 `deploy/ci-github-actions.yml`（待授予 GitHub `workflow` 权限后复制到 `.github/workflows/ci.yml` 启用）。离线清单 **128 项** / `30,040,991 B`（`28.65 MB`），首屏 5 文件 gzip `170,981 B`（`167.0 KiB`），全量单测 **366/366**、Node 22 服务端 **35/35**、无头 Chrome E2E **27 路径**零异常零溢出通过（注：本轮构建机 `adb devices` 无在线真机或模拟器）。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.9.0) · [完整发布说明](releases/release-notes-v0.9.0.md)
+
 ## v0.8.0 大版本 · 备考阶段自适应教练 × 错题脱敏闭环 × 高阶肌肉专练 × 单手护眼架构升级
 
-v0.8.0 / `versionCode 48` 已正式发布至 GitHub 与生产环境（APK 大小为 `12,808,747 B`，SHA-256 为 `0539b1b5e92265fe275730ad5dcc0e7a600ebf06a3e3e3ac64bf14e146f81c8e`，沿用原签名）：`v080CoachEngine` 上线基础/强化/冲刺三阶段动态配比、FSRS 雷达 3 步每日处方、错题红/黄牌/脱敏/归档四态演化（连对 3 次脱敏，红牌需填 >=6 字记忆锚解锁）与自动生成私人记忆草稿卡；新增四大高阶肌肉专练（言语一词一串考法链、资料三步速算串联 30 题、图推孪生母题对比分支 24 题、申论高光句规范词转译 30 题）及 `shuffleDrillOptions` 防位置记忆，全站离线索引扩至 **13,489 条**；上线 `<BottomSheet />` 单手抽屉、护眼暖纸色主题、通勤单手拇指模式、电台睡前极简 OLED 模式及粉笔/微信读书/Anki/通用笔记四格式导入；完成 `server/lib/*`、CSS 样式分片、Vite 懒分包（`data-v080-coach` / `data-v080-drills`）与 `NativeApkUpdaterHelper.java` 模块化重构，桌面小组件新增备考阶段标签。离线清单 **124 项** / `30,001,382 B`（`28.61 MB`），首屏 5 文件 gzip `168,607 B`，全量单测 **358/358**、Node 22 服务端 **33/33**、无头 Chrome E2E **24 路径**零异常零溢出通过。APK 需更新到 0.8.0 才能获得 Android 原生升级组件与桌面小组件阶段标签等全链路更新，网页版打开即可使用。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.8.0) · [完整发布说明](releases/release-notes-v0.8.0.md)
+v0.8.0 / `versionCode 48` 已正式发布至 GitHub 与生产环境（APK 大小为 `12,808,747 B`，SHA-256 为 `0539b1b5e92265fe275730ad5dcc0e7a600ebf06a3e3e3ac64bf14e146f81c8e`，沿用原签名）：`v080CoachEngine` 上线基础/强化/冲刺三阶段动态配比、FSRS 雷达 3 步每日处方、错题红/黄牌/脱敏/归档四态演化（连对 3 次脱敏，红牌需填 >=6 字记忆锚解锁）与自动生成私人记忆草稿卡；新增四大高阶肌肉专练（言语一词一串考法链、资料三步速算串联 30 题、图推孪生母题对比分支 24 题、申论高光句规范词转译 30 题）及 `shuffleDrillOptions` 防位置记忆，全站离线索引扩至 **13,489 条**；上线 `<BottomSheet />` 单手抽屉、护眼暖纸色主题、通勤单手拇指模式、电台睡前极简 OLED 模式及粉笔/微信读书/Anki/通用笔记四格式导入；完成 `server/lib/*`、CSS 样式分片、Vite 懒分包（`data-v080-coach` / `data-v080-drills`）与 `NativeApkUpdaterHelper.java` 模块化重构，桌面小组件新增备考阶段标签。离线清单 **124 项** / `30,001,382 B`（`28.61 MB`），首屏 5 文件 gzip `168,607 B`，全量单测 **358/358**、Node 22 服务端 **33/33**、无头 Chrome E2E **24 路径**零异常零溢出通过。APK 需更新到 0.8.0 才能获得 Android 原生升级组件与桌面小组件阶段标签等全链路更新，网页版打开即可使用。[完整发布说明](releases/release-notes-v0.8.0.md)
 
 ## v0.7.0 大版本 · 个人记忆 OS 2.0 × 255 题条件反射 + 90 卡 × 电台 3.0 × 原生媒体通知控制
 

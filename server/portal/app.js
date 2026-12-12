@@ -683,7 +683,7 @@
       const data = await res.json();
       if (!data) return;
 
-      const ver = data.version ? `v${data.version}` : 'v0.8.0';
+      const ver = data.version ? `v${data.version}` : 'v0.9.0';
       const sizeText = data.sizeText || '';
       const navVer = document.getElementById('nav-version');
       const heroBadge = document.getElementById('hero-apk-badge');
@@ -731,6 +731,11 @@
   }
 
   hydrateRelease();
+
+  const wechatTip = document.getElementById('wechat-dl-tip');
+  if (wechatTip && /MicroMessenger/i.test(navigator.userAgent || '')) {
+    wechatTip.style.display = 'flex';
+  }
 
   // =========================================================================
   // 8. INVITE APPLICATION FORM (reuses POST /api/feedback, zero backend change)

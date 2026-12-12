@@ -34,6 +34,7 @@ import {
 } from '@xingce/core';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { QuestionErrataModal, QuestionErrataTarget } from './QuestionErrataModal';
+import { getErrataPatchForQuestion } from '../utils/errataPatches';
 import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
 import { scrollPageToTop } from '../utils/scroll';
 import { playCorrectSound, playRecordBreakSound, playStageChime, playWrongSound } from '../utils/sound';
@@ -781,6 +782,19 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
               {current.evidenceWords ? <Suspense fallback={<p>正在打开选词依据…</p>}><VerbalFrequencyEvidence words={current.evidenceWords} /></Suspense> : null}
             </div> : null}
           </details>
+          {(() => {
+            const patch = getErrataPatchForQuestion(current.id);
+            if (!patch) return null;
+            return (
+              <div className="v090-patch-box">
+                <div className="v090-patch-tag">勘误热修补充</div>
+                <div>{patch.correctionNote}</div>
+                {patch.verifiedSource ? (
+                  <div style={{ marginTop: 3, fontSize: 11, color: 'var(--text-muted)' }}>依据：{patch.verifiedSource}</div>
+                ) : null}
+              </div>
+            );
+          })()}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {onSaveMemoryCard ? (
               <button
