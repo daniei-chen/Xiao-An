@@ -9,15 +9,22 @@
 
 | 维度 | 当前值 |
 |---|---|
-| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.7.0`** / `versionCode: 47` |
-| 发布基线 | 官网与 GitHub 已正式发布 v0.7.0，发布源码提交为 `930f963`（Tag `v0.7.0`），正式发布回执已随 `main` 同步 |
+| 权威版本源 | 根目录 [`version.json`](../version.json) 为 **`v0.8.0`** / `versionCode: 48` |
+| 发布基线 | 官网与 GitHub 已正式发布 v0.8.0，发布源码提交为 `d6fb463`（Tag `v0.8.0`），正式发布回执已随 `main` 同步 |
 | 线上官网与 Web App | `https://kaogong.art` · `https://kaogong.art/app/` · `https://kaogong.art/download` |
-| 自动化门禁 | `npm test` 共 **351 项**（含 `v030-*`、`v040-*`、`v100-*`、`v050-*`、`v060-*`、`v070-memory-reflex-os.test.mjs` 在内的来源、旧快照判分、续做、同步、原生存档、字体/架构/批量守卫及 20,000 次 Fuzz 压测） |
+| 自动化门禁 | `npm test` 共 **358 项**（含 `v030-*`、`v040-*`、`v100-*`、`v050-*`、`v060-*`、`v070-*`、`v080-coach-drills.test.mjs` 在内的来源、旧快照判分、续做、同步、原生存档、字体/架构/批量守卫及 20,000 次 Fuzz 压测） |
 | Node 22 服务端门禁 | `npm run test:server:node22` 共 **33 项**（含 `sqlite`/`json` 双引擎云同步 v2 gzip、5 快照上限、快照备注与空间统计） |
-| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，当前构建实测 `167,456 B`（离线清单 117 项 / `28.40 MB`，搜索索引 13,405 条 / 6 主分片 + 言语双子片，Vite 构建零循环分包警告） |
+| 首屏体积预算 | 首屏 5 文件 gzip `≤ 252,036 B`，当前构建实测 `168,607 B`（离线清单 124 项 / `28.61 MB`，搜索索引 13,489 条 / 6 主分片 + 言语双子片，Vite 构建零循环分包警告） |
 | 发布分支 | `main` |
-| 当前正式内容 | **4,410 个**学习词条（221 组）、**1,877 道**正式逻辑填空、**633 组**辨析、**453 道**片段阅读 + **60 道**阅读微技 + **40 题**干扰排雷、**523 道**可练类比、**640 道**定义、**1,193 道**常识（含 **160 张**历史时间轴/对比/速记卡）、**60 张**法条数字卡 + **40 题**快判（均注明法条依据）、**229 道**政治组合 + **80 组**红蓝易混辨析、**200 组**申论规范词 + **50 例**错因 + **60 道**上位词概括 + **50 题**格子纸工坊 + **12 份**公文找茬 + **30 题**小标题 + **50 题**采分词改写 + **30 张**公文模板卡、**36 组 180 道**资料分析 + **109 题**资料微专项（含混合/两期/隔年增长再生器）+ **24 大**数量母题 + **24 条**图推规律 + **3D 空间 / 6 类逻辑 Pro / 翻译 40 题 / 力度 PK 36 题 / 论证杀招 45 题 / 集合谬误 35 题 / 语句排序 30 题 / 朴素逻辑 28 题**（全科迁移考点 **209 项**，另有云同步个人记忆 OS 2.0 卡库）。另有 18 道类比与 20 道逻辑填空待核 |
-| APK 构建核验 | v0.7.0 / versionCode 47，`12,723,597 B`，SHA-256 `169b04c565f6907d11248e4c9e47f226967d66927c0b2a4f4235fdb772956cd5`，签名沿用原证书 |
+| 当前正式内容 | **4,410 个**学习词条（221 组）、**1,877 道**正式逻辑填空、**633 组**辨析、**453 道**片段阅读 + **60 道**阅读微技 + **40 题**干扰排雷、**523 道**可练类比、**640 道**定义、**1,193 道**常识（含 **160 张**历史时间轴/对比/速记卡）、**60 张**法条数字卡 + **40 题**快判（均注明法条依据）、**229 道**政治组合 + **80 组**红蓝易混辨析、**200 组**申论规范词 + **50 例**错因 + **60 道**上位词概括 + **50 题**格子纸工坊 + **12 份**公文找茬 + **30 题**小标题 + **50 题**采分词改写 + **30 题**高光句规范词转译 + **30 张**公文模板卡、**36 组 180 道**资料分析 + **139 题**资料微专项（含混合/两期/隔年增长再生器与三步速算串联 30 题）+ **24 大**数量母题 + **24 条**图推规律（含 **24 题**孪生母题对比分支）+ **3D 空间 / 6 类逻辑 Pro / 翻译 40 题 / 力度 PK 36 题 / 论证杀招 45 题 / 集合谬误 35 题 / 语句排序 30 题 / 朴素逻辑 28 题**（全科迁移考点 **209 项**，另有云同步个人记忆 OS 2.0 卡库与备考阶段教练引擎）。另有 18 道类比与 20 道逻辑填空待核 |
+| APK 构建核验 | v0.8.0 / versionCode 48，`12,808,747 B`，SHA-256 `0539b1b5e92265fe275730ad5dcc0e7a600ebf06a3e3e3ac64bf14e146f81c8e`，签名沿用原证书 |
+
+### v0.8.0 正式发布（备考阶段自适应教练 × 错题脱敏闭环 × 高阶肌肉专练 × 单手护眼架构升级）
+
+- **自适应备考阶段教练 × 错题脱敏闭环**：`types.ts`、`storage.ts` 与新模块 `v080CoachEngine.ts` 扩展 `MistakeItem`（`desensitizedStreak`、`wrongCount`、`autoCardDismissed`）与 `AuxiliaryDrillPrefs`（`oneHandMode`、`warmPaper`、`bedtimeAudioMode`），实现 `computeExamPhaseStrategy`（基础/强化/冲刺三期配比）、FSRS 雷达每日 3 步动态处方 `buildDailyCoachPrescription`、错题红牌/黄牌/脱敏/归档四态演化（连对 3 次脱敏，红牌需填 >=6 字防坑记忆锚解锁）、`generateAutoDraftCardsFromMistakes` 与四格式笔记批量导入 `parseExternalStudyNotes`（`fenbi`/`weread`/`anki`/`auto`）。
+- **高阶肌肉专练 × 全站检索 13,489 条**：`v080AdvancedDrills.ts` 新增言语一词一串考法链（`WordExamChainView.tsx`）、资料三步速算串联 30 题（`DataThreeStepRunner.tsx`）、图推孪生母题对比分支 24 题（`GraphicTwinBranchView.tsx`）、申论高光句规范词转译 30 题（`ShenlunHighlightTranslateView.tsx`）与运行时 `shuffleDrillOptions` 洗牌，统一并入 `v030MicroHub.ts` 碎片混刷与对症推荐池；离线搜索扩至 **13,489 条**。
+- **单手抽屉 × 三场景护眼 × 全栈模块化重构**：新增移动端 `<BottomSheet />` 收纳次级筛选、导入与草稿卡审核，新增护眼暖纸色主题（`warmPaper`）、通勤单手拇指模式（`oneHandMode`）与电台睡前极简 OLED 黑屏；服务端 `server/index.mjs` 拆出 `server/lib/{cryptoAuth,httpHelpers,releaseHelpers}.mjs`，样式拆出 `print.css`/`flashcard.css`/`v080-ui.css`，Vite 新增 `data-v080-coach`/`data-v080-drills` 懒分包，Android 抽离 `NativeApkUpdaterHelper.java` 并为 `XiaoAnRescueWidgetProvider.java` 增加备考阶段标签。
+- **验收与发布回执**：`npm test` 358/358（含 `v080-coach-drills.test.mjs` 7 条与脱敏阈值真文件变异验证）、`test:server:node22` 33/33、`build-verbal-corpus.mjs --check` 与 `e2e-headless.mjs`（24 条端到端路径 0 异常 0 报错）全部通过；Gradle 构建与签名验签通过，本轮发版未连接物理真机或模拟器执行安装实测（`adb devices` 无在线设备）；GitHub Release [v0.8.0](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.8.0) 与生产均已正式上线（源码提交 `d6fb463`），`/api/health` 返回 `apkReady=true`、`apkVersion="0.8.0"`、`releaseMismatch=false`、`strictMode=true`、`storageEngine="sqlite"`，`/api/release` 返回 `0.8.0 / 48`，`/app/sw.js` 为 `xiaoan-web-assets-v0.8.0-48`、`/app/offline-manifest.json` 总计 `30,001,382 B`（124 项），双源完整下载 APK 均核验为 `12,808,747 B`、SHA-256 `0539b1b5e92265fe275730ad5dcc0e7a600ebf06a3e3e3ac64bf14e146f81c8e`。APK 需更新到 0.8.0 才能获得 Android 原生升级组件与桌面小组件阶段标签等客户端更新；网页版打开即可使用。
 
 ### v0.7.0 正式发布（个人记忆 OS 2.0 × 255 题 5 秒条件反射 + 90 卡 × 黄金流程 × 电台/原生 3.0）
 
