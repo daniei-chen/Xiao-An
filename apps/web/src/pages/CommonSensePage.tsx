@@ -25,6 +25,8 @@ import {
   CommonSenseQuickDomain,
   CommonSenseTopic,
   CompareDomain,
+  LEGAL_NUMBERS_MICRO_DRILLS,
+  LEGAL_NUMBERS_SUBJECTS_CARDS,
   MistakeItem,
   ONE_WORD_DIFF_DRILLS,
   PracticeQuestion,
@@ -35,6 +37,7 @@ import {
   evaluatePace,
   gradeAnswer,
   prioritizeUnseenDrills,
+  uid,
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
 import { QuestionErrataModal, QuestionErrataTarget } from '../components/QuestionErrataModal';
@@ -65,6 +68,7 @@ interface CommonSensePageProps {
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; deck?: string; source?: string }) => void;
   onBack: () => void;
 }
 
@@ -83,9 +87,12 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
   onCompleteSession,
   onMistake,
   onRecordFsrs,
+  onSaveMemoryCard,
   onBack,
 }) => {
   const feedback = useUnifiedDrillFeedback(onRecordFsrs);
+  const [savedCardIds, setSavedCardIds] = useState<string[]>([]);
+  const [uncertainIds, setUncertainIds] = useState<string[]>([]);
   const [topic, setTopic] = useState<CommonSenseTopic | 'all'>(initialTopic);
   const [batchSize, setBatchSize] = useState<number>(15);
   const [browseQuery, setBrowseQuery] = useState('');
@@ -94,13 +101,19 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
   );
   const [browsePage, setBrowsePage] = useState(0);
   const [detailId, setDetailId] = useState<string | null>(initialDetailId ?? null);
-  const [cardKind, setCardKind] = useState<'timeline' | 'compare' | 'quick'>('timeline');
+  const [cardKind, setCardKind] = useState<'timeline' | 'compare' | 'quick' | 'legal'>('timeline');
   const [cardEraFilter, setCardEraFilter] = useState<'全部' | TimelineEra>('全部');
   const [cardDomainFilter, setCardDomainFilter] = useState<'全部' | CompareDomain>('全部');
   const [cardQuickFilter, setCardQuickFilter] = useState<'全部' | CommonSenseQuickDomain>('全部');
   const [cardQuery, setCardQuery] = useState('');
   const [cardPage, setCardPage] = useState(0);
-  const [microState, setMicroState] = useState<{ items: MicroDrillItem[]; totalPoolCount: number } | null>(null);
+  const [microState, setMicroState] = useState<{
+    kind: 'one_word' | 'legal';
+    title: string;
+    subType: string;
+    items: MicroDrillItem[];
+    totalPoolCount: number;
+  } | null>(null);
   const [flashItems, setFlashItems] = useState<QuickFlashcardItem[] | null>(null);
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
 
@@ -246,6 +259,9 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
     const pool = ONE_WORD_DIFF_DRILLS.filter((d) => d.domain === '常识节点');
     const { batch, totalPool } = prioritizeUnseenDrills(pool, seenIds, 12);
     setMicroState({
+      kind: 'one_word',
+      title: '常识节点 · 一字之差',
+      subType: 'cs_one_word_diff',
       totalPoolCount: totalPool,
       items: batch.map((d) => ({
         id: d.id,
@@ -259,13 +275,33 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
     });
   };
 
+  const startLegalNumbersMicro = () => {
+    triggerHaptic('light');
+    const { batch, totalPool } = prioritizeUnseenDrills(LEGAL_NUMBERS_MICRO_DRILLS, seenIds, 10);
+    setMicroState({
+      kind: 'legal',
+      title: '高频法条数字与主体快判',
+      subType: 'cs_legal_numbers',
+      totalPoolCount: totalPool,
+      items: batch.map((d) => ({
+        id: d.id,
+        tagLabel: d.tagLabel,
+        prompt: d.prompt,
+        options: d.options,
+        answerIndex: d.answerIndex,
+        oneLineVerdict: d.oneLineVerdict,
+        detailExplanation: d.detailExplanation,
+      })),
+    });
+  };
+
   if (microState) {
     return (
       <MicroDrillRunner
-        title="常识节点 · 一字之差"
+        title={microState.title}
         backLabel="常识"
         category="common_sense"
-        subType="cs_one_word_diff"
+        subType={microState.subType}
         items={microState.items}
         totalPoolCount={microState.totalPoolCount}
         soundEnabled={preferences.soundEnabled}
@@ -278,7 +314,8 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
         onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
         onCompleteSession={onCompleteSession}
         onMistake={onMistake}
-        onRestart={startOneWordDiff}
+        onSaveMemoryCard={onSaveMemoryCard}
+        onRestart={microState.kind === 'legal' ? startLegalNumbersMicro : startOneWordDiff}
         onExit={() => setMicroState(null)}
       />
     );
@@ -591,6 +628,57 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
               考点：{q.formula}
             </div>
             <AnswerReview key={q.id} category="common_sense" correct={isCorrect} explanation={q.explanation} onKeep={progress.keep} warning={progress.warning} />
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              <button
+                type="button"
+                className={`chip ${uncertainIds.includes(q.id) ? 'chip--active' : ''}`}
+                style={{ fontSize: 11, padding: '3px 9px' }}
+                onClick={() => {
+                  if (uncertainIds.includes(q.id)) return;
+                  triggerHaptic('light');
+                  setUncertainIds((prev) => [...prev, q.id]);
+                  onRecordFsrs?.(`cs:${q.id}`, { correct: false, elapsedSec: 12 });
+                  onMistake?.({
+                    id: uid('mis'),
+                    timestamp: Date.now(),
+                    category: 'common_sense',
+                    subType: topic,
+                    subTypeLabel: topic === 'all' ? '常识判断·综合' : `常识判断·${topic}`,
+                    prompt: q.prompt,
+                    userAnswer: String(selectedId ?? ''),
+                    expectedAnswer: String(q.expectedValue),
+                    formula: q.formula,
+                    explanation: q.explanation,
+                    mastered: false,
+                    uncertain: true,
+                    questionSnapshot: q,
+                  });
+                }}
+              >
+                {uncertainIds.includes(q.id) ? '已标犹豫 (待复查)' : '? 犹豫/蒙对'}
+              </button>
+              {onSaveMemoryCard ? (
+                <button
+                  type="button"
+                  className={`chip ${savedCardIds.includes(q.id) ? 'chip--active' : ''}`}
+                  style={{ fontSize: 11, padding: '3px 9px' }}
+                  onClick={() => {
+                    if (savedCardIds.includes(q.id)) return;
+                    triggerHaptic('success');
+                    onSaveMemoryCard({
+                      front: `[${q.formula || '常识考点'}] ${q.prompt}`.slice(0, 220),
+                      back: `正解：${String(q.expectedValue)} · ${q.explanation}`.slice(0, 560),
+                      tag: q.formula || '常识判断',
+                      deck: '常识法条',
+                      source: `常识:${q.id}`,
+                    });
+                    setSavedCardIds((prev) => [...prev, q.id]);
+                  }}
+                >
+                  {savedCardIds.includes(q.id) ? '已收进记忆卡' : '+ 收进记忆卡'}
+                </button>
+              ) : null}
+            </div>
             <button
               type="button"
               className="btn btn-primary btn-pill"
@@ -674,10 +762,20 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
             <button type="button" className="home-module" onClick={() => { setCardPage(0); setCardQuery(''); setView('cards'); }}>
               <span className="home-module__left">
                 <span className="home-module__icon" style={{ background: '#5856D6' }} aria-hidden="true"><Layers size={16} /></span>
-                <span className="home-module__title">时间轴与对比卡</span>
+                <span className="home-module__title">时间轴 / 对比 / 法条卡</span>
               </span>
               <span className="home-module__right">
-                <span className="home-module__meta tabular">{ALL_COMMON_SENSE_MEMORY_CARD_COUNT} 张</span>
+                <span className="home-module__meta tabular">{ALL_COMMON_SENSE_MEMORY_CARD_COUNT + LEGAL_NUMBERS_SUBJECTS_CARDS.length} 张</span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </span>
+            </button>
+            <button type="button" className="home-module" onClick={startLegalNumbersMicro}>
+              <span className="home-module__left">
+                <span className="home-module__icon" style={{ background: '#6366F1' }} aria-hidden="true"><Zap size={16} /></span>
+                <span className="home-module__title">法条数字与主体快判</span>
+              </span>
+              <span className="home-module__right">
+                <span className="home-module__meta tabular">{LEGAL_NUMBERS_MICRO_DRILLS.length} 题</span>
                 <ChevronRight size={16} aria-hidden="true" />
               </span>
             </button>
@@ -710,12 +808,18 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
           if (!cq) return true;
           return `${c.domain} ${c.title} ${c.coreRule} ${c.trapWarning}`.toLowerCase().includes(cq);
         });
+        const filteredLegal = LEGAL_NUMBERS_SUBJECTS_CARDS.filter((c) => {
+          if (!cq) return true;
+          return `${c.domain} ${c.front} ${c.back} ${c.lawSource} ${c.trapNote ?? ''}`.toLowerCase().includes(cq);
+        });
         const activeListLen =
           cardKind === 'timeline'
             ? filteredTimeline.length
             : cardKind === 'compare'
               ? filteredCompare.length
-              : filteredQuick.length;
+              : cardKind === 'legal'
+                ? filteredLegal.length
+                : filteredQuick.length;
         const cardsPageCount = Math.max(1, Math.ceil(activeListLen / 10));
         const safeCardPage = Math.min(cardPage, cardsPageCount - 1);
 
@@ -731,6 +835,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
                 { id: 'timeline', label: `时间轴 (${COMMON_SENSE_TIMELINE_CARDS.length})` },
                 { id: 'compare', label: `高频对比 (${COMMON_SENSE_COMPARE_CARDS.length})` },
                 { id: 'quick', label: `速记卡 (${COMMON_SENSE_V020_CARDS.length})` },
+                { id: 'legal', label: `法条数字 (${LEGAL_NUMBERS_SUBJECTS_CARDS.length})` },
               ]}
             />
             <input
@@ -742,7 +847,9 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
                   ? '搜索年份、历史事件、科技突破、修宪要点…'
                   : cardKind === 'compare'
                     ? '搜索对比概念（如：行政拘留、抵押、GDP、诗经）…'
-                    : '搜索法条年龄、公务员处分、航天代号、物理光学…'
+                    : cardKind === 'legal'
+                      ? '搜索复议60日、民法典90日、公务员处分、宪法…'
+                      : '搜索法条年龄、公务员处分、航天代号、物理光学…'
               }
               value={cardQuery}
               onChange={(e) => {
@@ -780,6 +887,16 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
                           hint: `${c.leftLabel} vs ${c.rightLabel}`,
                           back: `秒杀辨析：${c.distinctionTip}`,
                           extra: `${c.leftLabel}：${c.leftDetail}｜${c.rightLabel}：${c.rightDetail}`,
+                        }))
+                      );
+                    } else if (cardKind === 'legal') {
+                      setFlashItems(
+                        filteredLegal.map((c) => ({
+                          id: c.id,
+                          tag: `${c.domain} · ${c.lawSource}`,
+                          front: c.front,
+                          back: c.back,
+                          extra: c.trapNote ? `避坑提示：${c.trapNote}` : c.lawSource,
                         }))
                       );
                     } else {
@@ -884,6 +1001,27 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
                   {filteredCompare.length === 0 ? <p className="subject-stats">没有匹配的对比卡，试试其他关键词。</p> : null}
                 </div>
               </>
+            ) : cardKind === 'legal' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {filteredLegal.slice(safeCardPage * 10, safeCardPage * 10 + 10).map((c) => (
+                  <article key={c.id} className="card" style={{ padding: 14, borderRadius: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '2px 8px', borderRadius: 999 }}>
+                        {c.domain}
+                      </span>
+                      <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{c.lawSource}</span>
+                    </div>
+                    <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', lineHeight: 1.4 }}>{c.front}</div>
+                    <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{c.back}</div>
+                    {c.trapNote ? (
+                      <div style={{ fontSize: 12, color: 'var(--bad)', background: 'rgba(255, 59, 48, 0.08)', padding: '6px 10px', borderRadius: 14, lineHeight: 1.5 }}>
+                        <strong>易错注意：</strong>{c.trapNote}
+                      </div>
+                    ) : null}
+                  </article>
+                ))}
+                {filteredLegal.length === 0 ? <p className="subject-stats">没有匹配的法条数字卡。</p> : null}
+              </div>
             ) : (
               <>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

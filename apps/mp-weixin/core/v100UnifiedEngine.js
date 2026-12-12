@@ -396,5 +396,33 @@ function buildSmartRadioChannels(payload = {}, assets = {}) {
                 : '支持粘贴笔记批量生成专属音频台',
             items: finalPersonalItems,
         },
+        {
+            id: 'legal_numbers_formulas',
+            title: '法条数字 & 资料公式台',
+            subtitle: '法条数字主客体 · 公文格式 · 资料速算公式与高频易错坑',
+            items: [
+                ...(assets.legalCards ?? []).slice(0, 60).map((card, index) => ({
+                    id: `radio_legal_${card.id || index}`,
+                    tag: '法条数字',
+                    front: `${card.title}（${card.category || '法律数字'}）`,
+                    hint: card.numbers ? `关键数字：${card.numbers}` : card.source,
+                    back: `${card.rule}。依据：${card.source}`,
+                })),
+                ...(assets.formulas ?? []).slice(0, 40).map((f, index) => ({
+                    id: `radio_formula_${f.id || index}`,
+                    tag: '资料公式',
+                    front: `资料公式：${f.name}`,
+                    hint: f.category || '资料分析',
+                    back: `${f.formula}${f.pitfall ? `。防坑：${f.pitfall}` : ''}`,
+                })),
+                ...(assets.docBlocks ?? []).slice(0, 30).map((doc, index) => ({
+                    id: `radio_doc_${doc.id || index}`,
+                    tag: '公文格式',
+                    front: `${doc.docType || '公文'}：${doc.title}`,
+                    hint: '格式规则与易错点',
+                    back: `${doc.formatRule}。易错：${doc.pitfall}`,
+                })),
+            ],
+        },
     ];
 }

@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   Flag,
   Flame,
+  PenTool,
   RotateCcw,
   Volume2,
   VolumeX,
@@ -75,6 +76,7 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
   const [microDone, setMicroDone] = useState(false);
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const [savedCardIds, setSavedCardIds] = useState<Set<string>>(() => new Set());
+  const [uncertainIds, setUncertainIds] = useState<Set<string>>(() => new Set());
   const [fastFlow, setFastFlow] = useState<boolean>(() => {
     try {
       return localStorage.getItem('xiaoan_fast_flow_v1') === '1';
@@ -222,10 +224,47 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
     const cur = drills[idx];
     if (!cur) return;
     const choiceMap: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3, A: 0, B: 1, C: 2, D: 3 };
-    const mapped = choiceMap[e.key.toUpperCase()];
+    const upper = e.key.toUpperCase();
+    const mapped = choiceMap[upper];
     if (mapped !== undefined && pickedIndex === null && mapped < cur.options.length) {
       e.preventDefault();
       handlePick(mapped);
+    } else if (upper === 'U' && pickedIndex !== null) {
+      e.preventDefault();
+      if (!uncertainIds.has(cur.id)) {
+        triggerHaptic('light');
+        setUncertainIds((prev) => new Set(prev).add(cur.id));
+        onRecordFsrs?.(`reading:${cur.id}`, { correct: false, elapsedSec: 15 });
+        onAddMistakes?.([
+          {
+            id: `unc_${cur.id}`,
+            timestamp: Date.now(),
+            category: 'idioms',
+            subType: 'reading_fragment',
+            subTypeLabel: '片段阅读',
+            prompt: cur.passage,
+            userAnswer: cur.options[pickedIndex] ?? '',
+            expectedAnswer: cur.options[cur.answerIndex] ?? '',
+            formula: cur.questionType,
+            explanation: cur.analysis,
+            mastered: false,
+            uncertain: true,
+            questionSnapshot: readingFragmentToPracticeQuestion(cur),
+          },
+        ]);
+      }
+    } else if (upper === 'S' && pickedIndex !== null && onSaveMemoryCard) {
+      e.preventDefault();
+      if (!savedCardIds.has(cur.id)) {
+        triggerHaptic('success');
+        setSavedCardIds((prev) => new Set(prev).add(cur.id));
+        onSaveMemoryCard({
+          front: `${cur.questionType}：${cur.passage.slice(0, 110)}`,
+          back: `正解：${cur.options[cur.answerIndex]}｜${cur.analysis.slice(0, 140)}`,
+          tag: '片段阅读',
+          source: cur.sourceTag,
+        });
+      }
     } else if ((e.key === 'Enter' || e.key === ' ') && pickedIndex !== null) {
       e.preventDefault();
       handleNext();
@@ -498,6 +537,18 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
           ) : null}
           <button
             type="button"
+            className="chip"
+            style={{ fontSize: 11, padding: '4px 9px' }}
+            onClick={() => {
+              triggerHaptic('light');
+              window.dispatchEvent(new CustomEvent('xiaoan:open-scratchpad'));
+            }}
+            title="开启透明屏幕圈画草稿"
+          >
+            <PenTool size={11} /> 草稿
+          </button>
+          <button
+            type="button"
             className="errata-trigger-btn"
             onClick={() =>
               setErrataTarget({
@@ -631,27 +682,59 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
                 {!isRight ? ' · 已自动带材料记入错题本' : ''}
               </div>
               <AnswerReview key={cur.id} category="idioms" correct={isRight} explanation={readingFragmentToPracticeQuestion(cur).explanation} onKeep={progress.keep} warning={progress.warning} />
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
-                {onSaveMemoryCard ? (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                   <button
                     type="button"
-                    className={`chip ${savedCardIds.has(cur.id) ? 'chip--active' : ''}`}
-                    style={{ fontSize: 12, padding: '7px 11px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
-                    disabled={savedCardIds.has(cur.id)}
+                    className={`chip ${uncertainIds.has(cur.id) ? 'chip--active' : ''}`}
+                    style={{ fontSize: 11.5, padding: '6px 10px' }}
+                    disabled={uncertainIds.has(cur.id)}
                     onClick={() => {
-                      triggerHaptic('success');
-                      setSavedCardIds((prev) => new Set(prev).add(cur.id));
-                      onSaveMemoryCard({
-                        front: `${cur.questionType}：${cur.passage.slice(0, 110)}`,
-                        back: `正解：${cur.options[cur.answerIndex]}｜${cur.analysis.slice(0, 140)}`,
-                        tag: '片段阅读',
-                        source: cur.sourceTag,
-                      });
+                      triggerHaptic('light');
+                      setUncertainIds((prev) => new Set(prev).add(cur.id));
+                      onRecordFsrs?.(`reading:${cur.id}`, { correct: false, elapsedSec: 15 });
+                      onAddMistakes?.([
+                        {
+                          id: `unc_${cur.id}`,
+                          timestamp: Date.now(),
+                          category: 'idioms',
+                          subType: 'reading_fragment',
+                          subTypeLabel: '片段阅读',
+                          prompt: cur.passage,
+                          userAnswer: cur.options[pickedIndex!] ?? '',
+                          expectedAnswer: cur.options[cur.answerIndex] ?? '',
+                          formula: cur.questionType,
+                          explanation: cur.analysis,
+                          mastered: false,
+                          uncertain: true,
+                          questionSnapshot: readingFragmentToPracticeQuestion(cur),
+                        },
+                      ]);
                     }}
                   >
-                    <BookmarkPlus size={14} /> {savedCardIds.has(cur.id) ? '已收进记忆卡' : '收进记忆卡'}
+                    {uncertainIds.has(cur.id) ? '已标犹豫' : '? 犹豫(U)'}
                   </button>
-                ) : <span />}
+                  {onSaveMemoryCard ? (
+                    <button
+                      type="button"
+                      className={`chip ${savedCardIds.has(cur.id) ? 'chip--active' : ''}`}
+                      style={{ fontSize: 12, padding: '7px 11px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                      disabled={savedCardIds.has(cur.id)}
+                      onClick={() => {
+                        triggerHaptic('success');
+                        setSavedCardIds((prev) => new Set(prev).add(cur.id));
+                        onSaveMemoryCard({
+                          front: `${cur.questionType}：${cur.passage.slice(0, 110)}`,
+                          back: `正解：${cur.options[cur.answerIndex]}｜${cur.analysis.slice(0, 140)}`,
+                          tag: '片段阅读',
+                          source: cur.sourceTag,
+                        });
+                      }}
+                    >
+                      <BookmarkPlus size={14} /> {savedCardIds.has(cur.id) ? '已收进记忆卡' : '收进记忆卡(S)'}
+                    </button>
+                  ) : null}
+                </div>
                 <button
                   type="button"
                   className="btn btn-primary btn-pill"

@@ -17,10 +17,12 @@ export default defineConfig({
           }
           if (
             normId.includes('/idiomData.') ||
-            normId.includes('/v060VocabularyData.') ||
             (normId.includes('/packages/core/') && normId.includes('/idioms.'))
           ) {
             return 'data-idioms';
+          }
+          if (normId.includes('/v060VocabularyData.')) {
+            return 'data-idioms-ext';
           }
           if (
             normId.includes('/verbalQuality.') ||
@@ -77,6 +79,17 @@ export default defineConfig({
           ) {
             return 'data-judgment';
           }
+          if (normId.includes('/packages/core/') && normId.includes('/majorDefinitionData.')) {
+            return 'data-judgment-def';
+          }
+          if (
+            normId.includes('/packages/core/') &&
+            (normId.includes('/majorAnalogyData.') ||
+              normId.includes('/providedAnalogyData.') ||
+              normId.includes('/providedAnalogyGroup2Data.'))
+          ) {
+            return 'data-judgment-analogy';
+          }
           if (normId.includes('/packages/core/') && normId.includes('/transferEngine.')) {
             return 'data-transfer-engine';
           }
@@ -101,6 +114,15 @@ export default defineConfig({
           }
           if (normId.includes('/packages/core/') && normId.includes('/v060ReflexMicro.')) {
             return 'data-v060-reflex';
+          }
+          if (normId.includes('/packages/core/') && normId.includes('/v070ReflexScience.')) {
+            return 'data-v070-reflex-sci';
+          }
+          if (normId.includes('/packages/core/') && normId.includes('/v070ReflexHumanities.')) {
+            return 'data-v070-reflex-hum';
+          }
+          if (normId.includes('/packages/core/') && normId.includes('/v070MemoryOs.')) {
+            return 'data-v070-memory-os';
           }
           if (
             normId.includes('/packages/core/') &&

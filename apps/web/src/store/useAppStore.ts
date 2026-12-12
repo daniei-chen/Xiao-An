@@ -34,6 +34,7 @@ import {
   getOfficialPortalOrigin,
   isRunningInCapacitor,
   syncNativeDailyReminder,
+  syncNativeReminderStats,
   syncNativeTheme,
   syncNativeWidgetSnapshot,
 } from '../utils/nativeBridge';
@@ -398,6 +399,11 @@ export function useAppStore() {
           rescueCount: pendingMistakes.length,
           rescueItems,
         });
+        syncNativeReminderStats(
+          pendingMistakes.length,
+          todayCount,
+          payload.auxiliaryState?.drillPrefs?.dailyGoalQuestions ?? 20
+        );
       } catch {
         // ignore widget serialization issues
       }
@@ -589,6 +595,29 @@ export function useAppStore() {
       ...prev,
       updatedAt: Date.now(),
       mistakes: prev.mistakes.map((m) => (m.id === id ? { ...m, causeTag } : m)),
+    }));
+  }, []);
+
+  const updateMistakeMnemonic = useCallback((id: string, userMnemonic: string) => {
+    const clean = userMnemonic.trim().slice(0, 160);
+    const now = Date.now();
+    setPayload((prev) => ({
+      ...prev,
+      updatedAt: now,
+      mistakes: prev.mistakes.map((m) =>
+        m.id === id ? { ...m, userMnemonic: clean || undefined, reviewUpdatedAt: now } : m
+      ),
+    }));
+  }, []);
+
+  const markMistakeUncertain = useCallback((id: string, uncertain: boolean) => {
+    const now = Date.now();
+    setPayload((prev) => ({
+      ...prev,
+      updatedAt: now,
+      mistakes: prev.mistakes.map((m) =>
+        m.id === id ? { ...m, uncertain: uncertain ? true : undefined, reviewUpdatedAt: now } : m
+      ),
     }));
   }, []);
 
@@ -1637,34 +1666,99 @@ export function useAppStore() {
   }, []);
 
   const addCustomMemoryCard = useCallback(
-    (cardInput: { front: string; back: string; tag?: string; source?: string }) => {
+    (cardInput: {
+      front: string;
+      back: string;
+      tag?: string;
+      deck?: string;
+      mnemonic?: string;
+      starred?: boolean;
+      source?: string;
+    }): CustomMemoryCard | null => {
       const front = cardInput.front.trim().slice(0, 240);
       const back = cardInput.back.trim().slice(0, 600);
-      if (!front || !back) return;
+      if (!front || !back) return null;
       const now = Date.now();
       const tag = (cardInput.tag?.trim() || '自建笔记').slice(0, 32);
+      const existing = payloadRef.current.auxiliaryState?.customMemoryCards ?? [];
+      const dup = existing.find(
+        (c) => c.front.trim().toLowerCase() === front.toLowerCase() && c.back.trim().toLowerCase() === back.toLowerCase()
+      );
+      if (dup) return dup;
+      const createdCard: CustomMemoryCard = {
+        id: uid('mc'),
+        front,
+        back,
+        tag,
+        ...(cardInput.deck?.trim() ? { deck: cardInput.deck.trim().slice(0, 32) } : {}),
+        ...(cardInput.mnemonic?.trim() ? { mnemonic: cardInput.mnemonic.trim().slice(0, 160) } : {}),
+        ...(cardInput.starred ? { starred: true } : {}),
+        ...(cardInput.source?.trim() ? { source: cardInput.source.trim().slice(0, 80) } : {}),
+        createdAt: now,
+        updatedAt: now,
+      };
       setPayload((prev) => {
         const aux = prev.auxiliaryState ?? {};
         const list = aux.customMemoryCards ?? [];
-        const dup = list.find(
-          (c) => c.front.trim().toLowerCase() === front.toLowerCase() && c.back.trim().toLowerCase() === back.toLowerCase()
-        );
-        if (dup) return prev;
-        const card: CustomMemoryCard = {
-          id: uid('mc'),
-          front,
-          back,
-          tag,
-          ...(cardInput.source?.trim() ? { source: cardInput.source.trim().slice(0, 80) } : {}),
-          createdAt: now,
-          updatedAt: now,
-        };
+        if (
+          list.some(
+            (c) => c.front.trim().toLowerCase() === front.toLowerCase() && c.back.trim().toLowerCase() === back.toLowerCase()
+          )
+        ) {
+          return prev;
+        }
         return {
           ...prev,
           updatedAt: now,
           auxiliaryState: {
             ...aux,
-            customMemoryCards: [card, ...list].slice(0, 500),
+            customMemoryCards: [createdCard, ...list].slice(0, 500),
+            updatedAt: now,
+          },
+        };
+      });
+      return createdCard;
+    },
+    []
+  );
+
+  const updateCustomMemoryCard = useCallback(
+    (
+      id: string,
+      patch: Partial<Pick<CustomMemoryCard, 'front' | 'back' | 'tag' | 'deck' | 'mnemonic' | 'starred'>>
+    ) => {
+      const now = Date.now();
+      setPayload((prev) => {
+        const aux = prev.auxiliaryState ?? {};
+        const list = aux.customMemoryCards ?? [];
+        let changed = false;
+        const next = list.map((c) => {
+          if (c.id !== id) return c;
+          changed = true;
+          const nextFront = patch.front !== undefined ? patch.front.trim().slice(0, 240) : c.front;
+          const nextBack = patch.back !== undefined ? patch.back.trim().slice(0, 600) : c.back;
+          const nextTag = patch.tag !== undefined ? (patch.tag.trim() || '自建笔记').slice(0, 32) : c.tag;
+          const nextDeck = patch.deck !== undefined ? patch.deck.trim().slice(0, 32) || undefined : c.deck;
+          const nextMnemonic = patch.mnemonic !== undefined ? patch.mnemonic.trim().slice(0, 160) || undefined : c.mnemonic;
+          const nextStarred = patch.starred !== undefined ? (patch.starred ? true : undefined) : c.starred;
+          return {
+            ...c,
+            front: nextFront || c.front,
+            back: nextBack || c.back,
+            tag: nextTag,
+            deck: nextDeck,
+            mnemonic: nextMnemonic,
+            starred: nextStarred,
+            updatedAt: now,
+          };
+        });
+        if (!changed) return prev;
+        return {
+          ...prev,
+          updatedAt: now,
+          auxiliaryState: {
+            ...aux,
+            customMemoryCards: next,
             updatedAt: now,
           },
         };
@@ -1819,6 +1913,8 @@ export function useAppStore() {
     addMistakes,
     toggleMistakeMastered,
     setMistakeCauseTag,
+    updateMistakeMnemonic,
+    markMistakeUncertain,
     recordMistakeRetryOutcome,
     deleteMistake,
     clearMasteredMistakes,
@@ -1849,6 +1945,7 @@ export function useAppStore() {
     saveCustomClozeNote,
     deleteCustomClozeNote,
     addCustomMemoryCard,
+    updateCustomMemoryCard,
     addCustomMemoryCardsBulk,
     deleteCustomMemoryCard,
     importPlanRoadmap,

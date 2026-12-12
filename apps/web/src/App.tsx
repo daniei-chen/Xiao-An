@@ -5,6 +5,7 @@ import {
   ParsedSharedCard,
   PlanTodoItem,
   PracticeQuestion,
+  SharedImportClassification,
   generateDailyWarmupBatch,
   uid,
 } from '@xingce/core';
@@ -234,6 +235,7 @@ export const App: React.FC = () => {
   const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
   const [sharedText, setSharedText] = useState<string | null>(null);
   const [parsedShare, setParsedShare] = useState<ParsedSharedCard | null>(null);
+  const [shareClassification, setShareClassification] = useState<SharedImportClassification | null>(null);
   const viewport = useViewport();
   const [exitToast, setExitToast] = useState(false);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
@@ -317,6 +319,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!sharedText) {
       setParsedShare(null);
+      setShareClassification(null);
       return;
     }
     let cancelled = false;
@@ -324,6 +327,7 @@ export const App: React.FC = () => {
       if (cancelled) return;
       const card = mod.parseSharedTextToCard(sharedText, mod.getAllIdioms?.() ?? []);
       setParsedShare(card);
+      setShareClassification(mod.classifySharedImportText(sharedText));
     });
     return () => {
       cancelled = true;
@@ -488,6 +492,13 @@ export const App: React.FC = () => {
         delete window.__xiaoanLaunchRoute;
       }
     };
+  }, []);
+
+  // Allow deep subviews (MicroDrillRunner / ReadingFragmentRunner / IdiomContextRunner) to open global scratchpad
+  useEffect(() => {
+    const onOpenScratch = () => setScratchpadOpen(true);
+    window.addEventListener('xiaoan:open-scratchpad', onOpenScratch);
+    return () => window.removeEventListener('xiaoan:open-scratchpad', onOpenScratch);
   }, []);
 
   // Squeeze-split layout body class when tablet split scratchpad is active
@@ -758,6 +769,7 @@ export const App: React.FC = () => {
               onSavePracticeRecord={store.addPracticeRecord}
               onMistake={handleMistake}
               onRecordFsrs={store.recordUnifiedFsrsOutcome}
+              onSaveMemoryCard={store.addCustomMemoryCard}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -777,6 +789,7 @@ export const App: React.FC = () => {
               }
               onUpdateAuxiliaryState={store.updateAuxiliaryState}
               onRecordFsrs={store.recordUnifiedFsrsOutcome}
+              onSaveMemoryCard={store.addCustomMemoryCard}
               onAddCustomIdiom={store.addCustomIdiom}
               onSavePracticeRecord={store.addPracticeRecord}
               onMistake={handleMistake}
@@ -923,6 +936,7 @@ export const App: React.FC = () => {
               onCompleteSession={handleCompleteSession}
               onMistake={handleMistake}
               onRecordFsrs={store.recordUnifiedFsrsOutcome}
+              onSaveMemoryCard={store.addCustomMemoryCard}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -946,6 +960,7 @@ export const App: React.FC = () => {
               onCompleteSession={handleCompleteSession}
               onMistake={handleMistake}
               onRecordFsrs={store.recordUnifiedFsrsOutcome}
+              onSaveMemoryCard={store.addCustomMemoryCard}
               onBack={() => setPracticeRoute({ view: 'home' })}
             />
           )}
@@ -964,9 +979,13 @@ export const App: React.FC = () => {
             <GenesisLabPage
               customClozeNotes={store.payload.customClozeNotes ?? []}
               customMemoryCards={store.payload.auxiliaryState?.customMemoryCards ?? []}
+              mistakes={store.payload.mistakes}
+              examName={store.payload.preferences.targetExamName}
+              targetExamDate={store.payload.preferences.targetExamDate}
               onSaveClozeNote={store.saveCustomClozeNote}
               onDeleteClozeNote={store.deleteCustomClozeNote}
               onAddMemoryCard={store.addCustomMemoryCard}
+              onUpdateMemoryCard={store.updateCustomMemoryCard}
               onAddMemoryCardsBulk={store.addCustomMemoryCardsBulk}
               onDeleteMemoryCard={store.deleteCustomMemoryCard}
               onCompleteSession={handleCompleteSession}
@@ -1045,6 +1064,7 @@ export const App: React.FC = () => {
             onUpdatePrefs={store.updatePreferences}
             onToggleMastered={store.toggleMistakeMastered}
             onSetMistakeCauseTag={store.setMistakeCauseTag}
+            onUpdateMistakeMnemonic={store.updateMistakeMnemonic}
             onRecordMistakeRetryOutcome={store.recordMistakeRetryOutcome}
             storageWarning={store.storageWarning}
             onDeleteMistake={store.deleteMistake}
@@ -1213,11 +1233,21 @@ export const App: React.FC = () => {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
             <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>
-              收到系统分享 · 自动结构化摘录
+              {shareClassification ? shareClassification.title : '收到系统分享 · 自动结构化摘录'}
             </span>
             {parsedShare?.matchedIdiomId ? (
               <span className="chip chip--active" style={{ fontSize: 10, padding: '2px 6px' }}>
                 已匹配本地词典
+              </span>
+            ) : shareClassification ? (
+              <span className="chip" style={{ fontSize: 10, padding: '2px 6px' }}>
+                {shareClassification.kind === 'bulk_cards'
+                  ? '批量记忆卡'
+                  : shareClassification.kind === 'shenlun_quote'
+                    ? '申论/时政金句'
+                    : shareClassification.kind === 'idiom_lookup'
+                      ? '短词速查'
+                      : '单卡摘录'}
               </span>
             ) : null}
           </div>
@@ -1228,15 +1258,68 @@ export const App: React.FC = () => {
                 {parsedShare.explanation}
               </span>
             </div>
+          ) : shareClassification && shareClassification.cards.length > 0 ? (
+            <div style={{ padding: '8px 10px', borderRadius: 14, background: 'var(--surface-alt)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <strong style={{ fontSize: 13, color: 'var(--text)' }}>{shareClassification.cards[0].front}</strong>
+              <span style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                {shareClassification.cards.length > 1
+                  ? `共识别 ${shareClassification.cards.length} 条记忆卡，可一键批量收进个人记忆卡库`
+                  : shareClassification.cards[0].back.slice(0, 120)}
+              </span>
+            </div>
           ) : (
             <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5, maxHeight: 72, overflow: 'hidden' }}>
               {sharedText.length > 120 ? `${sharedText.slice(0, 120)}…` : sharedText}
             </div>
           )}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {shareClassification && shareClassification.cards.length > 0 ? (
+              <button
+                type="button"
+                className="chip chip--active"
+                style={{ fontSize: 12, padding: '5px 10px' }}
+                onClick={() => {
+                  const now = Date.now();
+                  if (shareClassification.cards.length >= 2) {
+                    const built = shareClassification.cards.map((c, idx) => ({
+                      id: uid(`mem_${idx}`),
+                      front: c.front,
+                      back: c.back,
+                      tag: c.tag,
+                      deck: c.deck,
+                      createdAt: now + idx,
+                      updatedAt: now + idx,
+                    }));
+                    store.addCustomMemoryCardsBulk(built);
+                    built.forEach((c) => {
+                      store.recordUnifiedFsrsOutcome(`custom_memory_card:${c.id}`, { correct: false, elapsedSec: 10 });
+                    });
+                  } else {
+                    const first = shareClassification.cards[0];
+                    const saved = store.addCustomMemoryCard({
+                      front: parsedShare?.word || first.front,
+                      back: parsedShare?.explanation || first.back,
+                      tag: first.tag,
+                      deck: first.deck,
+                      source: '系统分享导入',
+                    });
+                    if (saved) {
+                      store.recordUnifiedFsrsOutcome(`custom_memory_card:${saved.id}`, { correct: false, elapsedSec: 10 });
+                    }
+                  }
+                  setSharedText(null);
+                  setActiveTab('practice');
+                  handleNavigate({ view: 'genesis_lab' });
+                }}
+              >
+                {shareClassification.cards.length >= 2
+                  ? `批量收进记忆卡 (${shareClassification.cards.length}条)`
+                  : '收进个人记忆卡'}
+              </button>
+            ) : null}
             <button
               type="button"
-              className="chip chip--active"
+              className="chip"
               style={{ fontSize: 12, padding: '5px 10px' }}
               onClick={() => {
                 const line = sharedText.trim();
@@ -1255,7 +1338,7 @@ export const App: React.FC = () => {
                 handleNavigate({ view: 'idioms', initialMode: 'cards' });
               }}
             >
-              收入个人闪卡（进 FSRS）
+              收入词卡（进 FSRS）
             </button>
             <button
               type="button"

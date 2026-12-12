@@ -79,3 +79,6 @@ __exportStar(require("./v100UnifiedEngine.js"), exports);
 __exportStar(require("./v050MaturityEngine.js"), exports);
 __exportStar(require("./v060PersonalMemory.js"), exports);
 __exportStar(require("./v060ReflexMicro.js"), exports);
+__exportStar(require("./v070MemoryOs.js"), exports);
+__exportStar(require("./v070ReflexScience.js"), exports);
+__exportStar(require("./v070ReflexHumanities.js"), exports);

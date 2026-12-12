@@ -4,6 +4,7 @@ import {
   AuxiliaryDrillPrefs,
   MistakeItem,
   PracticeRecord,
+  READING_DISTRACTOR_DRILLS,
   READING_STRUCTURE_DRILLS,
   ReadingStructureKind,
   VERBAL_ORDER_ANCHOR_DRILLS,
@@ -16,7 +17,7 @@ import { UnifiedFsrsRecorder } from '../../hooks/useUnifiedDrillFeedback';
 import { triggerHaptic } from '../../utils/nativeBridge';
 import { scrollPageToTop } from '../../utils/scroll';
 
-export type VerbalMicroMode = 'pair_nuance' | 'reading_structure' | 'order_anchor';
+export type VerbalMicroMode = 'pair_nuance' | 'reading_structure' | 'order_anchor' | 'reading_distractor';
 
 interface VerbalMicroViewProps {
   mode: VerbalMicroMode;
@@ -71,7 +72,14 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
 
   const isNuance = mode === 'pair_nuance';
   const isOrder = mode === 'order_anchor';
-  const title = isNuance ? '双词微差快判' : isOrder ? '语句排序·首句与捆绑' : '主旨结构快刷';
+  const isDistractor = mode === 'reading_distractor';
+  const title = isNuance
+    ? '双词微差快判'
+    : isOrder
+      ? '语句排序·首句与捆绑'
+      : isDistractor
+        ? '四大干扰项 5 秒排雷'
+        : '主旨结构快刷';
   const nuancePool =
     nuanceKind === 'all'
       ? VERBAL_PAIR_NUANCE_DRILLS
@@ -84,7 +92,9 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
     ? prioritizeUnseenDrills(nuancePool, seenIds, roundSize)
     : isOrder
       ? prioritizeUnseenDrills(VERBAL_ORDER_ANCHOR_DRILLS, seenIds, roundSize)
-      : prioritizeUnseenDrills(structurePool, seenIds, roundSize);
+      : isDistractor
+        ? prioritizeUnseenDrills(READING_DISTRACTOR_DRILLS, seenIds, roundSize)
+        : prioritizeUnseenDrills(structurePool, seenIds, roundSize);
 
   const startRound = () => {
     triggerHaptic('light');
@@ -109,6 +119,19 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
           tagLabel: d.tagLabel,
           prompt: d.prompt,
           highlightSegments: d.highlightSegments,
+          options: d.options,
+          answerIndex: d.answerIndex,
+          oneLineVerdict: d.oneLineVerdict,
+          detailExplanation: d.detailExplanation,
+        }))
+      );
+    } else if (isDistractor) {
+      const { batch } = prioritizeUnseenDrills(READING_DISTRACTOR_DRILLS, seenIds, roundSize);
+      setActiveItems(
+        batch.map((d) => ({
+          id: d.id,
+          tagLabel: d.tagLabel,
+          prompt: d.prompt,
           options: d.options,
           answerIndex: d.answerIndex,
           oneLineVerdict: d.oneLineVerdict,
@@ -144,7 +167,9 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
             ? `verbal_pair_nuance_${nuanceKind}`
             : isOrder
               ? 'verbal_order_anchor'
-              : `verbal_reading_structure_${structureKind}`
+              : isDistractor
+                ? 'verbal_reading_distractor'
+                : `verbal_reading_structure_${structureKind}`
         }
         items={activeItems}
         soundEnabled={soundEnabled}
@@ -194,13 +219,15 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
             ? '聚焦二选一高频易混微差，每题仅判 1 个决定性语境特征。'
             : isOrder
               ? '专攻语句排序 5 秒起手式：剔除指代词/关联词首句，抓顶针与话题捆绑。'
-              : '判题后即时高亮「铺垫 / 主旨 / 陷阱」三色结构，一眼锁定重心句。'}
+              : isDistractor
+                ? '5 秒揪出片段阅读四大高频病灶：偷换概念 / 无中生有 / 强加因果 / 绝对化表述。'
+                : '判题后即时高亮「铺垫 / 主旨 / 陷阱」三色结构，一眼锁定重心句。'}
           <span style={{ marginLeft: 8, color: 'var(--accent)', fontWeight: 700 }}>
             已刷 {poolStats.seenInPool}/{poolStats.totalPool} 题（优先抽未刷）
           </span>
         </p>
 
-        {!isOrder ? (
+        {!isOrder && !isDistractor ? (
           <fieldset className="subject-fieldset">
             <legend>{isNuance ? '微差维度' : '行文结构'}</legend>
             <div className="subject-options">

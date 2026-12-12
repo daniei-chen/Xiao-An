@@ -473,6 +473,11 @@ function sanitizeDrillPrefs(raw) {
         Number.isInteger(obj.dailyGoalQuestions)) {
         out.dailyGoalQuestions = Math.max(5, Math.min(100, obj.dailyGoalQuestions));
     }
+    if (typeof obj.sprintMode === 'boolean')
+        out.sprintMode = obj.sprintMode;
+    if (obj.dailyComboMinutes === 5 || obj.dailyComboMinutes === 10 || obj.dailyComboMinutes === 15) {
+        out.dailyComboMinutes = obj.dailyComboMinutes;
+    }
     return Object.keys(out).length > 0 ? out : undefined;
 }
 function sanitizeCustomMemoryCards(raw) {
@@ -496,6 +501,9 @@ function sanitizeCustomMemoryCards(raw) {
             front: obj.front.trim().slice(0, 240),
             back: obj.back.trim().slice(0, 600),
             tag: typeof obj.tag === 'string' && obj.tag.trim() ? obj.tag.trim().slice(0, 32) : '自建笔记',
+            ...(typeof obj.deck === 'string' && obj.deck.trim() ? { deck: obj.deck.trim().slice(0, 32) } : {}),
+            ...(typeof obj.mnemonic === 'string' && obj.mnemonic.trim() ? { mnemonic: obj.mnemonic.trim().slice(0, 160) } : {}),
+            ...(obj.starred === true ? { starred: true } : {}),
             ...(typeof obj.source === 'string' && obj.source.trim() ? { source: obj.source.trim().slice(0, 80) } : {}),
             createdAt,
             updatedAt,
@@ -776,6 +784,7 @@ function mergeMistakesWithDropped(a, b, maxItems) {
             const mergedReview = Math.max(prev.reviewCount ?? 0, m.reviewCount ?? 0);
             const mergedNext = Math.max(prev.nextReviewAt ?? 0, m.nextReviewAt ?? 0);
             const causeTag = m.causeTag ?? prev.causeTag;
+            const mergedMnemonic = latestReview?.userMnemonic ?? m.userMnemonic ?? prev.userMnemonic;
             const transferAttempts = new Map();
             for (const item of [prev, m]) {
                 for (const attempt of Array.isArray(item.transferAttempts) ? item.transferAttempts : []) {
@@ -794,6 +803,7 @@ function mergeMistakesWithDropped(a, b, maxItems) {
                 mastered: Boolean(prev.mastered || m.mastered),
                 ...(prev.uncertain || m.uncertain ? { uncertain: true } : {}),
                 ...(causeTag ? { causeTag } : {}),
+                ...(mergedMnemonic ? { userMnemonic: mergedMnemonic } : {}),
                 ...(mergedReview > 0 ? { reviewCount: mergedReview } : {}),
                 ...(mergedNext > 0 ? { nextReviewAt: mergedNext } : {}),
                 ...(latestReview ? {

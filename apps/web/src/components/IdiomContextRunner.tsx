@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Flag,
   Flame,
+  PenTool,
   Plus,
   RotateCcw,
   Volume2,
@@ -432,10 +433,26 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
     if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
     if (document.querySelector('.modal-backdrop')) return;
     const choiceMap: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3, A: 0, B: 1, C: 2, D: 3 };
-    const mapped = choiceMap[e.key.toUpperCase()];
+    const upper = e.key.toUpperCase();
+    const mapped = choiceMap[upper];
     if (mapped !== undefined && pickedIndexRef.current === null && mapped < current.options.length) {
       e.preventDefault();
       handlePick(mapped);
+    } else if (upper === 'U' && pickedIndexRef.current !== null && !keptUncertain) {
+      e.preventDefault();
+      triggerHaptic('light');
+      saveQuestion(current, pickedIndexRef.current, true);
+      setKeptUncertain(true);
+    } else if (upper === 'S' && pickedIndexRef.current !== null && onSaveMemoryCard && !savedCardIds.has(current.id)) {
+      e.preventDefault();
+      triggerHaptic('success');
+      setSavedCardIds((prev) => new Set(prev).add(current.id));
+      onSaveMemoryCard({
+        front: current.sentence.slice(0, 140),
+        back: `正解：${current.options[current.answerIndex]}｜${current.keyPoint}`,
+        tag: '逻辑填空',
+        source: current.tag,
+      });
     } else if ((e.key === 'Enter' || e.key === ' ') && pickedIndexRef.current !== null) {
       e.preventDefault();
       handleNext();
@@ -575,6 +592,18 @@ export const IdiomContextRunner: React.FC<IdiomContextRunnerProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {streak >= 2 ? <span className="context-streak"><Flame size={14} /> 连对 {streak}</span> : null}
           {feedback.flashCombo >= 2 ? <span className="combo-pill">秒杀×{feedback.flashCombo}</span> : null}
+          <button
+            type="button"
+            className="chip"
+            style={{ fontSize: 11, padding: '4px 9px' }}
+            onClick={() => {
+              triggerHaptic('light');
+              window.dispatchEvent(new CustomEvent('xiaoan:open-scratchpad'));
+            }}
+            title="开启透明屏幕圈画草稿"
+          >
+            <PenTool size={11} /> 草稿
+          </button>
           <button
             type="button"
             className="errata-trigger-btn"

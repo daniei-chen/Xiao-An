@@ -6,6 +6,7 @@ import {
   DATA_ANALYSIS_ITEMS,
   DATA_FORMULA_REFLEX_DRILLS,
   DATA_MENTAL_JUDGE_DRILLS,
+  DATA_QUALITATIVE_DRILLS,
   DATA_QUICK_PITFALL_DRILLS,
   DataAnalysisType,
   Difficulty,
@@ -19,7 +20,10 @@ import {
   buildFixedDataAnalysisSet,
   generateDataAnalysisBatch,
   generateDataTrapBatch,
+  generateInterYearGrowthBatch,
+  generateMixGrowthBatch,
   generateTruncationStrategyBatch,
+  generateTwoPeriodRatioBatch,
   prioritizeUnseenDrills,
 } from '@xingce/core';
 import { PracticeRunner } from '../components/PracticeRunner';
@@ -87,7 +91,17 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   const [microRunner, setMicroRunner] = useState<{
     title: string;
     subType: string;
-    mode: 'pitfall' | 'mental_judge' | 'formula_reflex' | 'trunc_all' | 'trunc_wide' | 'trunc_narrow';
+    mode:
+      | 'pitfall'
+      | 'mental_judge'
+      | 'formula_reflex'
+      | 'qualitative_fixed'
+      | 'qualitative_mix'
+      | 'qualitative_tp'
+      | 'qualitative_iy'
+      | 'trunc_all'
+      | 'trunc_wide'
+      | 'trunc_narrow';
     items: MicroDrillItem[];
     totalPoolCount?: number;
   } | null>(null);
@@ -190,6 +204,55 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
     });
   };
 
+  const launchQualitative = (kind: 'fixed' | 'mix' | 'tp' | 'iy') => {
+    if (kind === 'fixed') {
+      const { batch, totalPool } = prioritizeUnseenDrills(DATA_QUALITATIVE_DRILLS, seenIds, 10);
+      setMicroRunner({
+        title: '3 秒定性快判 · 精选',
+        subType: 'data_qualitative',
+        mode: 'qualitative_fixed',
+        totalPoolCount: totalPool,
+        items: batch.map((d) => ({
+          id: d.id,
+          tagLabel: d.tagLabel,
+          prompt: d.prompt,
+          options: d.options,
+          answerIndex: d.answerIndex,
+          oneLineVerdict: d.oneLineVerdict,
+          detailExplanation: d.detailExplanation,
+        })),
+      });
+      return;
+    }
+    const seed = Date.now();
+    const list =
+      kind === 'mix'
+        ? generateMixGrowthBatch(10, seed)
+        : kind === 'tp'
+          ? generateTwoPeriodRatioBatch(10, seed)
+          : generateInterYearGrowthBatch(10, seed);
+    const title =
+      kind === 'mix'
+        ? '混合增长率·十字交叉无限练'
+        : kind === 'tp'
+          ? '两期比重·3秒定性无限练'
+          : '隔年增长率·极速估算无限练';
+    setMicroRunner({
+      title,
+      subType: `data_qualitative_${kind}`,
+      mode: `qualitative_${kind}`,
+      items: list.map((d) => ({
+        id: d.id,
+        tagLabel: d.tagLabel,
+        prompt: d.prompt,
+        options: d.options,
+        answerIndex: d.answerIndex,
+        oneLineVerdict: d.oneLineVerdict,
+        detailExplanation: d.detailExplanation,
+      })),
+    });
+  };
+
   const launchTruncationDrill = (tier: TruncationTier | 'all') => {
     const batch = generateTruncationStrategyBatch(tier, 10);
     const label =
@@ -234,6 +297,10 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
           if (microRunner.mode === 'pitfall') launchQuickPitfall();
           else if (microRunner.mode === 'mental_judge') launchMentalJudge();
           else if (microRunner.mode === 'formula_reflex') launchFormulaReflex();
+          else if (microRunner.mode === 'qualitative_fixed') launchQualitative('fixed');
+          else if (microRunner.mode === 'qualitative_mix') launchQualitative('mix');
+          else if (microRunner.mode === 'qualitative_tp') launchQualitative('tp');
+          else if (microRunner.mode === 'qualitative_iy') launchQualitative('iy');
           else if (microRunner.mode === 'trunc_wide') launchTruncationDrill('wide');
           else if (microRunner.mode === 'trunc_narrow') launchTruncationDrill('narrow');
           else launchTruncationDrill('all');
@@ -255,6 +322,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
         onCompleteSession={onCompleteSession}
         onMistake={onMistake}
         onRecordFsrs={onRecordFsrs}
+        onSaveMemoryCard={onSaveMemoryCard}
         onBack={() => {
           if (fixedMaterialId) {
             setFixedMaterialId(null);
@@ -456,6 +524,27 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
           <ChevronRight size={16} aria-hidden="true" />
         </span>
       </button>
+
+      <div className="card" style={{ padding: '12px 14px', borderRadius: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <strong style={{ fontSize: 14 }}>3 秒定性快判引擎</strong>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>固定 {DATA_QUALITATIVE_DRILLS.length} 题 + 程序化无限出题</span>
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button type="button" className="chip chip--active" style={{ fontSize: 12, padding: '5px 10px' }} onClick={() => launchQualitative('fixed')}>
+            精选母题 ({DATA_QUALITATIVE_DRILLS.length}题)
+          </button>
+          <button type="button" className="chip" style={{ fontSize: 12, padding: '5px 10px' }} onClick={() => launchQualitative('mix')}>
+            混合增长率无限练
+          </button>
+          <button type="button" className="chip" style={{ fontSize: 12, padding: '5px 10px' }} onClick={() => launchQualitative('tp')}>
+            两期比重定性无限练
+          </button>
+          <button type="button" className="chip" style={{ fontSize: 12, padding: '5px 10px' }} onClick={() => launchQualitative('iy')}>
+            隔年增长率无限练
+          </button>
+        </div>
+      </div>
 
       <div className="card" style={{ padding: '12px 14px', borderRadius: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

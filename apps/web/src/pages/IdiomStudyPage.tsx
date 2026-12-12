@@ -16,7 +16,6 @@ import {
   Search,
   Sparkles,
   Swords,
-  Trash2,
   Trophy,
   Volume2,
   VolumeX,
@@ -62,6 +61,7 @@ import {
   playWrongSound,
 } from '../utils/sound';
 import { ShatterBurst } from './cognitive/CognitiveFx';
+import { IdiomCardsDeckView, IdiomInspectModal, renderMasteryStars, toneColors } from './verbal/IdiomDeckViews';
 import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
 
 const IdiomContextRunner = lazy(() =>
@@ -91,7 +91,7 @@ interface IdiomStudyPageProps {
   xp: number;
   bestStreak: number;
   soundEnabled: boolean;
-  initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'library' | 'pair_nuance' | 'reading_structure' | 'order_anchor';
+  initialMode?: 'hub' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'library' | 'pair_nuance' | 'reading_structure' | 'order_anchor' | 'reading_distractor';
   initialRoundSize?: number;
   initialScope?: StudyQueueScope;
   initialWordId?: string;
@@ -146,18 +146,6 @@ function formatNextReviewLabel(state: IdiomMemoryState, nowMs = Date.now()): str
   return `${Math.round(diffH / 24)}天后复习`;
 }
 
-function renderMasteryStars(level: number, slashed?: boolean): string {
-  if (slashed) return '★★★★★';
-  const lv = Math.max(0, Math.min(5, level));
-  return '★'.repeat(lv) + '☆'.repeat(5 - lv);
-}
-
-function toneColors(tone?: '褒义' | '贬义' | '中性'): { bg: string; fg: string } {
-  if (tone === '褒义') return { bg: 'rgba(52, 199, 89, 0.14)', fg: 'var(--good)' };
-  if (tone === '贬义') return { bg: 'rgba(255, 59, 48, 0.13)', fg: 'var(--bad)' };
-  return { bg: 'var(--accent-soft)', fg: 'var(--accent)' };
-}
-
 export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   progress: rawProgress,
   customIdioms,
@@ -185,8 +173,8 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   onUpdateDrillPrefs,
   onBack,
 }) => {
-  const [view, setView] = useState<'hub' | 'memory' | 'library' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'sentence' | 'pair_nuance' | 'reading_structure' | 'order_anchor' | 'summary' | 'corpus' | 'audit'>(
-    initialMode === 'context' || initialMode === 'reading' || initialMode === 'confusable' || initialMode === 'library' || initialMode === 'pair_nuance' || initialMode === 'reading_structure' || initialMode === 'order_anchor' ? initialMode : 'hub'
+  const [view, setView] = useState<'hub' | 'memory' | 'library' | 'quiz' | 'cards' | 'context' | 'reading' | 'confusable' | 'sentence' | 'pair_nuance' | 'reading_structure' | 'order_anchor' | 'reading_distractor' | 'summary' | 'corpus' | 'audit'>(
+    initialMode === 'context' || initialMode === 'reading' || initialMode === 'confusable' || initialMode === 'library' || initialMode === 'pair_nuance' || initialMode === 'reading_structure' || initialMode === 'order_anchor' || initialMode === 'reading_distractor' ? initialMode : 'hub'
   );
   const [confusableQuery, setConfusableQuery] = useState(initialConfusableQuery ?? '');
   const [confusablePage, setConfusablePage] = useState(0);
@@ -808,6 +796,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
           subType={verbalChoiceSession.subType}
           soundEnabled={soundEnabled}
           onRecordFsrs={onRecordFsrs}
+          onSaveMemoryCard={onSaveMemoryCard}
           onComplete={(rec, mistakes) => {
             onSavePracticeRecord(rec);
             if (mistakes.length > 0 && onAddMistakes) onAddMistakes(mistakes);
@@ -854,7 +843,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
     );
   }
 
-  if (view === 'pair_nuance' || view === 'reading_structure' || view === 'order_anchor') {
+  if (view === 'pair_nuance' || view === 'reading_structure' || view === 'order_anchor' || view === 'reading_distractor') {
     return (
       <Suspense fallback={<div className="app-shell" role="status">正在载入极速微专练…</div>}>
         <VerbalMicroView
@@ -1565,321 +1554,34 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
   // VIEW 3: 3D FLIP FLASHCARD MEMORY MODE (词语记忆卡片)
   // =========================================================================
   if (view === 'cards' && currentItem) {
-    const idiom = currentItem.idiom;
-    const curState = progress[idiom.id];
-    const siblings = getSiblingIdioms(idiom, 5, customIdioms);
     const remainingRequeued = queue.slice(cursor + 1).filter((q) => q.isRequeued).length;
-
     return (
-      <div className="app-shell app-shell--no-tab" style={{ gap: 12 }}>
-        <div className="ios-nav-bar">
-          <button
-            type="button"
-            className="ios-back-btn"
-            onClick={() => {
-              clearPendingTimers();
-              setView(studyOriginRef.current);
-            }}
-          >
-            <ChevronLeft size={21} /> 退出
-          </button>
-          <span style={{ fontWeight: 700, fontSize: 16 }}>高频成语 · 记忆卡片</span>
-          <button
-            type="button"
-            className="btn btn-icon"
-            style={{ width: 34, height: 34, color: soundEnabled ? 'var(--accent)' : 'var(--text-muted)' }}
-            onClick={onToggleSound}
-          >
-            {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
-          </button>
-        </div>
-
-        {/* Progress Bar */}
-        <div className="tabular" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '3px 10px', borderRadius: 999 }}>
-              {cursor + 1} / {queue.length}
-            </span>
-            {remainingRequeued > 0 ? (
-              <span style={{ fontSize: 11.5, fontWeight: 700, color: '#D97706', background: 'rgba(255,159,10,0.14)', padding: '3px 9px', borderRadius: 999 }}>
-                🔁 回炉 {remainingRequeued}
-              </span>
-            ) : null}
-            {streak >= 2 ? (
-              <span className="anim-pop" style={{ fontSize: 12, fontWeight: 800, color: '#EA580C', background: 'rgba(251,146,60,0.16)', padding: '3px 9px', borderRadius: 999 }}>
-                🔥 连记 ×{streak}
-              </span>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            className="chip"
-            style={{ color: 'var(--good)', background: 'rgba(52,199,89,0.12)', fontSize: 12 }}
-            onClick={handleSlashCurrent}
-          >
-            ⚔️ 直接斩
-          </button>
-        </div>
-
-        {requeueToast ? (
-          <div className="anim-pop" style={{ padding: '7px 12px', borderRadius: 14, background: 'rgba(255,159,10,0.14)', color: '#B45309', fontSize: 12, fontWeight: 700, textAlign: 'center' }}>
-            🔁 {requeueToast}
-          </div>
-        ) : null}
-
-        {/* Centered 3D Flip Card Stage */}
-        <div className="tablet-game-stage" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div
-            className="idiom-flip-scene"
-            onClick={() => {
-              triggerHaptic('light');
-              setFlipped((f) => !f);
-            }}
-          >
-            <div className={`idiom-flip-card ${flipped ? 'flipped' : ''} ${slashing ? 'idiom-card-slashing' : ''}`}>
-              {/* Front Face */}
-              <div className="idiom-flip-face idiom-flip-face--front">
-                {slashing ? <div className="idiom-slash-beam" /> : null}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 14 }}>
-                  <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '3px 10px', borderRadius: 999 }}>
-                    {idiom.isCustom ? '个人记忆清单' : `第${idiom.groupIndex}组 · ${idiom.subGroup}`}
-                  </span>
-                  {currentItem.isRequeued ? (
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#D97706', background: 'rgba(255,159,10,0.14)', padding: '2.5px 8px', borderRadius: 999 }}>
-                      🔁 回炉巩固
-                    </span>
-                  ) : null}
-                </div>
-
-                <div style={{ fontSize: 42, fontWeight: 800, letterSpacing: '0.06em', color: 'var(--text)' }}>
-                  {idiom.word}
-                </div>
-
-                <div className="tabular" style={{ marginTop: 12, fontSize: 13, color: 'var(--accent)', letterSpacing: '0.1em' }}>
-                  {renderMasteryStars(curState?.level ?? 0, curState?.slashed)}
-                </div>
-
-                <div className="tabular" style={{ marginTop: 6, fontSize: 12, color: 'var(--text-muted)' }}>
-                  {curState && curState.seenCount > 0
-                    ? `历史对 ${curState.correctCount} 次 · 错 ${curState.wrongCount} 次`
-                    : '新词首遇 · 先在脑中回想意思'}
-                </div>
-
-                <div
-                  style={{
-                    marginTop: 26,
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                    color: 'var(--text-secondary)',
-                    background: 'var(--surface-elevated)',
-                    padding: '7px 16px',
-                    borderRadius: 999,
-                    boxShadow: 'var(--shadow-elevated)',
-                  }}
-                >
-                  轻点卡片翻转查看释义与易混词
-                </div>
-              </div>
-
-              {/* Back Face */}
-              <div className="idiom-flip-face idiom-flip-face--back">
-                <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <span style={{ fontSize: 20, fontWeight: 800, color: 'var(--accent)' }}>{idiom.word}</span>
-                  {idiom.tone ? (
-                    <span
-                      style={{
-                        fontSize: 11.5,
-                        fontWeight: 700,
-                        padding: '3px 9px',
-                        borderRadius: 999,
-                        background: toneColors(idiom.tone).bg,
-                        color: toneColors(idiom.tone).fg,
-                      }}
-                    >
-                      {idiom.tone}
-                    </span>
-                  ) : null}
-                </div>
-
-                <div
-                  style={{
-                    width: '100%',
-                    textAlign: 'left',
-                    fontSize: 14.5,
-                    lineHeight: 1.7,
-                    color: 'var(--text)',
-                    background: 'var(--surface-elevated)',
-                    padding: '13px 14px',
-                    borderRadius: 18,
-                    boxShadow: 'var(--shadow-elevated)',
-                  }}
-                >
-                  {idiom.explanation}
-                </div>
-
-                {idiom.examTip ? (
-                  <div
-                    style={{
-                      width: '100%',
-                      marginTop: 9,
-                      textAlign: 'left',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      color: 'var(--accent)',
-                      background: 'var(--accent-soft)',
-                      padding: '7px 11px',
-                      borderRadius: 14,
-                    }}
-                  >
-                    🎯 高频考点：{idiom.examTip}
-                  </div>
-                ) : null}
-
-                {idiom.collocation || idiom.distinction || idiom.exampleSentence ? (
-                  <div
-                    style={{
-                      width: '100%',
-                      marginTop: 8,
-                      textAlign: 'left',
-                      fontSize: 12,
-                      color: 'var(--text-secondary)',
-                      background: 'var(--surface-elevated)',
-                      padding: '9px 11px',
-                      borderRadius: 14,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 4,
-                      lineHeight: 1.5,
-                    }}
-                  >
-                    {idiom.collocation ? (
-                      <div>
-                        <strong style={{ color: 'var(--text)' }}>常见搭配：</strong>
-                        {idiom.collocation}
-                      </div>
-                    ) : null}
-                    {idiom.distinction ? (
-                      <div>
-                        <strong style={{ color: 'var(--text)' }}>相近区别：</strong>
-                        {idiom.distinction}
-                      </div>
-                    ) : null}
-                    {idiom.exampleSentence ? (
-                      <div style={{ color: 'var(--text-muted)' }}>
-                        <strong style={{ color: 'var(--text-secondary)' }}>语境：</strong>
-                        {idiom.exampleSentence}
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                {siblings.length > 0 ? (
-                  <div style={{ width: '100%', marginTop: 11, textAlign: 'left' }} onClick={(e) => e.stopPropagation()}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 6 }}>
-                      同组易混兄弟词（点击速比）：
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                      {siblings.map((sib) => {
-                        const active = peekSibling?.id === sib.id;
-                        return (
-                          <button
-                            key={sib.id}
-                            type="button"
-                            className={`chip ${active ? 'active' : ''}`}
-                            style={{ padding: '4px 10px', fontSize: 12 }}
-                            onClick={() => setPeekSibling(active ? null : sib)}
-                          >
-                            {sib.word}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {peekSibling ? (
-                      <div
-                        className="anim-pop"
-                        style={{
-                          marginTop: 7,
-                          fontSize: 12,
-                          color: 'var(--text-secondary)',
-                          background: 'var(--surface-elevated)',
-                          padding: '8px 10px',
-                          borderRadius: 14,
-                          lineHeight: 1.5,
-                        }}
-                      >
-                        <strong style={{ color: 'var(--text)' }}>{peekSibling.word}：</strong>
-                        {peekSibling.explanation}
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          </div>
-
-          {/* 3-Button Baicizhan Self-Rating Row */}
-          {!flipped ? (
-            <button
-              type="button"
-              className="btn btn-primary btn-pill"
-              style={{ width: '100%', padding: '14px', fontSize: 16.5 }}
-              onClick={() => {
-                triggerHaptic('light');
-                setFlipped(true);
-              }}
-            >
-              翻转看答案与考点
-            </button>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr', gap: 9 }}>
-              <button
-                type="button"
-                className="btn btn-pill tile-pressable"
-                style={{
-                  background: 'rgba(255, 59, 48, 0.12)',
-                  color: 'var(--bad)',
-                  border: 'none',
-                  boxShadow: 'none',
-                  padding: '13px 8px',
-                  fontSize: 13.5,
-                }}
-                onClick={() => handleCardDecision('wrong')}
-              >
-                忘了 · 回炉
-              </button>
-              <button
-                type="button"
-                className="btn btn-pill tile-pressable"
-                style={{
-                  background: 'rgba(255, 159, 10, 0.14)',
-                  color: '#B45309',
-                  border: 'none',
-                  boxShadow: 'none',
-                  padding: '13px 8px',
-                  fontSize: 13.5,
-                }}
-                onClick={() => handleCardDecision('fuzzy')}
-              >
-                有点模糊
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-pill tile-pressable"
-                style={{
-                  position: 'relative',
-                  overflow: 'visible',
-                  padding: '13px 10px',
-                  fontSize: 14,
-                }}
-                onClick={() => handleCardDecision('correct')}
-              >
-                秒懂 · 记住了
-                {burstKey > 0 ? <ShatterBurst burstKey={burstKey} /> : null}
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
+      <IdiomCardsDeckView
+        idiom={currentItem.idiom}
+        curState={progress[currentItem.idiom.id]}
+        isRequeued={currentItem.isRequeued}
+        customIdioms={customIdioms}
+        cursor={cursor}
+        queueLength={queue.length}
+        remainingRequeued={remainingRequeued}
+        streak={streak}
+        slashing={slashing}
+        requeueToast={requeueToast}
+        flipped={flipped}
+        peekSibling={peekSibling}
+        burstKey={burstKey}
+        soundEnabled={soundEnabled}
+        onToggleSound={onToggleSound}
+        onExit={() => {
+          clearPendingTimers();
+          setView(studyOriginRef.current);
+        }}
+        onToggleFlipped={() => setFlipped((f) => !f)}
+        onSetFlipped={setFlipped}
+        onSelectPeekSibling={setPeekSibling}
+        onSlashCurrent={handleSlashCurrent}
+        onCardDecision={handleCardDecision}
+      />
     );
   }
 
@@ -1895,6 +1597,7 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
       { title: '语句表达', meta: `${CONTENT_STATS.verbalSentenceDrills} 题`, target: 'sentence' as const, tint: '#FF2D55', Icon: ArrowRight },
       { title: '双词微差快判', meta: '40 题', target: 'pair_nuance' as const, tint: '#0EA5E9', Icon: Zap },
       { title: '主旨结构快刷', meta: '32 题', target: 'reading_structure' as const, tint: '#10B981', Icon: Layers },
+      { title: '四大干扰项 5 秒排雷', meta: '40 题', target: 'reading_distractor' as const, tint: '#F59E0B', Icon: Zap },
       { title: '语句排序·首句与捆绑', meta: '30 题', target: 'order_anchor' as const, tint: '#6366F1', Icon: ArrowRight },
       { title: '十年真题词频', meta: '2017—2026', target: 'corpus' as const, tint: '#AF52DE', Icon: Search },
       { title: '成语与实词词库', meta: `${IDIOM_GROUPS.length} 组`, target: 'library' as const, tint: '#00A6A6', Icon: BookOpen },
@@ -2205,173 +1908,35 @@ export const IdiomStudyPage: React.FC<IdiomStudyPageProps> = ({
 
       {/* Word Quick-Inspect Contrast Modal */}
       {inspectIdiom ? (
-        <div className="modal-backdrop" onClick={() => setInspectIdiom(null)}>
-          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-grabber" />
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 20, fontWeight: 800, color: 'var(--accent)' }}>{inspectIdiom.word}</span>
-                {inspectIdiom.tone ? (
-                  <span
-                    style={{
-                      fontSize: 11.5,
-                      fontWeight: 700,
-                      padding: '2.5px 9px',
-                      borderRadius: 999,
-                      background: toneColors(inspectIdiom.tone).bg,
-                      color: toneColors(inspectIdiom.tone).fg,
-                    }}
-                  >
-                    {inspectIdiom.tone}
-                  </span>
-                ) : null}
-              </div>
-              <button type="button" className="btn btn-icon" style={{ width: 32, height: 32 }} onClick={() => setInspectIdiom(null)}>
-                <X size={15} />
-              </button>
-            </div>
-
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 8 }}>
-              {inspectIdiom.isCustom
-                ? '个人记忆清单 · 我的摘录'
-                : `第${inspectIdiom.groupIndex}组 · ${inspectIdiom.groupTitle} / ${inspectIdiom.subGroup}`}
-            </div>
-            <div style={{ fontSize: 14.5, lineHeight: 1.7, color: 'var(--text)', background: 'var(--surface)', padding: '13px 14px', borderRadius: 18 }}>
-              {inspectIdiom.explanation}
-            </div>
-            {inspectIdiom.examTip ? (
-              <div style={{ marginTop: 9, fontSize: 12.5, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-soft)', padding: '7px 11px', borderRadius: 14 }}>
-                🎯 考点侧重：{inspectIdiom.examTip}
-              </div>
-            ) : null}
-
-            {inspectIdiom.collocation || inspectIdiom.distinction || inspectIdiom.exampleSentence ? (
-              <div
-                style={{
-                  marginTop: 9,
-                  fontSize: 12.5,
-                  color: 'var(--text-secondary)',
-                  background: 'var(--surface)',
-                  padding: '10px 12px',
-                  borderRadius: 14,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 5,
-                  lineHeight: 1.5,
-                }}
-              >
-                {inspectIdiom.collocation ? (
-                  <div>
-                    <strong style={{ color: 'var(--text)' }}>常见搭配：</strong>
-                    {inspectIdiom.collocation}
-                  </div>
-                ) : null}
-                {inspectIdiom.distinction ? (
-                  <div>
-                    <strong style={{ color: 'var(--text)' }}>相近区别：</strong>
-                    {inspectIdiom.distinction}
-                  </div>
-                ) : null}
-                {inspectIdiom.exampleSentence ? (
-                  <div style={{ color: 'var(--text-muted)' }}>
-                    <strong style={{ color: 'var(--text-secondary)' }}>短语境：</strong>
-                    {inspectIdiom.exampleSentence}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-
-            {inspectIdiom.sourceRefs?.length ? <details style={{ marginTop: 12, fontSize: 12, lineHeight: 1.7, color: 'var(--text-secondary)' }}>
-              <summary style={{ cursor: 'pointer', color: 'var(--accent)' }}>来源与复核</summary>
-              {inspectIdiom.dictionaryExcerpts?.map((text, index) => <p key={index}>词典原文 {index + 1} · {text}</p>)}
-              {inspectIdiom.sourceRefs.map((source) => <p key={source.label}>{source.label} · {source.location}</p>)}
-              {inspectIdiom.review ? <p>复核日期 {inspectIdiom.review.checkedAt} · {inspectIdiom.review.revision}</p> : null}
-            </details> : null}
-
-            <div className="subject-options" style={{ marginTop: 12 }}>
-              {contextWordSet.has(inspectIdiom.word) ? <button type="button" className="btn btn-primary btn-pill" onClick={() => {
-                contextOriginRef.current = 'library'; setContextInitialWords([inspectIdiom.word]); setContextInitialTag('all'); setInspectIdiom(null); setView('context'); scrollPageToTop(false);
-              }}>练本词语境</button> : null}
-              {confusableWordSet.has(inspectIdiom.word) ? <button type="button" className="btn btn-tonal btn-pill" onClick={() => {
-                setConfusableQuery(inspectIdiom.word); setConfusablePage(0); setInspectIdiom(null); setView('confusable'); scrollPageToTop(false);
-              }}>查看相关辨析</button> : null}
-            </div>
-
-            {getSiblingIdioms(inspectIdiom, 6, customIdioms).length > 0 ? (
-              <div style={{ marginTop: 12 }}>
-                <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 6 }}>
-                  {inspectIdiom.isCustom ? '我的其他词条' : inspectIdiom.relatedWords ? '相关词语' : '同组近义易混词'}
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {getSiblingIdioms(inspectIdiom, 6, customIdioms).map((sib) => (
-                    <button
-                      key={sib.id}
-                      type="button"
-                      className="chip"
-                      style={{ padding: '4px 10px', fontSize: 12 }}
-                      onClick={() => setInspectIdiom(sib)}
-                    >
-                      {sib.word}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 14 }}>
-              {progress[inspectIdiom.id]?.slashed ? (
-                <button
-                  type="button"
-                  className="btn btn-tonal btn-pill"
-                  onClick={() => {
-                    onReviveIdiom(inspectIdiom.id);
-                    setInspectIdiom(null);
-                  }}
-                >
-                  复活加入复习
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-tonal btn-pill"
-                  style={{ color: 'var(--good)' }}
-                  onClick={() => {
-                    playSlashSound(soundEnabled);
-                    onRecordOutcome(inspectIdiom.id, 'slash', 1, 'cards');
-                    setInspectIdiom(null);
-                  }}
-                >
-                  <Swords size={14} /> 标为已斩
-                </button>
-              )}
-              {inspectIdiom.isCustom ? (
-                <button
-                  type="button"
-                  className="btn btn-pill"
-                  style={{ color: 'var(--bad)', background: 'rgba(255,59,48,0.1)', border: 'none', boxShadow: 'none' }}
-                  onClick={() => {
-                    onDeleteCustomIdiom(inspectIdiom.id);
-                    setInspectIdiom(null);
-                  }}
-                >
-                  <Trash2 size={14} /> 删除此词条
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-pill"
-                  onClick={() => {
-                    const gIdx = inspectIdiom.groupIndex;
-                    setInspectIdiom(null);
-                    startSession('quiz', 'group', gIdx);
-                  }}
-                >
-                  刷第{inspectIdiom.groupIndex}组
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
+        <IdiomInspectModal
+          idiom={inspectIdiom}
+          progress={progress}
+          customIdioms={customIdioms}
+          hasContextMatch={contextWordSet.has(inspectIdiom.word)}
+          hasConfusableMatch={confusableWordSet.has(inspectIdiom.word)}
+          soundEnabled={soundEnabled}
+          onClose={() => setInspectIdiom(null)}
+          onSelectIdiom={(sib) => setInspectIdiom(sib)}
+          onPracticeContext={(word) => {
+            contextOriginRef.current = 'library';
+            setContextInitialWords([word]);
+            setContextInitialTag('all');
+            setInspectIdiom(null);
+            setView('context');
+            scrollPageToTop(false);
+          }}
+          onViewConfusable={(word) => {
+            setConfusableQuery(word);
+            setConfusablePage(0);
+            setInspectIdiom(null);
+            setView('confusable');
+            scrollPageToTop(false);
+          }}
+          onReviveIdiom={onReviveIdiom}
+          onRecordOutcome={onRecordOutcome}
+          onDeleteCustomIdiom={onDeleteCustomIdiom}
+          onQuizGroup={(gIdx) => startSession('quiz', 'group', gIdx)}
+        />
       ) : null}
 
       {/* Add Personal Memory Word / Concept Sheet (Strict Real-Time Dedup) */}

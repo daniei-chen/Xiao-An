@@ -50,6 +50,7 @@ interface MarkLectureReaderProps {
     mastered?: boolean
   ) => void;
   onSavePracticeRecord: (record: PracticeRecord) => void;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; deck?: string; source?: string }) => void;
 }
 
 interface ParsedSegment {
@@ -127,7 +128,9 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
   onToggleWeakId,
   onUpdateLectureProgress,
   onSavePracticeRecord,
+  onSaveMemoryCard,
 }) => {
+  const [savedCardTopicIds, setSavedCardTopicIds] = useState<string[]>([]);
   const [selectedPartId, setSelectedPartId] = useState<string>(MARK_LECTURE_PARTS[0]?.id ?? 'part_01');
   const [searchQuery, setSearchQuery] = useState('');
   const [catalogFilter, setCatalogFilter] = useState<'all' | 'bookmarked' | 'weak'>('all');
@@ -673,6 +676,32 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
                 {readingAloud ? <VolumeX size={12} /> : <Volume2 size={12} />}
                 {readingAloud ? '停止朗读' : '朗读重点'}
               </button>
+              {onSaveMemoryCard ? (
+                <button
+                  type="button"
+                  className={`chip ${savedCardTopicIds.includes(topic.id) ? 'chip--active' : ''}`}
+                  style={{ padding: '5px 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                  onClick={() => {
+                    if (savedCardTopicIds.includes(topic.id)) return;
+                    triggerHaptic('success');
+                    const keyBlocks = topic.blocks.filter((b) => b.includes('{{')).slice(0, 4);
+                    const rawBack = (keyBlocks.length > 0 ? keyBlocks : topic.blocks.slice(0, 3))
+                      .map((b) => b.replace(/\{\{([^}]+)\}\}/g, '**$1**').replace(/^#{1,4}\s*/, '').trim())
+                      .join('；');
+                    onSaveMemoryCard({
+                      front: `${topic.title}（${part.partTitle}）`,
+                      back: rawBack.slice(0, 560) || topic.title,
+                      tag: '马克讲义',
+                      deck: '理论讲义',
+                      source: `讲义:${topic.id}`,
+                    });
+                    setSavedCardTopicIds((prev) => [...prev, topic.id]);
+                  }}
+                >
+                  <Sparkles size={12} />
+                  {savedCardTopicIds.includes(topic.id) ? '已收进记忆卡' : '收进记忆卡'}
+                </button>
+              ) : null}
               <div style={{ display: 'inline-flex', gap: 3 }}>
                 {(['small', 'medium', 'large'] as const).map((sc) => (
                   <button

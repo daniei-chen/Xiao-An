@@ -42,10 +42,26 @@ public class DailyReminderReceiver extends BroadcastReceiver {
                 : PendingIntent.FLAG_UPDATE_CURRENT;
             PendingIntent pi = PendingIntent.getActivity(context, NOTIFICATION_ID, launch, flags);
 
+            android.content.SharedPreferences prefs = context.getSharedPreferences("xiaoan_ui_prefs", Context.MODE_PRIVATE);
+            int dueCount = Math.max(0, prefs.getInt("due_count", 0));
+            int todayAnswered = Math.max(0, prefs.getInt("today_answered", 0));
+            int dailyGoal = Math.max(5, prefs.getInt("daily_goal", 20));
+
+            String titleText = dueCount > 0
+                ? ("小岸 · 今日有 " + dueCount + " 项待抢救记忆")
+                : (todayAnswered < dailyGoal
+                    ? ("小岸 · 今日进度 " + todayAnswered + "/" + dailyGoal + " 题")
+                    : "小岸 · 今日碎片记忆时间到");
+            String bodyText = dueCount > 0
+                ? ("今日已刷 " + todayAnswered + "/" + dailyGoal + " 题，趁遗忘临界点前花 3 分钟稳住手感")
+                : (todayAnswered < dailyGoal
+                    ? ("还差 " + (dailyGoal - todayAnswered) + " 题完成今日定量，来一组 5 秒条件反射微专练")
+                    : "趁遗忘临界点前刷 3 分钟 FSRS 抢救或磨耳朵，保持手感");
+
             NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle("小岸 · 今日碎片记忆时间到")
-                .setContentText("趁遗忘临界点前刷 3 分钟 FSRS 抢救或磨耳朵，稳住手感")
+                .setContentTitle(titleText)
+                .setContentText(bodyText)
                 .setContentIntent(pi)
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT);

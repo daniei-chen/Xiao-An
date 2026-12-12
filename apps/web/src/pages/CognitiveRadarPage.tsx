@@ -22,6 +22,7 @@ import {
   SyncPayload,
   UniversalRescueKind,
   UserPreferences,
+  buildDailyGoldenCombo,
   buildFragmentMixBatch,
   buildSmartRadioChannels,
   buildUniversalTransferPlan,
@@ -31,6 +32,7 @@ import {
   computeMistakeQuadrants,
   computeScorePrediction,
   computeUniversalRescueQueue,
+  computeWeaknessRanking,
   normalizeDesiredRetention,
   recommendTargetedMicroDrill,
   scheduleFsrsCardPro,
@@ -144,6 +146,8 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
     () => computeDailyGoalProgress(payload.records, payload.auxiliaryState?.drillPrefs?.dailyGoalQuestions),
     [payload.records, payload.auxiliaryState?.drillPrefs?.dailyGoalQuestions]
   );
+  const sprintMode = Boolean(payload.auxiliaryState?.drillPrefs?.sprintMode);
+  const comboMinutes = payload.auxiliaryState?.drillPrefs?.dailyComboMinutes ?? 10;
   const [extraAssets, setExtraAssets] = useState<{
     commonSenseCards: { id: string; category: string; title: string; subtitle: string; keyPoint: string }[];
     shenlunTerms: { id: string; spoken: string; formal: string; domain?: string }[];
@@ -193,6 +197,28 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
           words: [g.left, g.right],
           diff: g.focus,
           tip: g.quickTip,
+        })),
+        legalCards: (mod.LEGAL_NUMBERS_SUBJECTS_CARDS ?? []).map((c) => ({
+          id: c.id,
+          title: c.front,
+          category: c.domain,
+          numbers: c.trapNote,
+          rule: c.back,
+          source: c.lawSource,
+        })),
+        formulas: (mod.CORE_FORMULAS ?? []).map((f) => ({
+          id: f.id,
+          name: f.name,
+          category: f.group,
+          formula: f.formula,
+          pitfall: f.trick,
+        })),
+        docBlocks: (mod.SHENLUN_DOC_BLOCK_CARDS ?? []).map((d) => ({
+          id: d.id,
+          docType: d.stage,
+          title: d.scene,
+          formatRule: `${d.front} → ${d.back}`,
+          pitfall: d.exampleSentence,
         })),
       });
       setRadioChannels(channels);
@@ -312,6 +338,21 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   const dueTransferCount = useMemo(
     () => buildUniversalTransferPlan(payload.mistakes, nowMs).queue.length,
     [payload.mistakes, nowMs]
+  );
+
+  const weaknessList = useMemo(() => computeWeaknessRanking(payload.records), [payload.records]);
+  const goldenCombo = useMemo(
+    () =>
+      buildDailyGoldenCombo({
+        minutes: comboMinutes,
+        rescueCount: rescueQueue.length,
+        weakLabel: weaknessList[0]?.label,
+        sprintMode,
+        todayAnswered: dailyGoal.todayDone,
+        dailyGoal: dailyGoal.goal,
+        pendingMistakeCount: payload.mistakes.filter((m) => !m.mastered || m.uncertain).length,
+      }),
+    [comboMinutes, rescueQueue.length, weaknessList, sprintMode, dailyGoal.todayDone, dailyGoal.goal, payload.mistakes]
   );
 
   const quantBestSlot = useMemo(() => findBestSlotLabel(payload.records, QUANT_CATS), [payload.records]);
@@ -619,8 +660,119 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
             <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               <Headphones size={12} /> 睡前磨耳朵
             </strong>
-            <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 500 }}>4 频道公考电台</span>
+            <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 500 }}>6 频道公考电台</span>
           </button>
+        </div>
+
+        {/* Golden 5/10/15m Daily Combo + Sprint Mode Toggle */}
+        <div
+          style={{
+            marginTop: 2,
+            padding: '10px 12px',
+            borderRadius: 18,
+            background: sprintMode ? 'rgba(255, 159, 10, 0.08)' : 'var(--surface-alt)',
+            border: sprintMode ? '1px solid rgba(255, 159, 10, 0.35)' : '1px solid var(--border)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: 12.5 }}>
+              今日黄金 {goldenCombo.minutes} 分钟通关流（{goldenCombo.progressText}）
+            </strong>
+            <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+              {([5, 10, 15] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={`chip ${comboMinutes === m ? 'chip--active' : ''}`}
+                  style={{ fontSize: 10.5, padding: '2px 8px' }}
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onUpdateAuxiliaryState?.((prev) => ({
+                      ...prev,
+                      drillPrefs: { ...(prev.drillPrefs ?? {}), dailyComboMinutes: m },
+                    }));
+                  }}
+                >
+                  {m}m
+                </button>
+              ))}
+              <button
+                type="button"
+                className={`chip ${sprintMode ? 'chip--active' : ''}`}
+                style={{ fontSize: 10.5, padding: '2px 8px' }}
+                onClick={() => {
+                  triggerHaptic('light');
+                  onUpdateAuxiliaryState?.((prev) => ({
+                    ...prev,
+                    drillPrefs: { ...(prev.drillPrefs ?? {}), sprintMode: !sprintMode },
+                  }));
+                }}
+              >
+                <Flame size={11} /> {sprintMode ? '考前冲刺中' : '考前冲刺'}
+              </button>
+            </div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            {goldenCombo.steps.map((step) => (
+              <button
+                key={step.id}
+                type="button"
+                className="surface-pill"
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 14,
+                  border: 'none',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+                onClick={() => {
+                  if (step.route.kind === 'rescue') {
+                    setFilterKind('all');
+                    setRevealed(true);
+                  } else if (step.route.kind === 'fragment_mix') {
+                    startFragmentMix(step.targetCount, `黄金第2步 · ${step.targetCount}题`);
+                  } else {
+                    onOpenMistakes?.();
+                  }
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                  <span
+                    className="tabular"
+                    style={{
+                      width: 20,
+                      height: 20,
+                      borderRadius: 999,
+                      background: step.done ? 'var(--good)' : 'var(--accent)',
+                      color: '#fff',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {step.done ? '✓' : step.stepNumber}
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)' }}>{step.title}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {step.subtitle}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight size={14} color="var(--text-muted)" />
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

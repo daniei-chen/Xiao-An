@@ -14,6 +14,9 @@ const cognitive_js_1 = require("./cognitive.js");
 const v030VerbalJudgmentMicro_js_1 = require("./v030VerbalJudgmentMicro.js");
 const v030ScienceHumanitiesMicro_js_1 = require("./v030ScienceHumanitiesMicro.js");
 const v040ExamMicro_js_1 = require("./v040ExamMicro.js");
+const v060ReflexMicro_js_1 = require("./v060ReflexMicro.js");
+const v070ReflexScience_js_1 = require("./v070ReflexScience.js");
+const v070ReflexHumanities_js_1 = require("./v070ReflexHumanities.js");
 function fromVerbalPair(perCount) {
     return (0, v030VerbalJudgmentMicro_js_1.buildVerbalPairNuanceBatch)('all', perCount).map((d) => ({
         id: d.id,
@@ -192,6 +195,22 @@ function fromShenlunSubheading(perCount) {
         detailExplanation: d.explanation,
     }));
 }
+function fromReflexPool(pool, sourceModule, category, perCount) {
+    return (0, cognitive_js_1.shuffleArray)(pool)
+        .slice(0, perCount)
+        .map((d) => ({
+        id: d.id,
+        sourceModule,
+        category,
+        tagLabel: d.tagLabel,
+        prompt: d.prompt,
+        highlightSegments: d.highlightSegments,
+        options: d.options,
+        answerIndex: d.answerIndex,
+        oneLineVerdict: d.oneLineVerdict,
+        detailExplanation: d.detailExplanation,
+    }));
+}
 function buildFragmentMixBatch(count = 10) {
     if (!Number.isInteger(count) || count < 0) {
         throw new Error(`buildFragmentMixBatch: count 必须是 ≥0 的整数，实际收到 ${count}`);
@@ -213,6 +232,15 @@ function buildFragmentMixBatch(count = 10) {
         fromArgumentPk(sliceEach),
         fromDataMentalJudge(sliceEach),
         fromShenlunSubheading(sliceEach),
+        fromReflexPool(v060ReflexMicro_js_1.DATA_FORMULA_REFLEX_DRILLS, '5秒公式瞬识', 'data_analysis', sliceEach),
+        fromReflexPool(v060ReflexMicro_js_1.VERBAL_ORDER_ANCHOR_DRILLS, '语句排序·首句与捆绑', 'idioms', sliceEach),
+        fromReflexPool(v060ReflexMicro_js_1.LOGIC_BREAKTHROUGH_DRILLS, '朴素逻辑·突破口', 'judgment', sliceEach),
+        fromReflexPool(v070ReflexScience_js_1.DATA_QUALITATIVE_DRILLS, '3秒定性快判', 'data_analysis', sliceEach),
+        fromReflexPool(v070ReflexScience_js_1.ARGUMENT_KILLSHOT_DRILLS, '论证杀招秒判', 'judgment', sliceEach),
+        fromReflexPool(v070ReflexScience_js_1.LOGIC_FALLACY_SET_DRILLS, '集合推理与谬误', 'judgment', sliceEach),
+        fromReflexPool(v070ReflexHumanities_js_1.READING_DISTRACTOR_DRILLS, '干扰项5秒排雷', 'idioms', sliceEach),
+        fromReflexPool(v070ReflexHumanities_js_1.SHENLUN_KEYWORDS_REWRITE_DRILLS, '10秒采分词改写', 'shenlun', sliceEach),
+        fromReflexPool(v070ReflexHumanities_js_1.LEGAL_NUMBERS_MICRO_DRILLS, '高频法条数字', 'common_sense', sliceEach),
     ]);
     const interleaved = [];
     let round = 0;
@@ -254,10 +282,17 @@ function recommendTargetedMicroDrill(mistakes, count = 10) {
         const sub = `${m.subType ?? ''} ${m.subTypeLabel ?? ''}`.toLowerCase();
         let bucket;
         if (cat === 'data_analysis' || cat === 'one_table') {
-            bucket = 'data_pitfall';
+            bucket = /比重|混合|隔年|平均数|倍数/.test(sub) ? 'data_qualitative' : 'data_pitfall';
         }
         else if (cat === 'idioms') {
-            bucket = /reading|fragment|主旨|阅读|语句/.test(sub) ? 'reading_struct' : 'verbal_nuance';
+            if (/排序|衔接/.test(sub))
+                bucket = 'verbal_order';
+            else if (/干扰|偷换|无中生有|细节/.test(sub))
+                bucket = 'reading_distractor';
+            else if (/reading|fragment|主旨|阅读/.test(sub))
+                bucket = 'reading_struct';
+            else
+                bucket = 'verbal_nuance';
         }
         else if (cat === 'judgment') {
             if (/graphic|spatial|图推|空间/.test(sub))
@@ -266,8 +301,12 @@ function recommendTargetedMicroDrill(mistakes, count = 10) {
                 bucket = 'def_component';
             else if (/translation|翻译|规则/.test(sub))
                 bucket = 'logic_translation';
+            else if (/朴素|组合排列|breakthrough/.test(sub))
+                bucket = 'logic_breakthrough';
+            else if (/集合|欧拉|谬误/.test(sub))
+                bucket = 'logic_fallacy';
             else if (/logic|削弱|加强|论证|因果/.test(sub))
-                bucket = 'argument_pk';
+                bucket = 'argument_killshot';
             else
                 bucket = 'analogy_secondary';
         }
@@ -278,10 +317,10 @@ function recommendTargetedMicroDrill(mistakes, count = 10) {
             bucket = 'theory_diff';
         }
         else if (cat === 'common_sense') {
-            bucket = 'cs_diff';
+            bucket = /法|宪|民法|刑法|行政|公务员/.test(sub) ? 'legal_numbers' : 'cs_diff';
         }
         else if (cat === 'shenlun') {
-            bucket = 'shenlun_subheading';
+            bucket = /改写|采分|概括|规范/.test(sub) ? 'shenlun_rewrite' : 'shenlun_subheading';
         }
         else {
             bucket = 'fragment_mix';
@@ -410,6 +449,86 @@ function recommendTargetedMicroDrill(mistakes, count = 10) {
                 mistakeCount: topCount,
                 category: 'common_sense',
                 items: fromOneWordDiff('常识节点', count),
+            };
+        case 'data_qualitative':
+            return {
+                targetKey: topKey,
+                title: '资料 3 秒定性快判',
+                badge: '定性瞬杀',
+                reason: `未掌握错题中比重/混合/隔年增长占 ${topCount} 道，专练不动笔定性判断区间与升降。`,
+                mistakeCount: topCount,
+                category: 'data_analysis',
+                items: fromReflexPool(v070ReflexScience_js_1.DATA_QUALITATIVE_DRILLS, '3秒定性快判', 'data_analysis', count),
+            };
+        case 'verbal_order':
+            return {
+                targetKey: topKey,
+                title: '语句排序 · 首句与捆绑',
+                badge: '语序秒排',
+                reason: `未掌握错题中语句衔接/排序占 ${topCount} 道，专攻指代锚定与发语排除。`,
+                mistakeCount: topCount,
+                category: 'idioms',
+                items: fromReflexPool(v060ReflexMicro_js_1.VERBAL_ORDER_ANCHOR_DRILLS, '语句排序·首句与捆绑', 'idioms', count),
+            };
+        case 'reading_distractor':
+            return {
+                targetKey: topKey,
+                title: '四大干扰项 5 秒排雷',
+                badge: '避坑特训',
+                reason: `未掌握错题中阅读理解占 ${topCount} 道，集中识别偷换概念/无中生有/强加因果/绝对化。`,
+                mistakeCount: topCount,
+                category: 'idioms',
+                items: fromReflexPool(v070ReflexHumanities_js_1.READING_DISTRACTOR_DRILLS, '干扰项5秒排雷', 'idioms', count),
+            };
+        case 'logic_breakthrough':
+            return {
+                targetKey: topKey,
+                title: '朴素逻辑 · 突破口秒锁',
+                badge: '突破口',
+                reason: `未掌握错题中朴素逻辑占 ${topCount} 道，集中强化确定信息与最大信息优先法。`,
+                mistakeCount: topCount,
+                category: 'judgment',
+                items: fromReflexPool(v060ReflexMicro_js_1.LOGIC_BREAKTHROUGH_DRILLS, '朴素逻辑·突破口', 'judgment', count),
+            };
+        case 'logic_fallacy':
+            return {
+                targetKey: topKey,
+                title: '集合推理与逻辑谬误',
+                badge: '规则排雷',
+                reason: `未掌握错题中集合/推理类占 ${topCount} 道，专项加固换位、上下反对与常见谬误。`,
+                mistakeCount: topCount,
+                category: 'judgment',
+                items: fromReflexPool(v070ReflexScience_js_1.LOGIC_FALLACY_SET_DRILLS, '集合推理与谬误', 'judgment', count),
+            };
+        case 'argument_killshot':
+            return {
+                targetKey: topKey,
+                title: '论证杀招秒判',
+                badge: '论证核心',
+                reason: `未掌握错题中削弱/加强占 ${topCount} 道，强化搭桥/拆桥/因果倒置与另有他因直觉。`,
+                mistakeCount: topCount,
+                category: 'judgment',
+                items: fromReflexPool(v070ReflexScience_js_1.ARGUMENT_KILLSHOT_DRILLS, '论证杀招秒判', 'judgment', count),
+            };
+        case 'shenlun_rewrite':
+            return {
+                targetKey: topKey,
+                title: '10 秒采分词改写',
+                badge: '阅卷上位词',
+                reason: `未掌握错题中申论表达占 ${topCount} 道，专练把口语材料即时转化成阅卷高分词组。`,
+                mistakeCount: topCount,
+                category: 'shenlun',
+                items: fromReflexPool(v070ReflexHumanities_js_1.SHENLUN_KEYWORDS_REWRITE_DRILLS, '10秒采分词改写', 'shenlun', count),
+            };
+        case 'legal_numbers':
+            return {
+                targetKey: topKey,
+                title: '高频法条数字与主体',
+                badge: '法律精准卡',
+                reason: `未掌握错题中法律条文占 ${topCount} 道，集中突击复议/诉讼/处罚/民法典最新数字。`,
+                mistakeCount: topCount,
+                category: 'common_sense',
+                items: fromReflexPool(v070ReflexHumanities_js_1.LEGAL_NUMBERS_MICRO_DRILLS, '高频法条数字', 'common_sense', count),
             };
         default:
             return {

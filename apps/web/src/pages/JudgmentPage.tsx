@@ -43,6 +43,7 @@ import {
   generateSpatialBatch,
   gradeAnswer,
   spatialQuestionToPracticeQuestion,
+  uid,
 } from '@xingce/core';
 import { GraphicReasoningSvg } from '../components/GraphicReasoningSvg';
 import { QuestionErrataModal, QuestionErrataTarget } from '../components/QuestionErrataModal';
@@ -77,7 +78,9 @@ type JudgmentMode =
   | 'def_component'
   | 'logic_translation'
   | 'argument_pk'
-  | 'logic_breakthrough';
+  | 'logic_breakthrough'
+  | 'argument_killshot'
+  | 'logic_fallacy';
 
 interface JudgmentPageProps {
   preferences: UserPreferences;
@@ -134,6 +137,8 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
   const [selectedGraphicIdx, setSelectedGraphicIdx] = useState<number | null>(null);
   const [selectedChoiceId, setSelectedChoiceId] = useState<string | null>(null);
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
+  const [savedCardIds, setSavedCardIds] = useState<string[]>([]);
+  const [uncertainIds, setUncertainIds] = useState<string[]>([]);
   const [eliminated, setEliminated] = useState<Set<string>>(() => new Set());
   const [fastFlow, setFastFlow] = useState<boolean>(() => {
     try {
@@ -646,6 +651,67 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
               {q.formula}
             </div>
             <AnswerReview key={q.id} category="judgment" correct={isCorrect} explanation={q.explanation} onKeep={progress.keep} warning={progress.warning} />
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              <button
+                type="button"
+                className={`chip ${uncertainIds.includes(q.id) ? 'chip--active' : ''}`}
+                style={{ fontSize: 11, padding: '3px 9px' }}
+                onClick={() => {
+                  if (uncertainIds.includes(q.id)) return;
+                  triggerHaptic('light');
+                  setUncertainIds((prev) => [...prev, q.id]);
+                  onRecordFsrs?.(`judgment:${q.id}`, { correct: false, elapsedSec: 12 });
+                  onMistake?.({
+                    id: uid('mis'),
+                    timestamp: Date.now(),
+                    category: 'judgment',
+                    subType: activeSubTypeKey,
+                    subTypeLabel: activeSubTitle,
+                    prompt: q.prompt || `图推规律：${q.ruleLabel}`,
+                    userAnswer: OPTION_LETTERS[selectedGraphicIdx ?? 0] ?? '',
+                    expectedAnswer: OPTION_LETTERS[q.answerIndex] ?? '',
+                    formula: q.formula,
+                    explanation: q.explanation,
+                    mastered: false,
+                    uncertain: true,
+                    questionSnapshot: {
+                      id: q.id,
+                      category: 'judgment',
+                      subType: activeSubTypeKey,
+                      subTypeLabel: activeSubTitle,
+                      prompt: q.prompt || `图推规律：${q.ruleLabel}`,
+                      answerType: 'choice',
+                      expectedValue: OPTION_LETTERS[q.answerIndex],
+                      formula: q.formula,
+                      explanation: q.explanation,
+                      graphicReasoning: q,
+                    },
+                  });
+                }}
+              >
+                {uncertainIds.includes(q.id) ? '已标犹豫 (待复查)' : '? 犹豫/蒙对'}
+              </button>
+              {onSaveMemoryCard ? (
+                <button
+                  type="button"
+                  className={`chip ${savedCardIds.includes(q.id) ? 'chip--active' : ''}`}
+                  style={{ fontSize: 11, padding: '3px 9px' }}
+                  onClick={() => {
+                    if (savedCardIds.includes(q.id)) return;
+                    triggerHaptic('success');
+                    onSaveMemoryCard({
+                      front: `[图推·${q.ruleLabel}] ${q.prompt || q.formula}`.slice(0, 220),
+                      back: `答案：${OPTION_LETTERS[q.answerIndex]} · ${q.explanation}`.slice(0, 560),
+                      tag: '图形推理',
+                      source: `判断:${q.id}`,
+                    });
+                    setSavedCardIds((prev) => [...prev, q.id]);
+                  }}
+                >
+                  {savedCardIds.includes(q.id) ? '已收进记忆卡' : '+ 收进记忆卡'}
+                </button>
+              ) : null}
+            </div>
             <button
               type="button"
               className="btn btn-primary btn-pill"
@@ -913,6 +979,56 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
               {q.formula}
             </div>
             <AnswerReview key={q.id} category="judgment" correct={isCorrect} explanation={q.explanation} onKeep={progress.keep} warning={progress.warning} />
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              <button
+                type="button"
+                className={`chip ${uncertainIds.includes(q.id) ? 'chip--active' : ''}`}
+                style={{ fontSize: 11, padding: '3px 9px' }}
+                onClick={() => {
+                  if (uncertainIds.includes(q.id)) return;
+                  triggerHaptic('light');
+                  setUncertainIds((prev) => [...prev, q.id]);
+                  onRecordFsrs?.(`judgment:${q.id}`, { correct: false, elapsedSec: 12 });
+                  onMistake?.({
+                    id: uid('mis'),
+                    timestamp: Date.now(),
+                    category: 'judgment',
+                    subType: q.subType || activeSubTypeKey,
+                    subTypeLabel: q.subTypeLabel || activeSubTitle,
+                    prompt: q.prompt,
+                    userAnswer: String(selectedChoiceId ?? ''),
+                    expectedAnswer: String(q.expectedValue),
+                    formula: q.formula,
+                    explanation: q.explanation,
+                    mastered: false,
+                    uncertain: true,
+                    questionSnapshot: q,
+                  });
+                }}
+              >
+                {uncertainIds.includes(q.id) ? '已标犹豫 (待复查)' : '? 犹豫/蒙对'}
+              </button>
+              {onSaveMemoryCard ? (
+                <button
+                  type="button"
+                  className={`chip ${savedCardIds.includes(q.id) ? 'chip--active' : ''}`}
+                  style={{ fontSize: 11, padding: '3px 9px' }}
+                  onClick={() => {
+                    if (savedCardIds.includes(q.id)) return;
+                    triggerHaptic('success');
+                    onSaveMemoryCard({
+                      front: `[${q.subTypeLabel || activeSubTitle}] ${q.prompt}`.slice(0, 220),
+                      back: `正解：${String(q.expectedValue)} · ${q.formula || q.explanation}`.slice(0, 560),
+                      tag: q.subTypeLabel || '判断推理',
+                      source: `判断:${q.id}`,
+                    });
+                    setSavedCardIds((prev) => [...prev, q.id]);
+                  }}
+                >
+                  {savedCardIds.includes(q.id) ? '已收进记忆卡' : '+ 收进记忆卡'}
+                </button>
+              ) : null}
+            </div>
             <button
               type="button"
               className="btn btn-primary btn-pill"
@@ -944,7 +1060,9 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
     { id: 'logic' as const, title: '逻辑判断', meta: `${LOGIC_SUBTOPICS.length + LOGIC_PRO_TOPICS.length} 类题型`, tint: '#5856D6', Icon: Compass },
     { id: 'logic_translation' as const, title: '翻译推理 3 秒换算', meta: '40 题', tint: '#0284C7', Icon: Zap },
     { id: 'argument_pk' as const, title: '削弱加强力度 PK', meta: '36 题', tint: '#7C3AED', Icon: Sparkles },
-    { id: 'logic_breakthrough' as const, title: '朴素逻辑·突破口秒锁', meta: '28 题', tint: '#6366F1', Icon: Compass },
+    { id: 'argument_killshot' as const, title: '论证杀招秒判', meta: '45 题', tint: '#6366F1', Icon: Zap },
+    { id: 'logic_breakthrough' as const, title: '朴素逻辑·突破口秒锁', meta: '28 题', tint: '#4F46E5', Icon: Compass },
+    { id: 'logic_fallacy' as const, title: '集合推理与逻辑谬误', meta: '35 题', tint: '#0EA5E9', Icon: BookOpen },
     { id: 'analogy' as const, title: '类比推理', meta: `${PRACTICE_ANALOGY_DRILLS.length} 题`, tint: '#FF9500', Icon: Sparkles },
     { id: 'analogy_secondary' as const, title: '类比二级辨析', meta: '36 题', tint: '#F59E0B', Icon: Zap },
     { id: 'definition' as const, title: '定义判断', meta: `${DEFINITION_DRILLS.length} 题`, tint: '#34C759', Icon: BookOpen },
@@ -960,7 +1078,9 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
       mode === 'def_component' ||
       mode === 'logic_translation' ||
       mode === 'argument_pk' ||
-      mode === 'logic_breakthrough')
+      mode === 'logic_breakthrough' ||
+      mode === 'argument_killshot' ||
+      mode === 'logic_fallacy')
   ) {
     return (
       <Suspense fallback={<div className="app-shell" role="status">正在载入极速微专练…</div>}>

@@ -13,6 +13,7 @@ interface VerbalChoiceRunnerProps {
   soundEnabled: boolean;
   onComplete: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; deck?: string; source?: string }) => void;
   onExit: () => void;
 }
 
@@ -26,6 +27,7 @@ export const VerbalChoiceRunner: React.FC<VerbalChoiceRunnerProps> = ({
   soundEnabled,
   onComplete,
   onRecordFsrs,
+  onSaveMemoryCard,
   onExit,
 }) => {
   const feedback = useUnifiedDrillFeedback(onRecordFsrs);
@@ -35,10 +37,13 @@ export const VerbalChoiceRunner: React.FC<VerbalChoiceRunnerProps> = ({
   const [mistakes, setMistakes] = useState<MistakeItem[]>([]);
   const [doneRecord, setDoneRecord] = useState<PracticeRecord | null>(null);
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
+  const [savedCardIds, setSavedCardIds] = useState<string[]>([]);
+  const [uncertainMark, setUncertainMark] = useState(false);
   const startRef = useRef<number>(Date.now());
 
   useEffect(() => {
     feedback.resetForQuestion();
+    setUncertainMark(false);
   }, [idx, questions]);
 
   const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -322,6 +327,65 @@ export const VerbalChoiceRunner: React.FC<VerbalChoiceRunnerProps> = ({
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', marginTop: 6 }}>{q.formula}</div>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7, marginTop: 4 }}>
             {q.explanation}
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+            <button
+              type="button"
+              className={`chip ${uncertainMark ? 'chip--active' : ''}`}
+              style={{ fontSize: 11, padding: '3px 9px' }}
+              onClick={() => {
+                triggerHaptic('light');
+                if (!uncertainMark) {
+                  setUncertainMark(true);
+                  onRecordFsrs?.(`verbal:${q.id}`, { correct: false, elapsedSec: 12 });
+                  setMistakes((prev) =>
+                    prev.some((m) => m.id === `unc_${q.id}`)
+                      ? prev
+                      : [
+                          ...prev,
+                          {
+                            id: `unc_${q.id}`,
+                            timestamp: Date.now(),
+                            category: 'idioms',
+                            subType,
+                            subTypeLabel: title,
+                            prompt: q.prompt,
+                            userAnswer: String(picked ?? ''),
+                            expectedAnswer: String(q.expectedValue),
+                            formula: q.formula,
+                            explanation: q.explanation,
+                            mastered: false,
+                            uncertain: true,
+                            questionSnapshot: q,
+                          },
+                        ]
+                  );
+                }
+              }}
+            >
+              {uncertainMark ? '已标犹豫 (FSRS强化)' : '? 犹豫/蒙对'}
+            </button>
+            {onSaveMemoryCard ? (
+              <button
+                type="button"
+                className={`chip ${savedCardIds.includes(q.id) ? 'chip--active' : ''}`}
+                style={{ fontSize: 11, padding: '3px 9px' }}
+                onClick={() => {
+                  if (savedCardIds.includes(q.id)) return;
+                  triggerHaptic('success');
+                  onSaveMemoryCard({
+                    front: q.prompt.slice(0, 220),
+                    back: `答案：${String(q.expectedValue)} · ${q.formula || q.explanation}`.slice(0, 560),
+                    tag: title,
+                    deck: '言语辨析',
+                    source: `言语:${q.id}`,
+                  });
+                  setSavedCardIds((prev) => [...prev, q.id]);
+                }}
+              >
+                {savedCardIds.includes(q.id) ? '已收进记忆卡' : '+ 收进记忆卡'}
+              </button>
+            ) : null}
           </div>
           <button
             type="button"

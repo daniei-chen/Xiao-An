@@ -48,6 +48,7 @@ interface QuantTemplatesPageProps {
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; deck?: string; source?: string }) => void;
   onBack: () => void;
 }
 
@@ -65,9 +66,12 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
   onCompleteSession,
   onMistake,
   onRecordFsrs,
+  onSaveMemoryCard,
   onBack,
 }) => {
   const feedback = useUnifiedDrillFeedback(onRecordFsrs);
+  const [savedCardIds, setSavedCardIds] = useState<string[]>([]);
+  const [uncertainIds, setUncertainIds] = useState<string[]>([]);
   const [topic, setTopic] = useState<QuantTemplateTopic | 'all'>(initialTopic);
   const [topicQuery, setTopicQuery] = useState('');
   const [batchSize, setBatchSize] = useState(8);
@@ -220,6 +224,7 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
         onToggleSound={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
         onCompleteSession={onCompleteSession}
         onMistake={onMistake}
+        onSaveMemoryCard={onSaveMemoryCard}
         onRestart={() => startEyeRound(eyeMethod)}
         onExit={() => setEyeState(null)}
       />
@@ -575,6 +580,59 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
             </div>
             <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7, marginTop: 4 }}>
               {q.explanation}
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              <button
+                type="button"
+                className={`chip ${uncertainIds.includes(q.id) ? 'chip--active' : ''}`}
+                style={{ fontSize: 11, padding: '3px 9px' }}
+                onClick={() => {
+                  if (uncertainIds.includes(q.id)) return;
+                  triggerHaptic('light');
+                  setUncertainIds((prev) => [...prev, q.id]);
+                  onRecordFsrs?.(`quant:${q.id}`, { correct: false, elapsedSec: 15 });
+                  const mis: MistakeItem = {
+                    id: uid('mis'),
+                    timestamp: Date.now(),
+                    category: 'basic_calc',
+                    subType: q.subType || 'quant_template',
+                    subTypeLabel: q.subTypeLabel || '数量母题',
+                    prompt: q.prompt,
+                    userAnswer: String(selectedId ?? ''),
+                    expectedAnswer: String(q.expectedValue),
+                    formula: q.formula,
+                    explanation: q.explanation,
+                    mastered: false,
+                    uncertain: true,
+                    questionSnapshot: q,
+                  };
+                  setMistakes((prev) => [...prev, mis]);
+                  onMistake?.(mis);
+                }}
+              >
+                {uncertainIds.includes(q.id) ? '已标犹豫 (待复查)' : '? 犹豫/蒙对'}
+              </button>
+              {onSaveMemoryCard ? (
+                <button
+                  type="button"
+                  className={`chip ${savedCardIds.includes(q.id) ? 'chip--active' : ''}`}
+                  style={{ fontSize: 11, padding: '3px 9px' }}
+                  onClick={() => {
+                    if (savedCardIds.includes(q.id)) return;
+                    triggerHaptic('success');
+                    onSaveMemoryCard({
+                      front: `[数量母题·${q.subTypeLabel}] ${q.prompt}`.slice(0, 220),
+                      back: `公式：${q.formula} · 答案：${String(q.expectedValue)} · ${q.explanation}`.slice(0, 560),
+                      tag: q.subTypeLabel || '数量母题',
+                      deck: '数量秒杀',
+                      source: `数量:${q.id}`,
+                    });
+                    setSavedCardIds((prev) => [...prev, q.id]);
+                  }}
+                >
+                  {savedCardIds.includes(q.id) ? '已收进记忆卡' : '+ 收进记忆卡'}
+                </button>
+              ) : null}
             </div>
             <button
               type="button"

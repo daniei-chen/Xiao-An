@@ -128,7 +128,7 @@ test('个人记忆卡与手写蓝字挖空打通 FSRS 抢救、智能电台第 5
   assert.ok(fsrsClozeQueue[0].answer.includes('政府作用'));
 
   const channels = buildSmartRadioChannels(payload, {});
-  assert.equal(channels.length, 5);
+  assert.equal(channels.length, 6);
   const personalCh = channels.find((c) => c.id === 'personal_notes');
   assert.ok(personalCh);
   assert.equal(personalCh.title, '我的私人笔记台');

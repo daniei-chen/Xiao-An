@@ -31,6 +31,7 @@ interface PoliticalComboRunnerProps {
   onSavePracticeRecord: (record: PracticeRecord) => void;
   onMistake?: (item: MistakeItem) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; deck?: string; source?: string }) => void;
 }
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
@@ -41,9 +42,12 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
   onSavePracticeRecord,
   onMistake,
   onRecordFsrs,
+  onSaveMemoryCard,
 }) => {
   const feedback = useUnifiedDrillFeedback(onRecordFsrs);
   const [batchSize, setBatchSize] = useState<6 | 12>(12);
+  const [savedCardIds, setSavedCardIds] = useState<string[]>([]);
+  const [uncertainIds, setUncertainIds] = useState<string[]>([]);
   const [idx, setIdx] = useState<number>(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [streak, setStreak] = useState<number>(0);
@@ -442,6 +446,58 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
               {isCorrect ? '判断准确！' : `正确答案：${current.options[current.answerIndex]}（已自动存入错题本）`}
             </div>
             <AnswerReview key={current.id} category="theory" correct={isCorrect} explanation={politicalComboToPracticeQuestion(current).explanation} onKeep={progress.keep} warning={progress.warning} />
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={`chip ${uncertainIds.includes(current.id) ? 'chip--active' : ''}`}
+                style={{ fontSize: 11, padding: '4px 9px' }}
+                onClick={() => {
+                  if (uncertainIds.includes(current.id)) return;
+                  triggerHaptic('light');
+                  setUncertainIds((prev) => [...prev, current.id]);
+                  onRecordFsrs?.(`theory:${current.id}`, { correct: false, elapsedSec: 12 });
+                  const pq = politicalComboToPracticeQuestion(current);
+                  onMistake?.({
+                    id: uid('mis'),
+                    timestamp: Date.now(),
+                    category: 'theory',
+                    subType: 'theory_combo',
+                    subTypeLabel: '政治组合判断',
+                    prompt: pq.prompt,
+                    userAnswer: current.options[selectedOrigIdx ?? 0] ?? '',
+                    expectedAnswer: String(pq.expectedValue),
+                    formula: pq.formula,
+                    explanation: pq.explanation,
+                    mastered: false,
+                    uncertain: true,
+                    questionSnapshot: pq,
+                  });
+                }}
+              >
+                {uncertainIds.includes(current.id) ? '已标犹豫 (待复查)' : '? 犹豫/蒙对'}
+              </button>
+              {onSaveMemoryCard ? (
+                <button
+                  type="button"
+                  className={`chip ${savedCardIds.includes(current.id) ? 'chip--active' : ''}`}
+                  style={{ fontSize: 11, padding: '4px 9px' }}
+                  onClick={() => {
+                    if (savedCardIds.includes(current.id)) return;
+                    triggerHaptic('success');
+                    onSaveMemoryCard({
+                      front: `${current.title}：${current.stem}`.slice(0, 220),
+                      back: `${current.options[current.answerIndex]} · ${current.analysis}`.slice(0, 560),
+                      tag: '政治组合',
+                      deck: '政治理论',
+                      source: `政治:${current.id}`,
+                    });
+                    setSavedCardIds((prev) => [...prev, current.id]);
+                  }}
+                >
+                  {savedCardIds.includes(current.id) ? '已收进记忆卡' : '+ 收进记忆卡'}
+                </button>
+              ) : null}
+            </div>
             <button
               type="button"
               className="btn btn-primary"

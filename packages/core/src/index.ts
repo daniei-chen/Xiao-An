@@ -63,3 +63,6 @@ export * from './v100UnifiedEngine.js';
 export * from './v050MaturityEngine.js';
 export * from './v060PersonalMemory.js';
 export * from './v060ReflexMicro.js';
+export * from './v070MemoryOs.js';
+export * from './v070ReflexScience.js';
+export * from './v070ReflexHumanities.js';

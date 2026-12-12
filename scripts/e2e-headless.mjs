@@ -254,14 +254,14 @@ async function run() {
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`Boolean([...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('时间轴与对比卡')))`)
+      client.eval(`Boolean([...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('时间轴 / 对比')))`)
     );
     await client.eval(`(() => {
-      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('时间轴与对比卡'));
+      const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('时间轴 / 对比'));
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('时间轴 (') && document.body.innerText.includes('对比')`)
+      client.eval(`document.body.innerText.includes('时间轴 (') && document.body.innerText.includes('法条数字 (60)')`)
     );
     await backToHome();
 
@@ -621,10 +621,10 @@ async function run() {
       client.eval(`document.body.innerText.includes('25/5 番茄循环') && document.body.innerText.includes('音色：')`)
     );
 
-    // 10. Bottom tab -> 复盘标签页 (考场提分省时账本 + 考前7天专属易错手册 + 导出全部错题 .csv + 错题本对症补漏微专练)
+    // 10. Bottom tab -> 复盘标签页 (考场提分省时账本 + 本周同环比 + A4折页 + 考前7天专属易错手册)
     await switchMobileTab('复盘');
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('考场提分') && document.body.innerText.includes('导出全部错题 .csv') && document.body.innerText.includes('预览手册')`)
+      client.eval(`document.body.innerText.includes('考场提分') && document.body.innerText.includes('本周 vs 上周同环比') && document.body.innerText.includes('A4 折页') && document.body.innerText.includes('导出全部错题 .csv') && document.body.innerText.includes('预览手册')`)
     );
     await client.eval(`(() => {
       const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('预览手册'));
@@ -669,14 +669,14 @@ async function run() {
       client.eval(`!document.body.innerText.includes('点按任意日期格子可查看当日明细')`)
     );
 
-    // 10b. 学习页 -> FSRS 抢救 & 雷达 -> 「此刻开刷」3 切片驾驶舱 + 睡前 4 频道公考电台 + 定时停止
+    // 10b. 学习页 -> FSRS 抢救 & 雷达 -> 今日黄金通关流 + 「此刻开刷」3 切片驾驶舱 + 睡前 6 频道公考电台 + 定时/单条循环/反向盲听
     await switchMobileTab('学习');
     await client.eval(`(() => {
       const btn = [...document.querySelectorAll('.home-module')].find(el => el.textContent.includes('FSRS'));
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('此刻开刷') && document.body.innerText.includes('通勤 3 分钟') && document.body.innerText.includes('睡前磨耳朵')`)
+      client.eval(`document.body.innerText.includes('此刻开刷') && document.body.innerText.includes('今日黄金') && document.body.innerText.includes('通勤 3 分钟') && document.body.innerText.includes('睡前磨耳朵')`)
     );
     await assertNoOverflow('390x844 FSRS驾驶舱');
     await client.eval(`(() => {
@@ -684,9 +684,9 @@ async function run() {
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('政治红蓝秒判台') && document.body.innerText.includes('白噪伴读') && document.body.innerText.includes('定时关')`)
+      client.eval(`document.body.innerText.includes('政治红蓝秒判台') && document.body.innerText.includes('法条数字 & 资料公式台') && document.body.innerText.includes('单条循环') && document.body.innerText.includes('反向盲听') && document.body.innerText.includes('白噪伴读') && document.body.innerText.includes('定时关')`)
     );
-    await assertNoOverflow('390x844 4频道离线电台');
+    await assertNoOverflow('390x844 6频道离线电台');
     await client.eval(`(() => {
       const ch = [...document.querySelectorAll('button')].find(b => b.textContent.includes('政治红蓝秒判台'));
       if (ch) ch.click();
@@ -729,7 +729,7 @@ async function run() {
       if (b) b.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('3D 单手闪卡') && document.body.innerText.includes('两期比重差')`)
+      client.eval(`document.body.innerText.includes('3D 单手闪卡') && document.body.innerText.includes('反向抽测') && document.body.innerText.includes('A4 折页') && document.body.innerText.includes('两期比重差')`)
     );
     await backToHome();
 
@@ -824,7 +824,7 @@ async function run() {
     await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: '?', text: '?', code: 'Slash', windowsVirtualKeyCode: 191, modifiers: 8 });
     await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: '?', code: 'Slash', windowsVirtualKeyCode: 191, modifiers: 8 });
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('键盘与平板效率快捷键')`)
+      client.eval(`document.body.innerText.includes('键盘与平板效率快捷键') && document.body.innerText.includes('犹豫/蒙对') && document.body.innerText.includes('收进个人记忆卡')`)
     );
 
     await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', windowsVirtualKeyCode: 27 });
@@ -836,7 +836,7 @@ async function run() {
     assert.equal(client.exceptions.length, 0, `未捕获异常: ${client.exceptions.join('; ')}`);
     assert.equal(client.consoleErrors.length, 0, `控制台错误: ${client.consoleErrors.join('; ')}`);
 
-    console.log('[e2e-headless] ✅ 16 条端到端路径（原 12 条 + 双词微差/特征图秒判/一字之差/公文找茬 + 零横向溢出检查）全部通过，0 异常 0 报错');
+    console.log('[e2e-headless] ✅ 20 条端到端路径（v0.7.0 记忆OS/6频道电台/黄金通关/同环比/A4折页/零横向溢出检查）全部通过，0 异常 0 报错');
   } finally {
     if (client) {
       try {

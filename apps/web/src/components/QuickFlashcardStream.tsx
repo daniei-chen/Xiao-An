@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, Eye, Headphones, RotateCcw, Sparkles, Undo2, Volume2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeftRight, Check, ChevronLeft, Eye, Headphones, Pencil, RotateCcw, Sparkles, Star, Undo2, Volume2 } from 'lucide-react';
+import { parseClozeSegments } from '@xingce/core';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { speakChinese, stopSpeech } from '../utils/speechEngine';
 import { AudioStudyPlayer } from './AudioStudyPlayer';
@@ -11,6 +12,9 @@ export interface QuickFlashcardItem {
   hint?: string;
   back: string;
   extra?: string;
+  starred?: boolean;
+  deck?: string;
+  mnemonic?: string;
 }
 
 interface QuickFlashcardStreamProps {
@@ -18,6 +22,9 @@ interface QuickFlashcardStreamProps {
   backLabel: string;
   items: QuickFlashcardItem[];
   onRateFsrs?: (cardId: string, known: boolean) => void;
+  onToggleStar?: (cardId: string, nextStarred: boolean) => void;
+  onEditCard?: (cardId: string, patch: { front: string; back: string; tag: string; deck?: string; mnemonic?: string }) => void;
+  initialReverse?: boolean;
   onBack: () => void;
 }
 
@@ -28,6 +35,9 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
   backLabel,
   items,
   onRateFsrs,
+  onToggleStar,
+  onEditCard,
+  initialReverse = false,
   onBack,
 }) => {
   const [deck, setDeck] = useState<QuickFlashcardItem[]>(items);
@@ -38,6 +48,15 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
   const [undoStack, setUndoStack] = useState<{ cursor: number; knownCount: number; vagueIds: string[] }[]>([]);
   const [dragX, setDragX] = useState(0);
   const [audioMode, setAudioMode] = useState(false);
+  const [reverseMode, setReverseMode] = useState(initialReverse);
+  const [clozeMode, setClozeMode] = useState(true);
+  const [revealedClozes, setRevealedClozes] = useState<number[]>([]);
+  const [editing, setEditing] = useState(false);
+  const [editFront, setEditFront] = useState('');
+  const [editBack, setEditBack] = useState('');
+  const [editTag, setEditTag] = useState('');
+  const [editDeck, setEditDeck] = useState('');
+  const [editMnemonic, setEditMnemonic] = useState('');
   const startXRef = useRef<number | null>(null);
   const startYRef = useRef<number | null>(null);
   const axisRef = useRef<'x' | 'y' | null>(null);
@@ -50,8 +69,15 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
     setVagueIds([]);
     setUndoStack([]);
     setDragX(0);
+    setRevealedClozes([]);
+    setEditing(false);
     stopSpeech();
   }, [items]);
+
+  useEffect(() => {
+    setRevealedClozes([]);
+    setEditing(false);
+  }, [cursor]);
 
   useEffect(() => () => stopSpeech(), []);
 
@@ -65,6 +91,10 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
 
   const finished = deck.length === 0 || cursor >= deck.length;
   const current = !finished ? deck[cursor] : null;
+  const faceFrontText = current ? (reverseMode ? current.back : current.front) : '';
+  const faceBackText = current ? (reverseMode ? current.front : current.back) : '';
+  const clozeSegs = useMemo(() => (faceFrontText ? parseClozeSegments(faceFrontText) : []), [faceFrontText]);
+  const hasCloze = useMemo(() => clozeSegs.some((s) => s.isCloze), [clozeSegs]);
 
   const markKnown = () => {
     if (!current) return;
@@ -240,6 +270,123 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
         <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent)', transition: 'width 180ms ease' }} />
       </div>
 
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+        <button
+          type="button"
+          className={`chip${reverseMode ? ' chip--active' : ''}`}
+          style={{ fontSize: 11, padding: '4px 10px' }}
+          onClick={() => {
+            triggerHaptic('light');
+            setReverseMode((v) => !v);
+            setFlipped(false);
+          }}
+        >
+          <ArrowLeftRight size={11} /> {reverseMode ? '反向抽测中（看背推正）' : '反向抽测'}
+        </button>
+        <button
+          type="button"
+          className={`chip${clozeMode ? ' chip--active' : ''}`}
+          style={{ fontSize: 11, padding: '4px 10px' }}
+          onClick={() => {
+            triggerHaptic('light');
+            setClozeMode((v) => !v);
+          }}
+        >
+          <Eye size={11} /> {clozeMode ? '蓝字隐藏已开' : '显示完整原文'}
+        </button>
+        {hasCloze && clozeMode ? (
+          <button
+            type="button"
+            className="chip"
+            style={{ fontSize: 11, padding: '4px 10px' }}
+            onClick={() => {
+              triggerHaptic('light');
+              setRevealedClozes(clozeSegs.filter((s) => s.isCloze).map((s) => s.clozeIndex));
+            }}
+          >
+            全部揭晓
+          </button>
+        ) : null}
+        {current && onToggleStar ? (
+          <button
+            type="button"
+            className={`chip${current.starred ? ' chip--active' : ''}`}
+            style={{ fontSize: 11, padding: '4px 10px' }}
+            onClick={() => {
+              triggerHaptic('light');
+              const nextStar = !current.starred;
+              onToggleStar(current.id, nextStar);
+              setDeck((prev) => prev.map((item) => (item.id === current.id ? { ...item, starred: nextStar } : item)));
+            }}
+          >
+            <Star size={11} /> {current.starred ? '已标星' : '标星'}
+          </button>
+        ) : null}
+        {current && onEditCard ? (
+          <button
+            type="button"
+            className="chip"
+            style={{ fontSize: 11, padding: '4px 10px' }}
+            onClick={() => {
+              setEditFront(current.front);
+              setEditBack(current.back);
+              setEditTag(current.tag);
+              setEditDeck(current.deck ?? '');
+              setEditMnemonic(current.mnemonic ?? '');
+              setEditing((v) => !v);
+            }}
+          >
+            <Pencil size={11} /> 编辑/口诀
+          </button>
+        ) : null}
+      </div>
+
+      {editing && current && onEditCard ? (
+        <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ fontSize: 12, fontWeight: 700 }}>编辑记忆卡 & 考场防坑口诀</div>
+          <input className="input" value={editFront} onChange={(e) => setEditFront(e.target.value)} placeholder="正面（可用 {{关键词}} 或 **重点**）" />
+          <textarea className="input" rows={2} value={editBack} onChange={(e) => setEditBack(e.target.value)} placeholder="背面答案 / 辨析" />
+          <div style={{ display: 'flex', gap: 6 }}>
+            <input className="input" value={editTag} onChange={(e) => setEditTag(e.target.value)} placeholder="标签" />
+            <input className="input" value={editDeck} onChange={(e) => setEditDeck(e.target.value)} placeholder="卡组（可选）" />
+          </div>
+          <input className="input" value={editMnemonic} onChange={(e) => setEditMnemonic(e.target.value)} placeholder="防坑口诀（可选）" />
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <button type="button" className="btn btn-soft btn-pill" onClick={() => setEditing(false)}>取消</button>
+            <button
+              type="button"
+              className="btn btn-primary btn-pill"
+              onClick={() => {
+                onEditCard(current.id, {
+                  front: editFront,
+                  back: editBack,
+                  tag: editTag,
+                  deck: editDeck || undefined,
+                  mnemonic: editMnemonic || undefined,
+                });
+                setDeck((prev) =>
+                  prev.map((it) =>
+                    it.id === current.id
+                      ? {
+                          ...it,
+                          front: editFront.trim() || it.front,
+                          back: editBack.trim() || it.back,
+                          tag: editTag.trim() || it.tag,
+                          deck: editDeck.trim() || undefined,
+                          mnemonic: editMnemonic.trim() || undefined,
+                        }
+                      : it
+                  )
+                );
+                setEditing(false);
+              }}
+            >
+              保存修改
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="flash-stage flashcard-3d-stage">
         {dragX >= 28 ? (
           <span className="flashcard-3d-badge flashcard-3d-badge--known">秒懂过关 →</span>
@@ -324,7 +471,7 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <span className="chip" style={{ fontSize: 11, padding: '3px 10px' }}>
-              {current?.tag}
+              {current?.tag}{current?.deck ? ` · ${current.deck}` : ''}
             </span>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
               <button
@@ -338,8 +485,8 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
                   if (!current) return;
                   stopSpeech();
                   const speechText = flipped
-                    ? [current.back, current.extra].filter(Boolean).join('。')
-                    : [current.front, current.hint].filter(Boolean).join('。');
+                    ? [faceBackText, current.mnemonic, current.extra].filter(Boolean).join('。')
+                    : [faceFrontText, current.hint].filter(Boolean).join('。');
                   speakChinese(speechText);
                 }}
               >
@@ -351,8 +498,32 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
             </div>
           </div>
 
-          <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--text)', lineHeight: 1.4 }}>
-            {current?.front}
+          <div style={{ fontSize: reverseMode ? 16 : 20, fontWeight: 700, color: 'var(--text)', lineHeight: 1.5 }}>
+            {hasCloze && clozeMode && !flipped ? (
+              clozeSegs.map((seg, idx) =>
+                seg.isCloze ? (
+                  <button
+                    key={`${seg.clozeIndex}_${idx}`}
+                    type="button"
+                    className={`chip${revealedClozes.includes(seg.clozeIndex) ? ' chip--active' : ''}`}
+                    style={{ fontSize: '0.9em', padding: '2px 8px', margin: '0 3px', verticalAlign: 'baseline' }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      triggerHaptic('light');
+                      setRevealedClozes((prev) =>
+                        prev.includes(seg.clozeIndex) ? prev : [...prev, seg.clozeIndex]
+                      );
+                    }}
+                  >
+                    {revealedClozes.includes(seg.clozeIndex) ? seg.text : '点击揭晓'}
+                  </button>
+                ) : (
+                  <span key={idx}>{seg.text}</span>
+                )
+              )
+            ) : (
+              faceFrontText
+            )}
           </div>
 
           {current?.hint ? (
@@ -373,8 +544,13 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
               }}
             >
               <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent)', lineHeight: 1.5 }}>
-                {current?.back}
+                {faceBackText}
               </div>
+              {current?.mnemonic ? (
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', lineHeight: 1.5 }}>
+                  防坑口诀：{current.mnemonic}
+                </div>
+              ) : null}
               {current?.extra ? (
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                   {current.extra}
@@ -392,7 +568,7 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
                 setFlipped(true);
               }}
             >
-              <Eye size={15} /> 点击翻看正面解析（空格）
+              <Eye size={15} /> {reverseMode ? '点击翻看原题面/词条（空格）' : '点击翻看背面解析（空格）'}
             </button>
           )}
         </div>

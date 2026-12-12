@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download, HardDrive, RefreshCw, ShieldCheck, Trash2, XCircle } from 'lucide-react';
 import { CONTENT_STATS } from '@xingce/core';
-import { APP_VERSION, isRunningInCapacitor } from '../../utils/nativeBridge';
+import { APP_VERSION, getNativeStorageStats, isRunningInCapacitor } from '../../utils/nativeBridge';
 import { SW_CACHE_NAME } from '../../utils/version.generated';
 
 interface ManifestFile {
@@ -167,20 +167,31 @@ export const OfflineCacheSection: React.FC = () => {
   };
 
   if (isCapacitor) {
+    const walStats = getNativeStorageStats();
     return (
       <div className="card card-blue" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span className="settings-icon" style={{ background: '#34C759' }}>
-            <ShieldCheck size={16} />
-          </span>
-          <div>
-            <div style={{ fontSize: 14, fontWeight: 700 }}>随包全量离线已就绪</div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>当前版本 v{APP_VERSION}</div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span className="settings-icon" style={{ background: '#34C759' }}>
+              <ShieldCheck size={16} />
+            </span>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 700 }}>随包全量离线已就绪</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>当前版本 v{APP_VERSION}</div>
+            </div>
           </div>
+          <span className="chip chip--active" style={{ fontSize: 11, padding: '3px 9px' }}>
+            存储健康
+          </span>
         </div>
         <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
           Android 客户端已将全部题库与讲义打包在安装包内，无需额外下载即可 100% 离线使用。
         </div>
+        {walStats ? (
+          <div className="surface-pill tabular" style={{ padding: '8px 10px', borderRadius: 14, fontSize: 11.5, color: 'var(--text-secondary)' }}>
+            原生 SQLite ({walStats.journalMode?.toUpperCase() || 'WAL'})：主库 {(walStats.dbBytes / 1024).toFixed(1)} KB · WAL {(walStats.walBytes / 1024).toFixed(1)} KB · {walStats.keyCount} 个存储键
+          </div>
+        ) : null}
         <div className="tabular" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
           <div style={{ background: 'var(--surface-elevated)', borderRadius: 14, padding: '8px 6px', textAlign: 'center' }}>
             <div style={{ fontSize: 16, fontWeight: 800 }}>{CONTENT_STATS.idioms}</div>
@@ -266,8 +277,17 @@ export const OfflineCacheSection: React.FC = () => {
         </div>
 
         {quotaInfo ? (
-          <div className="tabular" style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-            <span>浏览器持久化配额（storage.estimate）</span>
+          <div className="tabular" style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span>
+              存储健康：
+              <strong style={{ color: quotaInfo.usageMb / Math.max(1, quotaInfo.quotaMb) >= 0.8 ? 'var(--warn)' : overallPct === 100 ? 'var(--good)' : 'var(--accent)', marginLeft: 4 }}>
+                {quotaInfo.usageMb / Math.max(1, quotaInfo.quotaMb) >= 0.8
+                  ? '可用配额偏紧'
+                  : overallPct === 100
+                    ? '健康 · 全量可断网'
+                    : `正常 · 已缓存 ${overallPct}%`}
+              </strong>
+            </span>
             <span>已用 {quotaInfo.usageMb} MB / 总配额 {quotaInfo.quotaMb} MB</span>
           </div>
         ) : null}

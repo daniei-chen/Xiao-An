@@ -1,12 +1,16 @@
 package com.xingce.assistant;
 
+import android.Manifest;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.media.AudioAttributes;
@@ -27,6 +31,8 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
 import androidx.core.splashscreen.SplashScreen;
@@ -74,6 +80,7 @@ public class MainActivity extends BridgeActivity {
     private AudioFocusRequest activeAudioFocusRequest = null;
     private final AudioManager.OnAudioFocusChangeListener audioFocusListener = focusChange -> {};
     private NativeTtsHelper ttsHelper = null;
+    private BroadcastReceiver audioCmdReceiver = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -133,6 +140,30 @@ public class MainActivity extends BridgeActivity {
 
         captureSharedText(getIntent());
         captureLaunchRoute(getIntent());
+
+        audioCmdReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (intent == null) return;
+                String cmd = intent.getStringExtra(AudioControlService.EXTRA_CMD);
+                if (cmd == null || cmd.trim().isEmpty()) return;
+                final String js = "window.dispatchEvent(new CustomEvent('xiaoan:audio-cmd',{detail:" +
+                    JSONObject.quote(cmd.trim()) +
+                    "}));";
+                runOnUiThread(() -> {
+                    WebView webView = bridge != null ? bridge.getWebView() : null;
+                    if (webView != null) {
+                        webView.evaluateJavascript(js, null);
+                    }
+                });
+            }
+        };
+        ContextCompat.registerReceiver(
+            this,
+            audioCmdReceiver,
+            new IntentFilter(AudioControlService.ACTION_AUDIO_CMD),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        );
     }
 
     @Override
@@ -213,6 +244,15 @@ public class MainActivity extends BridgeActivity {
     public void onDestroy() {
         downloadCancelFlag.set(true);
         abandonNativeAudioFocus();
+        if (audioCmdReceiver != null) {
+            try {
+                unregisterReceiver(audioCmdReceiver);
+            } catch (Throwable ignored) {}
+            audioCmdReceiver = null;
+        }
+        try {
+            stopService(new Intent(this, AudioControlService.class));
+        } catch (Throwable ignored) {}
         if (ttsHelper != null) {
             ttsHelper.shutdown();
             ttsHelper = null;
@@ -1025,6 +1065,55 @@ public class MainActivity extends BridgeActivity {
                     AlarmManager.INTERVAL_DAY,
                     pi
                 );
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    runOnUiThread(() -> ActivityCompat.requestPermissions(
+                        MainActivity.this,
+                        new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                        4073
+                    ));
+                }
+            } catch (Throwable ignored) {}
+        }
+
+        @JavascriptInterface
+        public void syncReminderStats(int dueCount, int todayAnswered, int dailyGoal) {
+            try {
+                getSharedPreferences("xiaoan_ui_prefs", MODE_PRIVATE)
+                    .edit()
+                    .putInt("due_count", Math.max(0, dueCount))
+                    .putInt("today_answered", Math.max(0, todayAnswered))
+                    .putInt("daily_goal", Math.max(5, dailyGoal))
+                    .apply();
+            } catch (Throwable ignored) {}
+        }
+
+        @JavascriptInterface
+        public void syncAudioNotification(boolean active, boolean playing, String title, String subtitle) {
+            try {
+                if (!active) {
+                    stopAudioNotification();
+                    return;
+                }
+                Intent svc = new Intent(MainActivity.this, AudioControlService.class);
+                svc.setAction(AudioControlService.ACTION_SYNC);
+                svc.putExtra(AudioControlService.EXTRA_PLAYING, playing);
+                svc.putExtra(AudioControlService.EXTRA_TITLE, title == null ? "" : title);
+                svc.putExtra(AudioControlService.EXTRA_SUBTITLE, subtitle == null ? "" : subtitle);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(svc);
+                } else {
+                    startService(svc);
+                }
+            } catch (Throwable ignored) {}
+        }
+
+        @JavascriptInterface
+        public void stopAudioNotification() {
+            try {
+                stopService(new Intent(MainActivity.this, AudioControlService.class));
             } catch (Throwable ignored) {}
         }
 

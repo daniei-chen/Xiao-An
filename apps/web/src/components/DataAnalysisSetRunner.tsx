@@ -37,6 +37,7 @@ interface DataAnalysisSetRunnerProps {
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; deck?: string; source?: string }) => void;
   onBack: () => void;
 }
 
@@ -49,12 +50,15 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
   onCompleteSession,
   onMistake,
   onRecordFsrs,
+  onSaveMemoryCard,
   onBack,
 }) => {
   const feedback = useUnifiedDrillFeedback(onRecordFsrs);
   const { isTablet } = useViewport();
   const [daSet, setDaSet] = useState<DataAnalysisSet>(() => initialSet ?? generateDataAnalysisSet());
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
+  const [savedCardIds, setSavedCardIds] = useState<string[]>([]);
+  const [uncertainIds, setUncertainIds] = useState<string[]>([]);
   const [qIdx, setQIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [materialCollapsed, setMaterialCollapsed] = useState(false);
@@ -493,6 +497,60 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
             >
               {showCoach ? '收起估算法教练' : '估算法教练 (4 招对比)'}
             </button>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              <button
+                type="button"
+                className={`chip ${uncertainIds.includes(q.id) ? 'chip--active' : ''}`}
+                style={{ fontSize: 11, padding: '3px 9px' }}
+                onClick={() => {
+                  if (uncertainIds.includes(q.id)) return;
+                  triggerHaptic('light');
+                  setUncertainIds((prev) => [...prev, q.id]);
+                  onRecordFsrs?.(`da:${q.id}`, { correct: false, elapsedSec: 15 });
+                  const mis: MistakeItem = {
+                    id: uid('mis'),
+                    timestamp: Date.now(),
+                    category: 'data_analysis',
+                    subType: q.subType,
+                    subTypeLabel: q.subTypeLabel,
+                    prompt: q.prompt,
+                    materialText: q.materialText,
+                    userAnswer: String(chosenId ?? ''),
+                    expectedAnswer: `${String(q.expectedValue)}${q.unit ?? ''}`,
+                    formula: q.formula,
+                    explanation: q.explanation,
+                    mastered: false,
+                    uncertain: true,
+                    questionSnapshot: q,
+                  };
+                  recordedMistakesRef.current = [...recordedMistakesRef.current, mis];
+                  onMistake?.(mis);
+                }}
+              >
+                {uncertainIds.includes(q.id) ? '已标犹豫 (待复查)' : '? 犹豫/蒙对'}
+              </button>
+              {onSaveMemoryCard ? (
+                <button
+                  type="button"
+                  className={`chip ${savedCardIds.includes(q.id) ? 'chip--active' : ''}`}
+                  style={{ fontSize: 11, padding: '3px 9px' }}
+                  onClick={() => {
+                    if (savedCardIds.includes(q.id)) return;
+                    triggerHaptic('success');
+                    onSaveMemoryCard({
+                      front: `[${q.subTypeLabel}] ${q.prompt}`.slice(0, 220),
+                      back: `公式：${q.formula} · 答案：${String(q.expectedValue)}${q.unit ?? ''} · ${q.explanation}`.slice(0, 560),
+                      tag: q.subTypeLabel || '资料公式',
+                      deck: '资料分析',
+                      source: `资料:${q.id}`,
+                    });
+                    setSavedCardIds((prev) => [...prev, q.id]);
+                  }}
+                >
+                  {savedCardIds.includes(q.id) ? '已收进记忆卡' : '+ 收进记忆卡'}
+                </button>
+              ) : null}
+            </div>
             {showCoach && (() => {
               const coach = buildEstimationStrategies(q.subType, q.prompt, q.formula);
               return (

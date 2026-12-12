@@ -275,6 +275,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
   const [sideNote, setSideNote] = useState('');
   const [causeTag, setCauseTag] = useState<MistakeCauseTag | undefined>(undefined);
   const [savedCardIds, setSavedCardIds] = useState<Set<string>>(() => new Set());
+  const [uncertainIds, setUncertainIds] = useState<Set<string>>(() => new Set());
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const feedback = useUnifiedDrillFeedback(onRecordFsrs);
 
@@ -483,10 +484,31 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (document.querySelector('.modal-backdrop')) return;
     const keyMap: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3, A: 0, B: 1, C: 2, D: 3 };
-    const idx = keyMap[e.key.toUpperCase()];
+    const upper = e.key.toUpperCase();
+    const idx = keyMap[upper];
     if (idx !== undefined && picked === null && idx < current.options.length) {
       e.preventDefault();
       handlePick(idx);
+    } else if (upper === 'U' && picked !== null) {
+      e.preventDefault();
+      if (!uncertainIds.has(current.id)) {
+        triggerHaptic('light');
+        setUncertainIds((prev) => new Set(prev).add(current.id));
+        onRecordFsrs?.(`${category}:${current.id}`, { correct: false, elapsedSec: 12 });
+        onMistake?.({ ...buildMistake(current, picked), uncertain: true });
+      }
+    } else if (upper === 'S' && picked !== null && onSaveMemoryCard) {
+      e.preventDefault();
+      if (!savedCardIds.has(current.id)) {
+        triggerHaptic('success');
+        setSavedCardIds((prev) => new Set(prev).add(current.id));
+        onSaveMemoryCard({
+          front: `${current.prompt.slice(0, 120)}`,
+          back: `【${current.options[current.answerIndex]}】${current.oneLineVerdict}`,
+          tag: title,
+          source: current.tagLabel,
+        });
+      }
     } else if ((e.key === 'Enter' || e.key === ' ') && picked !== null) {
       e.preventDefault();
       advanceNext(logs);
@@ -755,7 +777,19 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
             onClick={() => setSideSketchOpen((v) => !v)}
             title="打开分屏速记草稿"
           >
-            <PenTool size={12} /> 草稿
+            <PenTool size={12} /> 速记
+          </button>
+          <button
+            type="button"
+            className="chip"
+            style={{ padding: '4px 10px', fontSize: 11 }}
+            onClick={() => {
+              triggerHaptic('light');
+              window.dispatchEvent(new CustomEvent('xiaoan:open-scratchpad'));
+            }}
+            title="开启透明屏幕圈画草稿"
+          >
+            <PenTool size={12} /> 画板
           </button>
           <button
             type="button"
@@ -961,7 +995,21 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
                 </div>
               </details>
             </div>
-            <div className="micro-thumb-bar" style={{ gap: 8 }}>
+            <div className="micro-thumb-bar" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={`chip ${uncertainIds.has(current.id) ? 'chip--active' : ''}`}
+                style={{ fontSize: 12, padding: '8px 11px' }}
+                disabled={uncertainIds.has(current.id)}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setUncertainIds((prev) => new Set(prev).add(current.id));
+                  onRecordFsrs?.(`${category}:${current.id}`, { correct: false, elapsedSec: 12 });
+                  onMistake?.({ ...buildMistake(current, picked!), uncertain: true });
+                }}
+              >
+                {uncertainIds.has(current.id) ? '已标犹豫' : '? 犹豫(U)'}
+              </button>
               {onSaveMemoryCard ? (
                 <button
                   type="button"
@@ -979,7 +1027,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
                     });
                   }}
                 >
-                  <BookmarkPlus size={14} /> {savedCardIds.has(current.id) ? '已收进记忆卡' : '收进记忆卡'}
+                  <BookmarkPlus size={14} /> {savedCardIds.has(current.id) ? '已收进记忆卡' : '收进记忆卡(S)'}
                 </button>
               ) : null}
               <button

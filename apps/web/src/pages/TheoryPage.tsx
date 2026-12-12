@@ -76,6 +76,7 @@ interface TheoryPageProps {
   onSavePracticeRecord: (record: PracticeRecord) => void;
   onMistake?: (item: MistakeItem) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; deck?: string; source?: string }) => void;
   onBack: () => void;
 }
 
@@ -96,6 +97,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
   onSavePracticeRecord,
   onMistake,
   onRecordFsrs,
+  onSaveMemoryCard,
   onBack,
 }) => {
   const [section, setSection] = useState<'lecture' | 'combo' | 'cards' | 'redblue'>(
@@ -743,6 +745,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
               onUpdateLectureProgress?.(topicId, revealedCount, totalBlanks, mastered)
             }
             onSavePracticeRecord={onSavePracticeRecord}
+            onSaveMemoryCard={onSaveMemoryCard}
           />
         </Suspense>
       ) : section === 'combo' ? (
@@ -759,6 +762,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
             onSavePracticeRecord={onSavePracticeRecord}
             onMistake={onMistake}
             onRecordFsrs={onRecordFsrs}
+            onSaveMemoryCard={onSaveMemoryCard}
           />
         </Suspense>
       ) : section === 'redblue' ? (

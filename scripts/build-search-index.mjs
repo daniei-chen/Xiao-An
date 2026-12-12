@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import {
   ANALOGY_DRILLS,
   ANALOGY_SECONDARY_DRILLS,
+  ARGUMENT_KILLSHOT_DRILLS,
   ARGUMENT_PK_MICRO_DRILLS,
   COMMON_SENSE_COMPARE_CARDS,
   COMMON_SENSE_DRILLS,
@@ -17,6 +18,7 @@ import {
   CORE_FORMULAS,
   DATA_FORMULA_REFLEX_DRILLS,
   DATA_MENTAL_JUDGE_DRILLS,
+  DATA_QUALITATIVE_DRILLS,
   DATA_QUICK_PITFALL_DRILLS,
   DEFINITION_COMPONENT_DRILLS,
   DEFINITION_DRILLS,
@@ -25,7 +27,10 @@ import {
   GRAPHIC_FEATURE_TRIGGER_DRILLS,
   IDIOM_CONTEXT_DRILLS,
   IDIOM_LIBRARY,
+  LEGAL_NUMBERS_MICRO_DRILLS,
+  LEGAL_NUMBERS_SUBJECTS_CARDS,
   LOGIC_BREAKTHROUGH_DRILLS,
+  LOGIC_FALLACY_SET_DRILLS,
   LOGIC_TRANSLATION_MICRO_DRILLS,
   MARK_LECTURE_PARTS,
   ONE_WORD_DIFF_DRILLS,
@@ -33,14 +38,17 @@ import {
   POLITICAL_THEORY_CARDS,
   QUANT_EYE_DRILLS,
   QUANT_TEMPLATE_TOPICS,
+  READING_DISTRACTOR_DRILLS,
   READING_FRAGMENT_DRILLS,
   READING_STRUCTURE_DRILLS,
   READING_V020_MICRO_DRILLS,
   SHENLUN_16SET_HIGH_RISK_CASES,
   SHENLUN_DIALECTICAL_ESSAYS,
   SHENLUN_DOC_20_CHECKLIST,
+  SHENLUN_DOC_BLOCK_CARDS,
   SHENLUN_EXAM_REDLINES,
   SHENLUN_FORMAT_BUG_CASES,
+  SHENLUN_KEYWORDS_REWRITE_DRILLS,
   SHENLUN_SUBHEADING_DRILLS,
   SHENLUN_SUPERORDINATE_DRILLS,
   SHENLUN_WORKSHOP_ITEMS,
@@ -56,6 +64,7 @@ const DATA_DIR = path.join(ROOT, 'apps', 'web', 'src', 'data');
 const SEARCH_INDEX_PATH = path.join(DATA_DIR, 'searchIndex.generated.json');
 const VERBAL_LINK_PATH = path.join(DATA_DIR, 'verbalLinkIndex.generated.json');
 export const SEARCH_SHARD_SCOPES = ['verbal', 'judgment', 'common_sense', 'theory', 'shenlun', 'formula'];
+export const VERBAL_SUB_SHARDS = ['verbal_words', 'verbal_context'];
 
 function shardIndexPath(scope) {
   return path.join(DATA_DIR, `searchIndex.${scope}.generated.json`);
@@ -631,6 +640,102 @@ export function buildSearchIndexPayload() {
     });
   }
 
+  for (const d of DATA_QUALITATIVE_DRILLS) {
+    entries.push({
+      k: `dqd_${d.id}`,
+      s: 'formula',
+      b: `定性快判 · ${d.tagLabel}`,
+      t: clip(d.prompt, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.detailExplanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'data_analysis' } },
+    });
+  }
+
+  for (const d of ARGUMENT_KILLSHOT_DRILLS) {
+    entries.push({
+      k: `akd_${d.id}`,
+      s: 'judgment',
+      b: `论证杀招 · ${d.tagLabel}`,
+      t: clip(d.prompt, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.detailExplanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'judgment', initialMode: 'argument_killshot' } },
+    });
+  }
+
+  for (const d of LOGIC_FALLACY_SET_DRILLS) {
+    entries.push({
+      k: `lfd_${d.id}`,
+      s: 'judgment',
+      b: `集合谬误 · ${d.tagLabel}`,
+      t: clip(d.prompt, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.detailExplanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'judgment', initialMode: 'logic_fallacy' } },
+    });
+  }
+
+  for (const d of READING_DISTRACTOR_DRILLS) {
+    entries.push({
+      k: `rdd_${d.id}`,
+      s: 'verbal',
+      b: `干扰项排雷 · ${d.tagLabel}`,
+      t: clip(d.prompt, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.detailExplanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'idioms', initialMode: 'reading_distractor' } },
+    });
+  }
+
+  for (const d of SHENLUN_KEYWORDS_REWRITE_DRILLS) {
+    entries.push({
+      k: `srw_${d.id}`,
+      s: 'shenlun',
+      b: `采分词改写 · ${d.tagLabel}`,
+      t: clip(d.prompt, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.detailExplanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'shenlun', initialTab: 'anhui' } },
+    });
+  }
+
+  for (const c of SHENLUN_DOC_BLOCK_CARDS) {
+    entries.push({
+      k: `sbc_${c.id}`,
+      s: 'shenlun',
+      b: `公文积木 · ${c.stage}`,
+      t: clip(`${c.scene}｜${c.front}`, 44),
+      n: clip(c.back, 96),
+      h: clip(`${c.back} ${c.exampleSentence}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'shenlun', initialTab: 'anhui' } },
+    });
+  }
+
+  for (const c of LEGAL_NUMBERS_SUBJECTS_CARDS) {
+    entries.push({
+      k: `lnc_${c.id}`,
+      s: 'common_sense',
+      b: `法条卡 · ${c.domain}`,
+      t: clip(c.front, 44),
+      n: clip(`${c.back}（${c.lawSource}）`, 96),
+      h: clip(`${c.back} ${c.lawSource} ${c.trapNote ?? ''}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'common_sense' } },
+    });
+  }
+
+  for (const d of LEGAL_NUMBERS_MICRO_DRILLS) {
+    entries.push({
+      k: `lnd_${d.id}`,
+      s: 'common_sense',
+      b: `法条快判 · ${d.tagLabel}`,
+      t: clip(d.prompt, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.prompt} ${d.detailExplanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'common_sense' } },
+    });
+  }
+
   for (const e of entries) {
     e.n = clip(e.n, 72);
     e.h = dedupHaystack(e.h, e.t, e.n, 78);
@@ -659,6 +764,30 @@ export function buildSearchIndexShards(searchPayload) {
       entries: list,
     };
   }
+  const verbalAll = map.get('verbal') ?? [];
+  const verbalWords = [];
+  const verbalContext = [];
+  const VERBAL_CONTEXT_PREFIXES = ['vc_', 'ctx_', 'rd_', 'rd2_', 'rf_', 'rdd_', 'rsd_', 'vpn_', 'voa_'];
+  for (const e of verbalAll) {
+    const key = String(e.k);
+    if (VERBAL_CONTEXT_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+      verbalContext.push(e);
+    } else {
+      verbalWords.push(e);
+    }
+  }
+  shards.verbal_words = {
+    version: 1,
+    scope: 'verbal_words',
+    total: verbalWords.length,
+    entries: verbalWords,
+  };
+  shards.verbal_context = {
+    version: 1,
+    scope: 'verbal_context',
+    total: verbalContext.length,
+    entries: verbalContext,
+  };
   return shards;
 }
 
@@ -713,7 +842,7 @@ function main() {
       );
       process.exit(1);
     }
-    for (const sc of SEARCH_SHARD_SCOPES) {
+    for (const sc of [...SEARCH_SHARD_SCOPES, ...VERBAL_SUB_SHARDS]) {
       const p = shardIndexPath(sc);
       const expected = `${JSON.stringify(shards[sc])}\n`;
       if (readNorm(p) !== expected) {
@@ -724,7 +853,7 @@ function main() {
       }
     }
     console.log(
-      `[build-search-index] ✅ 索引一致（${searchPayload.total} 条全站索引 / ${SEARCH_SHARD_SCOPES.length} 分片，${verbalLinkPayload.contextWords.length} 语境关联词，${verbalLinkPayload.confusableWords.length} 易混词）`
+      `[build-search-index] ✅ 索引一致（${searchPayload.total} 条全站索引 / ${SEARCH_SHARD_SCOPES.length} 主分片 + ${VERBAL_SUB_SHARDS.length} 言语子片，${verbalLinkPayload.contextWords.length} 语境关联词，${verbalLinkPayload.confusableWords.length} 易混词）`
     );
     process.exit(0);
   }
@@ -739,7 +868,7 @@ function main() {
     fs.writeFileSync(VERBAL_LINK_PATH, nextVerbalLinkJson, 'utf8');
     updated += 1;
   }
-  for (const sc of SEARCH_SHARD_SCOPES) {
+  for (const sc of [...SEARCH_SHARD_SCOPES, ...VERBAL_SUB_SHARDS]) {
     const p = shardIndexPath(sc);
     const nextShardJson = `${JSON.stringify(shards[sc])}\n`;
     if (readNorm(p) !== nextShardJson) {

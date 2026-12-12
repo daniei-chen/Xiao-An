@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ChevronLeft, Volume2, VolumeX, Zap } from 'lucide-react';
 import {
   ANALOGY_SECONDARY_DRILLS,
+  ARGUMENT_KILLSHOT_DRILLS,
   ARGUMENT_PK_MICRO_DRILLS,
   AnalogySecondaryAxis,
   ArgumentPkKind,
@@ -9,6 +10,7 @@ import {
   DEFINITION_COMPONENT_DRILLS,
   GRAPHIC_FEATURE_TRIGGER_DRILLS,
   LOGIC_BREAKTHROUGH_DRILLS,
+  LOGIC_FALLACY_SET_DRILLS,
   LOGIC_TRANSLATION_MICRO_DRILLS,
   LogicTranslationKind,
   MistakeItem,
@@ -26,7 +28,9 @@ export type JudgmentMicroMode =
   | 'def_component'
   | 'logic_translation'
   | 'argument_pk'
-  | 'logic_breakthrough';
+  | 'logic_breakthrough'
+  | 'argument_killshot'
+  | 'logic_fallacy';
 
 interface JudgmentMicroViewProps {
   mode: JudgmentMicroMode;
@@ -101,7 +105,11 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
             ? '削弱加强力度 PK'
             : mode === 'logic_breakthrough'
               ? '朴素逻辑·突破口秒锁'
-              : '定义成分高亮';
+              : mode === 'argument_killshot'
+                ? '论证杀招秒判'
+                : mode === 'logic_fallacy'
+                  ? '集合推理与逻辑谬误'
+                  : '定义成分高亮';
 
   const featurePool = GRAPHIC_FEATURE_TRIGGER_DRILLS;
   const analogyPool =
@@ -125,7 +133,11 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
             ? pkPool
             : mode === 'logic_breakthrough'
               ? LOGIC_BREAKTHROUGH_DRILLS
-              : defPool;
+              : mode === 'argument_killshot'
+                ? ARGUMENT_KILLSHOT_DRILLS
+                : mode === 'logic_fallacy'
+                  ? LOGIC_FALLACY_SET_DRILLS
+                  : defPool;
   const poolStats = prioritizeUnseenDrills<{ id: string }>(currentPool, seenIds, roundSize);
 
   const startRound = () => {
@@ -187,6 +199,21 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
       );
     } else if (mode === 'logic_breakthrough') {
       const { batch } = prioritizeUnseenDrills(LOGIC_BREAKTHROUGH_DRILLS, seenIds, roundSize);
+      setActiveItems(
+        batch.map((d) => ({
+          id: d.id,
+          tagLabel: d.tagLabel,
+          prompt: d.prompt,
+          highlightSegments: d.highlightSegments,
+          options: d.options,
+          answerIndex: d.answerIndex,
+          oneLineVerdict: d.oneLineVerdict,
+          detailExplanation: d.detailExplanation,
+        }))
+      );
+    } else if (mode === 'argument_killshot' || mode === 'logic_fallacy') {
+      const targetPool = mode === 'argument_killshot' ? ARGUMENT_KILLSHOT_DRILLS : LOGIC_FALLACY_SET_DRILLS;
+      const { batch } = prioritizeUnseenDrills(targetPool, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,

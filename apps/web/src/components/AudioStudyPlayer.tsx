@@ -6,6 +6,7 @@ import {
   Pause,
   Play,
   Radio,
+  Repeat,
   RotateCcw,
   Shuffle,
   SkipBack,
@@ -14,7 +15,13 @@ import {
   Wind,
 } from 'lucide-react';
 import type { SmartRadioChannel } from '@xingce/core';
-import { registerBackHandler, setNativeKeepScreenOn, triggerHaptic } from '../utils/nativeBridge';
+import {
+  registerBackHandler,
+  setNativeKeepScreenOn,
+  stopNativeAudioNotification,
+  syncNativeAudioNotification,
+  triggerHaptic,
+} from '../utils/nativeBridge';
 import { speakChinese, stopSpeech } from '../utils/speechEngine';
 
 export interface AudioStudyItem {
@@ -72,6 +79,8 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
   const [pinkNoiseOn, setPinkNoiseOn] = useState(false);
   const [shuffled, setShuffled] = useState(false);
   const [looped, setLooped] = useState(true);
+  const [singleLoop, setSingleLoop] = useState(false);
+  const [reverseBlind, setReverseBlind] = useState(false);
   const [masteredIds, setMasteredIds] = useState<Set<string>>(() => new Set());
   const [pauseCountdown, setPauseCountdown] = useState(0);
   const [replayTick, setReplayTick] = useState(0);
@@ -114,6 +123,7 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
       clearTimers();
       stopNoise();
       setNativeKeepScreenOn(false);
+      stopNativeAudioNotification();
     };
   }, []);
 
@@ -252,9 +262,14 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
 
     let cancelled = false;
     setPhase('front');
-    const frontText = `${current.tag}。${current.front}`;
+    const firstBeatText = reverseBlind
+      ? `${current.tag} · 反向盲听。${[current.back, current.hint].filter(Boolean).join('。')}`
+      : `${current.tag}。${current.front}`;
+    const secondBeatText = reverseBlind
+      ? `${current.front}${current.extra ? `。${current.extra}` : ''}`
+      : [current.back, current.extra].filter(Boolean).join('。');
 
-    cancelSpeakRef.current = speakChinese(frontText, {
+    cancelSpeakRef.current = speakChinese(firstBeatText, {
       rate,
       onDone: () => {
         if (cancelled) return;
@@ -271,11 +286,14 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
               pauseTimerRef.current = null;
             }
             setPhase('back');
-            const backText = [current.back, current.extra].filter(Boolean).join('。');
-            cancelSpeakRef.current = speakChinese(backText, {
+            cancelSpeakRef.current = speakChinese(secondBeatText, {
               rate,
               onDone: () => {
                 if (cancelled) return;
+                if (singleLoop) {
+                  setReplayTick((t) => t + 1);
+                  return;
+                }
                 if (safeIdx + 1 < activeDeck.length) {
                   setCursor((c) => c + 1);
                 } else if (looped) {
@@ -295,7 +313,41 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
       cancelled = true;
       clearTimers();
     };
-  }, [playing, current?.id, safeIdx, rate, pauseSec, looped, activeDeck.length, replayTick]);
+  }, [playing, current?.id, safeIdx, rate, pauseSec, looped, singleLoop, reverseBlind, activeDeck.length, replayTick]);
+
+  // Sync Android lockscreen/notification media card + handle lockscreen action commands
+  useEffect(() => {
+    if (!current) {
+      stopNativeAudioNotification();
+      return;
+    }
+    syncNativeAudioNotification(
+      Boolean(playing || phase !== 'idle'),
+      playing,
+      current.front.slice(0, 60),
+      `${activeChannel?.title ?? title} · ${safeIdx + 1}/${activeDeck.length}`
+    );
+  }, [playing, phase, current?.id, current?.front, activeChannel?.title, title, safeIdx, activeDeck.length]);
+
+  useEffect(() => {
+    const onAudioCmd = (ev: Event) => {
+      const cmd = (ev as CustomEvent<string>).detail;
+      if (cmd === 'play') setPlaying(true);
+      else if (cmd === 'pause') setPlaying(false);
+      else if (cmd === 'toggle') setPlaying((v) => !v);
+      else if (cmd === 'prev') {
+        if (activeDeck.length > 0) setCursor((p) => (p - 1 + activeDeck.length) % activeDeck.length);
+      } else if (cmd === 'next') {
+        if (activeDeck.length > 0) setCursor((p) => (p + 1) % activeDeck.length);
+      } else if (cmd === 'stop') {
+        setPlaying(false);
+        setPhase('idle');
+        stopNativeAudioNotification();
+      }
+    };
+    window.addEventListener('xiaoan:audio-cmd', onAudioCmd);
+    return () => window.removeEventListener('xiaoan:audio-cmd', onAudioCmd);
+  }, [activeDeck.length]);
 
   const replayCurrent = () => {
     if (!current) return;
@@ -538,11 +590,36 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
               </button>
               <button
                 type="button"
-                className={`chip ${looped ? 'chip--active' : ''}`}
+                className={`chip ${looped && !singleLoop ? 'chip--active' : ''}`}
                 style={{ fontSize: 12, padding: '5px 10px' }}
-                onClick={() => setLooped((v) => !v)}
+                onClick={() => {
+                  setSingleLoop(false);
+                  setLooped((v) => !v);
+                }}
               >
-                {looped ? '循环开' : '单轮停'}
+                {looped && !singleLoop ? '列表循环' : '单轮停'}
+              </button>
+              <button
+                type="button"
+                className={`chip ${singleLoop ? 'chip--active' : ''}`}
+                style={{ fontSize: 12, padding: '5px 10px' }}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setSingleLoop((v) => !v);
+                }}
+              >
+                <Repeat size={12} /> {singleLoop ? '单条循环开' : '单条循环'}
+              </button>
+              <button
+                type="button"
+                className={`chip ${reverseBlind ? 'chip--active' : ''}`}
+                style={{ fontSize: 12, padding: '5px 10px' }}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setReverseBlind((v) => !v);
+                }}
+              >
+                {reverseBlind ? '反向盲听开' : '反向盲听'}
               </button>
               <button
                 type="button"

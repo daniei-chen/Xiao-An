@@ -34,6 +34,9 @@ interface XingceNativeBridge {
   stopSpeech?: () => void;
   setKeepScreenOn?: (on: boolean) => void;
   scheduleDailyReminder?: (hour: number, minute: number, enabled: boolean) => void;
+  syncReminderStats?: (dueCount: number, todayAnswered: number, dailyGoal: number) => void;
+  syncAudioNotification?: (active: boolean, playing: boolean, title: string, subtitle: string) => void;
+  stopAudioNotification?: () => void;
 }
 
 declare global {
@@ -552,6 +555,39 @@ export function syncNativeDailyReminder(pref: DailyReminderPref): void {
       Math.max(0, Math.min(59, Math.floor(pref.minute))),
       Boolean(pref.enabled)
     );
+  } catch {
+    // ignore outside native shell
+  }
+}
+
+export function syncNativeReminderStats(dueCount: number, todayAnswered: number, dailyGoal: number): void {
+  try {
+    window.XingceNative?.syncReminderStats?.(
+      Math.max(0, Math.floor(dueCount)),
+      Math.max(0, Math.floor(todayAnswered)),
+      Math.max(5, Math.floor(dailyGoal))
+    );
+  } catch {
+    // ignore outside native shell
+  }
+}
+
+export function syncNativeAudioNotification(
+  active: boolean,
+  playing: boolean,
+  title: string,
+  subtitle: string
+): void {
+  try {
+    window.XingceNative?.syncAudioNotification?.(active, playing, title, subtitle);
+  } catch {
+    // ignore outside native shell
+  }
+}
+
+export function stopNativeAudioNotification(): void {
+  try {
+    window.XingceNative?.stopAudioNotification?.();
   } catch {
     // ignore outside native shell
   }

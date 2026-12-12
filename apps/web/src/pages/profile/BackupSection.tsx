@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Cloud, Copy, Database, Download, RotateCcw, Trash2, Upload, X } from 'lucide-react';
-import { SyncPayload } from '@xingce/core';
+import {
+  SyncDiffSummary,
+  SyncPayload,
+  computeSyncDiffSummary,
+  sanitizeImportedPayload,
+} from '@xingce/core';
 import { CloudSnapshotMeta, CloudSyncStats } from '../../store/useAppStore';
 import { getNativeStorageStats, registerBackHandler } from '../../utils/nativeBridge';
 
@@ -48,6 +53,10 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
   const [cloudStats, setCloudStats] = useState<CloudSyncStats | null>(null);
   const [cloudLoading, setCloudLoading] = useState(false);
   const [nativeStats] = useState(() => getNativeStorageStats());
+  const [pendingImport, setPendingImport] = useState<{
+    rawText: string;
+    diff: SyncDiffSummary;
+  } | null>(null);
 
   const refreshCloudSnapshots = async () => {
     if (!isSignedIn || !onListCloudSnapshots) return;
@@ -103,12 +112,27 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
     }
   };
 
+  const stageImportPreview = (rawText: string) => {
+    try {
+      const parsedJson = JSON.parse(rawText);
+      const parsed = sanitizeImportedPayload(parsedJson);
+      if (!parsed) {
+        setBackupMsg('JSON 内容结构不符合小岸存档格式，请检查后重试');
+        return;
+      }
+      const diff = computeSyncDiffSummary(payload, parsed);
+      setPendingImport({ rawText, diff });
+      setBackupMsg('已生成导入差异对比，请在下方核对后确认合并');
+    } catch {
+      setBackupMsg('JSON 解析失败，请确认粘贴或选择的是完整备份文件');
+    }
+  };
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const text = await file.text();
-    const res = onImportJson(text);
-    setBackupMsg(res.summary ?? (res.ok ? '备份导入并合并成功' : '文件格式无效'));
+    stageImportPreview(text);
     e.target.value = '';
   };
 
@@ -214,6 +238,70 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
         {backupMsg ? (
           <div style={{ fontSize: 12, color: 'var(--text-secondary)', textAlign: 'center', lineHeight: 1.5 }}>
             {backupMsg}
+          </div>
+        ) : null}
+
+        {pendingImport ? (
+          <div
+            className="surface-pill tabular"
+            style={{
+              padding: 12,
+              borderRadius: 14,
+              border: pendingImport.diff.hasMajorDelta ? '1px solid var(--warn)' : '1px solid var(--accent)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <strong style={{ fontSize: 13, color: pendingImport.diff.hasMajorDelta ? 'var(--warn)' : 'var(--accent)' }}>
+                导入前差异对比确认
+              </strong>
+              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                {pendingImport.diff.hasMajorDelta ? '存在较大数量差异，请核对' : '合并增量安全'}
+              </span>
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              {pendingImport.diff.summaryText}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+              {pendingImport.diff.items.map((it) => (
+                <div key={it.key} style={{ padding: '6px 8px', borderRadius: 10, background: 'var(--surface)', fontSize: 11 }}>
+                  <div style={{ color: 'var(--text-muted)' }}>{it.label}</div>
+                  <div style={{ fontWeight: 700, marginTop: 2 }}>
+                    {it.localCount} → {it.remoteCount}
+                    <span style={{ marginLeft: 4, color: it.delta >= 0 ? 'var(--good)' : 'var(--bad)' }}>
+                      ({it.delta >= 0 ? `+${it.delta}` : it.delta})
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-tonal btn-pill"
+                style={{ fontSize: 12, padding: '8px 10px' }}
+                onClick={() => {
+                  setPendingImport(null);
+                  setBackupMsg('已取消导入，本机数据保持不变');
+                }}
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-pill"
+                style={{ fontSize: 12, padding: '8px 10px' }}
+                onClick={() => {
+                  const res = onImportJson(pendingImport.rawText);
+                  setBackupMsg(res.summary ?? (res.ok ? '备份已核对并合并成功' : '合并导入失败'));
+                  if (res.ok) setPendingImport(null);
+                }}
+              >
+                确认合并导入
+              </button>
+            </div>
           </div>
         ) : null}
 
@@ -409,12 +497,12 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
                 className="btn btn-primary btn-pill"
                 disabled={!pasteJsonText.trim()}
                 onClick={() => {
-                  const res = onImportJson(pasteJsonText.trim());
-                  setBackupMsg(res.summary ?? (res.ok ? '文本备份合并恢复成功' : 'JSON 格式有误，请检查后重试'));
-                  if (res.ok) setJsonSheetOpen(false);
+                  const clean = pasteJsonText.trim();
+                  setJsonSheetOpen(false);
+                  stageImportPreview(clean);
                 }}
               >
-                合并恢复数据
+                核对差异并导入
               </button>
             </div>
           </div>

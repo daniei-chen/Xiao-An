@@ -13,6 +13,7 @@ import {
   RefreshCw,
   ShieldAlert,
   Sparkles,
+  Star,
   Trash2,
   TrendingUp,
   Upload,
@@ -37,6 +38,7 @@ import {
   QUANT_INSTANT_KILL_DRILLS,
   SHENLUN_FOUR_STEP_CASES,
   VERBAL_XRAY_CASES,
+  buildPocketFoldableHtml,
   exportMemoryCardsToMarkdown,
   generateCubeFoldQuestion,
   parseBulkMemoryCards,
@@ -52,9 +54,13 @@ import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 interface GenesisLabPageProps {
   customClozeNotes: CustomClozeNote[];
   customMemoryCards?: CustomMemoryCard[];
+  mistakes?: MistakeItem[];
+  examName?: string;
+  targetExamDate?: string;
   onSaveClozeNote: (note: CustomClozeNote) => void;
   onDeleteClozeNote: (id: string) => void;
-  onAddMemoryCard?: (card: { front: string; back: string; tag?: string; source?: string }) => void;
+  onAddMemoryCard?: (card: { front: string; back: string; tag?: string; deck?: string; mnemonic?: string; starred?: boolean; source?: string }) => void;
+  onUpdateMemoryCard?: (id: string, patch: Partial<Pick<CustomMemoryCard, 'front' | 'back' | 'tag' | 'deck' | 'mnemonic' | 'starred'>>) => void;
   onAddMemoryCardsBulk?: (cards: CustomMemoryCard[]) => void;
   onDeleteMemoryCard?: (id: string) => void;
   onCompleteSession?: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
@@ -80,9 +86,13 @@ interface HotspotItem {
 export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
   customClozeNotes,
   customMemoryCards = [],
+  mistakes = [],
+  examName,
+  targetExamDate,
   onSaveClozeNote,
   onDeleteClozeNote,
   onAddMemoryCard,
+  onUpdateMemoryCard,
   onAddMemoryCardsBulk,
   onDeleteMemoryCard,
   onCompleteSession,
@@ -184,8 +194,13 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
   );
   const [bulkTag, setBulkTag] = useState('批量笔记');
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [cardDeckFilter, setCardDeckFilter] = useState<string>('all');
+  const [cardStarOnly, setCardStarOnly] = useState(false);
   const [cardFlashOpen, setCardFlashOpen] = useState(false);
+  const [cardReverseLaunch, setCardReverseLaunch] = useState(false);
   const [cardAudioOpen, setCardAudioOpen] = useState(false);
+  const [cardDeckInput, setCardDeckInput] = useState('默认卡组');
+  const [cardMnemonicInput, setCardMnemonicInput] = useState('');
   const [noteTitle, setNoteTitle] = useState('二十届三中全会核心速记');
   const [noteRaw, setNoteRaw] = useState(
     '全会提出，进一步全面深化改革，要聚焦构建**高水平社会主义市场经济体制**，发挥==市场在资源配置中的决定性作用==，更好发挥【政府作用】。'
@@ -232,19 +247,50 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
 
   const maxBar = useMemo(() => Math.max(...activeChart.bars, 1), [activeChart]);
 
+  const availableDecks = useMemo(
+    () => Array.from(new Set(customMemoryCards.map((c) => c.deck || c.tag || '默认卡组'))),
+    [customMemoryCards]
+  );
+
+  const filteredMemoryCards = useMemo(
+    () =>
+      customMemoryCards.filter((c) => {
+        if (cardStarOnly && !c.starred) return false;
+        const deckName = c.deck || c.tag || '默认卡组';
+        if (cardDeckFilter !== 'all' && deckName !== cardDeckFilter) return false;
+        return true;
+      }),
+    [customMemoryCards, cardStarOnly, cardDeckFilter]
+  );
+
   if (cardFlashOpen) {
+    const targetDeck = filteredMemoryCards.length > 0 ? filteredMemoryCards : customMemoryCards;
     return (
       <QuickFlashcardStream
-        title="私人记忆卡 · 3D 闪卡"
+        title={cardReverseLaunch ? '私人记忆卡 · 反向抽测' : '私人记忆卡 · 3D 闪卡'}
         backLabel="记忆卡"
-        items={customMemoryCards.map((c) => ({
+        initialReverse={cardReverseLaunch}
+        items={targetDeck.map((c) => ({
           id: c.id,
           tag: c.tag || '自建笔记',
           front: c.front,
           hint: c.source,
           back: c.back,
+          starred: c.starred,
+          deck: c.deck,
+          mnemonic: c.mnemonic,
         }))}
         onRateFsrs={(id, known) => onRecordFsrs?.(`custom_card:${id}`, { correct: known, elapsedSec: 5 })}
+        onToggleStar={
+          onUpdateMemoryCard
+            ? (cardId, nextStarred) => onUpdateMemoryCard(cardId, { starred: nextStarred })
+            : undefined
+        }
+        onEditCard={
+          onUpdateMemoryCard
+            ? (cardId, patch) => onUpdateMemoryCard(cardId, patch)
+            : undefined
+        }
         onBack={() => setCardFlashOpen(false)}
       />
     );
@@ -1029,23 +1075,47 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
                       <Upload size={12} /> {bulkOpen ? '收起批量粘贴' : 'Markdown / CSV 批量导入'}
                     </button>
                     {customMemoryCards.length > 0 ? (
-                      <button
-                        type="button"
-                        className="chip"
-                        style={{ fontSize: 11, padding: '4px 9px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
-                        onClick={() => {
-                          const md = exportMemoryCardsToMarkdown(customMemoryCards);
-                          const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-                          const url = URL.createObjectURL(blob);
-                          const a = document.createElement('a');
-                          a.href = url;
-                          a.download = `小岸私人记忆卡-${new Date().toISOString().slice(0, 10)}.md`;
-                          a.click();
-                          URL.revokeObjectURL(url);
-                        }}
-                      >
-                        <Download size={12} /> 导出 .md
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          className="chip"
+                          style={{ fontSize: 11, padding: '4px 9px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                          onClick={() => {
+                            const html = buildPocketFoldableHtml({
+                              cards: filteredMemoryCards.length > 0 ? filteredMemoryCards : customMemoryCards,
+                              mistakes,
+                              examName,
+                              targetDate: targetExamDate,
+                            });
+                            const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = `小岸口袋双栏折页-${new Date().toISOString().slice(0, 10)}.html`;
+                            a.click();
+                            URL.revokeObjectURL(url);
+                          }}
+                        >
+                          <Download size={12} /> A4 折页
+                        </button>
+                        <button
+                          type="button"
+                          className="chip"
+                          style={{ fontSize: 11, padding: '4px 9px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                          onClick={() => {
+                            const md = exportMemoryCardsToMarkdown(customMemoryCards);
+                            const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = `小岸私人记忆卡-${new Date().toISOString().slice(0, 10)}.md`;
+                            a.click();
+                            URL.revokeObjectURL(url);
+                          }}
+                        >
+                          <Download size={12} /> 导出 .md
+                        </button>
+                      </>
                     ) : null}
                   </div>
                 </div>
@@ -1055,18 +1125,31 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
                     <button
                       type="button"
                       className="btn btn-primary btn-pill"
-                      style={{ flex: 1, minWidth: 130, fontSize: 12.5, padding: '9px 12px' }}
+                      style={{ flex: 1, minWidth: 120, fontSize: 12.5, padding: '9px 12px' }}
                       onClick={() => {
                         triggerHaptic('light');
+                        setCardReverseLaunch(false);
                         setCardFlashOpen(true);
                       }}
                     >
-                      <Zap size={14} /> 3D 单手闪卡 ({customMemoryCards.length})
+                      <Zap size={14} /> 3D 单手闪卡 ({filteredMemoryCards.length})
                     </button>
                     <button
                       type="button"
                       className="btn btn-tonal btn-pill"
-                      style={{ flex: 1, minWidth: 130, fontSize: 12.5, padding: '9px 12px' }}
+                      style={{ flex: 1, minWidth: 110, fontSize: 12.5, padding: '9px 12px' }}
+                      onClick={() => {
+                        triggerHaptic('light');
+                        setCardReverseLaunch(true);
+                        setCardFlashOpen(true);
+                      }}
+                    >
+                      反向抽测
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-tonal btn-pill"
+                      style={{ flex: 1, minWidth: 120, fontSize: 12.5, padding: '9px 12px' }}
                       onClick={() => {
                         triggerHaptic('light');
                         setCardAudioOpen(true);
@@ -1128,54 +1211,121 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
                     <div style={{ display: 'flex', gap: 8 }}>
                       <input
                         className="input-field"
-                        style={{ maxWidth: 120 }}
+                        style={{ maxWidth: 110 }}
                         value={cardTag}
                         onChange={(e) => setCardTag(e.target.value)}
                         placeholder="标签"
                       />
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-pill"
-                        style={{ flex: 1, fontSize: 13 }}
-                        disabled={!cardFront.trim() || !cardBack.trim() || !onAddMemoryCard}
-                        onClick={() => {
-                          if (!cardFront.trim() || !cardBack.trim()) return;
-                          triggerHaptic('success');
-                          onAddMemoryCard?.({
-                            front: cardFront.trim(),
-                            back: cardBack.trim(),
-                            tag: cardTag.trim() || '自建笔记',
-                          });
-                          setCardFront('');
-                          setCardBack('');
-                        }}
-                      >
-                        <Plus size={14} /> 存入私人卡库
-                      </button>
+                      <input
+                        className="input-field"
+                        style={{ maxWidth: 110 }}
+                        value={cardDeckInput}
+                        onChange={(e) => setCardDeckInput(e.target.value)}
+                        placeholder="卡组"
+                      />
+                      <input
+                        className="input-field"
+                        value={cardMnemonicInput}
+                        onChange={(e) => setCardMnemonicInput(e.target.value)}
+                        placeholder="防坑口诀（可选）"
+                      />
                     </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-pill"
+                      style={{ width: '100%', fontSize: 13 }}
+                      disabled={!cardFront.trim() || !cardBack.trim() || !onAddMemoryCard}
+                      onClick={() => {
+                        if (!cardFront.trim() || !cardBack.trim()) return;
+                        triggerHaptic('success');
+                        onAddMemoryCard?.({
+                          front: cardFront.trim(),
+                          back: cardBack.trim(),
+                          tag: cardTag.trim() || '自建笔记',
+                          deck: cardDeckInput.trim() || undefined,
+                          mnemonic: cardMnemonicInput.trim() || undefined,
+                        });
+                        setCardFront('');
+                        setCardBack('');
+                        setCardMnemonicInput('');
+                      }}
+                    >
+                      <Plus size={14} /> 存入私人卡库（支持 **关键词** / {'{{关键词}}'}）
+                    </button>
                   </div>
                 )}
               </div>
 
               {customMemoryCards.length > 0 ? (
                 <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <strong style={{ fontSize: 13 }}>已入库记忆卡（最新在前，已纳管 FSRS）</strong>
-                  {customMemoryCards.slice(0, 30).map((c) => (
-                    <div key={c.id} className="surface-pill" style={{ padding: '9px 12px', borderRadius: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700 }}>{c.tag}{c.source ? ` · ${c.source}` : ''}</div>
-                        <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{c.front}</div>
-                        <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.4 }}>{c.back}</div>
-                      </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: 13 }}>已入库记忆卡 ({filteredMemoryCards.length}/{customMemoryCards.length})</strong>
+                    <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                       <button
                         type="button"
-                        className="btn btn-icon"
-                        style={{ width: 28, height: 28, color: 'var(--bad)', flexShrink: 0 }}
-                        aria-label={`删除记忆卡 ${c.front}`}
-                        onClick={() => onDeleteMemoryCard?.(c.id)}
+                        className={`chip ${cardStarOnly ? 'chip--active' : ''}`}
+                        style={{ fontSize: 11, padding: '3px 8px' }}
+                        onClick={() => setCardStarOnly((v) => !v)}
                       >
-                        <Trash2 size={13} />
+                        仅看标星
                       </button>
+                      <button
+                        type="button"
+                        className={`chip ${cardDeckFilter === 'all' ? 'chip--active' : ''}`}
+                        style={{ fontSize: 11, padding: '3px 8px' }}
+                        onClick={() => setCardDeckFilter('all')}
+                      >
+                        全部卡组
+                      </button>
+                      {availableDecks.slice(0, 6).map((dk) => (
+                        <button
+                          key={dk}
+                          type="button"
+                          className={`chip ${cardDeckFilter === dk ? 'chip--active' : ''}`}
+                          style={{ fontSize: 11, padding: '3px 8px' }}
+                          onClick={() => setCardDeckFilter(dk)}
+                        >
+                          {dk}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {filteredMemoryCards.slice(0, 30).map((c) => (
+                    <div key={c.id} className="surface-pill" style={{ padding: '9px 12px', borderRadius: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700 }}>
+                          {c.tag}{c.deck ? ` · ${c.deck}` : ''}{c.source ? ` · ${c.source}` : ''}
+                        </div>
+                        <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{c.front}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.4 }}>{c.back}</div>
+                        {c.mnemonic ? (
+                          <div style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 600, marginTop: 3 }}>
+                            口诀：{c.mnemonic}
+                          </div>
+                        ) : null}
+                      </div>
+                      <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                        {onUpdateMemoryCard ? (
+                          <button
+                            type="button"
+                            className="btn btn-icon"
+                            style={{ width: 28, height: 28, color: c.starred ? '#F59E0B' : 'var(--text-muted)' }}
+                            aria-label={`标星 ${c.front}`}
+                            onClick={() => onUpdateMemoryCard(c.id, { starred: !c.starred })}
+                          >
+                            <Star size={13} fill={c.starred ? 'currentColor' : 'none'} />
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="btn btn-icon"
+                          style={{ width: 28, height: 28, color: 'var(--bad)' }}
+                          aria-label={`删除记忆卡 ${c.front}`}
+                          onClick={() => onDeleteMemoryCard?.(c.id)}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>

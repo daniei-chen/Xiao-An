@@ -12,6 +12,8 @@ const SHORTCUT_ITEMS: { keys: string; desc: string }[] = [
   { keys: '?', desc: '打开 / 收起当前快捷键说明面板' },
   { keys: 'Alt + 1 ~ 5', desc: '快速切换「学习 / 专注 / 计划 / 复盘 / 我的」' },
   { keys: 'Alt + S', desc: '平板分屏或浮窗开关手写草稿板' },
+  { keys: 'U', desc: '刷题时标记 / 取消当前题「? 犹豫/蒙对」' },
+  { keys: 'S', desc: '揭晓答案或讲义学习时一键「收进个人记忆卡」' },
   { keys: '1–4 / A–D', desc: '选择题练习时快速选中选项' },
   { keys: 'Enter / Space', desc: '提交答案后快速进入下一题' },
   { keys: 'Esc', desc: '关闭当前弹窗或浮层' },

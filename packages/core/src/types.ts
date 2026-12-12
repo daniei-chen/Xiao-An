@@ -204,6 +204,8 @@ export interface MistakeItem {
   transferAttempts?: { questionId: string; answeredAt: number; correct: boolean }[];
   /** A correct answer explicitly kept for a later confidence check. */
   uncertain?: boolean;
+  /** User-written考场防坑口诀 for quick active recall. */
+  userMnemonic?: string;
 }
 
 export interface FocusSession {
@@ -363,6 +365,9 @@ export interface CustomMemoryCard {
   front: string;
   back: string;
   tag: string;
+  deck?: string;
+  mnemonic?: string;
+  starred?: boolean;
   source?: string;
   createdAt: number;
   updatedAt: number;
@@ -381,6 +386,8 @@ export interface AuxiliaryDrillPrefs {
   readingDensity?: 'compact' | 'comfort' | 'large';
   oledBlack?: boolean;
   dailyGoalQuestions?: number;
+  sprintMode?: boolean;
+  dailyComboMinutes?: 5 | 10 | 15;
 }
 
 export interface AuxiliaryStudyState {

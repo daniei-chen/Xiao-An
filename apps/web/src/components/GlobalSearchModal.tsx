@@ -104,11 +104,28 @@ function matchesQueryExtended(haystack: string, q: string): boolean {
   return false;
 }
 
-type ShardScope = Exclude<SearchScope, 'all' | 'mistake'>;
-const SHARD_SCOPES: readonly ShardScope[] = ['formula', 'shenlun', 'theory', 'judgment', 'common_sense', 'verbal'];
+type SubShardKey =
+  | 'formula'
+  | 'shenlun'
+  | 'theory'
+  | 'judgment'
+  | 'common_sense'
+  | 'verbal_words'
+  | 'verbal_context';
 
-const SHARD_LOADERS: Record<ShardScope, () => Promise<unknown>> = {
-  verbal: () => import('../data/searchIndex.verbal.generated.json'),
+const SUB_SHARD_KEYS: readonly SubShardKey[] = [
+  'formula',
+  'shenlun',
+  'theory',
+  'judgment',
+  'common_sense',
+  'verbal_words',
+  'verbal_context',
+];
+
+const SHARD_LOADERS: Record<SubShardKey, () => Promise<unknown>> = {
+  verbal_words: () => import('../data/searchIndex.verbal_words.generated.json'),
+  verbal_context: () => import('../data/searchIndex.verbal_context.generated.json'),
   judgment: () => import('../data/searchIndex.judgment.generated.json'),
   common_sense: () => import('../data/searchIndex.common_sense.generated.json'),
   theory: () => import('../data/searchIndex.theory.generated.json'),
@@ -116,8 +133,8 @@ const SHARD_LOADERS: Record<ShardScope, () => Promise<unknown>> = {
   formula: () => import('../data/searchIndex.formula.generated.json'),
 };
 
-const shardCache = new Map<ShardScope, SearchIndexEntry[]>();
-const shardPromises = new Map<ShardScope, Promise<SearchIndexEntry[]>>();
+const shardCache = new Map<SubShardKey, SearchIndexEntry[]>();
+const shardPromises = new Map<SubShardKey, Promise<SearchIndexEntry[]>>();
 
 function hydrateCompiled(rawEntries: CompiledRawEntry[]): SearchIndexEntry[] {
   return rawEntries.map((e) => ({
@@ -133,14 +150,14 @@ function hydrateCompiled(rawEntries: CompiledRawEntry[]): SearchIndexEntry[] {
 
 function getAllCachedCompiledEntries(): SearchIndexEntry[] {
   const out: SearchIndexEntry[] = [];
-  for (const sc of SHARD_SCOPES) {
+  for (const sc of SUB_SHARD_KEYS) {
     const list = shardCache.get(sc);
     if (list) out.push(...list);
   }
   return out;
 }
 
-function loadSearchShard(sc: ShardScope): Promise<SearchIndexEntry[]> {
+function loadSearchShard(sc: SubShardKey): Promise<SearchIndexEntry[]> {
   const hit = shardCache.get(sc);
   if (hit) return Promise.resolve(hit);
   let p = shardPromises.get(sc);
@@ -179,9 +196,9 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [history, setHistory] = useState<string[]>(() => loadSearchHistory());
   const [compiledEntries, setCompiledEntries] = useState<SearchIndexEntry[]>(() => getAllCachedCompiledEntries());
-  const [indexLoading, setIndexLoading] = useState<boolean>(() => shardCache.size < SHARD_SCOPES.length);
+  const [indexLoading, setIndexLoading] = useState<boolean>(() => shardCache.size < SUB_SHARD_KEYS.length);
   const [loadedShardCount, setLoadedShardCount] = useState<number>(() => shardCache.size);
-  const [neededShardCount, setNeededShardCount] = useState<number>(SHARD_SCOPES.length);
+  const [neededShardCount, setNeededShardCount] = useState<number>(SUB_SHARD_KEYS.length);
   const [shardFailedCount, setShardFailedCount] = useState<number>(0);
   const [reloadTick, setReloadTick] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -212,8 +229,14 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   useEffect(() => {
     if (!open) return;
     let active = true;
-    const needed: ShardScope[] =
-      scope === 'all' ? [...SHARD_SCOPES] : scope === 'mistake' ? [] : [scope];
+    const needed: SubShardKey[] =
+      scope === 'all'
+        ? [...SUB_SHARD_KEYS]
+        : scope === 'mistake'
+          ? []
+          : scope === 'verbal'
+            ? ['verbal_words', 'verbal_context']
+            : [scope];
     const missing = needed.filter((sc) => !shardCache.has(sc));
     const readyCount = needed.length - missing.length;
     setNeededShardCount(needed.length);
