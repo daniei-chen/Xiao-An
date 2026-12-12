@@ -13,6 +13,7 @@ import {
   buildCardSelfQuizBatch,
   CardSelfQuizItem,
   computeDeckHealthSummary,
+  customMemoryCardFsrsKey,
   CustomMemoryCard,
   findDuplicateMemoryCardGroups,
   FsrsCardState,
@@ -92,7 +93,7 @@ export const DeckHealthPanel: React.FC<DeckHealthPanelProps> = ({
       triggerHaptic('error');
       playWrongSound(soundEnabled);
     }
-    onRecordFsrs?.(`cmem:${item.cardId}`, { correct: ok, elapsedSec: 6 });
+    onRecordFsrs?.(customMemoryCardFsrsKey(item.cardId), { correct: ok, elapsedSec: 6 });
   };
 
   const handleQuizNext = () => {

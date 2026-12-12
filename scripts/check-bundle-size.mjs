@@ -98,3 +98,17 @@ console.log(
   `[bundle-size] 通过：首屏 ${uniqueRefs.length} 个文件，gzip ${total} B（${formatKiB(total)}），` +
     `上限 ${MAX_FIRST_SCREEN_GZIP_BYTES} B（${formatKiB(MAX_FIRST_SCREEN_GZIP_BYTES)}）。`,
 );
+
+// 额外防线：禁止任何产物生成 @xingce/core 全量桶 esm-*.js（动态 import('@xingce/core') 曾拉起 21MB 全量分包）。
+const ASSETS_DIR = path.join(DIST_DIR, 'assets');
+if (fs.existsSync(ASSETS_DIR)) {
+  const barrelFiles = fs
+    .readdirSync(ASSETS_DIR)
+    .filter((name) => /^esm-[A-Za-z0-9_-]+\.js$/.test(name));
+  if (barrelFiles.length > 0) {
+    fail(
+      `检测到 @xingce/core 全量入口分块 (${barrelFiles.join(', ')})，` +
+        '请将 import("@xingce/core") 替换为具体子路径 @xingce/core/<module>。',
+    );
+  }
+}

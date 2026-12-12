@@ -1039,7 +1039,7 @@ exports.LOGIC_BREAKTHROUGH_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '「至多选一」不含必选其一；只有「有且仅有其一」才是严格异或（一真一假）！',
-        detailExplanation: '注意B、C两个选项都允许「甲乙都不去」，只有A锁定了刚好 1 人去，审题必须区分「至多一个」和「恰有一个」。',
+        detailExplanation: '「如果甲去，那么乙不去」和「甲不去，或乙不去」都允许「甲乙都不去」；只有「甲去 ⇔ 乙不去」锁定刚好 1 人去，审题必须区分「至多一个」和「恰有一个」。',
     },
     {
         id: 'lb_12',
@@ -1298,7 +1298,22 @@ function pickReflexBatch(pool, count, excludeIds) {
     const primary = pool.filter((item) => !ex.has(item.id));
     const fallback = pool.filter((item) => ex.has(item.id));
     const merged = [...primary, ...fallback];
-    return merged.slice(0, Math.min(count, merged.length));
+    return merged.slice(0, Math.min(count, merged.length)).map((item) => {
+        const tagged = item.options.map((text, idx) => ({
+            text,
+            isCorrect: idx === item.answerIndex,
+        }));
+        for (let i = tagged.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [tagged[i], tagged[j]] = [tagged[j], tagged[i]];
+        }
+        const nextAns = tagged.findIndex((t) => t.isCorrect);
+        return {
+            ...item,
+            options: tagged.map((t) => t.text),
+            answerIndex: (nextAns >= 0 ? nextAns : item.answerIndex),
+        };
+    });
 }
 function buildDataFormulaReflexBatch(count = 10, excludeIds) {
     return pickReflexBatch(exports.DATA_FORMULA_REFLEX_DRILLS, count, excludeIds);

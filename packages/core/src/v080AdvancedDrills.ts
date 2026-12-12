@@ -4,13 +4,20 @@ import { IDIOM_CONTEXT_DRILLS, type IdiomContextDrill } from './idiomContextDril
 import { getVerbalWordFrequency, type VerbalWordFrequency } from './verbalCorpus.js';
 
 /**
- * Shuffle 4 fixed options without mutating the source bank and track the new answerIndex.
+ * Shuffle 4 fixed options without mutating the source bank and track the new answerIndex
+ * (plus synchronized optionAudit when provided).
  */
 export function shuffleDrillOptions(
   options: readonly [string, string, string, string],
-  answerIndex: number
-): { options: [string, string, string, string]; answerIndex: number } {
-  const tagged = options.map((text, idx) => ({ text, isCorrect: idx === answerIndex }));
+  answerIndex: number,
+  optionAudit?: readonly string[]
+): { options: [string, string, string, string]; answerIndex: number; optionAudit?: string[] } {
+  const hasSyncAudit = Array.isArray(optionAudit) && optionAudit.length === options.length;
+  const tagged = options.map((text, idx) => ({
+    text,
+    isCorrect: idx === answerIndex,
+    audit: hasSyncAudit ? optionAudit[idx] : undefined,
+  }));
   for (let i = tagged.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [tagged[i], tagged[j]] = [tagged[j], tagged[i]];
@@ -20,6 +27,7 @@ export function shuffleDrillOptions(
   return {
     options: nextOpts,
     answerIndex: nextAns >= 0 ? nextAns : answerIndex,
+    ...(hasSyncAudit ? { optionAudit: tagged.map((t) => t.audit ?? '') } : {}),
   };
 }
 

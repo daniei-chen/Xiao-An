@@ -45,6 +45,7 @@
 [data-theme='light'][data-paper='1'] {
   --bg: #f6f1e4;
   --surface: #fffcf3;
+  --card-bg: #fffcf3;
   --surface-alt: #eee6d2;
   --surface-elevated: #fffcf3;
   --text: #221d14;

@@ -65,6 +65,7 @@ import { BottomSheet } from '../components/ui/BottomSheet';
 import { ReviewDiagnosisSection } from './review/ReviewDiagnosisSection';
 import { ReviewMilestonesCard } from './review/ReviewMilestonesCard';
 import { ReviewCauseSniperCard } from '../components/ReviewCauseSniperCard';
+import { registerBackHandler } from '../utils/nativeBridge';
 import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
 import type { PracticeRoute } from './PracticeHome';
 import { computeDaysUntil } from '../utils/examPresets';
@@ -327,34 +328,41 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
 
   const openSmartRadioFromReview = () => {
     setConfusionView('audio');
-    void import('@xingce/core').then((mod) => {
+    void Promise.all([
+      import('@xingce/core/theoryV020Data'),
+      import('@xingce/core/commonSenseCards'),
+      import('@xingce/core/shenlun'),
+      import('@xingce/core/readingFragments'),
+      import('@xingce/core/v070ReflexHumanities'),
+      import('@xingce/core/cheatsheet'),
+    ]).then(([theoryMod, csMod, shenlunMod, readingMod, humMod, cheatMod]) => {
       const channels = buildSmartRadioChannels(payload, {
-        redBlueCards: (mod.THEORY_RED_BLUE_CARDS ?? []).map((rb) => ({
+        redBlueCards: (theoryMod.THEORY_RED_BLUE_CARDS ?? []).map((rb) => ({
           id: rb.id,
           tag: rb.topicTag,
           statement: rb.concept,
           verdict: true,
           correction: `${rb.blueAccurate}（陷阱：${rb.redTrap}）`,
         })),
-        commonCards: (mod.COMMON_SENSE_COMPARE_CARDS ?? []).slice(0, 24).map((c) => ({
+        commonCards: (csMod.COMMON_SENSE_COMPARE_CARDS ?? []).slice(0, 24).map((c) => ({
           id: c.id,
           title: c.title,
           subtitle: c.domain,
           keyPoint: `${c.leftLabel} vs ${c.rightLabel}：${c.distinctionTip}`,
         })),
-        shenlunTerms: (mod.FORMAL_TERM_PAIRS ?? []).map((t) => ({
+        shenlunTerms: (shenlunMod.FORMAL_TERM_PAIRS ?? []).map((t) => ({
           id: t.id,
           spoken: t.casual,
           formal: t.formal,
           domain: t.scene,
         })),
-        confusablePairs: (mod.CONFUSABLE_WORD_PAIRS ?? []).slice(0, 30).map((g) => ({
+        confusablePairs: (readingMod.CONFUSABLE_WORD_PAIRS ?? []).slice(0, 30).map((g) => ({
           id: g.id,
           words: [g.left, g.right],
           diff: g.focus,
           tip: g.quickTip,
         })),
-        legalCards: (mod.LEGAL_NUMBERS_SUBJECTS_CARDS ?? []).map((c) => ({
+        legalCards: (humMod.LEGAL_NUMBERS_SUBJECTS_CARDS ?? []).map((c) => ({
           id: c.id,
           title: c.front,
           category: c.domain,
@@ -362,14 +370,14 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
           rule: c.back,
           source: c.lawSource,
         })),
-        formulas: (mod.CORE_FORMULAS ?? []).map((f) => ({
+        formulas: (cheatMod.CORE_FORMULAS ?? []).map((f) => ({
           id: f.id,
           name: f.name,
           category: f.group,
           formula: f.formula,
           pitfall: f.trick,
         })),
-        docBlocks: (mod.SHENLUN_DOC_BLOCK_CARDS ?? []).map((d) => ({
+        docBlocks: (humMod.SHENLUN_DOC_BLOCK_CARDS ?? []).map((d) => ({
           id: d.id,
           docType: d.stage,
           title: d.scene,
@@ -388,8 +396,43 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
     stats: { mistakeCount: number; customWordCount: number; weakIdiomCount: number; weakLectureCount: number; dueFsrsCount: number };
   } | null>(null);
 
+  useEffect(() => {
+    return registerBackHandler(() => {
+      if (cheatbookPreview) {
+        setCheatbookPreview(null);
+        return true;
+      }
+      if (filteredAudioOpen) {
+        setFilteredAudioOpen(false);
+        return true;
+      }
+      if (confusionView) {
+        setConfusionView(null);
+        return true;
+      }
+      if (section !== 'overview') {
+        setSection('overview');
+        return true;
+      }
+      return false;
+    });
+  }, [cheatbookPreview, filteredAudioOpen, confusionView, section]);
+
+  useEffect(() => {
+    if (!cheatbookPreview) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCheatbookPreview(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [cheatbookPreview]);
+
   const buildRichCheatbook = () =>
-    import('@xingce/core').then(({ buildPreExamCheatbookMarkdown, MARK_LECTURE_PARTS, IDIOM_LIBRARY }) => {
+    Promise.all([
+      import('@xingce/core/v050MaturityEngine'),
+      import('@xingce/core/markLecture'),
+      import('@xingce/core/idiomData'),
+    ]).then(([{ buildPreExamCheatbookMarkdown }, { MARK_LECTURE_PARTS }, { IDIOM_LIBRARY }]) => {
       const lectureTitleMap: Record<string, string> = {};
       for (const part of MARK_LECTURE_PARTS ?? []) {
         for (const topic of part.topics ?? []) {
@@ -486,15 +529,29 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   );
   const causeOptions = useMemo(() => [...new Set(catScopedMistakes.flatMap(item => item.causeTag ? [item.causeTag] : []))], [catScopedMistakes]);
   const search = mistakeQuery.trim().toLowerCase();
-  const filteredMistakes = catScopedMistakes.filter(item => {
-    if (mistakeSubType !== 'all' && item.subType !== mistakeSubType) return false;
-    if (mistakeCause !== 'all' && (item.causeTag ?? 'untagged') !== mistakeCause) return false;
-    if (mistakeUntriedOnly && (item.reviewCount ?? 0) > 0) return false;
-    if (mistakeUncertainOnly && !item.uncertain) return false;
-    if (mistakeRedOnly && classifyMistakeMasteryState(item) !== 'red_card') return false;
-    if (mistakeDue !== 'all' && (item.mastered || (mistakeDue === 'due') !== (!item.nextReviewAt || item.nextReviewAt <= nowMs))) return false;
-    return !search || `${item.prompt} ${item.expectedAnswer} ${item.materialText ?? ''}`.toLowerCase().includes(search);
-  });
+  const filteredMistakes = useMemo(
+    () =>
+      catScopedMistakes.filter((item) => {
+        if (mistakeSubType !== 'all' && item.subType !== mistakeSubType) return false;
+        if (mistakeCause !== 'all' && (item.causeTag ?? 'untagged') !== mistakeCause) return false;
+        if (mistakeUntriedOnly && (item.reviewCount ?? 0) > 0) return false;
+        if (mistakeUncertainOnly && !item.uncertain) return false;
+        if (mistakeRedOnly && classifyMistakeMasteryState(item) !== 'red_card') return false;
+        if (mistakeDue !== 'all' && (item.mastered || (mistakeDue === 'due') !== (!item.nextReviewAt || item.nextReviewAt <= nowMs))) return false;
+        return !search || `${item.prompt} ${item.expectedAnswer} ${item.materialText ?? ''}`.toLowerCase().includes(search);
+      }),
+    [
+      catScopedMistakes,
+      mistakeSubType,
+      mistakeCause,
+      mistakeUntriedOnly,
+      mistakeUncertainOnly,
+      mistakeRedOnly,
+      mistakeDue,
+      nowMs,
+      search,
+    ]
+  );
   const mistakePageCount = Math.max(1, Math.ceil(filteredMistakes.length / MISTAKE_PAGE_SIZE));
   const currentMistakePage = Math.min(mistakePage, mistakePageCount - 1);
 
@@ -1784,7 +1841,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         </Suspense>
       ) : null}
       {cheatbookPreview ? (
-        <div className="modal-backdrop cheatbook-print-overlay" onClick={() => setCheatbookPreview(null)}>
+        <div className="modal-backdrop cheatbook-print-overlay" role="dialog" aria-modal="true" aria-label="考前 7 天专属易错手册" onClick={() => setCheatbookPreview(null)}>
           <div
             className="modal-sheet cheatbook-print-sheet"
             style={{ maxWidth: 640, maxHeight: '86vh', display: 'flex', flexDirection: 'column', gap: 10 }}

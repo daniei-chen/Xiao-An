@@ -46,10 +46,12 @@ import {
   VERBAL_XRAY_CASES,
   buildMegaPrecisionBatch,
   buildPocketFoldableHtml,
+  customMemoryCardFsrsKey,
   exportMemoryCardsToMarkdown,
   generateCubeFoldQuestion,
   parseCustomClozeNote,
   parseExternalStudyNotes,
+  shuffleDrillOptions,
   type ExternalNoteFormat,
   uid,
 } from '@xingce/core';
@@ -237,6 +239,11 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
   const [xrayIdx, setXrayIdx] = useState(0);
   const [qkIdx, setQkIdx] = useState(0);
   const [qkAns, setQkAns] = useState<number | null>(null);
+  const activeQuantKill = useMemo(() => {
+    const raw = QUANT_INSTANT_KILL_DRILLS[qkIdx];
+    const sh = shuffleDrillOptions(raw.options, raw.answerIndex);
+    return { ...raw, options: sh.options, answerIndex: sh.answerIndex };
+  }, [qkIdx]);
 
   // 4. Political Red/Blue + Law Scenario + Hotspots
   const [lhpSub, setLhpSub] = useState<'politics' | 'law' | 'hotspots'>('politics');
@@ -244,6 +251,11 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
   const [pcPick, setPcPick] = useState<boolean | null>(null);
   const [lawIdx, setLawIdx] = useState(0);
   const [lawAns, setLawAns] = useState<number | null>(null);
+  const activeLawScenario = useMemo(() => {
+    const raw = LAW_SCENARIO_DRILLS[lawIdx];
+    const sh = shuffleDrillOptions(raw.options, raw.answerIndex);
+    return { ...raw, options: sh.options, answerIndex: sh.answerIndex };
+  }, [lawIdx]);
   const [hotspots, setHotspots] = useState<HotspotItem[]>([]);
   const [hotVer, setHotVer] = useState('内置月报');
   const [graphCluster, setGraphCluster] = useState<'all' | GraphClusterId>('all');
@@ -380,8 +392,8 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
           deck: c.deck,
           mnemonic: c.mnemonic,
         }))}
-        onRateFsrs={(id, known) => onRecordFsrs?.(`cmem:${id}`, { correct: known, elapsedSec: 5 })}
-        onRateFsrsExact={onRateFsrsExact ? (id, rating) => onRateFsrsExact(`cmem:${id}`, rating) : undefined}
+        onRateFsrs={(id, known) => onRecordFsrs?.(customMemoryCardFsrsKey(id), { correct: known, elapsedSec: 5 })}
+        onRateFsrsExact={onRateFsrsExact ? (id, rating) => onRateFsrsExact(customMemoryCardFsrsKey(id), rating) : undefined}
         onToggleStar={
           onUpdateMemoryCard
             ? (cardId, nextStarred) => onUpdateMemoryCard(cardId, { starred: nextStarred })
@@ -413,7 +425,7 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
           hint: c.source,
           back: c.back,
         }))}
-        onRateFsrs={(id, known) => onRecordFsrs?.(`cmem:${id}`, { correct: known, elapsedSec: 4 })}
+        onRateFsrs={(id, known) => onRecordFsrs?.(customMemoryCardFsrsKey(id), { correct: known, elapsedSec: 4 })}
         onBack={() => {
           setCardAudioOpen(false);
           setCustomCardSubset(null);
@@ -752,7 +764,7 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
             <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span className="chip active" style={{ fontSize: 11, padding: '4px 10px' }}>
-                  {QUANT_INSTANT_KILL_DRILLS[qkIdx].methodTag}
+                  {activeQuantKill.methodTag}
                 </span>
                 <button
                   type="button"
@@ -766,9 +778,9 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
                   下一题 ({qkIdx + 1}/{QUANT_INSTANT_KILL_DRILLS.length})
                 </button>
               </div>
-              <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.5 }}>{QUANT_INSTANT_KILL_DRILLS[qkIdx].prompt}</div>
+              <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.5 }}>{activeQuantKill.prompt}</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                {QUANT_INSTANT_KILL_DRILLS[qkIdx].options.map((opt, oi) => (
+                {activeQuantKill.options.map((opt, oi) => (
                   <button
                     key={oi}
                     type="button"
@@ -777,7 +789,7 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
                     disabled={qkAns !== null}
                     onClick={() => {
                       if (qkAns !== null) return;
-                      const q = QUANT_INSTANT_KILL_DRILLS[qkIdx];
+                      const q = activeQuantKill;
                       const correct = oi === q.answerIndex;
                       triggerHaptic(correct ? 'success' : 'error');
                       setQkAns(oi);
@@ -801,9 +813,9 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
               {qkAns !== null ? (
                 <div className="card card-blue" style={{ padding: 12, fontSize: 12, lineHeight: 1.5 }}>
                   <div style={{ fontWeight: 700, color: 'var(--accent)', marginBottom: 4 }}>
-                    秒杀绝招：{QUANT_INSTANT_KILL_DRILLS[qkIdx].instantTrick}
+                    秒杀绝招：{activeQuantKill.instantTrick}
                   </div>
-                  {QUANT_INSTANT_KILL_DRILLS[qkIdx].explanation}
+                  {activeQuantKill.explanation}
                 </div>
               ) : null}
             </div>
@@ -910,7 +922,7 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
           {lhpSub === 'law' && (
             <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="chip active" style={{ fontSize: 11, padding: '4px 10px' }}>{LAW_SCENARIO_DRILLS[lawIdx].lawTag}</span>
+                <span className="chip active" style={{ fontSize: 11, padding: '4px 10px' }}>{activeLawScenario.lawTag}</span>
                 <button
                   type="button"
                   className="btn btn-soft btn-pill"
@@ -923,9 +935,9 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
                   下一案 ({lawIdx + 1}/{LAW_SCENARIO_DRILLS.length})
                 </button>
               </div>
-              <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.5 }}>{LAW_SCENARIO_DRILLS[lawIdx].scenario}</div>
+              <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.5 }}>{activeLawScenario.scenario}</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {LAW_SCENARIO_DRILLS[lawIdx].options.map((opt, oi) => (
+                {activeLawScenario.options.map((opt, oi) => (
                   <button
                     key={oi}
                     type="button"
@@ -934,7 +946,7 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
                     disabled={lawAns !== null}
                     onClick={() => {
                       if (lawAns !== null) return;
-                      const item = LAW_SCENARIO_DRILLS[lawIdx];
+                      const item = activeLawScenario;
                       const correct = oi === item.answerIndex;
                       triggerHaptic(correct ? 'success' : 'error');
                       setLawAns(oi);
@@ -957,8 +969,8 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
               </div>
               {lawAns !== null ? (
                 <div className="card card-blue" style={{ padding: 12, fontSize: 12, lineHeight: 1.5 }}>
-                  <strong>{LAW_SCENARIO_DRILLS[lawIdx].legalBasis}：</strong>
-                  {LAW_SCENARIO_DRILLS[lawIdx].analysis}
+                  <strong>{activeLawScenario.legalBasis}：</strong>
+                  {activeLawScenario.analysis}
                 </div>
               ) : null}
             </div>

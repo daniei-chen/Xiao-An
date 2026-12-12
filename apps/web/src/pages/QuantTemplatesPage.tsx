@@ -25,7 +25,7 @@ import {
   evaluatePace,
   generateQuantTemplateBatch,
   gradeAnswer,
-  prioritizeUnseenDrills,
+  prioritizeAndShuffleDrills,
   uid,
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
@@ -200,7 +200,7 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
     setEyeMethod(targetMethod);
     const pool =
       targetMethod === 'all' ? QUANT_EYE_DRILLS : QUANT_EYE_DRILLS.filter((d) => d.method === targetMethod);
-    const { batch, totalPool } = prioritizeUnseenDrills(pool, seenIds, 10);
+    const { batch, totalPool } = prioritizeAndShuffleDrills(pool, seenIds, 10);
     setEyeState({
       totalPoolCount: totalPool,
       items: batch.map((d) => ({

@@ -129,10 +129,18 @@ export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    return registerBackHandler(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    const unreg = registerBackHandler(() => {
       onClose();
       return true;
     });
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      unreg();
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -160,7 +168,7 @@ export const CheatsheetModal: React.FC<CheatsheetModalProps> = ({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="高频速查与闪卡" onClick={onClose}>
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="modal-grabber" />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 14 }}>

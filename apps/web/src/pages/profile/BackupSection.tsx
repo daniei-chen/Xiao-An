@@ -55,6 +55,22 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
   const [backupMsg, setBackupMsg] = useState<string>('');
   const [jsonSheetOpen, setJsonSheetOpen] = useState<boolean>(false);
   const [pasteJsonText, setPasteJsonText] = useState<string>('');
+
+  useEffect(() => {
+    if (!jsonSheetOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setJsonSheetOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    const unreg = registerBackHandler(() => {
+      setJsonSheetOpen(false);
+      return true;
+    });
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      unreg();
+    };
+  }, [jsonSheetOpen]);
   const [cloudSnapshots, setCloudSnapshots] = useState<CloudSnapshotMeta[]>([]);
   const [cloudStats, setCloudStats] = useState<CloudSyncStats | null>(null);
   const [cloudLoading, setCloudLoading] = useState(false);
@@ -582,7 +598,7 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
       ) : null}
 
       {jsonSheetOpen ? (
-        <div className="modal-backdrop" onClick={() => setJsonSheetOpen(false)}>
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="粘贴文本备份恢复" onClick={() => setJsonSheetOpen(false)}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-grabber" />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>

@@ -336,7 +336,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const port = Number(process.env.PORT || 3870);
   const host = process.env.HOST || '0.0.0.0';
   const accessLog = process.env.ACCESS_LOG !== 'off';
-  const { server, getReleaseStatus } = createSyncServer({ accessLog });
+  const { server, db, getReleaseStatus } = createSyncServer({ accessLog });
   const releaseStatus = getReleaseStatus();
   if (releaseStatus.mismatch) {
     console.warn(
@@ -384,4 +384,25 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.log(`  在线网页版: http://localhost:${port}/app/`);
     console.log(`  最新 APK: http://localhost:${port}/download/apk`);
   });
+  let shuttingDown = false;
+  const shutdown = () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    server.close(() => {
+      try {
+        db.close();
+      } catch {
+        // ignore double-close
+      }
+      process.exit(0);
+    });
+    setTimeout(() => {
+      try {
+        db.close();
+      } catch {}
+      process.exit(0);
+    }, 5000).unref();
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
 }

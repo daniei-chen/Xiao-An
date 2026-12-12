@@ -55,18 +55,13 @@ public class AudioControlService extends Service {
         );
 
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startForeground(NOTIFICATION_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIFICATION_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
             } else {
                 startForeground(NOTIFICATION_ID, notif);
             }
         } catch (Throwable ignored) {
-            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm != null) {
-                try {
-                    nm.notify(NOTIFICATION_ID, notif);
-                } catch (Throwable ignoredNotify) {}
-            }
+            stopSelf();
         }
         return START_NOT_STICKY;
     }
@@ -123,7 +118,7 @@ public class AudioControlService extends Service {
         PendingIntent stopPending = PendingIntent.getService(this, 14, stopSvc, piFlags);
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_xiaoan)
             .setContentTitle(title)
             .setContentText((playing ? "正在播报 · " : "已暂停 · ") + subtitle)
             .setOngoing(playing)

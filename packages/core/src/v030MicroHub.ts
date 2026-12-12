@@ -305,18 +305,21 @@ function fromReflexPool(
 ): UnifiedMicroDrill[] {
   return shuffleArray(pool)
     .slice(0, perCount)
-    .map((d) => ({
-      id: d.id,
-      sourceModule,
-      category,
-      tagLabel: d.tagLabel,
-      prompt: d.prompt,
-      highlightSegments: d.highlightSegments,
-      options: d.options,
-      answerIndex: d.answerIndex,
-      oneLineVerdict: d.oneLineVerdict,
-      detailExplanation: d.detailExplanation,
-    }));
+    .map((d) => {
+      const shuffled = shuffleDrillOptions(d.options, d.answerIndex);
+      return {
+        id: d.id,
+        sourceModule,
+        category,
+        tagLabel: d.tagLabel,
+        prompt: d.prompt,
+        highlightSegments: d.highlightSegments,
+        options: shuffled.options,
+        answerIndex: shuffled.answerIndex,
+        oneLineVerdict: d.oneLineVerdict,
+        detailExplanation: d.detailExplanation,
+      };
+    });
 }
 
 function fromData3Step(perCount: number): UnifiedMicroDrill[] {
@@ -492,22 +495,19 @@ export function buildReflexSprintPool(count = 60): UnifiedMicroDrill[] {
       if (combined.length >= count) break;
       if (seen.has(d.id)) continue;
       seen.add(d.id);
-      const batch = buildMegaPrecisionBatch(d.subject, 1);
-      const one = batch[0];
-      if (one) {
-        combined.push({
-          id: one.id,
-          sourceModule: megaSubjectLabel(one.subject),
-          category: megaSubjectToCategory(one.subject),
-          tagLabel: one.topic,
-          prompt: one.prompt,
-          options: one.options,
-          answerIndex: one.answerIndex,
-          oneLineVerdict: one.oneLineVerdict,
-          detailExplanation: one.detailExplanation,
-          optionAudit: [...one.optionAudit],
-        });
-      }
+      const shuffled = shuffleDrillOptions(d.options, d.answerIndex, d.optionAudit);
+      combined.push({
+        id: d.id,
+        sourceModule: megaSubjectLabel(d.subject),
+        category: megaSubjectToCategory(d.subject),
+        tagLabel: d.topic,
+        prompt: d.prompt,
+        options: shuffled.options,
+        answerIndex: shuffled.answerIndex,
+        oneLineVerdict: d.oneLineVerdict,
+        detailExplanation: d.detailExplanation,
+        optionAudit: shuffled.optionAudit ?? [...d.optionAudit],
+      });
     }
   }
   const safeCount = Math.max(0, Math.min(count, combined.length));
@@ -694,16 +694,6 @@ export function recommendTargetedMicroDrill(
         mistakeCount: topCount,
         category: 'judgment',
         items: fromLogicTranslation(count),
-      };
-    case 'argument_pk':
-      return {
-        targetKey: topKey,
-        title: '削弱加强力度 PK',
-        badge: '论证二选一',
-        reason: `未掌握错题中削弱/加强论证占 ${topCount} 道，拆桥/他因/因果倒置高对比速判。`,
-        mistakeCount: topCount,
-        category: 'judgment',
-        items: fromArgumentPk(count),
       };
     case 'shenlun_subheading':
       return {

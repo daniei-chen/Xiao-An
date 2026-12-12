@@ -79,6 +79,46 @@ export function prioritizeUnseenDrills<T extends { id: string }>(
   };
 }
 
+/**
+ * 在 prioritizeUnseenDrills 基础上对每题选项做无偏置洗牌，并同步重排 optionAudit（不修改原数组）。
+ */
+export function prioritizeAndShuffleDrills<
+  T extends {
+    id: string;
+    options: readonly string[];
+    answerIndex: number;
+    optionAudit?: readonly string[];
+  },
+>(items: readonly T[], seenIds: readonly string[] | undefined, count: number): PrioritizedDrillBatch<T> {
+  const picked = prioritizeUnseenDrills(items, seenIds, count);
+  const shuffledBatch = picked.batch.map((item) => {
+    if (!Array.isArray(item.options) || item.options.length < 2) {
+      return item;
+    }
+    const hasAudit = Array.isArray(item.optionAudit) && item.optionAudit.length === item.options.length;
+    const tagged = item.options.map((text, idx) => ({
+      text,
+      isCorrect: idx === item.answerIndex,
+      audit: hasAudit ? item.optionAudit![idx] : undefined,
+    }));
+    for (let i = tagged.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [tagged[i], tagged[j]] = [tagged[j], tagged[i]];
+    }
+    const nextAns = tagged.findIndex((t) => t.isCorrect);
+    return {
+      ...item,
+      options: tagged.map((t) => t.text),
+      answerIndex: nextAns >= 0 ? nextAns : item.answerIndex,
+      ...(hasAudit ? { optionAudit: tagged.map((t) => t.audit ?? '') } : {}),
+    };
+  });
+  return {
+    ...picked,
+    batch: shuffledBatch,
+  };
+}
+
 export interface QuestionErrataInput {
   questionId: string;
   moduleTitle: string;

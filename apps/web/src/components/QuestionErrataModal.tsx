@@ -26,10 +26,18 @@ export const QuestionErrataModal: React.FC<QuestionErrataModalProps> = ({ target
     setReason(ERRATA_REASONS[0]);
     setNote('');
     setStatus({ kind: 'idle' });
-    return registerBackHandler(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    const unreg = registerBackHandler(() => {
       onClose();
       return true;
     });
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      unreg();
+    };
   }, [target, onClose]);
 
   const existingPatch = useMemo(
@@ -43,7 +51,7 @@ export const QuestionErrataModal: React.FC<QuestionErrataModalProps> = ({ target
     e.preventDefault();
     setStatus({ kind: 'sending' });
     try {
-      const { buildQuestionErrataPayload } = await import('@xingce/core');
+      const { buildQuestionErrataPayload } = await import('@xingce/core/v050MaturityEngine');
       const payload = buildQuestionErrataPayload({
         questionId: target.questionId,
         moduleTitle: target.moduleTitle,
@@ -66,7 +74,7 @@ export const QuestionErrataModal: React.FC<QuestionErrataModalProps> = ({ target
 
   const handleCopyLocal = async () => {
     try {
-      const { buildQuestionErrataPayload } = await import('@xingce/core');
+      const { buildQuestionErrataPayload } = await import('@xingce/core/v050MaturityEngine');
       const payload = buildQuestionErrataPayload({
         questionId: target.questionId,
         moduleTitle: target.moduleTitle,
@@ -83,7 +91,7 @@ export const QuestionErrataModal: React.FC<QuestionErrataModalProps> = ({ target
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="题目纠错与勘误反馈" onClick={onClose}>
       <div
         className="modal-sheet"
         style={{ maxWidth: 480, display: 'flex', flexDirection: 'column', gap: 12 }}

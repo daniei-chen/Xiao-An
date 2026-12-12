@@ -25,6 +25,7 @@ import {
   generateMixGrowthBatch,
   generateTruncationStrategyBatch,
   generateTwoPeriodRatioBatch,
+  prioritizeAndShuffleDrills,
   prioritizeUnseenDrills,
 } from '@xingce/core';
 import { PracticeRunner } from '../components/PracticeRunner';
@@ -151,7 +152,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   };
 
   const launchQuickPitfall = () => {
-    const { batch, totalPool } = prioritizeUnseenDrills(DATA_QUICK_PITFALL_DRILLS, seenIds, 10);
+    const { batch, totalPool } = prioritizeAndShuffleDrills(DATA_QUICK_PITFALL_DRILLS, seenIds, 10);
     setMicroRunner({
       title: '5 秒微表找坑',
       subType: 'data_quick_pitfall',
@@ -171,7 +172,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   };
 
   const launchMentalJudge = () => {
-    const { batch, totalPool } = prioritizeUnseenDrills(DATA_MENTAL_JUDGE_DRILLS, seenIds, 10);
+    const { batch, totalPool } = prioritizeAndShuffleDrills(DATA_MENTAL_JUDGE_DRILLS, seenIds, 10);
     setMicroRunner({
       title: '不动笔 10 秒速判',
       subType: 'data_mental_judge',
@@ -191,7 +192,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
   };
 
   const launchFormulaReflex = () => {
-    const { batch, totalPool } = prioritizeUnseenDrills(DATA_FORMULA_REFLEX_DRILLS, seenIds, 10);
+    const { batch, totalPool } = prioritizeAndShuffleDrills(DATA_FORMULA_REFLEX_DRILLS, seenIds, 10);
     setMicroRunner({
       title: '5 秒公式瞬识',
       subType: 'data_formula_reflex',
@@ -212,7 +213,7 @@ export const DataAnalysisPage: React.FC<DataAnalysisPageProps> = ({
 
   const launchQualitative = (kind: 'fixed' | 'mix' | 'tp' | 'iy') => {
     if (kind === 'fixed') {
-      const { batch, totalPool } = prioritizeUnseenDrills(DATA_QUALITATIVE_DRILLS, seenIds, 10);
+      const { batch, totalPool } = prioritizeAndShuffleDrills(DATA_QUALITATIVE_DRILLS, seenIds, 10);
       setMicroRunner({
         title: '3 秒定性快判 · 精选',
         subType: 'data_qualitative',

@@ -28,10 +28,18 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    return registerBackHandler(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onSkip();
+    };
+    window.addEventListener('keydown', onKey);
+    const unreg = registerBackHandler(() => {
       onSkip();
       return true;
     });
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      unreg();
+    };
   }, [open, onSkip]);
 
   if (!open) return null;
@@ -52,7 +60,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onSkip}>
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="30 秒极简建档" onClick={onSkip}>
       <div
         className="modal-sheet"
         style={{ maxWidth: 460, display: 'flex', flexDirection: 'column', gap: 12 }}

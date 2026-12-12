@@ -361,7 +361,7 @@ export const READING_DISTRACTOR_DRILLS: ReflexMicroDrill[] = [
     ],
     answerIndex: 1,
     oneLineVerdict: '「北…南…东…」分地域平铺结构（总分/分分结构）必须抽象提取它们的「最大公约数」（多区域生态价值）！',
-    detailExplanation: '千万别只选某个单一地方的功效（A、C、D均犯以偏概全）。',
+    detailExplanation: '千万别只选某个单一地方的功效，局部片面概括或比较难度均犯了以偏概全。',
   },
   {
     id: 'rd_35',
@@ -425,7 +425,7 @@ export const READING_DISTRACTOR_DRILLS: ReflexMicroDrill[] = [
     ],
     answerIndex: 0,
     oneLineVerdict: '合理引申必须在原文病灶正反面上做对称转化：「盲目照搬、缺本土文脉」→「深挖本土特色、差异化」！',
-    detailExplanation: '引申不等于天马行空（B太极端，C、D无中生有），而是围绕问题根源给正面出路。',
+    detailExplanation: '引申不等于天马行空（立法取缔过于极端，猜测朋友圈炫耀或比较建造成本均属无中生有），而是围绕问题根源给正面出路。',
   },
 ];
 

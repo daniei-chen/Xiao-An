@@ -91,7 +91,9 @@ function computeDeckHealthSummary(cards, fsrsStates = {}, nowMs = Date.now()) {
         for (const card of list) {
             if (card.starred)
                 starredCount += 1;
-            const fs = fsrsStates[`cmem:${card.id}`] ?? fsrsStates[`custom_memory_card:${card.id}`];
+            const fs = fsrsStates[`custom_card:${card.id}`] ??
+                fsrsStates[`cmem:${card.id}`] ??
+                fsrsStates[`custom_memory_card:${card.id}`];
             if (!fs) {
                 dueCount += 1;
                 dueCardIds.push(card.id);

@@ -188,34 +188,41 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
 
   const startBedtimeRadio = () => {
     triggerHaptic('light');
-    void import('@xingce/core').then((mod) => {
+    void Promise.all([
+      import('@xingce/core/theoryV020Data'),
+      import('@xingce/core/commonSenseCards'),
+      import('@xingce/core/shenlun'),
+      import('@xingce/core/readingFragments'),
+      import('@xingce/core/v070ReflexHumanities'),
+      import('@xingce/core/cheatsheet'),
+    ]).then(([theoryMod, csMod, shenlunMod, readingMod, humMod, cheatMod]) => {
       const channels = buildSmartRadioChannels(payload, {
-        redBlueCards: (mod.THEORY_RED_BLUE_CARDS ?? []).map((rb) => ({
+        redBlueCards: (theoryMod.THEORY_RED_BLUE_CARDS ?? []).map((rb) => ({
           id: rb.id,
           tag: rb.topicTag,
           statement: rb.concept,
           verdict: true,
           correction: `${rb.blueAccurate}（陷阱：${rb.redTrap}）`,
         })),
-        commonCards: (mod.COMMON_SENSE_COMPARE_CARDS ?? []).slice(0, 24).map((c) => ({
+        commonCards: (csMod.COMMON_SENSE_COMPARE_CARDS ?? []).slice(0, 24).map((c) => ({
           id: c.id,
           title: c.title,
           subtitle: c.domain,
           keyPoint: `${c.leftLabel} vs ${c.rightLabel}：${c.distinctionTip}`,
         })),
-        shenlunTerms: (mod.FORMAL_TERM_PAIRS ?? []).map((t) => ({
+        shenlunTerms: (shenlunMod.FORMAL_TERM_PAIRS ?? []).map((t) => ({
           id: t.id,
           spoken: t.casual,
           formal: t.formal,
           domain: t.scene,
         })),
-        confusablePairs: (mod.CONFUSABLE_WORD_PAIRS ?? []).slice(0, 30).map((g) => ({
+        confusablePairs: (readingMod.CONFUSABLE_WORD_PAIRS ?? []).slice(0, 30).map((g) => ({
           id: g.id,
           words: [g.left, g.right],
           diff: g.focus,
           tip: g.quickTip,
         })),
-        legalCards: (mod.LEGAL_NUMBERS_SUBJECTS_CARDS ?? []).map((c) => ({
+        legalCards: (humMod.LEGAL_NUMBERS_SUBJECTS_CARDS ?? []).map((c) => ({
           id: c.id,
           title: c.front,
           category: c.domain,
@@ -223,14 +230,14 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
           rule: c.back,
           source: c.lawSource,
         })),
-        formulas: (mod.CORE_FORMULAS ?? []).map((f) => ({
+        formulas: (cheatMod.CORE_FORMULAS ?? []).map((f) => ({
           id: f.id,
           name: f.name,
           category: f.group,
           formula: f.formula,
           pitfall: f.trick,
         })),
-        docBlocks: (mod.SHENLUN_DOC_BLOCK_CARDS ?? []).map((d) => ({
+        docBlocks: (humMod.SHENLUN_DOC_BLOCK_CARDS ?? []).map((d) => ({
           id: d.id,
           docType: d.stage,
           title: d.scene,
@@ -268,18 +275,22 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
     if (extraAssets.commonSenseCards.length > 0 && extraAssets.shenlunTerms.length > 0) return;
 
     let cancelled = false;
-    import('@xingce/core').then((mod) => {
+    Promise.all([
+      import('@xingce/core/commonSenseCards'),
+      import('@xingce/core/shenlun'),
+      import('@xingce/core/markLecture'),
+    ]).then(([csMod, shenlunMod, lectureMod]) => {
       if (cancelled) return;
       const weakSet = new Set(readWeakLectureIds(payload));
       const csCards = [
-        ...(mod.COMMON_SENSE_TIMELINE_CARDS ?? []).slice(0, 20).map((c) => ({
+        ...(csMod.COMMON_SENSE_TIMELINE_CARDS ?? []).slice(0, 20).map((c) => ({
           id: c.id,
           category: c.era,
           title: `${c.year} · ${c.event}`,
           subtitle: c.significance,
           keyPoint: `${c.significance}｜考点：${c.examPoint}`,
         })),
-        ...(mod.COMMON_SENSE_COMPARE_CARDS ?? []).slice(0, 20).map((c) => ({
+        ...(csMod.COMMON_SENSE_COMPARE_CARDS ?? []).slice(0, 20).map((c) => ({
           id: c.id,
           category: c.domain,
           title: c.title,
@@ -287,14 +298,14 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
           keyPoint: `${c.leftLabel}：${c.leftDetail}｜${c.rightLabel}：${c.rightDetail}｜辨析：${c.distinctionTip}`,
         })),
       ];
-      const shenlunTerms = (mod.FORMAL_TERM_PAIRS ?? []).map((t) => ({
+      const shenlunTerms = (shenlunMod.FORMAL_TERM_PAIRS ?? []).map((t) => ({
         id: t.id,
         spoken: t.casual,
         formal: t.formal,
         domain: t.scene,
       }));
       const weakTopics: { id: string; title: string; partTitle?: string; summary?: string }[] = [];
-      for (const part of mod.MARK_LECTURE_PARTS ?? []) {
+      for (const part of lectureMod.MARK_LECTURE_PARTS ?? []) {
         for (const topic of part.topics ?? []) {
           if (weakSet.has(topic.id)) {
             weakTopics.push({

@@ -70,7 +70,7 @@ export async function submitDiagnosticSnapshot(
     typeof window !== 'undefined' ? `${window.innerWidth}x${window.innerHeight}` : 'unknown';
   const platform = isRunningInCapacitor() ? 'android-capacitor' : 'web';
 
-  const { buildSanitizedDiagnosticReport } = await import('@xingce/core');
+  const { buildSanitizedDiagnosticReport } = await import('@xingce/core/v090MaturityOs');
   const report = buildSanitizedDiagnosticReport({
     appVersion: APP_VERSION,
     versionCode: APP_VERSION_CODE,

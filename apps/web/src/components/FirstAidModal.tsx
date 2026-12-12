@@ -34,7 +34,7 @@ export const FirstAidModal: React.FC<FirstAidModalProps> = ({ open, onClose }) =
     PRE_EXAM_FIRST_AID_SECTIONS[0];
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="考前 5 分钟急救包" onClick={onClose}>
       <div
         className="modal-sheet"
         style={{ maxWidth: 640, maxHeight: '88vh', display: 'flex', flexDirection: 'column', gap: 10 }}

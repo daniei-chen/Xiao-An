@@ -11,6 +11,7 @@ exports.buildQuadrantRescueBatch = buildQuadrantRescueBatch;
 const fsrs_js_1 = require("./fsrs.js");
 const idioms_js_1 = require("./idioms.js");
 const theory_js_1 = require("./theory.js");
+const storage_js_1 = require("./storage.js");
 /* ============================================================================
  * v0.2.0 Wave 1：FSRS-5 Pro 自适应记忆引擎
  *   1. 目标留存率（85% / 90% / 95%）精确反解复习间隔
@@ -250,7 +251,7 @@ function computeUniversalRescueQueue(payload = {}, nowMs = Date.now(), options =
     // 8. 私人记忆卡（customMemoryCards）
     if (filterKind === 'all' || filterKind === 'custom_memory_card') {
         for (const card of payload.auxiliaryState?.customMemoryCards ?? []) {
-            const cardId = `custom_card:${card.id}`;
+            const cardId = (0, storage_js_1.customMemoryCardFsrsKey)(card.id);
             const fs = fsrsStates[cardId];
             const lastAt = fs?.lastReviewAt ?? card.updatedAt ?? card.createdAt ?? nowMs - DAY_MS;
             const stab = fs?.stability ?? 1.0;

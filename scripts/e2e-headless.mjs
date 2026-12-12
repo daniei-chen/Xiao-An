@@ -1067,10 +1067,62 @@ async function run() {
     );
     await assertNoOverflow('DeckHealthPanel 卡组健康度总览');
 
+    // 13c. Path 34: v1.0.1 P0 regressions (> ArrowDown+Enter, Esc closes CheatsheetModal, warmPaper .card bg)
+    await backToHome();
+    await client.eval(`document.querySelector('[aria-label="公式、闪卡与避坑速查"]')?.click()`);
+    await waitUntil(() => client.eval(`Boolean(document.querySelector('[aria-label="高频速查与闪卡"]'))`));
+    await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', windowsVirtualKeyCode: 27 });
+    await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', windowsVirtualKeyCode: 27 });
+    await waitUntil(() => client.eval(`!document.querySelector('[aria-label="高频速查与闪卡"]')`));
+
+    await client.eval(`document.querySelector('[aria-label*="搜索"]')?.click()`);
+    await waitUntil(() => client.eval(`Boolean(document.querySelector('input[type="search"]'))`));
+    await client.eval(`(() => {
+      const inp = document.querySelector('input[type="search"]');
+      if (!inp) return;
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(inp, '>');
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await waitUntil(() => client.eval(`document.body.innerText.includes('60 秒条件反射极限冲刺')`));
+    await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowDown', windowsVirtualKeyCode: 40 });
+    await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowDown', windowsVirtualKeyCode: 40 });
+    await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', windowsVirtualKeyCode: 13 });
+    await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', windowsVirtualKeyCode: 13 });
+    await waitUntil(() =>
+      client.eval(`!document.querySelector('input[type="search"]') && document.body.innerText.includes('FSRS-5 Pro')`)
+    );
+    await backToHome();
+
+    await client.send('Emulation.setDeviceMetricsOverride', {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await client.eval(`window.dispatchEvent(new Event('resize'));`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('.floating-tab-bar'))`)
+    );
+    await switchMobileTab('我的');
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('.profile-entry')].find(el => el.textContent.includes('学习偏好'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() => client.eval(`Boolean(document.querySelector('[aria-label="护眼暖纸色主题"]'))`));
+    await client.eval(`document.querySelector('[aria-label="护眼暖纸色主题"]')?.click()`);
+    await waitUntil(() =>
+      client.eval(`(() => {
+        const card = document.querySelector('.card');
+        return card ? getComputedStyle(card).backgroundColor === 'rgb(255, 252, 243)' : false;
+      })()`)
+    );
+    await client.eval(`document.querySelector('[aria-label="护眼暖纸色主题"]')?.click()`);
+
     assert.equal(client.exceptions.length, 0, `未捕获异常: ${client.exceptions.join('; ')}`);
     assert.equal(client.consoleErrors.length, 0, `控制台错误: ${client.consoleErrors.join('; ')}`);
 
-    console.log('[e2e-headless] ✅ 33 条端到端路径（v1.0.0 160精题逐项判据/>指令面板/60s冲刺/DeckHealthPanel/全站检索收卡/里程碑/战报/缓存自检 + 全能力零横向溢出）全部通过，0 异常 0 报错');
+    console.log('[e2e-headless] ✅ 34 条端到端路径（v1.0.1 >指令键选/Esc关速查/warmPaper卡片色 + 160精题/60s冲刺/DeckHealthPanel/检索收卡/里程碑/战报/缓存自检）全部通过，0 异常 0 报错');
   } finally {
     if (client) {
       try {

@@ -32,6 +32,8 @@ export const DEFAULT_RATE_LIMITS = {
   feedbackPerIp: { max: 30, windowMs: 60 * 60_000 },
   diagnosticsPerIp: { max: 30, windowMs: 60 * 60_000 },
   syncPerIp: { max: 120, windowMs: 60_000 },
+  syncPerUser: { max: 60, windowMs: 60_000 },
+  authSensitivePerUser: { max: 10, windowMs: 15 * 60_000 },
 };
 
 export const ADMIN_SESSION_TTL_MS = 8 * 3600_000;

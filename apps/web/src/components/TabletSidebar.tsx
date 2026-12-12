@@ -3,6 +3,7 @@ import { BookOpen, Clock3, Keyboard, Moon, PanelLeftClose, PanelLeftOpen, PenToo
 import { ThemeMode, UserProfile } from '@xingce/core';
 import { AvatarBadge } from './AvatarBadge';
 import { PillTabItem } from './SlidingPillTabBar';
+import { useFocusTimerLiveBadge } from '../hooks/useFocusTimer';
 
 interface TabletSidebarProps<T extends string> {
   tabs: PillTabItem<T>[];
@@ -46,6 +47,8 @@ export function TabletSidebar<T extends string>({
   onToggleTheme,
   onOpenShortcuts,
 }: TabletSidebarProps<T>) {
+  const subscribedLiveFocusBadge = useFocusTimerLiveBadge();
+  const resolvedFocusBadge = liveFocusBadge !== undefined ? liveFocusBadge : subscribedLiveFocusBadge;
   const navRef = useRef<HTMLElement>(null);
   const activeIndex = Math.max(0, tabs.findIndex((t) => t.id === activeTab));
   const draggingRef = useRef(false);
@@ -268,7 +271,7 @@ export function TabletSidebar<T extends string>({
             </span>
           </button>
         ) : null}
-        {liveFocusBadge && onJumpFocus ? (
+        {resolvedFocusBadge && onJumpFocus ? (
           <button
             type="button"
             className="tablet-tool-item tabular"
@@ -278,11 +281,11 @@ export function TabletSidebar<T extends string>({
               fontWeight: 700,
             }}
             onClick={onJumpFocus}
-            title={`专注计时中 ${liveFocusBadge}`}
-            aria-label={`专注计时中 ${liveFocusBadge}`}
+            title={`专注计时中 ${resolvedFocusBadge}`}
+            aria-label={`专注计时中 ${resolvedFocusBadge}`}
           >
             <Clock3 size={16} strokeWidth={2.2} />
-            <span className="tablet-tool-label">专注 {liveFocusBadge}</span>
+            <span className="tablet-tool-label">专注 {resolvedFocusBadge}</span>
           </button>
         ) : null}
         <button

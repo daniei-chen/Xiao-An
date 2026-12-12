@@ -17,6 +17,7 @@ import {
   installNativeDownloadedApk,
   isTrustedDownloadUrl,
   isValidSha256Hex,
+  registerBackHandler,
   startNativeApkDownload,
   subscribeApkDownloadEvent,
   supportsNativeInAppUpdate,
@@ -123,8 +124,27 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     onDismiss();
   };
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !release.forceUpdate && !isBusy) {
+        onDismiss();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    const unreg = registerBackHandler(() => {
+      if (!release.forceUpdate && !isBusy) {
+        onDismiss();
+      }
+      return true;
+    });
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      unreg();
+    };
+  }, [release.forceUpdate, isBusy, onDismiss]);
+
   return (
-    <div className="modal-backdrop" onClick={handleClose}>
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="版本更新" onClick={handleClose}>
       <div
         className="modal-sheet"
         style={{ maxWidth: 440, borderRadius: 24, padding: '18px 20px 22px' }}

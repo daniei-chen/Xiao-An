@@ -1,11 +1,13 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AuxiliaryDrillPrefs,
+  FocusSession,
   LastActivityHint,
   ParsedSharedCard,
   PlanTodoItem,
   PracticeQuestion,
   SharedImportClassification,
+  customMemoryCardFsrsKey,
   generateDailyWarmupBatch,
   uid,
 } from '@xingce/core';
@@ -24,7 +26,7 @@ import {
   IconProfile,
   IconReview,
 } from './components/TabIcons';
-import { useFocusTimer } from './hooks/useFocusTimer';
+import { startFocusForPlanItem, useFocusTimerHost } from './hooks/useFocusTimer';
 import { useViewport } from './hooks/useViewport';
 import { PracticeHome, PracticeRoute, SiteAnnouncement } from './pages/PracticeHome';
 import { useAppStore } from './store/useAppStore';
@@ -215,17 +217,24 @@ function describeRouteActivity(route: PracticeRoute): Omit<LastActivityHint, 'ti
   }
 }
 
+const FocusTimerDaemon: React.FC<{
+  soundEnabled: boolean;
+  onSaveSession: (session: FocusSession) => void;
+  onCompletePlan: (planId: string) => void;
+}> = React.memo(({ soundEnabled, onSaveSession, onCompletePlan }) => {
+  useFocusTimerHost(soundEnabled, onSaveSession, onCompletePlan);
+  return null;
+});
+
 export const App: React.FC = () => {
   const store = useAppStore();
   const [launching, setLaunching] = useState(true);
   const finishLaunch = useCallback(() => setLaunching(false), []);
-  // Root persistent focus timer: survives tab switches, refreshes & note/sound edits
-  const focusTimer = useFocusTimer(
-    store.payload.preferences.soundEnabled,
-    store.addFocusSession,
-    (planId) => {
+  const handleCompleteLinkedPlan = useCallback(
+    (planId: string) => {
       store.completePlanTodoById(planId);
-    }
+    },
+    [store.completePlanTodoById]
   );
 
   const [activeTab, setActiveTab] = useState<MainTab>('practice');
@@ -261,19 +270,23 @@ export const App: React.FC = () => {
         ? window.location.origin
         : '');
 
-  const todayStartMs = new Date(
-    new Date().getFullYear(),
-    new Date().getMonth(),
-    new Date().getDate()
-  ).getTime();
-  const localTodayFocusMinutes = Math.round(
-    store.payload.focusSessions
-      .filter((s) => s.timestamp >= todayStartMs && s.actualSeconds > 0)
-      .reduce((acc, s) => acc + s.actualSeconds, 0) / 60
-  );
-  const localTodayQuestions = store.payload.records
-    .filter((r) => r.timestamp >= todayStartMs && r.totalCount > 0)
-    .reduce((acc, r) => acc + r.totalCount, 0);
+  const { localTodayFocusMinutes, localTodayQuestions } = useMemo(() => {
+    const nowDate = new Date();
+    const todayStartMs = new Date(
+      nowDate.getFullYear(),
+      nowDate.getMonth(),
+      nowDate.getDate()
+    ).getTime();
+    const mins = Math.round(
+      store.payload.focusSessions
+        .filter((s) => s.timestamp >= todayStartMs && s.actualSeconds > 0)
+        .reduce((acc, s) => acc + s.actualSeconds, 0) / 60
+    );
+    const qs = store.payload.records
+      .filter((r) => r.timestamp >= todayStartMs && r.totalCount > 0)
+      .reduce((acc, r) => acc + r.totalCount, 0);
+    return { localTodayFocusMinutes: mins, localTodayQuestions: qs };
+  }, [store.payload.focusSessions, store.payload.records]);
 
   const urgentRescueCount = useMemo(() => {
     const now = Date.now();
@@ -346,11 +359,15 @@ export const App: React.FC = () => {
       return;
     }
     let cancelled = false;
-    void import('@xingce/core').then((mod) => {
+    void Promise.all([
+      import('@xingce/core/v100UnifiedEngine'),
+      import('@xingce/core/v070MemoryOs'),
+      import('@xingce/core/idioms'),
+    ]).then(([unifiedMod, memMod, idiomsMod]) => {
       if (cancelled) return;
-      const card = mod.parseSharedTextToCard(sharedText, mod.getAllIdioms?.() ?? []);
+      const card = unifiedMod.parseSharedTextToCard(sharedText, idiomsMod.getAllIdioms?.() ?? []);
       setParsedShare(card);
-      setShareClassification(mod.classifySharedImportText(sharedText));
+      setShareClassification(memMod.classifySharedImportText(sharedText));
     });
     return () => {
       cancelled = true;
@@ -566,40 +583,70 @@ export const App: React.FC = () => {
     scrollPageToTop(false);
   }, [activeTab, practiceRoute.view]);
 
-  // Root Android hardware back-button handler (LIFO: subpages & modals override this first)
+  const backStateRef = useRef({
+    shortcutHelpOpen,
+    updateModalOpen,
+    updateResult,
+    searchOpen,
+    firstAidOpen,
+    scratchpadOpen,
+    cheatsheetOpen,
+    sharedText,
+    activeTab,
+    practiceRouteView: practiceRoute.view,
+  });
+  backStateRef.current = {
+    shortcutHelpOpen,
+    updateModalOpen,
+    updateResult,
+    searchOpen,
+    firstAidOpen,
+    scratchpadOpen,
+    cheatsheetOpen,
+    sharedText,
+    activeTab,
+    practiceRouteView: practiceRoute.view,
+  };
+
+  // Root Android hardware back-button handler: registered ONCE so LIFO order never drifts above child views
   useEffect(() => {
     return registerBackHandler(() => {
-      if (shortcutHelpOpen) {
+      const st = backStateRef.current;
+      if (st.shortcutHelpOpen) {
         setShortcutHelpOpen(false);
         return true;
       }
-      if (updateModalOpen) {
-        if (!updateResult?.release?.forceUpdate) {
+      if (st.updateModalOpen) {
+        if (!st.updateResult?.release?.forceUpdate) {
           setUpdateModalOpen(false);
         }
         return true;
       }
-      if (searchOpen) {
+      if (st.sharedText) {
+        setSharedText(null);
+        return true;
+      }
+      if (st.searchOpen) {
         setSearchOpen(false);
         return true;
       }
-      if (firstAidOpen) {
+      if (st.firstAidOpen) {
         setFirstAidOpen(false);
         return true;
       }
-      if (scratchpadOpen) {
+      if (st.scratchpadOpen) {
         setScratchpadOpen(false);
         return true;
       }
-      if (cheatsheetOpen) {
+      if (st.cheatsheetOpen) {
         setCheatsheetOpen(false);
         return true;
       }
-      if (activeTab === 'practice' && practiceRoute.view !== 'home') {
+      if (st.activeTab === 'practice' && st.practiceRouteView !== 'home') {
         setPracticeRoute({ view: 'home' });
         return true;
       }
-      if (activeTab !== 'practice') {
+      if (st.activeTab !== 'practice') {
         setActiveTab('practice');
         return true;
       }
@@ -612,7 +659,7 @@ export const App: React.FC = () => {
       window.setTimeout(() => setExitToast(false), 1800);
       return true;
     });
-  }, [updateModalOpen, updateResult, searchOpen, firstAidOpen, scratchpadOpen, cheatsheetOpen, activeTab, practiceRoute.view]);
+  }, []);
 
   const handleNavigate = (route: PracticeRoute) => {
     triggerHaptic('light');
@@ -668,13 +715,18 @@ export const App: React.FC = () => {
 
   const handleStartPlanFocus = (todo: PlanTodoItem) => {
     triggerHaptic('light');
-    focusTimer.startFocusForPlan({ id: todo.id, title: todo.title, mins: todo.mins });
+    startFocusForPlanItem({ id: todo.id, title: todo.title, mins: todo.mins });
     setActiveTab('focus');
     scrollPageToTop(false);
   };
 
   return (
     <PracticeDraftScope.Provider key={`${store.authUser?.id ?? 'local'}:${store.payload.resetAt ?? 0}`} value={`${store.authUser?.id ?? 'local'}:${store.payload.resetAt ?? 0}`}>
+      <FocusTimerDaemon
+        soundEnabled={store.payload.preferences.soundEnabled}
+        onSaveSession={store.addFocusSession}
+        onCompletePlan={handleCompleteLinkedPlan}
+      />
       {launching ? (
         <Suspense fallback={<div className="launch-screen" />}>
           <LaunchScreen onFinish={finishLaunch} />
@@ -688,7 +740,6 @@ export const App: React.FC = () => {
           collapsed={sidebarCollapsed}
           profile={store.payload.profile}
           isSignedIn={Boolean(store.authUser)}
-          liveFocusBadge={activeTab !== 'focus' ? focusTimer.liveBadgeText : null}
           onJumpFocus={jumpToFocusTab}
           onJumpProfile={() => handleSelectTab('profile')}
           onToggleCollapse={() => {
@@ -726,7 +777,6 @@ export const App: React.FC = () => {
               targetExamName={store.payload.preferences.targetExamName}
               targetExamDate={store.payload.preferences.targetExamDate}
               lastActivity={store.payload.preferences.lastActivity}
-              liveFocusBadge={focusTimer.liveBadgeText}
               urgentRescueCount={urgentRescueCount}
               announcement={siteAnnouncement}
               onDismissAnnouncement={dismissSiteAnnouncement}
@@ -1069,7 +1119,6 @@ export const App: React.FC = () => {
             onToggleSound={() =>
               store.updatePreferences({ soundEnabled: !store.payload.preferences.soundEnabled })
             }
-            timer={focusTimer}
             authToken={store.authToken}
             currentUserId={store.authUser?.id}
             serverBaseUrl={resolvedServerBaseUrl}
@@ -1362,7 +1411,7 @@ export const App: React.FC = () => {
                     }));
                     store.addCustomMemoryCardsBulk(built);
                     built.forEach((c) => {
-                      store.recordUnifiedFsrsOutcome(`custom_memory_card:${c.id}`, { correct: false, elapsedSec: 10 });
+                      store.recordUnifiedFsrsOutcome(customMemoryCardFsrsKey(c.id), { correct: false, elapsedSec: 10 });
                     });
                   } else {
                     const first = shareClassification.cards[0];
@@ -1374,7 +1423,7 @@ export const App: React.FC = () => {
                       source: '系统分享导入',
                     });
                     if (saved) {
-                      store.recordUnifiedFsrsOutcome(`custom_memory_card:${saved.id}`, { correct: false, elapsedSec: 10 });
+                      store.recordUnifiedFsrsOutcome(customMemoryCardFsrsKey(saved.id), { correct: false, elapsedSec: 10 });
                     }
                   }
                   setSharedText(null);

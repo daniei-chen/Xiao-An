@@ -247,6 +247,15 @@ export const StudyReportCardModal: React.FC<StudyReportCardModalProps> = ({
     setRenderedOk(true);
   }, [open, template, report, milestones, dualTrends, payload.profile?.nickname]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const handleDownloadPng = () => {
@@ -268,7 +277,7 @@ export const StudyReportCardModal: React.FC<StudyReportCardModalProps> = ({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="纯本地备考战报图" onClick={onClose}>
       <div
         className="modal-sheet"
         style={{ maxWidth: 460, display: 'flex', flexDirection: 'column', gap: 12 }}

@@ -15,6 +15,7 @@ import {
   LogicTranslationKind,
   MistakeItem,
   PracticeRecord,
+  prioritizeAndShuffleDrills,
   prioritizeUnseenDrills,
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../../components/MicroDrillRunner';
@@ -143,7 +144,7 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
   const startRound = () => {
     triggerHaptic('light');
     if (mode === 'feature_trigger') {
-      const { batch } = prioritizeUnseenDrills(featurePool, seenIds, roundSize);
+      const { batch } = prioritizeAndShuffleDrills(featurePool, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,
@@ -157,7 +158,7 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
         }))
       );
     } else if (mode === 'analogy_secondary') {
-      const { batch } = prioritizeUnseenDrills(analogyPool, seenIds, roundSize);
+      const { batch } = prioritizeAndShuffleDrills(analogyPool, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,
@@ -170,7 +171,7 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
         }))
       );
     } else if (mode === 'logic_translation') {
-      const { batch } = prioritizeUnseenDrills(logicPool, seenIds, roundSize);
+      const { batch } = prioritizeAndShuffleDrills(logicPool, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,
@@ -184,7 +185,7 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
         }))
       );
     } else if (mode === 'argument_pk') {
-      const { batch } = prioritizeUnseenDrills(pkPool, seenIds, roundSize);
+      const { batch } = prioritizeAndShuffleDrills(pkPool, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,
@@ -198,7 +199,7 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
         }))
       );
     } else if (mode === 'logic_breakthrough') {
-      const { batch } = prioritizeUnseenDrills(LOGIC_BREAKTHROUGH_DRILLS, seenIds, roundSize);
+      const { batch } = prioritizeAndShuffleDrills(LOGIC_BREAKTHROUGH_DRILLS, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,
@@ -213,7 +214,7 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
       );
     } else if (mode === 'argument_killshot' || mode === 'logic_fallacy') {
       const targetPool = mode === 'argument_killshot' ? ARGUMENT_KILLSHOT_DRILLS : LOGIC_FALLACY_SET_DRILLS;
-      const { batch } = prioritizeUnseenDrills(targetPool, seenIds, roundSize);
+      const { batch } = prioritizeAndShuffleDrills(targetPool, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,
@@ -227,7 +228,7 @@ export const JudgmentMicroView: React.FC<JudgmentMicroViewProps> = ({
         }))
       );
     } else {
-      const { batch } = prioritizeUnseenDrills(defPool, seenIds, roundSize);
+      const { batch } = prioritizeAndShuffleDrills(defPool, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,

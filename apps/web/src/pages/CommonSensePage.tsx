@@ -37,6 +37,7 @@ import {
   buildCommonSenseBatch,
   evaluatePace,
   gradeAnswer,
+  prioritizeAndShuffleDrills,
   prioritizeUnseenDrills,
   uid,
 } from '@xingce/core';
@@ -268,7 +269,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
   const startOneWordDiff = () => {
     triggerHaptic('light');
     const pool = ONE_WORD_DIFF_DRILLS.filter((d) => d.domain === '常识节点');
-    const { batch, totalPool } = prioritizeUnseenDrills(pool, seenIds, 12);
+    const { batch, totalPool } = prioritizeAndShuffleDrills(pool, seenIds, 12);
     setMicroState({
       kind: 'one_word',
       title: '常识节点 · 一字之差',
@@ -288,7 +289,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
 
   const startLegalNumbersMicro = () => {
     triggerHaptic('light');
-    const { batch, totalPool } = prioritizeUnseenDrills(LEGAL_NUMBERS_MICRO_DRILLS, seenIds, 10);
+    const { batch, totalPool } = prioritizeAndShuffleDrills(LEGAL_NUMBERS_MICRO_DRILLS, seenIds, 10);
     setMicroState({
       kind: 'legal',
       title: '高频法条数字与主体快判',

@@ -7,10 +7,16 @@ const v100ContentExpansion_js_1 = require("./v100ContentExpansion.js");
 const idiomContextDrills_js_1 = require("./idiomContextDrills.js");
 const verbalCorpus_js_1 = require("./verbalCorpus.js");
 /**
- * Shuffle 4 fixed options without mutating the source bank and track the new answerIndex.
+ * Shuffle 4 fixed options without mutating the source bank and track the new answerIndex
+ * (plus synchronized optionAudit when provided).
  */
-function shuffleDrillOptions(options, answerIndex) {
-    const tagged = options.map((text, idx) => ({ text, isCorrect: idx === answerIndex }));
+function shuffleDrillOptions(options, answerIndex, optionAudit) {
+    const hasSyncAudit = Array.isArray(optionAudit) && optionAudit.length === options.length;
+    const tagged = options.map((text, idx) => ({
+        text,
+        isCorrect: idx === answerIndex,
+        audit: hasSyncAudit ? optionAudit[idx] : undefined,
+    }));
     for (let i = tagged.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [tagged[i], tagged[j]] = [tagged[j], tagged[i]];
@@ -20,6 +26,7 @@ function shuffleDrillOptions(options, answerIndex) {
     return {
         options: nextOpts,
         answerIndex: nextAns >= 0 ? nextAns : answerIndex,
+        ...(hasSyncAudit ? { optionAudit: tagged.map((t) => t.audit ?? '') } : {}),
     };
 }
 /**

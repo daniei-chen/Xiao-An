@@ -20,6 +20,7 @@ import {
   FocusTimerController,
   paperPartCount,
   plannedSeconds,
+  useFocusTimerController,
 } from '../hooks/useFocusTimer';
 import { focusPresetLabel } from '../utils/labels';
 import { registerBackHandler } from '../utils/nativeBridge';
@@ -29,7 +30,7 @@ interface FocusPageProps {
   sessions: FocusSession[];
   soundEnabled: boolean;
   onToggleSound: () => void;
-  timer: FocusTimerController;
+  timer?: FocusTimerController;
   authToken?: string | null;
   currentUserId?: string;
   serverBaseUrl?: string;
@@ -55,6 +56,8 @@ export const FocusPage: React.FC<FocusPageProps> = ({
   onToggleSound,
   timer,
 }) => {
+  const internalTimer = useFocusTimerController();
+  const activeTimer = timer ?? internalTimer;
   const {
     focusMode,
     setFocusMode,
@@ -100,7 +103,7 @@ export const FocusPage: React.FC<FocusPageProps> = ({
     skipUnavailableStage,
     resetTimeline,
     stopTimelineEarly,
-  } = timer;
+  } = activeTimer;
 
   const [presetSheetOpen, setPresetSheetOpen] = useState(false);
   const [ambientSheetOpen, setAmbientSheetOpen] = useState(false);

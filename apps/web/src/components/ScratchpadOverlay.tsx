@@ -118,10 +118,18 @@ export const ScratchpadOverlay: React.FC<ScratchpadOverlayProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    return registerBackHandler(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    const unreg = registerBackHandler(() => {
       onClose();
       return true;
     });
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      unreg();
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -165,6 +173,9 @@ export const ScratchpadOverlay: React.FC<ScratchpadOverlayProps> = ({
   return (
     <div
       className={paperMode === 'dot' ? 'scratch-dot-grid' : undefined}
+      role="dialog"
+      aria-modal="true"
+      aria-label="手写草稿板"
       style={{
         position: 'fixed',
         top: 0,

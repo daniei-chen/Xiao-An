@@ -738,22 +738,50 @@
   function renderChangelog(history) {
     const container = document.getElementById('changelog-list');
     if (!container || !Array.isArray(history)) return;
-    container.innerHTML = '';
+    container.textContent = '';
     history.forEach((entry, idx) => {
       const card = document.createElement('article');
       card.className = 'release-item';
-      const notesHtml = (entry.notes || []).map((n) => `<li>${n}</li>`).join('');
-      card.innerHTML = `
-        <div class="release-item-head">
-          <div class="release-item-left">
-            <span class="version-pill tabular">v${entry.version}</span>
-            <span class="bento-badge ${idx === 0 ? 'bento-badge--green' : ''}">${entry.tag || '版本更新'}</span>
-          </div>
-          <span class="tabular" style="font-size:12.5px;color:var(--text-muted)">${entry.releaseDate || ''}</span>
-        </div>
-        <h3>${entry.title || ''}</h3>
-        <ul>${notesHtml}</ul>
-      `;
+
+      const head = document.createElement('div');
+      head.className = 'release-item-head';
+
+      const left = document.createElement('div');
+      left.className = 'release-item-left';
+
+      const verPill = document.createElement('span');
+      verPill.className = 'version-pill tabular';
+      verPill.textContent = `v${entry.version ?? ''}`;
+
+      const tagBadge = document.createElement('span');
+      tagBadge.className = `bento-badge ${idx === 0 ? 'bento-badge--green' : ''}`;
+      tagBadge.textContent = entry.tag || '版本更新';
+
+      left.appendChild(verPill);
+      left.appendChild(tagBadge);
+
+      const dateEl = document.createElement('span');
+      dateEl.className = 'tabular';
+      dateEl.style.fontSize = '12.5px';
+      dateEl.style.color = 'var(--text-muted)';
+      dateEl.textContent = entry.releaseDate || '';
+
+      head.appendChild(left);
+      head.appendChild(dateEl);
+
+      const titleEl = document.createElement('h3');
+      titleEl.textContent = entry.title || '';
+
+      const ul = document.createElement('ul');
+      (Array.isArray(entry.notes) ? entry.notes : []).forEach((n) => {
+        const li = document.createElement('li');
+        li.textContent = String(n ?? '');
+        ul.appendChild(li);
+      });
+
+      card.appendChild(head);
+      card.appendChild(titleEl);
+      card.appendChild(ul);
       container.appendChild(card);
     });
   }
@@ -764,7 +792,7 @@
       const data = await res.json();
       if (!data) return;
 
-      const ver = data.version ? `v${data.version}` : 'v1.0.0';
+      const ver = data.version ? `v${data.version}` : 'v1.0.1';
       const sizeText = data.sizeText || '';
       const navVer = document.getElementById('nav-version');
       const heroBadge = document.getElementById('hero-apk-badge');
@@ -796,9 +824,18 @@
       }
 
       if (relHighlights && Array.isArray(data.highlights) && data.highlights.length > 0) {
-        relHighlights.innerHTML = data.highlights
-          .map((h) => `<li><span class="hl-check">✓</span><span>${h}</span></li>`)
-          .join('');
+        relHighlights.textContent = '';
+        data.highlights.forEach((h) => {
+          const li = document.createElement('li');
+          const icon = document.createElement('span');
+          icon.className = 'hl-check';
+          icon.textContent = '✓';
+          const textSpan = document.createElement('span');
+          textSpan.textContent = String(h ?? '');
+          li.appendChild(icon);
+          li.appendChild(textSpan);
+          relHighlights.appendChild(li);
+        });
       }
 
       if (Array.isArray(data.history) && data.history.length > 0) {

@@ -4,6 +4,8 @@ exports.CURRENT_PAYLOAD_VERSION = exports.LEGACY_IDIOM_ID_ALIASES = exports.SYNC
 exports.createEmptyPayload = createEmptyPayload;
 exports.normalizeIdiomProgress = normalizeIdiomProgress;
 exports.sumRevealedLectureBlanks = sumRevealedLectureBlanks;
+exports.customMemoryCardFsrsKey = customMemoryCardFsrsKey;
+exports.canonicalFsrsCardKey = canonicalFsrsCardKey;
 exports.sanitizeImportedPayload = sanitizeImportedPayload;
 exports.migratePayload = migratePayload;
 exports.mergeSyncPayloadsWithStats = mergeSyncPayloadsWithStats;
@@ -325,6 +327,92 @@ function mergeCustomIdioms(a, b) {
         .sort((x, y) => (y.createdAt ?? 0) - (x.createdAt ?? 0))
         .slice(0, 300);
 }
+/**
+ * 规范化的私人记忆卡 FSRS 键值，统一跨模块与云同步存储前缀。
+ */
+function customMemoryCardFsrsKey(cardId) {
+    return `custom_card:${cardId}`;
+}
+/**
+ * 统一将历史私人卡前缀 cmem: / custom_memory_card: 归一为规范键 custom_card:<id>。
+ */
+function canonicalFsrsCardKey(rawCardId) {
+    if (rawCardId.startsWith('cmem:')) {
+        return customMemoryCardFsrsKey(rawCardId.slice('cmem:'.length));
+    }
+    if (rawCardId.startsWith('custom_memory_card:')) {
+        return customMemoryCardFsrsKey(rawCardId.slice('custom_memory_card:'.length));
+    }
+    return rawCardId;
+}
+function canonicalFsrsCardId(rawCardId) {
+    return canonicalFsrsCardKey(rawCardId);
+}
+function sanitizeFsrsStatesMap(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+        return undefined;
+    const out = {};
+    for (const [rawKey, val] of Object.entries(raw)) {
+        if (!rawKey || FORBIDDEN_KEYS.has(rawKey) || rawKey.length > 160)
+            continue;
+        if (!val || typeof val !== 'object' || Array.isArray(val))
+            continue;
+        const obj = val;
+        const stability = Number(obj.stability);
+        const difficulty = Number(obj.difficulty);
+        const reps = Number(obj.reps ?? 0);
+        const lapses = Number(obj.lapses ?? 0);
+        const lastReviewAt = Number(obj.lastReviewAt ?? 0);
+        const dueAt = Number(obj.dueAt ?? 0);
+        if (!Number.isFinite(stability) || !Number.isFinite(difficulty) || !Number.isFinite(lastReviewAt) || !Number.isFinite(dueAt)) {
+            continue;
+        }
+        const cardId = canonicalFsrsCardId(rawKey);
+        if (FORBIDDEN_KEYS.has(cardId))
+            continue;
+        const nextState = {
+            cardId,
+            stability,
+            difficulty,
+            reps: Number.isFinite(reps) ? Math.max(0, Math.round(reps)) : 0,
+            lapses: Number.isFinite(lapses) ? Math.max(0, Math.round(lapses)) : 0,
+            lastReviewAt,
+            dueAt,
+        };
+        const prev = out[cardId];
+        if (!prev || nextState.lastReviewAt >= prev.lastReviewAt) {
+            out[cardId] = nextState;
+        }
+    }
+    return Object.keys(out).length > 0 ? out : undefined;
+}
+function sanitizeCustomClozeNotesList(raw) {
+    if (!Array.isArray(raw))
+        return undefined;
+    const map = new Map();
+    for (const item of raw) {
+        if (!item || typeof item !== 'object' || Array.isArray(item))
+            continue;
+        const n = item;
+        if (typeof n.id !== 'string' || !n.id.trim() || typeof n.rawText !== 'string')
+            continue;
+        const note = {
+            id: n.id.trim().slice(0, 80),
+            title: typeof n.title === 'string' && n.title.trim() ? n.title.trim().slice(0, 120) : '挖空笔记',
+            rawText: n.rawText.slice(0, 4000),
+            createdAt: typeof n.createdAt === 'number' && Number.isFinite(n.createdAt) ? n.createdAt : 0,
+            updatedAt: typeof n.updatedAt === 'number' && Number.isFinite(n.updatedAt) ? n.updatedAt : 0,
+        };
+        const prev = map.get(note.id);
+        if (!prev || note.updatedAt >= prev.updatedAt)
+            map.set(note.id, note);
+    }
+    if (map.size === 0)
+        return undefined;
+    return Array.from(map.values())
+        .sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0))
+        .slice(0, 200);
+}
 function sanitizeImportedPayload(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw))
         return null;
@@ -337,7 +425,9 @@ function sanitizeImportedPayload(raw) {
         'theoryProgress' in obj ||
         'customIdioms' in obj ||
         'planTodos' in obj ||
-        'auxiliaryState' in obj;
+        'auxiliaryState' in obj ||
+        'fsrsStates' in obj ||
+        'customClozeNotes' in obj;
     if (!hasKnownKey)
         return null;
     const base = createEmptyPayload();
@@ -347,6 +437,8 @@ function sanitizeImportedPayload(raw) {
         typeof x.title === 'string' &&
         typeof x.date === 'string';
     const now = Date.now();
+    const fsrsStatesClean = sanitizeFsrsStatesMap(obj.fsrsStates);
+    const customClozeClean = sanitizeCustomClozeNotesList(obj.customClozeNotes);
     return {
         ...base,
         version: typeof obj.version === 'number' && Number.isFinite(obj.version) ? obj.version : base.version,
@@ -409,6 +501,8 @@ function sanitizeImportedPayload(raw) {
         profile: obj.profile && typeof obj.profile === 'object' && !Array.isArray(obj.profile)
             ? { ...exports.DEFAULT_PROFILE, ...obj.profile }
             : { ...exports.DEFAULT_PROFILE },
+        ...(fsrsStatesClean ? { fsrsStates: fsrsStatesClean } : {}),
+        ...(customClozeClean ? { customClozeNotes: customClozeClean } : {}),
         ...(sanitizeAuxiliaryState(obj.auxiliaryState) ? { auxiliaryState: sanitizeAuxiliaryState(obj.auxiliaryState) } : {}),
         ...(sanitizeDeletedTombstones(obj.deletedTombstones, now)
             ? { deletedTombstones: sanitizeDeletedTombstones(obj.deletedTombstones, now) }
@@ -768,7 +862,7 @@ function mergeSyncPayloadsWithStats(local, remote, options = {}) {
     const mistakes = mergeMistakesWithDropped(keepByTombstone('mistake', keep(local.mistakes ?? []), (m) => m.reviewUpdatedAt ?? m.lastRetryAt ?? m.timestamp ?? 0), keepByTombstone('mistake', keep(remote.mistakes ?? []), (m) => m.reviewUpdatedAt ?? m.lastRetryAt ?? m.timestamp ?? 0), exports.SYNC_LIMITS.mistakes);
     const focusSessions = mergeByIdWithDropped(keep(local.focusSessions ?? []), keep(remote.focusSessions ?? []), exports.SYNC_LIMITS.focusSessions);
     const cognitiveScores = mergeByIdWithDropped(keep(local.cognitiveScores ?? []), keep(remote.cognitiveScores ?? []), exports.SYNC_LIMITS.cognitiveScores);
-    const mockExams = mergeByIdWithDropped(keep(local.mockExams ?? []), keep(remote.mockExams ?? []), exports.SYNC_LIMITS.mockExams);
+    const mockExams = mergeByIdWithDropped(keepByTombstone('mockExam', keep(local.mockExams ?? []), (e) => e.timestamp ?? 0), keepByTombstone('mockExam', keep(remote.mockExams ?? []), (e) => e.timestamp ?? 0), exports.SYNC_LIMITS.mockExams);
     // 前向兼容：保留两侧的**未知顶层键**。
     // 为什么：合并输出是字面量对象，只带本版本认识的字段。新版客户端的字段遇到旧版服务端时，
     // 会被静默丢弃——服务端存不下、返回的 payload 也没有，客户端再把合并结果写回本地，
@@ -804,12 +898,29 @@ function mergeSyncPayloadsWithStats(local, remote, options = {}) {
         'lastBackupExportAt',
     ]);
     const unknownTop = {};
+    const unknownSizes = new Map();
+    let unknownTotalChars = 0;
     for (const src of [local, remote]) {
         if (!src || typeof src !== 'object')
             continue;
         for (const [key, value] of Object.entries(src)) {
-            if (!KNOWN_TOP_KEYS.has(key))
-                unknownTop[key] = value;
+            if (KNOWN_TOP_KEYS.has(key) || FORBIDDEN_KEYS.has(key) || value === undefined)
+                continue;
+            if (!(key in unknownTop) && unknownSizes.size >= 32)
+                continue;
+            let serializedLen = 0;
+            try {
+                serializedLen = JSON.stringify(value)?.length ?? 0;
+            }
+            catch {
+                continue;
+            }
+            const prevLen = unknownSizes.get(key) ?? 0;
+            if (unknownTotalChars - prevLen + serializedLen > 256 * 1024)
+                continue;
+            unknownTotalChars = unknownTotalChars - prevLen + serializedLen;
+            unknownSizes.set(key, serializedLen);
+            unknownTop[key] = value;
         }
     }
     return {
@@ -832,7 +943,7 @@ function mergeSyncPayloadsWithStats(local, remote, options = {}) {
             idiomBestStreak: Math.max(local.idiomBestStreak ?? 0, remote.idiomBestStreak ?? 0),
             // customIdioms / shenlunSavedIds / shenlunMasteredIds 刻意不参与水位过滤：
             // 「清空学习记录」明确保留个人词条与申论收藏，删掉它们是数据损失而不是清理。
-            customIdioms: mergeCustomIdioms(local.customIdioms ?? [], remote.customIdioms ?? []),
+            customIdioms: mergeCustomIdioms(keepByTombstone('customIdiom', local.customIdioms ?? [], (c) => c.createdAt ?? 0), keepByTombstone('customIdiom', remote.customIdioms ?? [], (c) => c.createdAt ?? 0)),
             shenlunSavedIds: Array.from(new Set([...(local.shenlunSavedIds ?? []), ...(remote.shenlunSavedIds ?? [])])),
             shenlunMasteredIds: Array.from(new Set([...(local.shenlunMasteredIds ?? []), ...(remote.shenlunMasteredIds ?? [])])),
             theoryProgress: keepMap(mergeTheoryProgress(local.theoryProgress ?? {}, remote.theoryProgress ?? {}), (v) => v.lastReadAt ?? 0),
@@ -997,13 +1108,19 @@ function mergePlanTodos(a, b) {
         .slice(0, 500);
 }
 function mergeFsrsStates(a, b) {
-    const out = { ...a };
-    for (const [cardId, item] of Object.entries(b)) {
-        if (!item || typeof item !== 'object')
-            continue;
-        const prev = out[cardId];
-        if (!prev || (item.lastReviewAt ?? 0) >= (prev.lastReviewAt ?? 0)) {
-            out[cardId] = item;
+    const out = {};
+    for (const side of [a, b]) {
+        for (const [rawId, item] of Object.entries(side)) {
+            if (!rawId || FORBIDDEN_KEYS.has(rawId) || !item || typeof item !== 'object')
+                continue;
+            const cardId = canonicalFsrsCardId(rawId);
+            if (FORBIDDEN_KEYS.has(cardId))
+                continue;
+            const normalized = item.cardId === cardId ? item : { ...item, cardId };
+            const prev = out[cardId];
+            if (!prev || (normalized.lastReviewAt ?? 0) >= (prev.lastReviewAt ?? 0)) {
+                out[cardId] = normalized;
+            }
         }
     }
     return out;

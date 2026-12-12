@@ -59,7 +59,7 @@ public class DailyReminderReceiver extends BroadcastReceiver {
                     : "趁遗忘临界点前刷 3 分钟 FSRS 抢救或磨耳朵，保持手感");
 
             NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat_xiaoan)
                 .setContentTitle(titleText)
                 .setContentText(bodyText)
                 .setContentIntent(pi)

@@ -6,6 +6,7 @@ import {
   CustomMemoryCard,
   DEFAULT_PREFERENCES,
   DEFAULT_PROFILE,
+  SYNC_LIMITS,
   FocusSession,
   FsrsCardState,
   FsrsRating,
@@ -243,6 +244,22 @@ function loadInitialPayload(): SyncPayload {
  * 别人的数据），但本机存档是用户自己的写入，判 0 会让「清空」被静默撤销、旧记录全部复活，
  * 且合并结果会写回本地，原副本不复存在。所以这里显式传 `localResetAt: 'clamp'`。
  */
+function appendDeletedTombstones(
+  prev: Record<string, number> | undefined,
+  keys: string[],
+  nowMs: number
+): Record<string, number> | undefined {
+  if (keys.length === 0) return prev;
+  const next: Record<string, number> = { ...(prev ?? {}) };
+  for (const key of keys) {
+    if (key) next[key] = nowMs;
+  }
+  const entries = Object.entries(next);
+  if (entries.length <= 1000) return next;
+  entries.sort((a, b) => b[1] - a[1]);
+  return Object.fromEntries(entries.slice(0, 1000));
+}
+
 function appendDeletedTombstone(
   prev: Record<string, number> | undefined,
   key: string,
@@ -550,21 +567,25 @@ export function useAppStore() {
       const nextPayload: SyncPayload = {
         ...prev,
         updatedAt: now,
-        mistakes: [...incomingItems, ...prev.mistakes.filter((item) => !replacedIds.has(item.id))],
+        mistakes: [...incomingItems, ...prev.mistakes.filter((item) => !replacedIds.has(item.id))].slice(
+          0,
+          SYNC_LIMITS.mistakes
+        ),
       };
       if (nextTombstones) nextPayload.deletedTombstones = nextTombstones;
       else delete nextPayload.deletedTombstones;
       return nextPayload;
     });
     if (uncertainItems.length > 0) {
-      void import('@xingce/core')
-        .then(({ scheduleFsrsCard }) => {
+      void import('@xingce/core/fsrsPro')
+        .then(({ scheduleFsrsCardPro }) => {
           setPayload((prev) => {
             const nextFsrs = { ...(prev.fsrsStates ?? {}) };
+            const desiredRetention = prev.preferences.fsrsDesiredRetention ?? 0.9;
             for (const u of uncertainItems) {
               const matched = prev.mistakes.find((m) => isSameActiveMistake(m, u));
               const cardId = `mistake:${matched?.id ?? u.id}`;
-              nextFsrs[cardId] = scheduleFsrsCard(nextFsrs[cardId] ?? null, 2, now, cardId);
+              nextFsrs[cardId] = scheduleFsrsCardPro(nextFsrs[cardId], 2, now, cardId, desiredRetention);
             }
             return { ...prev, updatedAt: Date.now(), fsrsStates: nextFsrs };
           });
@@ -669,11 +690,17 @@ export function useAppStore() {
   }, []);
 
   const clearMasteredMistakes = useCallback(() => {
-    setPayload((prev) => ({
-      ...prev,
-      updatedAt: Date.now(),
-      mistakes: prev.mistakes.filter((m) => !m.mastered),
-    }));
+    const now = Date.now();
+    setPayload((prev) => {
+      const clearedKeys = prev.mistakes.filter((m) => m.mastered).map((m) => `mistake:${m.id}`);
+      const nextTombstones = appendDeletedTombstones(prev.deletedTombstones, clearedKeys, now);
+      return {
+        ...prev,
+        updatedAt: now,
+        mistakes: prev.mistakes.filter((m) => !m.mastered),
+        ...(nextTombstones ? { deletedTombstones: nextTombstones } : {}),
+      };
+    });
   }, []);
 
   const compactMasteredMistakes = useCallback(() => {
@@ -727,10 +754,12 @@ export function useAppStore() {
   }, []);
 
   const deleteMockExam = useCallback((id: string) => {
+    const now = Date.now();
     setPayload((prev) => ({
       ...prev,
-      updatedAt: Date.now(),
+      updatedAt: now,
       mockExams: (prev.mockExams ?? []).filter((e) => e.id !== id),
+      deletedTombstones: appendDeletedTombstone(prev.deletedTombstones, `mockExam:${id}`, now),
     }));
   }, []);
 
@@ -812,14 +841,16 @@ export function useAppStore() {
   );
 
   const deleteCustomIdiom = useCallback((id: string) => {
+    const now = Date.now();
     setPayload((prev) => {
       const nextProgress = { ...(prev.idiomProgress ?? {}) };
       delete nextProgress[id];
       return {
         ...prev,
-        updatedAt: Date.now(),
+        updatedAt: now,
         customIdioms: (prev.customIdioms ?? []).filter((c) => c.id !== id),
         idiomProgress: nextProgress,
+        deletedTombstones: appendDeletedTombstone(prev.deletedTombstones, `customIdiom:${id}`, now),
       };
     });
   }, []);
@@ -1642,7 +1673,10 @@ export function useAppStore() {
   const recordUnifiedFsrsOutcome = useCallback(
     (cardId: string, outcome: { correct: boolean; elapsedSec: number; elimClicks?: number }) => {
       if (!cardId) return;
-      void import('@xingce/core').then(({ deriveAutoFsrsRating, scheduleFsrsCardPro }) => {
+      void Promise.all([
+        import('@xingce/core/v100UnifiedEngine'),
+        import('@xingce/core/fsrsPro'),
+      ]).then(([{ deriveAutoFsrsRating }, { scheduleFsrsCardPro }]) => {
         const now = Date.now();
         const { rating } = deriveAutoFsrsRating(outcome);
         setPayload((prev) => {
@@ -1670,7 +1704,7 @@ export function useAppStore() {
 
   const rateFsrsExact = useCallback((cardId: string, rating: FsrsRating) => {
     if (!cardId) return;
-    void import('@xingce/core').then(({ scheduleFsrsCardPro }) => {
+    void import('@xingce/core/fsrsPro').then(({ scheduleFsrsCardPro }) => {
       const now = Date.now();
       setPayload((prev) => {
         const existing = prev.fsrsStates?.[cardId];

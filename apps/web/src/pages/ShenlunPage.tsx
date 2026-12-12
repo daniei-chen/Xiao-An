@@ -45,6 +45,7 @@ import {
   SHENLUN_SUBHEADING_DRILLS,
   buildDocFormatQuizBatch,
   buildFormalTermSpeedBatch,
+  prioritizeAndShuffleDrills,
   prioritizeUnseenDrills,
 } from '@xingce/core';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -347,7 +348,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
   const startFormalTermSpeed = () => {
     triggerHaptic('light');
     const all = buildFormalTermSpeedBatch(FORMAL_TERM_PAIRS.length);
-    const { batch, totalPool } = prioritizeUnseenDrills(all, auxiliaryState?.microSeenIds, 10);
+    const { batch, totalPool } = prioritizeAndShuffleDrills(all, auxiliaryState?.microSeenIds, 10);
     setFormalTermState({
       totalPoolCount: totalPool,
       items: batch.map((d) => ({
@@ -364,7 +365,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
 
   const startSubheadingSpeed = () => {
     triggerHaptic('light');
-    const { batch, totalPool } = prioritizeUnseenDrills(
+    const { batch, totalPool } = prioritizeAndShuffleDrills(
       SHENLUN_SUBHEADING_DRILLS,
       auxiliaryState?.microSeenIds,
       10
@@ -386,7 +387,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
 
   const startKeywordRewriteSpeed = () => {
     triggerHaptic('light');
-    const { batch, totalPool } = prioritizeUnseenDrills(
+    const { batch, totalPool } = prioritizeAndShuffleDrills(
       SHENLUN_KEYWORDS_REWRITE_DRILLS,
       auxiliaryState?.microSeenIds,
       10

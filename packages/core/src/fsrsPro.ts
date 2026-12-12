@@ -1,6 +1,7 @@
 import { FSRS_DEFAULT_WEIGHTS, computeFsrsRetrievability, scheduleFsrsCard } from './fsrs.js';
 import { getAllIdioms } from './idioms.js';
 import { POLITICAL_THEORY_CARDS } from './theory.js';
+import { customMemoryCardFsrsKey } from './storage.js';
 import {
   FsrsCardState,
   FsrsRating,
@@ -332,7 +333,7 @@ export function computeUniversalRescueQueue(
   // 8. 私人记忆卡（customMemoryCards）
   if (filterKind === 'all' || filterKind === 'custom_memory_card') {
     for (const card of payload.auxiliaryState?.customMemoryCards ?? []) {
-      const cardId = `custom_card:${card.id}`;
+      const cardId = customMemoryCardFsrsKey(card.id);
       const fs = fsrsStates[cardId];
       const lastAt = fs?.lastReviewAt ?? card.updatedAt ?? card.createdAt ?? nowMs - DAY_MS;
       const stab = fs?.stability ?? 1.0;

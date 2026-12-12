@@ -378,6 +378,88 @@ function mergeCustomIdioms(a: IdiomEntry[], b: IdiomEntry[]): IdiomEntry[] {
     .slice(0, 300);
 }
 
+/**
+ * 规范化的私人记忆卡 FSRS 键值，统一跨模块与云同步存储前缀。
+ */
+export function customMemoryCardFsrsKey(cardId: string): string {
+  return `custom_card:${cardId}`;
+}
+
+/**
+ * 统一将历史私人卡前缀 cmem: / custom_memory_card: 归一为规范键 custom_card:<id>。
+ */
+export function canonicalFsrsCardKey(rawCardId: string): string {
+  if (rawCardId.startsWith('cmem:')) {
+    return customMemoryCardFsrsKey(rawCardId.slice('cmem:'.length));
+  }
+  if (rawCardId.startsWith('custom_memory_card:')) {
+    return customMemoryCardFsrsKey(rawCardId.slice('custom_memory_card:'.length));
+  }
+  return rawCardId;
+}
+
+function canonicalFsrsCardId(rawCardId: string): string {
+  return canonicalFsrsCardKey(rawCardId);
+}
+
+function sanitizeFsrsStatesMap(raw: unknown): Record<string, FsrsCardState> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, FsrsCardState> = {};
+  for (const [rawKey, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (!rawKey || FORBIDDEN_KEYS.has(rawKey) || rawKey.length > 160) continue;
+    if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
+    const obj = val as Record<string, unknown>;
+    const stability = Number(obj.stability);
+    const difficulty = Number(obj.difficulty);
+    const reps = Number(obj.reps ?? 0);
+    const lapses = Number(obj.lapses ?? 0);
+    const lastReviewAt = Number(obj.lastReviewAt ?? 0);
+    const dueAt = Number(obj.dueAt ?? 0);
+    if (!Number.isFinite(stability) || !Number.isFinite(difficulty) || !Number.isFinite(lastReviewAt) || !Number.isFinite(dueAt)) {
+      continue;
+    }
+    const cardId = canonicalFsrsCardId(rawKey);
+    if (FORBIDDEN_KEYS.has(cardId)) continue;
+    const nextState: FsrsCardState = {
+      cardId,
+      stability,
+      difficulty,
+      reps: Number.isFinite(reps) ? Math.max(0, Math.round(reps)) : 0,
+      lapses: Number.isFinite(lapses) ? Math.max(0, Math.round(lapses)) : 0,
+      lastReviewAt,
+      dueAt,
+    };
+    const prev = out[cardId];
+    if (!prev || nextState.lastReviewAt >= prev.lastReviewAt) {
+      out[cardId] = nextState;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function sanitizeCustomClozeNotesList(raw: unknown): CustomClozeNote[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const map = new Map<string, CustomClozeNote>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const n = item as Record<string, unknown>;
+    if (typeof n.id !== 'string' || !n.id.trim() || typeof n.rawText !== 'string') continue;
+    const note: CustomClozeNote = {
+      id: n.id.trim().slice(0, 80),
+      title: typeof n.title === 'string' && n.title.trim() ? n.title.trim().slice(0, 120) : '挖空笔记',
+      rawText: n.rawText.slice(0, 4000),
+      createdAt: typeof n.createdAt === 'number' && Number.isFinite(n.createdAt) ? n.createdAt : 0,
+      updatedAt: typeof n.updatedAt === 'number' && Number.isFinite(n.updatedAt) ? n.updatedAt : 0,
+    };
+    const prev = map.get(note.id);
+    if (!prev || note.updatedAt >= prev.updatedAt) map.set(note.id, note);
+  }
+  if (map.size === 0) return undefined;
+  return Array.from(map.values())
+    .sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0))
+    .slice(0, 200);
+}
+
 export function sanitizeImportedPayload(raw: unknown): SyncPayload | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
@@ -390,7 +472,9 @@ export function sanitizeImportedPayload(raw: unknown): SyncPayload | null {
     'theoryProgress' in obj ||
     'customIdioms' in obj ||
     'planTodos' in obj ||
-    'auxiliaryState' in obj;
+    'auxiliaryState' in obj ||
+    'fsrsStates' in obj ||
+    'customClozeNotes' in obj;
   if (!hasKnownKey) return null;
 
   const base = createEmptyPayload();
@@ -406,6 +490,8 @@ export function sanitizeImportedPayload(raw: unknown): SyncPayload | null {
     typeof (x as { date?: unknown }).date === 'string';
 
   const now = Date.now();
+  const fsrsStatesClean = sanitizeFsrsStatesMap(obj.fsrsStates);
+  const customClozeClean = sanitizeCustomClozeNotesList(obj.customClozeNotes);
 
   return {
     ...base,
@@ -484,6 +570,8 @@ export function sanitizeImportedPayload(raw: unknown): SyncPayload | null {
       obj.profile && typeof obj.profile === 'object' && !Array.isArray(obj.profile)
         ? { ...DEFAULT_PROFILE, ...(obj.profile as Partial<UserProfile>) }
         : { ...DEFAULT_PROFILE },
+    ...(fsrsStatesClean ? { fsrsStates: fsrsStatesClean } : {}),
+    ...(customClozeClean ? { customClozeNotes: customClozeClean } : {}),
     ...(sanitizeAuxiliaryState(obj.auxiliaryState) ? { auxiliaryState: sanitizeAuxiliaryState(obj.auxiliaryState) } : {}),
     ...(sanitizeDeletedTombstones(obj.deletedTombstones, now)
       ? { deletedTombstones: sanitizeDeletedTombstones(obj.deletedTombstones, now) }
@@ -878,7 +966,7 @@ export function mergeSyncPayloadsWithStats(
       : incoming.timestamp >= existing.timestamp
   );
   const keepByTombstone = <T extends { id: string }>(
-    kind: 'mistake' | 'todo' | 'card' | 'cloze',
+    kind: 'mistake' | 'todo' | 'card' | 'cloze' | 'mockExam' | 'customIdiom',
     items: T[],
     readTs: (item: T) => number
   ): T[] => {
@@ -917,8 +1005,8 @@ export function mergeSyncPayloadsWithStats(
     SYNC_LIMITS.cognitiveScores
   );
   const mockExams = mergeByIdWithDropped<MockExamEntry>(
-    keep(local.mockExams ?? []),
-    keep(remote.mockExams ?? []),
+    keepByTombstone('mockExam', keep(local.mockExams ?? []), (e) => e.timestamp ?? 0),
+    keepByTombstone('mockExam', keep(remote.mockExams ?? []), (e) => e.timestamp ?? 0),
     SYNC_LIMITS.mockExams
   );
   // 前向兼容：保留两侧的**未知顶层键**。
@@ -956,10 +1044,24 @@ export function mergeSyncPayloadsWithStats(
     'lastBackupExportAt',
   ]);
   const unknownTop: Record<string, unknown> = {};
+  const unknownSizes = new Map<string, number>();
+  let unknownTotalChars = 0;
   for (const src of [local, remote] as unknown as Record<string, unknown>[]) {
     if (!src || typeof src !== 'object') continue;
     for (const [key, value] of Object.entries(src)) {
-      if (!KNOWN_TOP_KEYS.has(key)) unknownTop[key] = value;
+      if (KNOWN_TOP_KEYS.has(key) || FORBIDDEN_KEYS.has(key) || value === undefined) continue;
+      if (!(key in unknownTop) && unknownSizes.size >= 32) continue;
+      let serializedLen = 0;
+      try {
+        serializedLen = JSON.stringify(value)?.length ?? 0;
+      } catch {
+        continue;
+      }
+      const prevLen = unknownSizes.get(key) ?? 0;
+      if (unknownTotalChars - prevLen + serializedLen > 256 * 1024) continue;
+      unknownTotalChars = unknownTotalChars - prevLen + serializedLen;
+      unknownSizes.set(key, serializedLen);
+      unknownTop[key] = value;
     }
   }
   return {
@@ -985,7 +1087,10 @@ export function mergeSyncPayloadsWithStats(
     idiomBestStreak: Math.max(local.idiomBestStreak ?? 0, remote.idiomBestStreak ?? 0),
     // customIdioms / shenlunSavedIds / shenlunMasteredIds 刻意不参与水位过滤：
     // 「清空学习记录」明确保留个人词条与申论收藏，删掉它们是数据损失而不是清理。
-    customIdioms: mergeCustomIdioms(local.customIdioms ?? [], remote.customIdioms ?? []),
+    customIdioms: mergeCustomIdioms(
+      keepByTombstone('customIdiom', local.customIdioms ?? [], (c) => c.createdAt ?? 0),
+      keepByTombstone('customIdiom', remote.customIdioms ?? [], (c) => c.createdAt ?? 0)
+    ),
     shenlunSavedIds: Array.from(
       new Set([...(local.shenlunSavedIds ?? []), ...(remote.shenlunSavedIds ?? [])])
     ),
@@ -1183,12 +1288,17 @@ function mergeFsrsStates(
   a: Record<string, FsrsCardState>,
   b: Record<string, FsrsCardState>
 ): Record<string, FsrsCardState> {
-  const out: Record<string, FsrsCardState> = { ...a };
-  for (const [cardId, item] of Object.entries(b)) {
-    if (!item || typeof item !== 'object') continue;
-    const prev = out[cardId];
-    if (!prev || (item.lastReviewAt ?? 0) >= (prev.lastReviewAt ?? 0)) {
-      out[cardId] = item;
+  const out: Record<string, FsrsCardState> = {};
+  for (const side of [a, b]) {
+    for (const [rawId, item] of Object.entries(side)) {
+      if (!rawId || FORBIDDEN_KEYS.has(rawId) || !item || typeof item !== 'object') continue;
+      const cardId = canonicalFsrsCardId(rawId);
+      if (FORBIDDEN_KEYS.has(cardId)) continue;
+      const normalized = item.cardId === cardId ? item : { ...item, cardId };
+      const prev = out[cardId];
+      if (!prev || (normalized.lastReviewAt ?? 0) >= (prev.lastReviewAt ?? 0)) {
+        out[cardId] = normalized;
+      }
     }
   }
   return out;

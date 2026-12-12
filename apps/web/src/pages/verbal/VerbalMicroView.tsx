@@ -10,6 +10,7 @@ import {
   VERBAL_ORDER_ANCHOR_DRILLS,
   VERBAL_PAIR_NUANCE_DRILLS,
   VerbalNuanceKind,
+  prioritizeAndShuffleDrills,
   prioritizeUnseenDrills,
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../../components/MicroDrillRunner';
@@ -99,7 +100,7 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
   const startRound = () => {
     triggerHaptic('light');
     if (isNuance) {
-      const { batch } = prioritizeUnseenDrills(nuancePool, seenIds, roundSize);
+      const { batch } = prioritizeAndShuffleDrills(nuancePool, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,
@@ -112,7 +113,7 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
         }))
       );
     } else if (isOrder) {
-      const { batch } = prioritizeUnseenDrills(VERBAL_ORDER_ANCHOR_DRILLS, seenIds, roundSize);
+      const { batch } = prioritizeAndShuffleDrills(VERBAL_ORDER_ANCHOR_DRILLS, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,
@@ -126,7 +127,7 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
         }))
       );
     } else if (isDistractor) {
-      const { batch } = prioritizeUnseenDrills(READING_DISTRACTOR_DRILLS, seenIds, roundSize);
+      const { batch } = prioritizeAndShuffleDrills(READING_DISTRACTOR_DRILLS, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,
@@ -139,7 +140,7 @@ export const VerbalMicroView: React.FC<VerbalMicroViewProps> = ({
         }))
       );
     } else {
-      const { batch } = prioritizeUnseenDrills(structurePool, seenIds, roundSize);
+      const { batch } = prioritizeAndShuffleDrills(structurePool, seenIds, roundSize);
       setActiveItems(
         batch.map((d) => ({
           id: d.id,

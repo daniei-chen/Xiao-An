@@ -118,6 +118,7 @@ export const OfflineCacheSection: React.FC = () => {
       const cache = await window.caches.open(manifest.cacheName || SW_CACHE_NAME);
       const pending = files.filter((f) => !cachedUrls.has(toAbsUrl(f.path)));
       let completed = files.length - pending.length;
+      let failed = 0;
       setProgress({ done: completed, total: files.length });
 
       let cursor = 0;
@@ -127,11 +128,18 @@ export const OfflineCacheSection: React.FC = () => {
           const idx = cursor++;
           const file = pending[idx];
           const url = toAbsUrl(file.path);
-          const res = await fetch(url, { signal: controller.signal, cache: 'reload' });
-          if (res.ok) {
-            await cache.put(url, res.clone());
+          try {
+            const res = await fetch(url, { signal: controller.signal, cache: 'reload' });
+            if (res.ok) {
+              await cache.put(url, res.clone());
+              completed += 1;
+            } else {
+              failed += 1;
+            }
+          } catch (err) {
+            if ((err as { name?: string })?.name === 'AbortError') throw err;
+            failed += 1;
           }
-          completed += 1;
           setProgress({ done: completed, total: files.length });
         }
       };
@@ -141,6 +149,8 @@ export const OfflineCacheSection: React.FC = () => {
 
       if (controller.signal.aborted) {
         setStatusMsg('已暂停离线缓存，已下载部分已保留');
+      } else if (failed > 0) {
+        setStatusMsg(`已完成 ${completed}/${files.length} 项（另有 ${failed} 项拉取失败，可重试补齐）`);
       } else {
         setStatusMsg(groupId === 'all' ? '全量离线题库已缓存完成，断网或飞行模式均可刷题' : '该模块已缓存完成');
       }

@@ -31,7 +31,7 @@ import {
   TheoryMemoryState,
   computeTheorySummary,
   pickTodayTheoryCard,
-  prioritizeUnseenDrills,
+  prioritizeAndShuffleDrills,
   uid,
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
@@ -254,7 +254,7 @@ export const TheoryPage: React.FC<TheoryPageProps> = ({
   const startOneWordDiff = () => {
     triggerHaptic('light');
     const pool = ONE_WORD_DIFF_DRILLS.filter((d) => d.domain === '政治提法');
-    const { batch, totalPool } = prioritizeUnseenDrills(pool, auxiliaryState?.microSeenIds, 12);
+    const { batch, totalPool } = prioritizeAndShuffleDrills(pool, auxiliaryState?.microSeenIds, 12);
     setOneWordState({
       totalPoolCount: totalPool,
       items: batch.map((d) => ({

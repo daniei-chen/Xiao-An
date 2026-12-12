@@ -22,10 +22,18 @@ export const MockExamSheet: React.FC<MockExamSheetProps> = ({ open, onClose, onS
 
   useEffect(() => {
     if (!open) return;
-    return registerBackHandler(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    const unreg = registerBackHandler(() => {
       onClose();
       return true;
     });
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      unreg();
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -53,7 +61,7 @@ export const MockExamSheet: React.FC<MockExamSheetProps> = ({ open, onClose, onS
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="记录套卷模考成绩" onClick={onClose}>
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="modal-grabber" />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>

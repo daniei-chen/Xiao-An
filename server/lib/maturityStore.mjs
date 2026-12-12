@@ -18,9 +18,14 @@ function parseJsonMeta(raw, fallback) {
 function scrubDiagnosticText(raw, maxLen = 240) {
   return String(raw ?? '')
     .replace(/Bearer\s+[A-Za-z0-9\-._~+/=]+/gi, 'Bearer [REDACTED]')
-    .replace(/(token|password|passwd|secret|syncKey|inviteCode)\s*[:=]\s*[^\s,;'"&]+/gi, '$1=[REDACTED]')
+    .replace(/xiaoan_admin_session=[^\s;,'"]+/gi, 'xiaoan_admin_session=[REDACTED]')
+    .replace(
+      /(["']?(?:token|password|passwd|secret|syncKey|inviteCode)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;'"&}]+)/gi,
+      '$1[REDACTED]'
+    )
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[EMAIL]')
     .replace(/\b1[3-9]\d{9}\b/g, '[PHONE]')
+    .replace(/\b\d{17}[\dXx]\b/g, '[IDCARD]')
     .replace(/[\r\n\t]+/g, ' ')
     .trim()
     .slice(0, maxLen);

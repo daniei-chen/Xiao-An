@@ -11,16 +11,24 @@ interface PrivacySovereigntyModalProps {
 export const PrivacySovereigntyModal: React.FC<PrivacySovereigntyModalProps> = ({ open, onClose }) => {
   useEffect(() => {
     if (!open) return;
-    return registerBackHandler(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    const unreg = registerBackHandler(() => {
       onClose();
       return true;
     });
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      unreg();
+    };
   }, [open, onClose]);
 
   if (!open) return null;
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="隐私与数据主权说明" onClick={onClose}>
       <div
         className="modal-sheet"
         style={{ maxWidth: 480, maxHeight: '84vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}

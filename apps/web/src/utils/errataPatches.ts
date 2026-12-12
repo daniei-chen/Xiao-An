@@ -49,7 +49,7 @@ export async function refreshErrataPatches(): Promise<{ count: number; updatedAt
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = (await res.json()) as { ok?: boolean; updatedAt?: number; patches?: unknown };
     if (!data?.ok) throw new Error('invalid');
-    const { sanitizeErrataPatchList } = await import('@xingce/core');
+    const { sanitizeErrataPatchList } = await import('@xingce/core/v090MaturityOs');
     const clean = sanitizeErrataPatchList(data.patches);
     const updatedAt = Number(data.updatedAt || 0);
     inMemoryMap = indexPatches(clean);

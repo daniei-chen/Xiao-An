@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/最新版本-v1.0.0-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v1.0.0" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v1.0.1"><img src="https://img.shields.io/badge/最新版本-v1.0.1-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v1.0.1" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -32,12 +32,19 @@
 
 ---
 
+## v1.0.1 稳定性与安全加固版 · 选项无偏置洗牌 × 同步与迁移修复 × 拆包瘦身 × Android 15 合规
+
+`v1.0.1` / `versionCode 51` 正式版构建发布（Release 非调试签名包，沿用原签名证书 `029ce0db5bff74afea2efcc10dff0f1b80a55d874dcf63b6dfde0ceba18d1c0b`）：
+- **全局选项真洗牌与解析去剧透**：`shuffleDrillOptions` 同步重排 `optionAudit` 并接入全站刷题器/微专练；`buildReflexSprintPool` 消除 `60s` 冲刺同批重复题；清除申论/政经/判断/言语等 30+ 题解析中的字母与位置剧透。
+- **FSRS 键值统一、墓碑同步与安全加固**：统一 `custom_card:` 键名，修复 `migratePayload` 漏保 `fsrsStates`/`customClozeNotes`，补齐 `mockExam`/`customIdiom` 删除墓碑与 `unknownTop` 原型污染防护；服务端关闭多人共用邀请码自助重置他人密码，加严限流与诊断脱敏并新增 4MB 存储上限。
+- **架构性能与 Android 15 合规**：消灭全站 12 处动态整包导入并新增打包门禁；`sw.js` 取消安装抢占并复用未变哈希资源；外部化 `useFocusTimer` 状态订阅；完善根返回栈/键盘 `Esc`/`>` 导航与暖纸/OLED 主题卡片背景；Android 新增 24dp 单色图标 `ic_stat_xiaoan` 并切换 `mediaPlayback` 前台服务。APK 大小 `11,063,302 B`，SHA-256 `ce445f8c6ebdf2550f070217b2fa5ed28e94d9ee8161fdb48a35c64afd80599b`（`DEBUGGABLE_FLAG_COUNT=0`；本轮未连接物理真机/模拟器安装实测）；全量单测 `382/382`、Node 22 服务端 `39/39`、E2E `34 路径` 零报错、离线清单 `131 项 / 30,774,684 B`、首屏 gzip `178,013 B`。[完整发布说明](releases/release-notes-v1.0.1.md)
+
 ## v1.0.0 正式旗舰版 · 全模块闭环平权 × 13 项题库深耕 × 跨端墓碑同步 × 架构模块化收官
 
 `v1.0.0` / `versionCode 50` 本地旗舰正式版构建就绪（Release 非调试签名包，沿用原签名证书 `029ce0db5bff74afea2efcc10dff0f1b80a55d874dcf63b6dfde0ceba18d1c0b`）：
 - **全站刷题器与页面体验平权**：为片段阅读、政治组合、资料套组、资料三步、图推双图分流、申论划词转译、公文找茬、申论工坊、行测速算、判断推理、常识判断、数量母题全员统一接入勘误热补丁横幅（`<ErrataInlineBanner />`）、折叠式逐项判据（`<OptionAuditCollapse />`）与错因速记胶囊（`<QuickCauseTagPicker />`），补齐系统返回栈与离线状态/缓存诊断条。
 - **13 项偏薄内容库体系化扩容**：法条场景微专练 `12→40`、数量秒杀题眼 `12→40`、数量母题专题 `24→36`、公文找茬病历 `12→24`、公文格式速测 `16→40`、申论辩证范文 `12→24`、申论材料划点 `20→40`、申论八维对策 `20→40`、政经理论选择 `15→40`、政治易混对比 `16→40`、图推特征触发 `24→40`、图推双图分流 `24→40`、资料分析程序化实时母题 `14→30` 类，言语病句与排序 `20→40`、定义要素拆解 `24→40`、坑点博物馆 `24→40`、真图表找数 `6→14`、言语 X 光 `8→20`，全站离线搜索索引扩至 **13,819 条**。
-- **跨设备删除墓碑同步 × 里程碑与双模板战报**：云同步协议新增 `deletedTombstones`（180 天 TTL + 1,000 条上限）与 `lastBackupExportAt`（14 天备份提醒）；复盘上线 6 项学习里程碑卡与「阶段复盘 / 里程碑」双模板 Canvas 战报图；服务端 `server/index.mjs` 完成 `profileStore` / `serverUtils` / `authSyncRoutes` / `adminRoutes` / `portalStaticRoutes` 清晰拆分，官网下载页新增常见问题手风琴。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v1.0.0)
+- **跨设备删除墓碑同步 × 里程碑与双模板战报**：云同步协议新增 `deletedTombstones`（180 天 TTL + 1,000 条上限）与 `lastBackupExportAt`（14 天备份提醒）；复盘上线 6 项学习里程碑卡与「阶段复盘 / 里程碑」双模板 Canvas 战报图；服务端 `server/index.mjs` 完成 `profileStore` / `serverUtils` / `authSyncRoutes` / `adminRoutes` / `portalStaticRoutes` 清晰拆分，官网下载页新增常见问题手风琴。[完整发布说明](releases/release-notes-v1.0.0.md)
 
 ## v0.9.0 大版本 · 商业级成熟与信任打磨版（新用户激活 × 勘误热修 × 脱敏诊断 × 同签名 release）
 

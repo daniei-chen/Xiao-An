@@ -116,7 +116,7 @@ public class FocusTimerService extends Service {
         PendingIntent stopPendingIntent = PendingIntent.getService(this, 1, stopIntent, piFlags);
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_xiaoan)
             .setContentTitle(title + " · " + stateText)
             .setContentText(subtitle)
             .setOngoing(running)

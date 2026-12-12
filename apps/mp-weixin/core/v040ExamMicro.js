@@ -2095,7 +2095,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '紧扣材料“精简+数据+便民提速”三大实词，拒绝大白话与空洞拔高。',
-        explanation: '第二项属照抄口语大白话且不凝练；第三项空话拔高脱离材料“便民审批”具体语境；第一项动宾短语结构严谨踩中核心采分点。',
+        explanation: '“窗口少了跑腿方便”属照抄口语大白话且不凝练；“深化全局制度重构”空话拔高脱离“便民审批”语境；规范项动宾短语结构严谨踩中核心采分点。',
     },
     {
         id: 'sh_02',
@@ -2113,7 +2113,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '“多方协商 + 共商共治”精确上位概括材料，而“抓基建”漏了多元协商主体。',
-        explanation: '第三项以偏概全，遗漏“板凳议事、公开晒账、投票决策”这一核心治理机制；第二项口语化过重。',
+        explanation: '单讲“专治飞线与抓基建”以偏概全，遗漏“板凳议事、公开晒账、投票决策”核心治理机制；“聊聊怎么建和收多少钱”则口语化过重。',
     },
     {
         id: 'sh_03',
@@ -2131,7 +2131,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '精准抓牢“基层减负 + 下沉办实事”双核心逻辑，不曲解“取消一切检查”。',
-        explanation: '材料只取消“非必要”留痕而非取消全部检查；第三项把主题歪成技术研发而忽略干部减负主旨。',
+        explanation: '材料只取消“非必要”留痕而非取消全部检查；把主题歪成“强化数字技术研发”则忽略了干部减负主旨。',
     },
     {
         id: 'sh_04',
@@ -2149,7 +2149,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '兼具“关心关爱”与“引导参与共治”双向维度，紧扣新就业群体治理热词。',
-        explanation: '第三项无中生有（材料未提佣金与社保）；第二项停留在具体事例描述未做规范词提炼。',
+        explanation: '“佣金政策与社保保障”属无中生有（材料未提）；“免费吃热饭顺便拍井盖”停留在具体事例描述，未做规范词提炼。',
     },
     {
         id: 'sh_05',
@@ -2167,7 +2167,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '与“未成讼/前端化解”完全契合，且“整合多元+实质化解”高度精准。',
-        explanation: '第三项与“未成讼”相反；第二项“聊聊天”口语失真。',
+        explanation: '“扩大法院审判受理量”与“92% 未成讼”相反；“请退休法官聊聊天”则口语失真。',
     },
     {
         id: 'sh_06',
@@ -2185,7 +2185,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '同时点出清单赋权（规范）+ 帮带提能 + 包容审慎柔性执法三大层意思。',
-        explanation: '第三项与材料“首违不罚/人才欠缺靠帮带”相悖；第二项流于片面口语化。',
+        explanation: '“扩编并提高处罚金额”与材料“首违不罚/人才欠缺靠帮带”相悖；“印小册子教少开罚单”流于片面口语化。',
     },
     {
         id: 'sh_07',
@@ -2203,7 +2203,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '把握“智慧监测 + 预警联动 + 精准避险”防灾要点，杜绝夸大“消灭自然灾害”。',
-        explanation: '第三项“彻底消灭暴雨”违背常识与材料事实；第二项是纯粹生活化口语叙事。',
+        explanation: '“彻底消灭暴雨灾害”违背常识与材料事实；“大喇叭喊大家逃生”是纯粹生活化口语叙事。',
     },
     {
         id: 'sh_08',
@@ -2240,7 +2240,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '精准提炼“数智赋能 + 技术创新 + 高附加值跃迁”三大主线。',
-        explanation: '第二项大白话表述不达标；第三项无中生有且把产学研曲解为关厂改建高校。',
+        explanation: '“改卖很贵的高科技防晒衣”大白话表述不达标；“淘汰一线工人改建高校”无中生有且曲解产学研合作。',
     },
     {
         id: 'sh_10',
@@ -2258,7 +2258,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '完美对应标准化+品牌+农旅融合延长价值链。',
-        explanation: '第三项与本土白茶农旅主题无关；第二项过度口语化。',
+        explanation: '“外购进口茶叶批发贸易”与本土白茶农旅主题无关；“别单干了弄露营点”过度口语化。',
     },
     {
         id: 'sh_11',
@@ -2276,7 +2276,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '“延链补链强链 + 集群协同配套”精确踩中产业招商申论标准规范词！',
-        explanation: '第三项曲解成贸易地方保护主义；第二项“上门求人”丢失政务严谨感。',
+        explanation: '“全面限制对外省市采购”曲解成贸易地方保护主义；“上门求人搬过来”丢失政务严谨感。',
     },
     {
         id: 'sh_12',
@@ -2294,7 +2294,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '兼顾“分配激励”与“技术经纪中介服务”，精准对应科技转化堵点打通。',
-        explanation: '第二项不够书面；第三项走极端无依据。',
+        explanation: '“大方分给发明人并街上推销”不够书面；“彻底取消科研论文评价”走极端且无依据。',
     },
     {
         id: 'sh_13',
@@ -2312,7 +2312,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '直指“政策扶持+智力服务”为中小企业破解缺钱缺人才的智改数转难题。',
-        explanation: '第二项把工艺诊断误写成“修机器”；第三项变成强制购买，背离服务扶持原意。',
+        explanation: '“拉大厂工程师修机器”把工艺诊断误写成修机器且偏口语；“强制购买进口机器”背离服务扶持原意。',
     },
     {
         id: 'sh_14',
@@ -2330,7 +2330,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '“工业遗存活态利用 + 多元业态植入”标准城市更新与消费新场景提炼。',
-        explanation: '第三项与“没有一拆了之”完全相反；第二项浅显零碎。',
+        explanation: '“拆除全市老旧建筑”与材料“没有一拆了之”完全相反；“省下爆破费租给年轻人”浅显零碎。',
     },
     {
         id: 'sh_15',
@@ -2348,7 +2348,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '“多式联运 + 智能调度 + 降物流成本”全是高频阅卷核心规范词。',
-        explanation: '第一项准确且干练；第三项完全偏激失实。',
+        explanation: '“推进多式联运与智能调度”准确干练；“关闭全部公路货运站”完全偏激失实，“少走大货车”过于口语化。',
     },
     {
         id: 'sh_16',
@@ -2366,7 +2366,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '硬设施（冷链仓储）+ 软服务（品控培训），结构齐整切合电商提质主题。',
-        explanation: '第二项大白话；第三项臆造禁令政策。',
+        explanation: '“装几个大冰柜拍果园”流于大白话；“禁止不合格果农开店”属于臆造禁令政策。',
     },
     // 3. 民生服务 (7)
     {
@@ -2385,7 +2385,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '“保障性住房供给 + 精准托举新市民青年安居”贴合住建民生高端表述。',
-        explanation: '第二项流水账口语化；第三项擅改“租赁住房”为商品房限价。',
+        explanation: '“盖便宜小单间扫码签租约”属于流水账口语化；“下调所有商品住宅均价”擅改“租赁住房”为商品房限价。',
     },
     {
         id: 'sh_18',
@@ -2421,7 +2421,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '抓住“统筹多方阵地 + 校外普惠托管 + 解带娃难题”三大关键踩分要素。',
-        explanation: '第三项夸张无据；第二项不够干练规范。',
+        explanation: '“延至晚九点放学供四顿餐”夸张无据；“借教室让志愿者看管”不够干练规范。',
     },
     {
         id: 'sh_20',
@@ -2439,7 +2439,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '“服务下沉巡诊 + 畅通就近就医报销”准确表达巡诊与医保结算下沉双意义。',
-        explanation: '第二项把公益医疗曲解为“卖药”；第三项脱离实际且违背材料巡回机制。',
+        explanation: '“开小货车卖药”把公益医疗曲解为商业卖药；“在所有自然村兴建二甲医院”脱离实际且违背巡回机制。',
     },
     {
         id: 'sh_21',
@@ -2475,7 +2475,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '既体现“场景化/贴近青年需求”，又点明“供需对接与指导护航”。',
-        explanation: '第二项口语“摆摊”；第三项背离市场化就业原则。',
+        explanation: '“去夜市摆几个摊”过于口语；“命令国企全员包干吸收”背离市场化就业原则。',
     },
     {
         id: 'sh_23',
@@ -2493,7 +2493,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '紧扣“传统兜底+数字赋能并重”双轨方案与“数字鸿沟”权威词组。',
-        explanation: '避免走向全面倒退回纸质凭证的极端（第三项）或零散大白话（第二项）。',
+        explanation: '避免走向全面倒退回纸质凭证的极端做法，也避免停留在“教老太太微信买菜”的零散大白话。',
     },
     // 4. 生态文化 (7)
     {
@@ -2512,7 +2512,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '完美收拢“生态修复 + 文旅融合 + 两山转化”三层核心递进关系。',
-        explanation: '第二项琐碎浅薄；第三项与材料治理转型方向完全背道而驰。',
+        explanation: '“种树开咖啡店”琐碎浅薄；“重启矿石爆破并兼营化工厂”与材料绿色转型方向完全背道而驰。',
     },
     {
         id: 'sh_25',
@@ -2584,7 +2584,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '紧紧扣住“挖掘文化内涵 + 特色表达赋能文旅融合”，拒绝浅表拼凑或照搬同质化。',
-        explanation: '第三项正是该段所批判的反面盲从行为。',
+        explanation: '“照搬过山车模式建造大型游乐园”正是该段所批判的反面盲从行为。',
     },
     {
         id: 'sh_29',
@@ -2602,7 +2602,7 @@ exports.SHENLUN_SUBHEADING_DRILLS = [
         ],
         answerIndex: 0,
         oneLineVerdict: '精炼抓牢“尊重自然 + 生态修复 + 水体自净与多样性”，对比假石硬质硬化极为精准。',
-        explanation: '第二项把沉水植物自然净水说成简单“倒水草”。',
+        explanation: '“拆假石头往水里倒水草鱼苗”把沉水植物自然净水说成简单粗暴的“倒水草”。',
     },
     {
         id: 'sh_30',

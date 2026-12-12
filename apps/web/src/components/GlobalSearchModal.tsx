@@ -214,6 +214,9 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const [reloadTick, setReloadTick] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<SearchIndexEntry[]>([]);
+  const queryRef = useRef('');
+  queryRef.current = query;
+  const commandEntriesRef = useRef<{ id: string; title: string; subtitle: string; run: () => void }[]>([]);
   const activeIdxRef = useRef(0);
 
   const runAction = (spec: SearchActionSpec) => {
@@ -295,21 +298,22 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         onClose();
         return;
       }
-      const isCmdMode = query.trim().startsWith('>');
+      const isCmdMode = queryRef.current.trim().startsWith('>');
       if (isCmdMode) {
-        if (commandEntries.length === 0) return;
+        const cmds = commandEntriesRef.current;
+        if (cmds.length === 0) return;
         if (e.key === 'ArrowDown') {
           e.preventDefault();
-          const next = (activeIdxRef.current + 1) % commandEntries.length;
+          const next = (activeIdxRef.current + 1) % cmds.length;
           activeIdxRef.current = next;
           setActiveIdx(next);
         } else if (e.key === 'ArrowUp') {
           e.preventDefault();
-          const next = (activeIdxRef.current - 1 + commandEntries.length) % commandEntries.length;
+          const next = (activeIdxRef.current - 1 + cmds.length) % cmds.length;
           activeIdxRef.current = next;
           setActiveIdx(next);
         } else if (e.key === 'Enter') {
-          const pickedCmd = commandEntries[Math.min(activeIdxRef.current, commandEntries.length - 1)];
+          const pickedCmd = cmds[Math.min(activeIdxRef.current, cmds.length - 1)];
           if (pickedCmd) {
             e.preventDefault();
             triggerHaptic('light');
@@ -497,6 +501,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   }, [query, scope, mistakeEntries, customIdiomEntries, compiledEntries]);
 
   resultsRef.current = results;
+  commandEntriesRef.current = commandEntries;
   const clampedActiveIdx = results.length > 0 ? Math.min(activeIdx, results.length - 1) : 0;
   activeIdxRef.current = clampedActiveIdx;
 
@@ -516,7 +521,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const totalReadyCount = compiledEntries.length + customIdiomEntries.length + mistakeEntries.length;
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="全站检索" onClick={onClose}>
       <div
         className="modal-sheet"
         style={{ maxWidth: 680, maxHeight: '88vh', display: 'flex', flexDirection: 'column', gap: 10 }}

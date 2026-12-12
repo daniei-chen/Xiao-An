@@ -3,23 +3,34 @@
   "slogan": "公考这一路，小岸陪着你",
   "subtitle": "你的日常备考助手 · 1877道逻辑填空 · 4410学习词条 · 633组辨析 · 逐题保存续做",
   "latest": {
-    "version": "1.0.0",
-    "versionCode": 50,
+    "version": "1.0.1",
+    "versionCode": 51,
     "channel": "release",
     "forceUpdate": false,
-    "releaseDate": "2026-12-12",
-    "filename": "小岸-v1.0.0.apk",
-    "downloadName": "xiaoan-v1.0.0.apk",
-    "mirrorDownloadUrl": "https://github.com/daniei-chen/Xiao-An/releases/download/v1.0.0/xiaoan-v1.0.0.apk",
+    "releaseDate": "2026-12-13",
+    "filename": "小岸-v1.0.1.apk",
+    "downloadName": "xiaoan-v1.0.1.apk",
+    "mirrorDownloadUrl": "https://github.com/daniei-chen/Xiao-An/releases/download/v1.0.1/xiaoan-v1.0.1.apk",
     "minAndroid": "Android 8.0+",
     "highlights": [
-      "【18 项扩容 + 160 道四科精题 × 逐项判据】法条/数量/公文/申论/政经/图推及言语病句排序/定义拆解/坑点博物馆/图表/X光全维度扩容，并新增言语/资料/判断/政法 160 道高精度精题（4 项洗牌同步逐项判据）；全站检索扩至 13,979 条并上线 > 全局指令面板与官网 20 题试刷",
-      "【60 秒条件反射极限冲刺 × 全站刷题平权】上线 60s 倒计时连击冲刺与云同步个人最佳（PB）；全站 10+ 刷题器统一接入勘误横幅、错因速记防重及切题自动收起的逐项判据，补齐离线状态条、缓存清理自检与 14 天备份提醒",
-      "【个人记忆 OS 3.0 × 3D 闪卡 4 档 FSRS × 8 频道电台】新增卡组三态健康度、相似重卡智能合并、私人卡 4 选 1 主动自测与 3D 闪卡 4 档精确间隔预览；离线公考电台扩至 8 频道（红牌错因台/私人卡组台）并支持断点续听与 FSRS 实时写回",
-      "【7 日负荷抢跑 × 错因靶向歼灭 × 跨端墓碑同步 × 同签名正式包】FSRS 雷达上线 7 日柱图与明日卡提前抢跑，复盘页新增 Top 6 错因靶向歼灭、6 项里程碑与双模板 750×1000 战报长图，云同步新增 deletedTombstones，服务端拆分 5 模块，产出同签名非调试 Release APK"
+      "【全局选项真洗牌 · 解析零位置剧透】全站 10+ 刷题/微专练统一接入 `optionAudit` 同步洗牌，`60s` 冲刺去重池消除重复题；彻底清除申论/政经/判断/言语等解析中的位置暗示与字母剧透",
+      "【云同步与档案全链路加固】统一私人记忆卡 FSRS 键名、修复旧档案迁移漏保字段并补齐模考与自定义成语删除墓碑；防原型污染与体积封顶，禁止多人共用邀请码自助重置他人密码",
+      "【首屏零整包爆炸 · 计时器与交互收口】核心包按子路径精确拆懒加载（杜绝 2.5MB 全量包进首屏），移除 `sw.js` 强抢安装并增量复用未变哈希静态资源；分离 `useFocusTimer` 状态订阅消除每秒全树重渲染",
+      "【护眼暖纸适配 · 键盘与返回栈闭环 · Android 15 合规】暖纸/OLED 主题卡片随 `--card-bg` 自动适配，修复根目录返回栈 LIFO 与 `>` 指令键盘上下回车；新增 `ic_stat_xiaoan` 纯白状态栏图标并切换 `mediaPlayback` 前台服务"
     ]
   },
   "history": [
+    {
+      "version": "1.0.1",
+      "releaseDate": "2026-12-13",
+      "tag": "稳定性加固版",
+      "title": "「小岸」v1.0.1 · 稳定性与安全加固版（选项无偏置洗牌 × 同步与迁移修复 × 拆包瘦身 × Android 15 合规）",
+      "notes": [
+        "【全局选项无偏置洗牌与解析去剧透】`shuffleDrillOptions` 支持 `optionAudit` 同步重排并覆盖全站微专练与创世纪实验室，`buildReflexSprintPool` 消除同批重复题；清除 30+ 题解析中的 `A/B/C` 或 `第一/二/三项` 位置泄露",
+        "【数据一致性与账户安全加固】统一 `custom_card:` FSRS 键名，修复 `migratePayload` 遗漏 `fsrsStates`/`customClozeNotes`，补齐 `mockExam`/`customIdiom` 跨端删除墓碑与 `unknownTop` 原型污染防护；服务端关闭多人共用邀请码自助改密、加严同步/资料限流与脱敏，并限制小体积接口禁用 gzip",
+        "【架构性能与 SW 生命周期收口】消灭全部动态 `@xingce/core` 整包导入并新增打包门禁；`sw.js` 改为确认激活并保留未变哈希资源；外部化 `useFocusTimer` 存储订阅消除每秒整页重绘，补齐全局 `Esc` 关闭、返回栈 LIFO、暖纸主题卡片背景与 Android 15 `mediaPlayback` 前台服务及单色小图标"
+      ]
+    },
     {
       "version": "1.0.0",
       "releaseDate": "2026-12-12",

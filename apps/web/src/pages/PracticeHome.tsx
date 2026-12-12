@@ -25,6 +25,7 @@ import {
   ThemeMode,
 } from '@xingce/core';
 import { CupertinoDatePicker } from '../components/CupertinoDatePicker';
+import { useFocusTimerLiveBadge } from '../hooks/useFocusTimer';
 import { computeDaysUntil, getUpcomingExamPresets } from '../utils/examPresets';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { ShenlunTab } from './ShenlunPage';
@@ -186,6 +187,8 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
   onJumpFocus,
   onNavigate,
 }) => {
+  const subscribedLiveFocusBadge = useFocusTimerLiveBadge();
+  const resolvedFocusBadge = liveFocusBadge !== undefined ? liveFocusBadge : subscribedLiveFocusBadge;
   const [quantOpen, setQuantOpen] = useState(false);
   const [countdownSheetOpen, setCountdownSheetOpen] = useState(false);
   const [draftName, setDraftName] = useState(targetExamName ?? '');
@@ -481,7 +484,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
                 <Search size={12} /> 搜索
               </button>
             ) : null}
-            {liveFocusBadge ? (
+            {resolvedFocusBadge ? (
               <button
                 type="button"
                 onClick={onJumpFocus}
@@ -501,7 +504,7 @@ export const PracticeHome: React.FC<PracticeHomeProps> = ({
                   flexShrink: 0,
                 }}
               >
-                <Clock3 size={12} /> {liveFocusBadge}
+                <Clock3 size={12} /> {resolvedFocusBadge}
               </button>
             ) : null}
             <button

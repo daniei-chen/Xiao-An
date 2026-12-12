@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import {
   DEFAULT_EXAM_TIMELINE,
   ExamStageItem,
@@ -339,346 +339,158 @@ export interface FocusTimerController {
   stopTimelineEarly: () => void;
 }
 
-/**
- * App-root persistent focus timer:
- * - Never resets when switching tabs (学习 / 专注 / 复盘 / 我的) or refreshing.
- * - Uses wall-clock endAt deadlines (zero drift when mobile screen locks or tab sleeps).
- * - Guarantees strictly-once session saving via idempotent runId guard.
- * - Changing soundEnabled or editing note never restarts active intervals.
- */
-export function useFocusTimer(
-  soundEnabled: boolean,
-  onSaveSession: (session: FocusSession) => void,
-  onCompleteLinkedPlan?: (planId: string) => void
-): FocusTimerController {
-  const [state, setState] = useState<PersistedFocusState>(loadPersistedState);
-  const [ambient, setAmbient] = useState<AmbientProfile>('off');
-  const [ambientSecondary, setAmbientSecondary] = useState<AmbientProfile>('off');
-  const [ambientVolume, setAmbientVolume] = useState<number>(() => {
-    try {
-      const raw = localStorage.getItem('xiaoan_ambient_volume_v1');
-      if (!raw) return 0.7;
-      const n = Number(raw);
-      return Number.isFinite(n) && n >= 0 && n <= 1 ? n : 0.7;
-    } catch {
-      return 0.7;
-    }
-  });
-  const [ambientMixRatio, setAmbientMixRatio] = useState<number>(() => {
-    try {
-      const saved = Number(localStorage.getItem('xiaoan_ambient_mix_v1'));
-      return Number.isFinite(saved) && saved >= 0.15 && saved <= 0.85 ? saved : 0.5;
-    } catch {
-      return 0.5;
-    }
-  });
-  const [pomodoroLoop, setPomodoroLoop] = useState(false);
-  const [pomodoroPhase, setPomodoroPhase] = useState<'focus' | 'break'>('focus');
-  const [pendingCompletePlan, setPendingCompletePlan] = useState<{ id: string; title: string } | null>(null);
-  const [hud, setHud] = useState<string | null>(null);
-  const [timelineElapsed, setTimelineElapsed] = useState<number>(() => {
-    const init = loadPersistedState();
-    if (init.timelineRunning && init.timelineStartedAt) {
-      return init.timelineElapsedBase + Math.max(0, Math.floor((Date.now() - init.timelineStartedAt) / 1000));
-    }
-    return init.timelineElapsedBase;
-  });
+function loadAmbientPrefNumber(key: string, fallback: number, min: number, max: number): number {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= min && n <= max ? n : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
-  const ambientCtrlRef = useRef<AmbientController | null>(null);
-  const hudTimerRef = useRef<number | null>(null);
-  const savedRunIdsRef = useRef<Set<string>>(new Set());
+function persistTimerStateNow(next: PersistedFocusState) {
+  try {
+    localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore quota errors for ephemeral timer state
+  }
+}
 
-  // Stable refs so toggling sound or typing a note NEVER interrupts active intervals
-  const soundRef = useRef(soundEnabled);
-  soundRef.current = soundEnabled;
-  const onSaveRef = useRef(onSaveSession);
-  onSaveRef.current = onSaveSession;
-  const onCompletePlanRef = useRef(onCompleteLinkedPlan);
-  onCompletePlanRef.current = onCompleteLinkedPlan;
-  const stateRef = useRef(state);
-  stateRef.current = state;
-  const ambientVolumeRef = useRef(ambientVolume);
-  ambientVolumeRef.current = ambientVolume;
-  const ambientMixRatioRef = useRef(ambientMixRatio);
-  ambientMixRatioRef.current = ambientMixRatio;
-  const pomodoroLoopRef = useRef(pomodoroLoop);
-  pomodoroLoopRef.current = pomodoroLoop;
-  const pomodoroPhaseRef = useRef(pomodoroPhase);
-  pomodoroPhaseRef.current = pomodoroPhase;
+interface FocusStoreSnapshot {
+  state: PersistedFocusState;
+  ambient: AmbientProfile;
+  ambientSecondary: AmbientProfile;
+  ambientVolume: number;
+  ambientMixRatio: number;
+  pomodoroLoop: boolean;
+  pomodoroPhase: 'focus' | 'break';
+  pendingCompletePlan: { id: string; title: string } | null;
+  hud: string | null;
+  timelineElapsed: number;
+}
 
-  const flashHud = useCallback((text: string) => {
-    if (hudTimerRef.current !== null) window.clearTimeout(hudTimerRef.current);
-    setHud(text);
-    hudTimerRef.current = window.setTimeout(() => setHud(null), 1900);
-  }, []);
+const initialPersistedState = loadPersistedState();
+const initialTimelineElapsed =
+  initialPersistedState.timelineRunning && initialPersistedState.timelineStartedAt
+    ? initialPersistedState.timelineElapsedBase +
+      Math.max(0, Math.floor((Date.now() - initialPersistedState.timelineStartedAt) / 1000))
+    : initialPersistedState.timelineElapsedBase;
 
-  const saveSessionOnce = useCallback((runId: string | null, session: FocusSession) => {
-    const key = runId || session.id;
-    if (savedRunIdsRef.current.has(key)) return false;
-    savedRunIdsRef.current.add(key);
-    onSaveRef.current(session);
-    return true;
-  }, []);
+let storeSnap: FocusStoreSnapshot = {
+  state: initialPersistedState,
+  ambient: 'off',
+  ambientSecondary: 'off',
+  ambientVolume: loadAmbientPrefNumber('xiaoan_ambient_volume_v1', 0.7, 0, 1),
+  ambientMixRatio: loadAmbientPrefNumber('xiaoan_ambient_mix_v1', 0.5, 0.15, 0.85),
+  pomodoroLoop: false,
+  pomodoroPhase: 'focus',
+  pendingCompletePlan: null,
+  hud: null,
+  timelineElapsed: initialTimelineElapsed,
+};
 
-  // Persist timer state cleanly
-  useEffect(() => {
-    try {
-      localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // ignore quota errors for ephemeral timer state
-    }
-  }, [state]);
+const storeListeners = new Set<() => void>();
+const storeCallbacks: {
+  soundEnabled: boolean;
+  onSaveSession: (session: FocusSession) => void;
+  onCompleteLinkedPlan?: (planId: string) => void;
+} = {
+  soundEnabled: true,
+  onSaveSession: () => {},
+  onCompleteLinkedPlan: undefined,
+};
+const storeSavedRunIds = new Set<string>();
+let storeHudTimer: number | null = null;
+let storeAmbientCtrl: AmbientController | null = null;
 
-  // Ambient soundscape controller stays alive across tab switches
-  useEffect(() => {
-    if (!ambientCtrlRef.current) ambientCtrlRef.current = new AmbientController();
-    ambientCtrlRef.current.start(ambient, ambientSecondary, ambientVolumeRef.current, ambientMixRatioRef.current);
-    setNativeAmbientAudioFocus(ambient !== 'off' || ambientSecondary !== 'off');
-    return () => {
-      ambientCtrlRef.current?.stop();
-      setNativeAmbientAudioFocus(false);
-    };
-  }, [ambient, ambientSecondary]);
+function emitStoreChange() {
+  for (const listener of storeListeners) listener();
+}
 
-  useEffect(() => {
-    ambientCtrlRef.current?.setMixRatio(ambientMixRatio);
-    try {
-      localStorage.setItem('xiaoan_ambient_mix_v1', String(ambientMixRatio));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [ambientMixRatio]);
+function subscribeTimerStore(listener: () => void): () => void {
+  storeListeners.add(listener);
+  return () => {
+    storeListeners.delete(listener);
+  };
+}
 
-  useEffect(() => {
-    ambientCtrlRef.current?.setVolume(ambientVolume);
-    try {
-      localStorage.setItem('xiaoan_ambient_volume_v1', String(ambientVolume));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [ambientVolume]);
+function getTimerSnapshot(): FocusStoreSnapshot {
+  return storeSnap;
+}
 
-  useEffect(() => {
-    return () => {
-      if (hudTimerRef.current !== null) window.clearTimeout(hudTimerRef.current);
-    };
-  }, []);
+function updateStore(patch: Partial<FocusStoreSnapshot>, persistState = false) {
+  storeSnap = { ...storeSnap, ...patch };
+  if (persistState) {
+    persistTimerStateNow(storeSnap.state);
+  }
+  emitStoreChange();
+}
 
-  /**
-   * Screen WakeLock while running.
-   *
-   * 旧实现只依赖 [running, timelineRunning] 请求一次：页面切后台时浏览器会**自动释放**常亮，
-   * 回到前台 effect 不重跑，于是屏幕会熄而计时仍在走（全仓 visibilitychange 零命中）。
-   * 现在补两类恢复：
-   *   - `visibilitychange` 回到 visible 时重新 request；
-   *   - `sentinel.onrelease` / `release` 事件把引用清空，下次可见时才能重取。
-   *
-   * 验收口径：
-   *   ① 计时中切后台 10 秒再回来，屏幕仍不熄灭；
-   *   ② 回来后剩余时间与切走前连续（剩余秒数一律用 Date.now() 墙钟差重算，不累计 tick）；
-   *   ③ 阶段切换在后台发生，回来后 tick 立即按 stageEndAt 结算并补上（250ms 内）；
-   *   ④ 老设备没有 wakeLock 时给一次明确提示，不静默息屏。
-   */
-  const wakeLockWarnedRef = useRef(false);
-  useEffect(() => {
-    const active = state.running || state.timelineRunning;
-    setNativeKeepScreenOn(active);
-    if (!active) return;
-    const wakeLock =
-      typeof navigator !== 'undefined'
-        ? (navigator as Navigator & { wakeLock?: WakeLockApi }).wakeLock
-        : undefined;
-    if (!wakeLock || typeof wakeLock.request !== 'function') {
-      if (!wakeLockWarnedRef.current && typeof window !== 'undefined' && !window.XingceNative?.setKeepScreenOn) {
-        wakeLockWarnedRef.current = true;
-        flashHud('本设备不支持屏幕常亮：计时中请手动保持屏幕点亮');
-      }
-      return () => {
-        setNativeKeepScreenOn(false);
-      };
-    }
+function updatePersistedState(
+  updater: (prev: PersistedFocusState) => PersistedFocusState,
+  persistState = true
+) {
+  const next = updater(storeSnap.state);
+  if (next === storeSnap.state) return;
+  updateStore({ state: next }, persistState);
+}
 
-    let cancelled = false;
-    let sentinel: WakeLockSentinelLike | null = null;
+function flashStoreHud(text: string) {
+  if (storeHudTimer !== null) window.clearTimeout(storeHudTimer);
+  updateStore({ hud: text });
+  storeHudTimer = window.setTimeout(() => {
+    updateStore({ hud: null });
+  }, 1900);
+}
 
-    const acquire = () => {
-      // 不可见时 request 会直接 reject，等 visibilitychange 再来
-      if (cancelled || (typeof document !== 'undefined' && document.visibilityState !== 'visible')) {
-        return;
-      }
-      wakeLock
-        .request('screen')
-        .then((s) => {
-          if (cancelled) {
-            void s.release().catch(() => {});
-            return;
-          }
-          sentinel = s;
-          const onRelease = () => {
-            // 浏览器在切后台/省电时自动释放：清掉引用，回到前台才能重新 request
-            if (sentinel === s) sentinel = null;
-          };
-          if (typeof s.addEventListener === 'function') s.addEventListener('release', onRelease);
-          else s.onrelease = onRelease;
-        })
-        .catch(() => {});
-    };
+function saveStoreSessionOnce(runId: string | null, session: FocusSession): boolean {
+  const key = runId || session.id;
+  if (storeSavedRunIds.has(key)) return false;
+  storeSavedRunIds.add(key);
+  storeCallbacks.onSaveSession(session);
+  return true;
+}
 
-    const onVisibilityChange = () => {
-      if (document.visibilityState !== 'visible') return;
-      // 切后台时浏览器撤销常亮可能不触发 release 事件，本地引用会变成僵尸：
-      // 先释放旧的再重取，宁多一次 request，也不要回到前台后屏幕继续熄灭
-      const stale = sentinel;
-      sentinel = null;
-      if (stale) void stale.release().catch(() => {});
-      acquire();
-    };
+function computeActiveLabel(st: PersistedFocusState): string {
+  const preset = FOCUS_PRESETS.find((p) => p.id === st.presetId);
+  return preset ? preset.label : `自定义 ${st.customMinutes || 20} 分钟`;
+}
 
-    acquire();
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      cancelled = true;
-      setNativeKeepScreenOn(false);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      const current = sentinel;
-      sentinel = null;
-      current?.release().catch(() => {});
-    };
-  }, [state.running, state.timelineRunning, flashHud]);
+function computeLiveBadgeText(st: PersistedFocusState): string | null {
+  if (st.running) return formatFocusMmSs(st.remainSec);
+  if (st.timelineRunning) {
+    return `${st.stages[st.stageIdx]?.label ?? '分段'} ${formatFocusMmSs(st.stageRemainSec)}`;
+  }
+  return null;
+}
 
-  const selectedPreset = FOCUS_PRESETS.find((p) => p.id === state.presetId);
-  const activeLabel = selectedPreset
-    ? selectedPreset.label
-    : `自定义 ${state.customMinutes || 20} 分钟`;
-  const activeLabelRef = useRef(activeLabel);
-  activeLabelRef.current = activeLabel;
+export function startFocusForPlanItem(plan: { id: string; title: string; mins: number }) {
+  const mins = Math.max(1, Math.min(240, Math.round(plan.mins || 25)));
+  updatePersistedState(
+    (prev) => ({
+      ...prev,
+      focusMode: 'single',
+      presetId: 'custom',
+      customMinutes: String(mins),
+      totalSec: mins * 60,
+      remainSec: mins * 60,
+      running: false,
+      singleEndAt: null,
+      singleRunId: null,
+      note: plan.title,
+      linkedPlanId: plan.id,
+      linkedPlanTitle: plan.title,
+    }),
+    true
+  );
+  flashStoreHud(`已载入计划「${plan.title}」· ${mins} 分钟`);
+}
 
-  // Single timer wall-clock ticker (only depends on state.running & state.singleEndAt!)
-  useEffect(() => {
-    if (!state.running || !state.singleEndAt) return;
-    const endAt = state.singleEndAt;
-    const tick = () => {
-      const next = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-      setState((prev) => {
-        if (!prev.running || prev.singleEndAt !== endAt) return prev;
-        if (prev.remainSec === next && next > 0) return prev;
-        if (next <= 0) {
-          return { ...prev, remainSec: 0, running: false, singleEndAt: null };
-        }
-        return { ...prev, remainSec: next };
-      });
-      if (next <= 0) {
-        const cur = stateRef.current;
-        const saved = saveSessionOnce(cur.singleRunId, {
-          id: uid('foc'),
-          timestamp: Date.now(),
-          presetId: cur.presetId,
-          label: activeLabelRef.current,
-          targetSeconds: cur.totalSec,
-          actualSeconds: cur.totalSec,
-          completed: true,
-          note: cur.note.trim() || undefined,
-        });
-        if (saved) {
-          playStageChime(soundRef.current);
-          triggerHaptic('success');
-          if (cur.linkedPlanId) {
-            onCompletePlanRef.current?.(cur.linkedPlanId);
-            setState((prev) => ({ ...prev, linkedPlanId: null, linkedPlanTitle: null }));
-            flashHud(`专注完成！已自动勾选「${cur.linkedPlanTitle || '关联计划'}」`);
-          } else if (pomodoroLoopRef.current) {
-            const nextIsBreak = pomodoroPhaseRef.current === 'focus';
-            const nextPhase = nextIsBreak ? 'break' : 'focus';
-            const nextSec = nextIsBreak ? 5 * 60 : 25 * 60;
-            setPomodoroPhase(nextPhase);
-            setState((prev) => ({
-              ...prev,
-              totalSec: nextSec,
-              remainSec: nextSec,
-              running: true,
-              singleEndAt: Date.now() + nextSec * 1000,
-              singleRunId: uid('foc'),
-            }));
-            flashHud(nextIsBreak ? '25分钟专注达标，自动切入 5 分钟休息' : '休息结束，自动开启下一轮 25 分钟番茄专注');
-          } else {
-            flashHud(`专注完成！已记录 ${Math.max(1, Math.round(cur.totalSec / 60))} 分钟`);
-          }
-        }
-      }
-    };
-    tick();
-    const id = window.setInterval(tick, 250);
-    return () => window.clearInterval(id);
-  }, [state.running, state.singleEndAt, saveSessionOnce, flashHud]);
-
-  // Multi-stage exam timeline wall-clock ticker
-  useEffect(() => {
-    if (!state.timelineRunning || !state.stageEndAt) return;
-    const endAt = state.stageEndAt;
-    const tick = () => {
-      const cur = stateRef.current;
-      if (cur.timelineStartedAt !== null) {
-        setTimelineElapsed(
-          cur.timelineElapsedBase + Math.max(0, Math.floor((Date.now() - cur.timelineStartedAt) / 1000))
-        );
-      }
-      const next = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-      if (next > 0) {
-        setState((prev) => {
-          if (!prev.timelineRunning || prev.stageEndAt !== endAt || prev.stageRemainSec === next) {
-            return prev;
-          }
-          return { ...prev, stageRemainSec: next };
-        });
-        return;
-      }
-
-      // Stage completed!
-      playStageChime(soundRef.current);
-      // 零依赖提示：原生壳走 haptic，浏览器退回 navigator.vibrate（切后台回来也能感知）
-      vibrateStageAlert();
-      const nextIdx = nextAvailableStageIndex(cur.stages, cur.stageIdx + 1);
-      if (nextIdx < 0) {
-        const totalAll = plannedSeconds(cur.stages);
-        setState((prev) => ({
-          ...prev,
-          timelineRunning: false,
-          stageEndAt: null,
-          stageRemainSec: 0,
-          timelineStartedAt: null,
-          timelineElapsedBase: totalAll,
-        }));
-        setTimelineElapsed(totalAll);
-        const saved = saveSessionOnce(cur.timelineRunId, {
-          id: uid('foc'),
-          timestamp: Date.now(),
-          presetId: 'exam_timeline',
-          label: '分段计时',
-          targetSeconds: totalAll,
-          actualSeconds: totalAll,
-          completed: true,
-          note: cur.note.trim() || undefined,
-        });
-        if (saved) flashHud('分段计时完成！已自动归档');
-      } else {
-        const nextSec = cur.stages[nextIdx].minutes * 60;
-        const nextEndAt = Date.now() + nextSec * 1000;
-        setState((prev) => ({
-          ...prev,
-          stageIdx: nextIdx,
-          stageRemainSec: nextSec,
-          stageEndAt: nextEndAt,
-        }));
-        flashHud(`进入下一阶段：${cur.stages[nextIdx].label}`);
-      }
-    };
-    tick();
-    const id = window.setInterval(tick, 250);
-    return () => window.clearInterval(id);
-  }, [state.timelineRunning, state.stageEndAt, saveSessionOnce, flashHud]);
-
-  const setFocusMode = useCallback((mode: 'single' | 'timeline') => {
-    setState((prev) => {
+const timerActions = {
+  setFocusMode(mode: 'single' | 'timeline') {
+    updatePersistedState((prev) => {
       if (prev.focusMode === mode) return prev;
       const now = Date.now();
       const singleLeft =
@@ -705,15 +517,29 @@ export function useFocusTimer(
         timelineElapsedBase: prev.timelineElapsedBase + added,
         timelineStartedAt: null,
       };
-    });
-  }, []);
-
-  const setNote = useCallback((note: string) => {
-    setState((prev) => ({ ...prev, note }));
-  }, []);
-
-  const selectPreset = useCallback((id: string, minutes: number) => {
-    setState((prev) => ({
+    }, true);
+  },
+  setNote(note: string) {
+    updatePersistedState((prev) => ({ ...prev, note }), true);
+  },
+  setAmbient(ambient: AmbientProfile) {
+    updateStore({ ambient });
+  },
+  setAmbientSecondary(ambientSecondary: AmbientProfile) {
+    updateStore({ ambientSecondary });
+  },
+  setAmbientVolume(ambientVolume: number) {
+    updateStore({ ambientVolume });
+  },
+  setAmbientMixRatio(ambientMixRatio: number) {
+    updateStore({ ambientMixRatio });
+  },
+  setPomodoroLoop(next: boolean | ((prev: boolean) => boolean)) {
+    const val = typeof next === 'function' ? next(storeSnap.pomodoroLoop) : next;
+    updateStore({ pomodoroLoop: val });
+  },
+  selectPreset(id: string, minutes: number) {
+    updatePersistedState((prev) => ({
       ...prev,
       running: false,
       singleEndAt: null,
@@ -723,12 +549,11 @@ export function useFocusTimer(
       remainSec: minutes * 60,
       linkedPlanId: null,
       linkedPlanTitle: null,
-    }));
-  }, []);
-
-  const applyCustomMinutes = useCallback((val: string) => {
+    }), true);
+  },
+  applyCustomMinutes(val: string) {
     const num = Math.max(1, Math.min(240, Number(val) || 1));
-    setState((prev) => ({
+    updatePersistedState((prev) => ({
       ...prev,
       customMinutes: val,
       running: false,
@@ -737,61 +562,35 @@ export function useFocusTimer(
       presetId: 'custom',
       totalSec: num * 60,
       remainSec: num * 60,
-    }));
-  }, []);
-
-  const startFocusForPlan = useCallback(
-    (plan: { id: string; title: string; mins: number }) => {
-      const mins = Math.max(1, Math.min(240, Math.round(plan.mins || 25)));
-      setState((prev) => ({
-        ...prev,
-        focusMode: 'single',
-        presetId: 'custom',
-        customMinutes: String(mins),
-        totalSec: mins * 60,
-        remainSec: mins * 60,
-        running: false,
-        singleEndAt: null,
-        singleRunId: null,
-        note: plan.title,
-        linkedPlanId: plan.id,
-        linkedPlanTitle: plan.title,
-      }));
-      flashHud(`已载入计划「${plan.title}」· ${mins} 分钟`);
-    },
-    [flashHud]
-  );
-
-  const clearLinkedPlan = useCallback(() => {
-    setPendingCompletePlan(null);
-    setState((prev) => ({
+    }), true);
+  },
+  startFocusForPlan: startFocusForPlanItem,
+  clearLinkedPlan() {
+    updateStore({ pendingCompletePlan: null });
+    updatePersistedState((prev) => ({
       ...prev,
       linkedPlanId: null,
       linkedPlanTitle: null,
-    }));
-  }, []);
-
-  const confirmCompleteLinkedPlan = useCallback(() => {
-    setPendingCompletePlan((pending) => {
-      if (!pending) return null;
-      onCompletePlanRef.current?.(pending.id);
-      setState((prev) => ({
-        ...prev,
-        linkedPlanId: prev.linkedPlanId === pending.id ? null : prev.linkedPlanId,
-        linkedPlanTitle: prev.linkedPlanId === pending.id ? null : prev.linkedPlanTitle,
-      }));
-      flashHud(`已顺手勾选完成计划「${pending.title}」`);
-      return null;
-    });
-  }, [flashHud]);
-
-  const dismissPendingCompletePlan = useCallback(() => {
-    setPendingCompletePlan(null);
-  }, []);
-
-  const toggleSingleRun = useCallback(() => {
+    }), true);
+  },
+  confirmCompleteLinkedPlan() {
+    const pending = storeSnap.pendingCompletePlan;
+    if (!pending) return;
+    storeCallbacks.onCompleteLinkedPlan?.(pending.id);
+    updateStore({ pendingCompletePlan: null });
+    updatePersistedState((prev) => ({
+      ...prev,
+      linkedPlanId: prev.linkedPlanId === pending.id ? null : prev.linkedPlanId,
+      linkedPlanTitle: prev.linkedPlanId === pending.id ? null : prev.linkedPlanTitle,
+    }), true);
+    flashStoreHud(`已顺手勾选完成计划「${pending.title}」`);
+  },
+  dismissPendingCompletePlan() {
+    updateStore({ pendingCompletePlan: null });
+  },
+  toggleSingleRun() {
     triggerHaptic('light');
-    setState((prev) => {
+    updatePersistedState((prev) => {
       if (prev.running) {
         const left = prev.singleEndAt
           ? Math.max(0, Math.ceil((prev.singleEndAt - Date.now()) / 1000))
@@ -807,60 +606,56 @@ export function useFocusTimer(
         singleEndAt: Date.now() + startSec * 1000,
         singleRunId: runId,
       };
-    });
-  }, []);
-
-  const resetSingle = useCallback(() => {
+    }, true);
+  },
+  resetSingle() {
     triggerHaptic('light');
-    setState((prev) => ({
+    updatePersistedState((prev) => ({
       ...prev,
       running: false,
       singleEndAt: null,
       singleRunId: null,
       remainSec: prev.totalSec,
-    }));
-  }, []);
-
-  const stopAndSaveEarly = useCallback(() => {
-    const cur = stateRef.current;
+    }), true);
+  },
+  stopAndSaveEarly() {
+    const cur = storeSnap.state;
     const left =
       cur.running && cur.singleEndAt
         ? Math.max(0, Math.ceil((cur.singleEndAt - Date.now()) / 1000))
         : cur.remainSec;
     const elapsed = Math.max(0, cur.totalSec - left);
-    setState((prev) => ({
+    updatePersistedState((prev) => ({
       ...prev,
       running: false,
       singleEndAt: null,
       singleRunId: null,
       remainSec: prev.totalSec,
-    }));
+    }), true);
     if (elapsed >= 10) {
-      const saved = saveSessionOnce(cur.singleRunId, {
+      const saved = saveStoreSessionOnce(cur.singleRunId, {
         id: uid('foc'),
         timestamp: Date.now(),
         presetId: cur.presetId,
-        label: activeLabelRef.current,
+        label: computeActiveLabel(cur),
         targetSeconds: cur.totalSec,
         actualSeconds: elapsed,
         completed: false,
         note: cur.note.trim() || undefined,
       });
       if (saved) {
-        flashHud(`已记录本次 ${Math.max(1, Math.round(elapsed / 60))} 分钟专注`);
+        flashStoreHud(`已记录本次 ${Math.max(1, Math.round(elapsed / 60))} 分钟专注`);
         if (cur.linkedPlanId && cur.linkedPlanTitle) {
-          setPendingCompletePlan({ id: cur.linkedPlanId, title: cur.linkedPlanTitle });
+          updateStore({ pendingCompletePlan: { id: cur.linkedPlanId, title: cur.linkedPlanTitle } });
         }
       }
     } else {
-      flashHud('计时不足 10 秒，已重置');
+      flashStoreHud('计时不足 10 秒，已重置');
     }
-  }, [saveSessionOnce, flashHud]);
-
-  const updateStageMinutes = useCallback((idx: number, delta: number) => {
-    setState((prev) => {
+  },
+  updateStageMinutes(idx: number, delta: number) {
+    updatePersistedState((prev) => {
       if (prev.timelineRunning) return prev;
-      // 下限 1 分钟（避免 0 分钟导致该段一进来就完成）；不校验合计，合计只是提示
       const nextStages = prev.stages.map((s, i) =>
         i === idx ? { ...s, minutes: Math.max(1, Math.min(60, s.minutes + delta)) } : s
       );
@@ -869,11 +664,10 @@ export function useFocusTimer(
         stages: nextStages,
         stageRemainSec: idx === prev.stageIdx ? nextStages[idx].minutes * 60 : prev.stageRemainSec,
       };
-    });
-  }, []);
-
-  const selectTimelineStage = useCallback((idx: number) => {
-    setState((prev) => {
+    }, true);
+  },
+  selectTimelineStage(idx: number) {
+    updatePersistedState((prev) => {
       if (prev.timelineRunning) return prev;
       const st = prev.stages[idx];
       if (!st) return prev;
@@ -882,13 +676,11 @@ export function useFocusTimer(
         stageIdx: idx,
         stageRemainSec: st.minutes * 60,
       };
-    });
-  }, []);
-
-  /** 不可做段的手动跳过：跳到它之后第一个可做段，不自动跳、也不开始计时 */
-  const skipUnavailableStage = useCallback((idx: number) => {
+    }, true);
+  },
+  skipUnavailableStage(idx: number) {
     triggerHaptic('light');
-    setState((prev) => {
+    updatePersistedState((prev) => {
       if (prev.stages[idx]?.available !== false) return prev;
       const nextIdx = nextAvailableStageIndex(prev.stages, idx + 1);
       if (nextIdx < 0) return prev;
@@ -899,18 +691,16 @@ export function useFocusTimer(
         stageRemainSec: nextSec,
         stageEndAt: prev.timelineRunning ? Date.now() + nextSec * 1000 : null,
       };
-    });
-  }, []);
-
-  const toggleTimelineRun = useCallback(() => {
+    }, true);
+  },
+  toggleTimelineRun() {
     triggerHaptic('light');
-    const cur = stateRef.current;
+    const cur = storeSnap.state;
     if (!cur.timelineRunning && cur.stages[cur.stageIdx]?.available === false) {
-      // 不可做段不自动跳，只提示用户手动跳过
-      flashHud('本段暂无计时题目，点「跳过本段」继续');
+      flashStoreHud('本段暂无计时题目，点「跳过本段」继续');
       return;
     }
-    setState((prev) => {
+    updatePersistedState((prev) => {
       if (prev.timelineRunning) {
         const left = prev.stageEndAt
           ? Math.max(0, Math.ceil((prev.stageEndAt - Date.now()) / 1000))
@@ -940,12 +730,11 @@ export function useFocusTimer(
         timelineStartedAt: Date.now(),
         timelineRunId: runId,
       };
-    });
-  }, [flashHud]);
-
-  const skipTimelineStage = useCallback(() => {
+    }, true);
+  },
+  skipTimelineStage() {
     triggerHaptic('light');
-    setState((prev) => {
+    updatePersistedState((prev) => {
       const nextIdx = nextAvailableStageIndex(prev.stages, prev.stageIdx + 1);
       if (nextIdx < 0) {
         const totalAll = plannedSeconds(prev.stages);
@@ -955,7 +744,7 @@ export function useFocusTimer(
             ? Math.max(0, Math.floor((Date.now() - prev.timelineStartedAt) / 1000))
             : 0);
         if (actual >= 10) {
-          saveSessionOnce(prev.timelineRunId, {
+          saveStoreSessionOnce(prev.timelineRunId, {
             id: uid('foc'),
             timestamp: Date.now(),
             presetId: 'exam_timeline',
@@ -965,9 +754,9 @@ export function useFocusTimer(
             completed: true,
             note: prev.note.trim() || undefined,
           });
-          flashHud('已记录本次分段计时');
+          flashStoreHud('已记录本次分段计时');
         }
-        setTimelineElapsed(0);
+        updateStore({ timelineElapsed: 0 });
         const firstIdx = firstAvailableStageIndex(prev.stages);
         return {
           ...prev,
@@ -987,13 +776,12 @@ export function useFocusTimer(
         stageRemainSec: nextSec,
         stageEndAt: prev.timelineRunning ? Date.now() + nextSec * 1000 : null,
       };
-    });
-  }, [saveSessionOnce, flashHud]);
-
-  const resetTimeline = useCallback(() => {
+    }, true);
+  },
+  resetTimeline() {
     triggerHaptic('light');
-    setTimelineElapsed(0);
-    setState((prev) => {
+    updateStore({ timelineElapsed: 0 });
+    updatePersistedState((prev) => {
       const firstIdx = firstAvailableStageIndex(prev.stages);
       return {
         ...prev,
@@ -1005,20 +793,18 @@ export function useFocusTimer(
         timelineStartedAt: null,
         timelineRunId: null,
       };
-    });
-  }, []);
-
-  const stopTimelineEarly = useCallback(() => {
-    const cur = stateRef.current;
-    // 合计只算可做段：政治理论现在做不了，不能把它算进本次目标时长
+    }, true);
+  },
+  stopTimelineEarly() {
+    const cur = storeSnap.state;
     const totalAll = plannedSeconds(cur.stages);
     const actual =
       cur.timelineElapsedBase +
       (cur.timelineStartedAt
         ? Math.max(0, Math.floor((Date.now() - cur.timelineStartedAt) / 1000))
         : 0);
-    setTimelineElapsed(0);
-    setState((prev) => {
+    updateStore({ timelineElapsed: 0 });
+    updatePersistedState((prev) => {
       const firstIdx = firstAvailableStageIndex(prev.stages);
       return {
         ...prev,
@@ -1030,9 +816,9 @@ export function useFocusTimer(
         timelineStartedAt: null,
         timelineRunId: null,
       };
-    });
+    }, true);
     if (actual >= 10) {
-      const saved = saveSessionOnce(cur.timelineRunId, {
+      const saved = saveStoreSessionOnce(cur.timelineRunId, {
         id: uid('foc'),
         timestamp: Date.now(),
         presetId: 'exam_timeline',
@@ -1042,88 +828,372 @@ export function useFocusTimer(
         completed: false,
         note: cur.note.trim() || undefined,
       });
-      if (saved) flashHud(`已保存本次 ${Math.max(1, Math.round(actual / 60))} 分钟分段计时`);
+      if (saved) flashStoreHud(`已保存本次 ${Math.max(1, Math.round(actual / 60))} 分钟分段计时`);
     } else {
-      flashHud('计时不足 10 秒，已重置');
+      flashStoreHud('计时不足 10 秒，已重置');
     }
-  }, [saveSessionOnce, flashHud]);
+  },
+};
 
-  const remainQuarter = Math.floor(state.remainSec / 15);
-  const stageRemainQuarter = Math.floor(state.stageRemainSec / 15);
+export function useFocusTimerLiveBadge(): string | null {
+  return useSyncExternalStore(
+    subscribeTimerStore,
+    () => computeLiveBadgeText(storeSnap.state),
+    () => null
+  );
+}
+
+/**
+ * 宿主副作用钩子：运行 250ms 墙钟推进、WakeLock、白噪控制与原生通知同步。
+ * 刻意仅订阅低频运行标志与 15s 档位，绝不在每秒 tick 时重渲染挂载组件。
+ */
+export function useFocusTimerHost(
+  soundEnabled: boolean,
+  onSaveSession: (session: FocusSession) => void,
+  onCompleteLinkedPlan?: (planId: string) => void
+): { startFocusForPlan: (plan: { id: string; title: string; mins: number }) => void } {
+  storeCallbacks.soundEnabled = soundEnabled;
+  storeCallbacks.onSaveSession = onSaveSession;
+  storeCallbacks.onCompleteLinkedPlan = onCompleteLinkedPlan;
+
+  const running = useSyncExternalStore(subscribeTimerStore, () => storeSnap.state.running);
+  const singleEndAt = useSyncExternalStore(subscribeTimerStore, () => storeSnap.state.singleEndAt);
+  const timelineRunning = useSyncExternalStore(subscribeTimerStore, () => storeSnap.state.timelineRunning);
+  const stageEndAt = useSyncExternalStore(subscribeTimerStore, () => storeSnap.state.stageEndAt);
+  const stageIdx = useSyncExternalStore(subscribeTimerStore, () => storeSnap.state.stageIdx);
+  const remainQuarter = useSyncExternalStore(subscribeTimerStore, () => Math.floor(storeSnap.state.remainSec / 15));
+  const stageRemainQuarter = useSyncExternalStore(
+    subscribeTimerStore,
+    () => Math.floor(storeSnap.state.stageRemainSec / 15)
+  );
+  const ambient = useSyncExternalStore(subscribeTimerStore, () => storeSnap.ambient);
+  const ambientSecondary = useSyncExternalStore(subscribeTimerStore, () => storeSnap.ambientSecondary);
+  const ambientVolume = useSyncExternalStore(subscribeTimerStore, () => storeSnap.ambientVolume);
+  const ambientMixRatio = useSyncExternalStore(subscribeTimerStore, () => storeSnap.ambientMixRatio);
+
+  // Flush focus timer snapshot only when page hides/unloads (not every 1s tick)
+  useEffect(() => {
+    const flushOnHide = () => persistTimerStateNow(storeSnap.state);
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') flushOnHide();
+    };
+    window.addEventListener('pagehide', flushOnHide);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('pagehide', flushOnHide);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
 
   useEffect(() => {
-    if (state.running) {
-      syncNativeFocusNotification(activeLabelRef.current, '单项专注计时 · 切屏不中断', state.remainSec, true);
+    if (!storeAmbientCtrl) storeAmbientCtrl = new AmbientController();
+    storeAmbientCtrl.start(ambient, ambientSecondary, ambientVolume, ambientMixRatio);
+    setNativeAmbientAudioFocus(ambient !== 'off' || ambientSecondary !== 'off');
+    return () => {
+      storeAmbientCtrl?.stop();
+      setNativeAmbientAudioFocus(false);
+    };
+  }, [ambient, ambientSecondary]);
+
+  useEffect(() => {
+    storeAmbientCtrl?.setMixRatio(ambientMixRatio);
+    try {
+      localStorage.setItem('xiaoan_ambient_mix_v1', String(ambientMixRatio));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [ambientMixRatio]);
+
+  useEffect(() => {
+    storeAmbientCtrl?.setVolume(ambientVolume);
+    try {
+      localStorage.setItem('xiaoan_ambient_volume_v1', String(ambientVolume));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [ambientVolume]);
+
+  useEffect(() => {
+    return () => {
+      if (storeHudTimer !== null) window.clearTimeout(storeHudTimer);
+    };
+  }, []);
+
+  const wakeLockWarnedRef = useRef(false);
+  useEffect(() => {
+    const active = running || timelineRunning;
+    setNativeKeepScreenOn(active);
+    if (!active) return;
+    const wakeLock =
+      typeof navigator !== 'undefined'
+        ? (navigator as Navigator & { wakeLock?: WakeLockApi }).wakeLock
+        : undefined;
+    if (!wakeLock || typeof wakeLock.request !== 'function') {
+      if (!wakeLockWarnedRef.current && typeof window !== 'undefined' && !window.XingceNative?.setKeepScreenOn) {
+        wakeLockWarnedRef.current = true;
+        flashStoreHud('本设备不支持屏幕常亮：计时中请手动保持屏幕点亮');
+      }
+      return () => {
+        setNativeKeepScreenOn(false);
+      };
+    }
+
+    let cancelled = false;
+    let sentinel: WakeLockSentinelLike | null = null;
+    const acquire = () => {
+      if (cancelled || (typeof document !== 'undefined' && document.visibilityState !== 'visible')) return;
+      wakeLock
+        .request('screen')
+        .then((s) => {
+          if (cancelled) {
+            void s.release().catch(() => {});
+            return;
+          }
+          sentinel = s;
+          const onRelease = () => {
+            if (sentinel === s) sentinel = null;
+          };
+          if (typeof s.addEventListener === 'function') s.addEventListener('release', onRelease);
+          else s.onrelease = onRelease;
+        })
+        .catch(() => {});
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      const stale = sentinel;
+      sentinel = null;
+      if (stale) void stale.release().catch(() => {});
+      acquire();
+    };
+
+    acquire();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      cancelled = true;
+      setNativeKeepScreenOn(false);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      const current = sentinel;
+      sentinel = null;
+      current?.release().catch(() => {});
+    };
+  }, [running, timelineRunning]);
+
+  // Single timer wall-clock ticker (zero localStorage writes per tick!)
+  useEffect(() => {
+    if (!running || !singleEndAt) return;
+    const endAt = singleEndAt;
+    const tick = () => {
+      const next = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+      updatePersistedState((prev) => {
+        if (!prev.running || prev.singleEndAt !== endAt) return prev;
+        if (prev.remainSec === next && next > 0) return prev;
+        if (next <= 0) {
+          return { ...prev, remainSec: 0, running: false, singleEndAt: null };
+        }
+        return { ...prev, remainSec: next };
+      }, next <= 0);
+      if (next <= 0) {
+        const cur = storeSnap.state;
+        const saved = saveStoreSessionOnce(cur.singleRunId, {
+          id: uid('foc'),
+          timestamp: Date.now(),
+          presetId: cur.presetId,
+          label: computeActiveLabel(cur),
+          targetSeconds: cur.totalSec,
+          actualSeconds: cur.totalSec,
+          completed: true,
+          note: cur.note.trim() || undefined,
+        });
+        if (saved) {
+          playStageChime(storeCallbacks.soundEnabled);
+          triggerHaptic('success');
+          if (cur.linkedPlanId) {
+            storeCallbacks.onCompleteLinkedPlan?.(cur.linkedPlanId);
+            updatePersistedState((prev) => ({ ...prev, linkedPlanId: null, linkedPlanTitle: null }), true);
+            flashStoreHud(`专注完成！已自动勾选「${cur.linkedPlanTitle || '关联计划'}」`);
+          } else if (storeSnap.pomodoroLoop) {
+            const nextIsBreak = storeSnap.pomodoroPhase === 'focus';
+            const nextPhase = nextIsBreak ? 'break' : 'focus';
+            const nextSec = nextIsBreak ? 5 * 60 : 25 * 60;
+            updateStore({ pomodoroPhase: nextPhase });
+            updatePersistedState(
+              (prev) => ({
+                ...prev,
+                totalSec: nextSec,
+                remainSec: nextSec,
+                running: true,
+                singleEndAt: Date.now() + nextSec * 1000,
+                singleRunId: uid('foc'),
+              }),
+              true
+            );
+            flashStoreHud(nextIsBreak ? '25分钟专注达标，自动切入 5 分钟休息' : '休息结束，自动开启下一轮 25 分钟番茄专注');
+          } else {
+            flashStoreHud(`专注完成！已记录 ${Math.max(1, Math.round(cur.totalSec / 60))} 分钟`);
+          }
+        }
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [running, singleEndAt]);
+
+  // Multi-stage exam timeline wall-clock ticker (zero localStorage writes per tick!)
+  useEffect(() => {
+    if (!timelineRunning || !stageEndAt) return;
+    const endAt = stageEndAt;
+    const tick = () => {
+      const cur = storeSnap.state;
+      const next = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+      if (next > 0) {
+        const nextElapsed =
+          cur.timelineStartedAt !== null
+            ? cur.timelineElapsedBase + Math.max(0, Math.floor((Date.now() - cur.timelineStartedAt) / 1000))
+            : cur.timelineElapsedBase;
+        const nextState =
+          cur.timelineRunning && cur.stageEndAt === endAt && cur.stageRemainSec !== next
+            ? { ...cur, stageRemainSec: next }
+            : cur;
+        if (nextState !== cur || storeSnap.timelineElapsed !== nextElapsed) {
+          updateStore({ state: nextState, timelineElapsed: nextElapsed }, false);
+        }
+        return;
+      }
+
+      playStageChime(storeCallbacks.soundEnabled);
+      vibrateStageAlert();
+      const nextIdx = nextAvailableStageIndex(cur.stages, cur.stageIdx + 1);
+      if (nextIdx < 0) {
+        const totalAll = plannedSeconds(cur.stages);
+        updateStore({ timelineElapsed: totalAll });
+        updatePersistedState(
+          (prev) => ({
+            ...prev,
+            timelineRunning: false,
+            stageEndAt: null,
+            stageRemainSec: 0,
+            timelineStartedAt: null,
+            timelineElapsedBase: totalAll,
+          }),
+          true
+        );
+        const saved = saveStoreSessionOnce(cur.timelineRunId, {
+          id: uid('foc'),
+          timestamp: Date.now(),
+          presetId: 'exam_timeline',
+          label: '分段计时',
+          targetSeconds: totalAll,
+          actualSeconds: totalAll,
+          completed: true,
+          note: cur.note.trim() || undefined,
+        });
+        if (saved) flashStoreHud('分段计时完成！已自动归档');
+      } else {
+        const nextSec = cur.stages[nextIdx].minutes * 60;
+        const nextEndAt = Date.now() + nextSec * 1000;
+        updatePersistedState(
+          (prev) => ({
+            ...prev,
+            stageIdx: nextIdx,
+            stageRemainSec: nextSec,
+            stageEndAt: nextEndAt,
+          }),
+          true
+        );
+        flashStoreHud(`进入下一阶段：${cur.stages[nextIdx].label}`);
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [timelineRunning, stageEndAt]);
+
+  useEffect(() => {
+    const cur = storeSnap.state;
+    if (cur.running) {
+      syncNativeFocusNotification(computeActiveLabel(cur), '单项专注计时 · 切屏不中断', cur.remainSec, true);
       return;
     }
-    if (state.timelineRunning) {
-      const stage = state.stages[state.stageIdx];
+    if (cur.timelineRunning) {
+      const stage = cur.stages[cur.stageIdx];
       syncNativeFocusNotification(
         stage ? `分段 · ${stage.label}` : '模考分段计时',
         stage?.tip || '按真卷顺序推进',
-        state.stageRemainSec,
+        cur.stageRemainSec,
         true
       );
       return;
     }
     stopNativeFocusNotification();
-  }, [state.running, state.timelineRunning, state.focusMode, state.stageIdx, remainQuarter, stageRemainQuarter]);
+  }, [running, timelineRunning, stageIdx, remainQuarter, stageRemainQuarter]);
 
-  const isAnyRunning = state.running || state.timelineRunning;
-  const liveBadgeText = state.running
-    ? `${formatFocusMmSs(state.remainSec)}`
-    : state.timelineRunning
-      ? `${state.stages[state.stageIdx]?.label ?? '分段'} ${formatFocusMmSs(state.stageRemainSec)}`
-      : null;
+  return { startFocusForPlan: startFocusForPlanItem };
+}
 
-  return {
-    focusMode: state.focusMode,
-    setFocusMode,
-    presetId: state.presetId,
-    customMinutes: state.customMinutes,
-    totalSec: state.totalSec,
-    remainSec: state.remainSec,
-    running: state.running,
-    note: state.note,
-    setNote,
-    activeLabel,
-    stages: state.stages,
-    stageIdx: state.stageIdx,
-    stageRemainSec: state.stageRemainSec,
-    timelineRunning: state.timelineRunning,
-    timelineElapsed,
-    ambient,
-    setAmbient,
-    ambientSecondary,
-    setAmbientSecondary,
-    ambientVolume,
-    setAmbientVolume,
-    ambientMixRatio,
-    setAmbientMixRatio,
-    pomodoroLoop,
-    setPomodoroLoop,
-    pomodoroPhase,
-    hud,
-    isAnyRunning,
-    liveBadgeText,
-    linkedPlanId: state.linkedPlanId,
-    linkedPlanTitle: state.linkedPlanTitle,
-    pendingCompletePlan,
-    confirmCompleteLinkedPlan,
-    dismissPendingCompletePlan,
-    selectPreset,
-    applyCustomMinutes,
-    startFocusForPlan,
-    clearLinkedPlan,
-    toggleSingleRun,
-    resetSingle,
-    stopAndSaveEarly,
-    updateStageMinutes,
-    selectTimelineStage,
-    toggleTimelineRun,
-    skipTimelineStage,
-    skipUnavailableStage,
-    resetTimeline,
-    stopTimelineEarly,
-  };
+export function useFocusTimerController(): FocusTimerController {
+  const snap = useSyncExternalStore(subscribeTimerStore, getTimerSnapshot);
+  return useMemo<FocusTimerController>(() => {
+    const { state } = snap;
+    return {
+      focusMode: state.focusMode,
+      setFocusMode: timerActions.setFocusMode,
+      presetId: state.presetId,
+      customMinutes: state.customMinutes,
+      totalSec: state.totalSec,
+      remainSec: state.remainSec,
+      running: state.running,
+      note: state.note,
+      setNote: timerActions.setNote,
+      activeLabel: computeActiveLabel(state),
+      stages: state.stages,
+      stageIdx: state.stageIdx,
+      stageRemainSec: state.stageRemainSec,
+      timelineRunning: state.timelineRunning,
+      timelineElapsed: snap.timelineElapsed,
+      ambient: snap.ambient,
+      setAmbient: timerActions.setAmbient,
+      ambientSecondary: snap.ambientSecondary,
+      setAmbientSecondary: timerActions.setAmbientSecondary,
+      ambientVolume: snap.ambientVolume,
+      setAmbientVolume: timerActions.setAmbientVolume,
+      ambientMixRatio: snap.ambientMixRatio,
+      setAmbientMixRatio: timerActions.setAmbientMixRatio,
+      pomodoroLoop: snap.pomodoroLoop,
+      setPomodoroLoop: timerActions.setPomodoroLoop,
+      pomodoroPhase: snap.pomodoroPhase,
+      hud: snap.hud,
+      isAnyRunning: state.running || state.timelineRunning,
+      liveBadgeText: computeLiveBadgeText(state),
+      linkedPlanId: state.linkedPlanId,
+      linkedPlanTitle: state.linkedPlanTitle,
+      pendingCompletePlan: snap.pendingCompletePlan,
+      confirmCompleteLinkedPlan: timerActions.confirmCompleteLinkedPlan,
+      dismissPendingCompletePlan: timerActions.dismissPendingCompletePlan,
+      selectPreset: timerActions.selectPreset,
+      applyCustomMinutes: timerActions.applyCustomMinutes,
+      startFocusForPlan: timerActions.startFocusForPlan,
+      clearLinkedPlan: timerActions.clearLinkedPlan,
+      toggleSingleRun: timerActions.toggleSingleRun,
+      resetSingle: timerActions.resetSingle,
+      stopAndSaveEarly: timerActions.stopAndSaveEarly,
+      updateStageMinutes: timerActions.updateStageMinutes,
+      selectTimelineStage: timerActions.selectTimelineStage,
+      toggleTimelineRun: timerActions.toggleTimelineRun,
+      skipTimelineStage: timerActions.skipTimelineStage,
+      skipUnavailableStage: timerActions.skipUnavailableStage,
+      resetTimeline: timerActions.resetTimeline,
+      stopTimelineEarly: timerActions.stopTimelineEarly,
+    };
+  }, [snap]);
+}
+
+export function useFocusTimer(
+  soundEnabled: boolean,
+  onSaveSession: (session: FocusSession) => void,
+  onCompleteLinkedPlan?: (planId: string) => void
+): FocusTimerController {
+  useFocusTimerHost(soundEnabled, onSaveSession, onCompleteLinkedPlan);
+  return useFocusTimerController();
 }

@@ -28,6 +28,31 @@ import {
 } from './serverUtils.mjs';
 
 export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limiter, rateLimits }) {
+  const MAX_STORED_SYNC_BYTES = 4 * 1024 * 1024;
+  function enforceRateLimit(bucket, limitObj, message = '请求过于频繁，请稍后再试') {
+    if (!limiter || !limitObj) return false;
+    const hit = limiter.check(bucket, limitObj.max, limitObj.windowMs);
+    if (!hit.allowed) {
+      sendJson(
+        res,
+        429,
+        { ok: false, error: message, retryAfterSec: hit.retryAfterSec },
+        { 'Retry-After': String(hit.retryAfterSec) }
+      );
+      return true;
+    }
+    return false;
+  }
+  function enforceSyncLimits(userId) {
+    return enforceRateLimit(`sync:user:${userId}`, rateLimits?.syncPerUser, '同步请求过于频繁，请稍后再试');
+  }
+  function enforceAuthSensitiveLimits(scope, userId) {
+    return enforceRateLimit(
+      `auth:${scope}:user:${userId}`,
+      rateLimits?.authSensitivePerUser,
+      '操作过于频繁，请稍后再试'
+    );
+  }
       // ===== Personal Account, Profile (Avatar/Nickname), Cloud Sync & Standard WeChat OAuth =====
       if (pathname === '/api/auth/wechat/config' && (req.method === 'GET' || req.method === 'HEAD')) {
         const appId = String(process.env.WECHAT_APP_ID || '').trim();
@@ -50,6 +75,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
       }
 
       if (pathname === '/api/auth/wechat/callback' && req.method === 'POST') {
+        if (enforceRateLimit(`wechat:ip:${getClientIp(req)}`, rateLimits?.loginPerIp)) return true;
         const appId = String(process.env.WECHAT_APP_ID || '').trim();
         const appSecret = String(process.env.WECHAT_APP_SECRET || '').trim();
         if (!appId || !appSecret) {
@@ -70,7 +96,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
           const tokenUrl = `https://api.weixin.qq.com/sns/oauth2/access_token?appid=${encodeURIComponent(
             appId
           )}&secret=${encodeURIComponent(appSecret)}&code=${encodeURIComponent(code)}&grant_type=authorization_code`;
-          const tokenRes = await fetch(tokenUrl);
+          const tokenRes = await fetch(tokenUrl, { signal: AbortSignal.timeout(8000) });
           const tokenData = await tokenRes.json();
           if (!tokenRes.ok || tokenData.errcode || !tokenData.openid || !tokenData.access_token) {
             sendJson(res, 400, {
@@ -85,7 +111,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
             const infoUrl = `https://api.weixin.qq.com/sns/userinfo?access_token=${encodeURIComponent(
               tokenData.access_token
             )}&openid=${encodeURIComponent(tokenData.openid)}&lang=zh_CN`;
-            const infoRes = await fetch(infoUrl);
+            const infoRes = await fetch(infoUrl, { signal: AbortSignal.timeout(8000) });
             const infoData = await infoRes.json();
             if (infoRes.ok && !infoData.errcode) {
               wxNickname = sanitizeNickname(infoData.nickname, wxNickname);
@@ -328,6 +354,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
           sendJson(res, 401, { ok: false, error: '登录态已失效，请重新登录' });
           return true;
         }
+        if (enforceAuthSensitiveLimits('chpwd', user.id)) return true;
         try {
           const body = await readJsonBody(req, 16 * 1024);
           const currentPassword = String(body.currentPassword || '');
@@ -400,6 +427,14 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
             });
             return true;
           }
+          const inviteRecord = store.findInviteCode(storedInvite);
+          if (!inviteRecord || Number(inviteRecord.max_uses) !== 1) {
+            sendJson(res, 403, {
+              ok: false,
+              error: '多人共用邀请码不支持自助重置密码，请联系管理员重置',
+            });
+            return true;
+          }
           limiter.reset(accountKey);
           const { salt, hash } = hashPassword(newPassword);
           store.updateUserPassword(user.id, hash, salt);
@@ -419,6 +454,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
           sendJson(res, 401, { ok: false, error: '登录态已失效，请重新登录' });
           return true;
         }
+        if (enforceAuthSensitiveLimits('del', user.id)) return true;
         try {
           const body = await readJsonBody(req, 16 * 1024);
           const password = String(body.password || '');
@@ -452,6 +488,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
           sendJson(res, 401, { ok: false, error: '请先登录后修改云端资料' });
           return true;
         }
+        if (enforceAuthSensitiveLimits('profile', user.id)) return true;
         try {
           const body = await readJsonBody(req, 512 * 1024);
           const patch = {};
@@ -488,6 +525,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
           sendJson(res, 401, { ok: false, error: '登录态已失效，请重新登录' });
           return true;
         }
+        if (enforceSyncLimits(user.id)) return true;
         const cv = extractClientVersion(req, null);
         store.touchUserClientVersion(user.id, cv.appVersion, cv.versionCode, Date.now());
         const key = userSyncKey(user.id);
@@ -503,6 +541,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
           sendJson(res, 401, { ok: false, error: '登录态已失效，请重新登录' });
           return true;
         }
+        if (enforceSyncLimits(user.id)) return true;
         try {
           const body = await readJsonBody(req);
           const incoming = body.payload || createEmptyPayload();
@@ -522,6 +561,10 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
           const existing = store.get(key) ?? createEmptyPayload();
           const { payload: merged, dropped } = mergeSyncPayloadsWithStats(existing, incoming);
           const finalPayload = syncProfileIntoPayload(user, merged);
+          if (Buffer.byteLength(JSON.stringify(finalPayload), 'utf8') > MAX_STORED_SYNC_BYTES) {
+            sendJson(res, 413, { ok: false, error: '同步存档体积超过 4MB 上限，请清理部分旧记录后重试' });
+            return true;
+          }
           store.set(key, finalPayload);
           const cv = extractClientVersion(req, body);
           store.touchUserClientVersion(user.id, cv.appVersion, cv.versionCode, Date.now());
@@ -547,6 +590,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
           sendJson(res, 401, { ok: false, error: '登录态已失效，请重新登录' });
           return true;
         }
+        if (enforceSyncLimits(user.id)) return true;
         try {
           const body = await readJsonBody(req);
           const incoming = body.payload || createEmptyPayload();
@@ -566,6 +610,10 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
           const prevHashes = computeSyncBucketHashes(existing);
           const { payload: merged, dropped } = mergeSyncPayloadsWithStats(existing, incoming);
           const finalPayload = syncProfileIntoPayload(user, merged);
+          if (Buffer.byteLength(JSON.stringify(finalPayload), 'utf8') > MAX_STORED_SYNC_BYTES) {
+            sendJson(res, 413, { ok: false, error: '同步存档体积超过 4MB 上限，请清理部分旧记录后重试' });
+            return true;
+          }
           store.set(key, finalPayload);
           const nextHashes = computeSyncBucketHashes(finalPayload);
           const clientHashes = body.bucketHashes && typeof body.bucketHashes === 'object' ? body.bucketHashes : null;
@@ -614,6 +662,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
           sendJson(res, 401, { ok: false, error: '登录态已失效，请重新登录' });
           return true;
         }
+        if (enforceSyncLimits(user.id)) return true;
         sendJson(res, 200, {
           ok: true,
           snapshots: store.listSyncSnapshots(user.id, 10),
@@ -628,6 +677,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
           sendJson(res, 401, { ok: false, error: '登录态已失效，请重新登录' });
           return true;
         }
+        if (enforceSyncLimits(user.id)) return true;
         try {
           const body = await readJsonBody(req, 64 * 1024);
           const snapshotId = String(body.snapshotId || '').trim();
@@ -668,6 +718,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
           sendJson(res, 401, { ok: false, error: '登录态已失效，请重新登录' });
           return true;
         }
+        if (enforceSyncLimits(user.id)) return true;
         try {
           const body = await readJsonBody(req, 16 * 1024);
           const snapshotId = String(body.snapshotId || '').trim();

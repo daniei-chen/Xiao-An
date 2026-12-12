@@ -100,7 +100,8 @@ export function safeDecodeURIComponent(value) {
   }
 }
 
-export function readJsonBody(req, limitBytes = 4 * 1024 * 1024) {
+export function readJsonBody(req, limitBytes = 4 * 1024 * 1024, opts = {}) {
+  const allowGzip = opts?.allowGzip ?? limitBytes >= 512 * 1024;
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
@@ -117,8 +118,15 @@ export function readJsonBody(req, limitBytes = 4 * 1024 * 1024) {
       try {
         let buf = Buffer.concat(chunks);
         const enc = String(req.headers?.['content-encoding'] || '').toLowerCase();
-        if (enc.includes('gzip') && buf.length > 0) {
-          buf = zlib.gunzipSync(buf, { maxOutputLength: 8 * 1024 * 1024 });
+        if (enc.includes('gzip')) {
+          if (!allowGzip) {
+            reject(new Error('Unsupported gzip encoding for this endpoint'));
+            return;
+          }
+          if (buf.length > 0) {
+            const maxOut = Math.min(limitBytes * 2, 8 * 1024 * 1024);
+            buf = zlib.gunzipSync(buf, { maxOutputLength: maxOut });
+          }
         }
         const raw = buf.toString('utf8');
         resolve(raw ? JSON.parse(raw) : {});

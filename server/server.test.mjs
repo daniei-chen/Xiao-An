@@ -2065,7 +2065,7 @@ test('客户端版本遥测：登录与同步携带 X-App-Version / X-App-Versio
     const invRes = await fetch(`${baseUrl}/api/admin/invites`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
-      body: JSON.stringify({ count: 1, maxUses: 5, note: 'clientver-test' }),
+      body: JSON.stringify({ count: 1, maxUses: 1, note: 'clientver-test' }),
     });
     const invJson = await invRes.json();
     assert.equal(invRes.status, 200);
@@ -3132,13 +3132,117 @@ test('v1.0.0 官网首页渲染 v1.0.0 与 4 项常见问题 FAQ 手风琴', asy
   await new Promise((resolve) => created.server.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${created.server.address().port}`;
   try {
+    const ver = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'version.json'), 'utf8'));
     const html = await (await fetch(`${baseUrl}/`)).text();
-    assert.ok(html.includes('v1.0.0'));
+    assert.ok(html.includes(`v${ver.version}`));
     assert.ok(html.includes('常见问题与升级说明'));
     const faqMatches = html.match(/<details class="faq-item">/g) ?? [];
     assert.equal(faqMatches.length, 4);
     const tryTabs = html.match(/data-try-mode="/g) ?? [];
     assert.equal(tryTabs.length, 5);
+  } finally {
+    created.server.closeAllConnections?.();
+    await new Promise((resolve) => created.server.close(resolve));
+    created.db?.close?.();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('v1.0.1 server security: shared invite blocks self-reset, small body rejects gzip, scrubbed diagnostics & sync v2 rate limit', async () => {
+  const { gzipSync } = await import('node:zlib');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-v101-sec-'));
+  const adminToken = 'xiaoan_v101_sec_admin_99';
+  const created = createSyncServer({
+    dataDir: tmpDir,
+    dbPath: path.join(tmpDir, 'test.sqlite'),
+    adminToken,
+    rateLimits: {
+      syncPerUser: { max: 2, windowMs: 60_000 },
+    },
+    accessLog: false,
+  });
+  await new Promise((resolve) => created.server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${created.server.address().port}`;
+  try {
+    // 1. Create a shared (multi-use) invite code & register a user with it -> reset-password must return 403
+    const invRes = await fetch(`${baseUrl}/api/admin/invites`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+      body: JSON.stringify({ count: 1, maxUses: 5 }),
+    });
+    assert.equal(invRes.status, 200);
+    const invJson = await invRes.json();
+    const sharedCode = invJson.codes[0].code;
+
+    const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        inviteCode: sharedCode,
+        username: 'shared_inv_user',
+        password: 'password123',
+      }),
+    });
+    assert.equal(regRes.status, 200);
+    const regJson = await regRes.json();
+    const userToken = regJson.token;
+
+    const resetBlocked = await fetch(`${baseUrl}/api/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'shared_inv_user',
+        inviteCode: sharedCode,
+        newPassword: 'newpassword456',
+      }),
+    });
+    assert.equal(resetBlocked.status, 403);
+    const resetJson = await resetBlocked.json();
+    assert.match(resetJson.error, /多人共用邀请码/);
+
+    // 2. Small JSON endpoint (/api/diagnostics, 64KB limit) rejects Content-Encoding: gzip with HTTP 400
+    const gzRes = await fetch(`${baseUrl}/api/diagnostics`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' },
+      body: gzipSync(Buffer.from(JSON.stringify({ appVersion: '1.0.1', scope: 'Home', errorMessage: 'test' }))),
+    });
+    assert.equal(gzRes.status, 400);
+
+    // 3. Diagnostic scrubber redacts JSON-quoted token, 18-digit ID card, and admin cookie
+    const diagRes = await fetch(`${baseUrl}/api/diagnostics`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        appVersion: '1.0.1',
+        scope: 'Auth',
+        errorMessage: 'leak {"token":"abc_secret_tok_99"} id=11010119990101123X xiaoan_admin_session=sess_xyz_88',
+      }),
+    });
+    assert.equal(diagRes.status, 200);
+    const adminDiag = await (
+      await fetch(`${baseUrl}/api/admin/diagnostics`, { headers: { 'X-Admin-Token': adminToken } })
+    ).json();
+    const latestMsg = adminDiag.entries[0]?.errorMessage || '';
+    assert.equal(latestMsg.includes('abc_secret_tok_99'), false);
+    assert.equal(latestMsg.includes('11010119990101123X'), false);
+    assert.equal(latestMsg.includes('sess_xyz_88'), false);
+
+    // 4. Per-user sync rate limit blocks 3rd /api/account/sync/v2 call within window with 429
+    for (let i = 0; i < 2; i++) {
+      const okSync = await fetch(`${baseUrl}/api/account/sync/v2`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userToken}` },
+        body: JSON.stringify({ payload: createEmptyPayload(Date.now()) }),
+      });
+      assert.equal(okSync.status, 200);
+    }
+    const blockedSync = await fetch(`${baseUrl}/api/account/sync/v2`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userToken}` },
+      body: JSON.stringify({ payload: createEmptyPayload(Date.now()) }),
+    });
+    assert.equal(blockedSync.status, 429);
+    assert.ok(blockedSync.headers.get('Retry-After'));
   } finally {
     created.server.closeAllConnections?.();
     await new Promise((resolve) => created.server.close(resolve));

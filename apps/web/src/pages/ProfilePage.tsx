@@ -222,16 +222,32 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const [calendarOpen, setCalendarOpen] = useState<boolean>(false);
   const examPresets = useMemo(() => getUpcomingExamPresets(), []);
 
-  // 安卓返回键：退回主列表；不处理时交回 App（切回练习页）
+  // 安卓返回键：优先关掉页内弹层，再退回主列表；不处理时交回 App（切回练习页）
   useEffect(() => {
     return registerBackHandler(() => {
+      if (deleteSheetOpen) {
+        setDeleteSheetOpen(false);
+        return true;
+      }
+      if (changePwdOpen) {
+        setChangePwdOpen(false);
+        return true;
+      }
+      if (authSheetMode !== 'closed') {
+        setAuthSheetMode('closed');
+        return true;
+      }
+      if (calendarOpen) {
+        setCalendarOpen(false);
+        return true;
+      }
       if (section !== null) {
         setSection(null);
         return true;
       }
       return false;
     });
-  }, [section]);
+  }, [deleteSheetOpen, changePwdOpen, authSheetMode, calendarOpen, section]);
 
   const openProfileEditor = () => {
     setDraftNickname(profile.nickname);
