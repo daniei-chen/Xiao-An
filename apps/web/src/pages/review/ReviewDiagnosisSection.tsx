@@ -7,6 +7,7 @@ import {
   buildPocketFoldableHtml,
   computeDailyTrends,
   computeDualSubjectTrends,
+  computeExamPhaseStrategy,
   computeExamTimeSavingsLedger,
   computeHeatmap28Days,
   computeReviewSummary,
@@ -89,6 +90,10 @@ export const ReviewDiagnosisSection: React.FC<ReviewDiagnosisSectionProps> = ({
   const weeklyComparison = useMemo(
     () => computeWeeklyComparison(payload.records, payload.focusSessions),
     [payload.records, payload.focusSessions]
+  );
+  const phaseStrategy = useMemo(
+    () => computeExamPhaseStrategy(preferences.targetExamDate),
+    [preferences.targetExamDate]
   );
 
   const exportPocketFoldable = () => {
@@ -258,7 +263,7 @@ export const ReviewDiagnosisSection: React.FC<ReviewDiagnosisSectionProps> = ({
       <div className="card tabular" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <strong style={{ fontSize: 14 }}>本周 vs 上周同环比</strong>
-          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>滚动 7 天口径</span>
+          <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700 }}>{phaseStrategy.label}</span>
         </div>
         <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
           {weeklyComparison.verdict}

@@ -36,7 +36,7 @@
           <img class="brand-avatar" src="/portal/assets/favicon.png" alt="小岸" />
           <span class="brand-meta">
             <span class="brand-name">小岸</span>
-            <span class="version-pill tabular" id="nav-version">v0.9.0</span>
+            <span class="version-pill tabular" id="nav-version">v1.0.0</span>
           </span>
         </button>
 
@@ -121,7 +121,7 @@
                       <line x1="12" y1="15" x2="12" y2="3" />
                     </svg>
                     <span>下载 Android 客户端</span>
-                    <span class="cta-sub tabular" id="hero-apk-badge">v0.9.0</span>
+                    <span class="cta-sub tabular" id="hero-apk-badge">v1.0.0</span>
                   </button>
 
                   <a class="btn btn-secondary btn-lg" href="/app/">
@@ -490,6 +490,8 @@
                 <div class="try-tabs" role="tablist" aria-label="试刷题型切换">
                   <button type="button" class="try-tab active" data-try-mode="calc">资料速算</button>
                   <button type="button" class="try-tab" data-try-mode="idiom">高频成语</button>
+                  <button type="button" class="try-tab" data-try-mode="judgment">判断推理</button>
+                  <button type="button" class="try-tab" data-try-mode="theory">政治常识</button>
                   <button type="button" class="try-tab" data-try-mode="shenlun">公文避坑</button>
                 </div>
 
@@ -527,7 +529,7 @@
             <div class="download-hub">
               <div>
                 <div class="release-top">
-                  <span class="release-version-lg tabular" id="rel-version">小岸 v0.9.0</span>
+                  <span class="release-version-lg tabular" id="rel-version">小岸 v1.0.0</span>
                   <span class="bento-badge bento-badge--green" id="rel-channel">最新正式版</span>
                 </div>
 
@@ -632,6 +634,27 @@
                 </p>
               </div>
             </div>
+            <div class="faq-section" id="download-faq">
+              <h3 class="faq-heading">常见问题与升级说明</h3>
+              <div class="faq-list">
+                <details class="faq-item">
+                  <summary>覆盖安装新版后，以前的错题、记录和记忆卡会丢失吗？</summary>
+                  <p>不会。小岸全版本沿用同一套签名证书与递增版本号，直接在旧版上覆盖安装即可保留全部本机数据库与设置；此外在「我的 → 本机档案与备份」还支持随时导出 JSON 与 Anki 卡包。</p>
+                </details>
+                <details class="faq-item">
+                  <summary>没有邀请码可以使用哪些功能？怎么申请邀请码？</summary>
+                  <p>不注册、不填邀请码即可免费离线使用全部刷题、记忆卡、讲义、复盘与电台功能；邀请码仅用于注册跨设备云同步账号。需要跨设备同步时，可在官网首页底部填写申请表或向管理员索取。</p>
+                </details>
+                <details class="faq-item">
+                  <summary>在微信里点下载提示无法安装或拦截怎么办？</summary>
+                  <p>微信内置浏览器会拦截 <code>.apk</code> 安装包直链，请点击微信右上角「···」并选择「在默认浏览器中打开」，即可直接高速下载并调起系统安装器。</p>
+                </details>
+                <details class="faq-item">
+                  <summary>网页版、Android 平板与手机端之间如何保持数据同步？</summary>
+                  <p>可在「我的」页面登录小岸账号开启云同步，也可在离线场景下导出 JSON 档案在其他端增量合并导入；系统还支持删除墓碑跨端同步，删除过的错题或计划不会在不同设备间反复回流。</p>
+                </details>
+              </div>
+            </div>
           </div>
         </section>
       </div>
@@ -650,7 +673,7 @@
 
             <div class="changelog-toolbar">
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                <span class="version-pill tabular" id="cl-current-ver">当前最新 v0.9.0</span>
+                <span class="version-pill tabular" id="cl-current-ver">当前最新 v1.0.0</span>
                 <span style="font-size:13.5px;color:var(--text-secondary)">
                   版本数据以服务端发布接口为准，实时更新
                 </span>

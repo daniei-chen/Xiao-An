@@ -69,7 +69,7 @@ const DATA_ANALYSIS_PROCEDURAL_SKILLS: ProceduralTransferSkillDef[] = DATA_ANALY
     skillId: item.id,
     label: `资料·${item.label}`,
     category: 'data_analysis' as const,
-    matchSubTypes: item.id === 'cagr' ? ['cagr', 'inter_year_growth'] : [item.id],
+    matchSubTypes: [item.id],
   }));
 
 const QUANT_PROCEDURAL_SKILLS: ProceduralTransferSkillDef[] = QUANT_TEMPLATE_TOPICS.map((topic) => ({

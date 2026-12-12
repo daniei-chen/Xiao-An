@@ -3,6 +3,7 @@
  * 数据事实严格源自《00_16套申论作答总览与共性错因分析.md》与《申论做题死规矩.md》
  * ========================================================================== */
 import type { ShenlunPracticeItem } from './shenlunWorkshop.js';
+import { V100_SHENLUN_DIALECTICAL_EXTRA } from './v100ContentExpansion.js';
 
 export interface ShenlunHighRiskCase {
   id: string;
@@ -633,6 +634,7 @@ export const SHENLUN_DIALECTICAL_ESSAYS: DialecticalEssayFramework[] = [
     dim3: '生活配套留心：补齐医疗、托育与数字政务便利，破除城乡落差顾虑',
     ratioGuide: '每段最后一句话紧扣“既引凤来栖、更固巢留心”。',
   },
+  ...V100_SHENLUN_DIALECTICAL_EXTRA,
 ];
 
 /* ----------------------------------------------------------------------------

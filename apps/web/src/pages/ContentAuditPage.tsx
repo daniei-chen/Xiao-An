@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import {
   ANALOGY_DRILLS,
@@ -14,6 +14,7 @@ import {
   type ContentReview,
   type ContentSource,
 } from '@xingce/core';
+import { registerBackHandler } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 
 interface ContentAuditPageProps {
@@ -99,6 +100,13 @@ export function ContentAuditPage({ onBack, onPractice }: ContentAuditPageProps) 
   const rows = useMemo(() => groups[scope].rows.filter((row) => row.title.includes(query.trim())), [scope, query]);
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
+
+  useEffect(() => {
+    return registerBackHandler(() => {
+      onBack();
+      return true;
+    });
+  }, [onBack]);
 
   return <div className="app-shell app-shell--no-tab subject-page" style={{ gap: 12 }}>
     <div className="ios-nav-bar">

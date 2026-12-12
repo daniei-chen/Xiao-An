@@ -3,6 +3,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.PITFALL_MUSEUM = exports.LAW_SCENARIO_DRILLS = exports.POLITICAL_CONFUSABLE_DRILLS = exports.QUANT_INSTANT_KILL_DRILLS = exports.VERBAL_XRAY_CASES = exports.DATA_CHART_FINDER_SETS = exports.CUBE_FACES_META = void 0;
 exports.generateCubeFoldQuestion = generateCubeFoldQuestion;
 const cognitive_js_1 = require("./cognitive.js");
+const v100ContentExpansion_js_1 = require("./v100ContentExpansion.js");
+const v100Wave2Expansion_js_1 = require("./v100Wave2Expansion.js");
 exports.CUBE_FACES_META = [
     { id: 'triangle', glyph: '▲', label: '实心三角' },
     { id: 'circle', glyph: '●', label: '实心圆点' },
@@ -158,6 +160,7 @@ exports.DATA_CHART_FINDER_SETS = [
         answerIndex: 0,
         explanation: '逐年增量：2022年 360-220=140 家，2023年 130 家，2024年 120 家，2025年 135 家；可见 2022 年以 140 家居单年增量榜首，且增速高达 63.6%。',
     },
+    ...v100Wave2Expansion_js_1.V100_DATA_CHART_FINDER_EXTRA,
 ];
 // Keep dcf_3 bars aligned cleanly with its explanation (9月 14.5 -> +11.5% > 10%)
 exports.DATA_CHART_FINDER_SETS[2] = {
@@ -266,6 +269,7 @@ exports.VERBAL_XRAY_CASES = [
         ],
         keyTakeaway: '“不仅…更…”后半句扩大并升华了受众外延——“无障碍环境惠及全龄段每一位社会成员”，选涵盖最准的概括项。',
     },
+    ...v100Wave2Expansion_js_1.V100_VERBAL_XRAY_EXTRA,
 ];
 exports.QUANT_INSTANT_KILL_DRILLS = [
     {
@@ -376,6 +380,7 @@ exports.QUANT_INSTANT_KILL_DRILLS = [
         instantTrick: '大月 31 天 = 4 周 + 3 天，多出的 1 次星期必定落在 29、30、31 日（等价于 1、2、3 日）！',
         explanation: '10 月有 5 个星期四但只有 4 个星期三，说明“1、2、3 日”中包含了星期四而不包含星期三，因此 10 月 1 日必然就是星期四！',
     },
+    ...v100ContentExpansion_js_1.V100_QUANT_INSTANT_KILL_EXTRA,
 ];
 // Fix qk_05 answerIndex to match '324' (currently index 1, move '324' to index 0 so index 0 stays valid before shuffle)
 exports.QUANT_INSTANT_KILL_DRILLS[4] = {
@@ -500,6 +505,7 @@ exports.POLITICAL_CONFUSABLE_DRILLS = [
         rightText: '推行“放管服”改革与全国统一大市场建设，强调宽进严管、强化事中事后公正监管而非放弃监管。',
         trapPoint: '精简前置审批的同时必须加强科学的事中事后监管。',
     },
+    ...v100ContentExpansion_js_1.V100_POLITICAL_CONFUSABLE_EXTRA,
 ];
 exports.LAW_SCENARIO_DRILLS = [
     {
@@ -610,6 +616,7 @@ exports.LAW_SCENARIO_DRILLS = [
         legalBasis: '《民法典》第366–371条（用益物权·居住权）',
         analysis: '居住权自登记时设立，具有强物权对抗效力，即使房屋发生继承或买卖转让，也不得侵害已登记居住权人的合法居住期限。',
     },
+    ...v100ContentExpansion_js_1.V100_LAW_SCENARIO_EXTRA,
 ];
 exports.PITFALL_MUSEUM = [
     { id: 'pf_01', category: '资料分析', title: '时间起点陷阱（“2019–2024”共几年）', trapPattern: '问年均增长率算成6年，或算“十三五”期间基期忘往前推1年', miniCase: '算 2021–2025 年年均增速，以 2021 为起点，间隔期 n = 2025 - 2021 = 4 年（或按五年规划前推至 2020 则为 5 年）。', counterSpell: '先圈定「基期年份」，再用末期年份减基期年份。' },
@@ -636,4 +643,5 @@ exports.PITFALL_MUSEUM = [
     { id: 'pf_22', category: '政治与常识', title: '刑事拘留、行政拘留与拘役傻傻分不清', trapPattern: '以为“拘留”全都是刑罚，“罚金”和“罚款”混为一谈', miniCase: '刑罚看“金与役”（罚金、拘役）；行政看“款与留”（罚款、行政拘留）；政务处分看“过与撤”（记过、撤职）。', counterSpell: '带“罚金/拘役/有期/剥政”是刑罚；带“罚款/通报批评/吊销”是行政处罚。' },
     { id: 'pf_23', category: '政治与常识', title: '物态变化吸热与放热颠倒', trapPattern: '把白气、露珠、雾淞、霜的形成错当成吸热', miniCase: '“白气”和露水是水蒸气液化，霜雪雾凇是凝华——高能态水汽变低能态水/冰一律「放热」！熔化/汽化/升华才吸热。', counterSpell: '口诀：气变液/固放热，固/液变气吸热。' },
     { id: 'pf_24', category: '政治与常识', title: '政治理论“首要任务 / 根本动力 / 本质属性”串位', trapPattern: '把“高质量发展”和“全面深化改革”“全过程人民民主”定位记混', miniCase: '高质量发展 = 首要任务；改革开放 = 关键一招；全过程人民民主 = 本质属性；中国式现代化 = 中心任务。', counterSpell: '定期在「政治找茬」红蓝模式专刷易混定位！' },
+    ...v100Wave2Expansion_js_1.V100_PITFALL_MUSEUM_EXTRA,
 ];

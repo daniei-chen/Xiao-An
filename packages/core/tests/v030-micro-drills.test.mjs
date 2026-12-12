@@ -66,9 +66,9 @@ function assertDrillQuality(list, label) {
 test('细颗粒度题库容量与分科配比准确', () => {
   assert.equal(VERBAL_PAIR_NUANCE_DRILLS.length, 40);
   assert.equal(READING_STRUCTURE_DRILLS.length, 32);
-  assert.equal(GRAPHIC_FEATURE_TRIGGER_DRILLS.length, 24);
+  assert.equal(GRAPHIC_FEATURE_TRIGGER_DRILLS.length, 40);
   assert.equal(ANALOGY_SECONDARY_DRILLS.length, 36);
-  assert.equal(DEFINITION_COMPONENT_DRILLS.length, 24);
+  assert.equal(DEFINITION_COMPONENT_DRILLS.length, 40);
   assert.equal(DATA_QUICK_PITFALL_DRILLS.length, 30);
   assert.equal(QUANT_EYE_DRILLS.length, 30);
   assert.equal(ONE_WORD_DIFF_DRILLS.length, 48);
@@ -80,7 +80,7 @@ test('细颗粒度题库容量与分科配比准确', () => {
     ONE_WORD_DIFF_DRILLS.filter((d) => d.domain === '常识节点').length,
     20
   );
-  assert.equal(SHENLUN_FORMAT_BUG_CASES.length, 12);
+  assert.equal(SHENLUN_FORMAT_BUG_CASES.length, 24);
 });
 
 test('所有组卷与生成函数严格校验 count 且不污染源题库', () => {

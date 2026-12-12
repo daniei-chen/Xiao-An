@@ -10,6 +10,7 @@ import {
 import {
   AuxiliaryDrillPrefs,
   AuxiliaryStudyState,
+  FsrsRating,
   MistakeCauseTag,
   GradeResult,
   MistakeItem,
@@ -57,9 +58,13 @@ import { MicroDrillRunner } from '../components/MicroDrillRunner';
 import { PracticeRunner } from '../components/PracticeRunner';
 import { QuickFlashcardStream } from '../components/QuickFlashcardStream';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { StudyPosterModal } from '../components/StudyPosterModal';
+const StudyReportCardModal = lazy(() =>
+  import('../components/StudyReportCardModal').then((m) => ({ default: m.StudyReportCardModal }))
+);
 import { BottomSheet } from '../components/ui/BottomSheet';
 import { ReviewDiagnosisSection } from './review/ReviewDiagnosisSection';
+import { ReviewMilestonesCard } from './review/ReviewMilestonesCard';
+import { ReviewCauseSniperCard } from '../components/ReviewCauseSniperCard';
 import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
 import type { PracticeRoute } from './PracticeHome';
 import { computeDaysUntil } from '../utils/examPresets';
@@ -91,6 +96,7 @@ interface ReviewPageProps {
   onCompleteSession: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
+  onRateFsrsExact?: (cardId: string, rating: FsrsRating) => void;
   onSaveMemoryCard?: (card: { front: string; back: string; tag: string; source?: string }) => void;
   onJumpPracticeRoute?: (route: PracticeRoute) => void;
   auxiliaryState?: AuxiliaryStudyState;
@@ -227,6 +233,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   onCompleteSession,
   onMistake,
   onRecordFsrs,
+  onRateFsrsExact,
   onSaveMemoryCard,
   onJumpPracticeRoute,
   auxiliaryState,
@@ -722,7 +729,10 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         title="高频错因闪卡本"
         backLabel="错题本"
         items={personalConfusionCards}
+        fsrsStates={payload.fsrsStates}
+        desiredRetention={preferences.fsrsDesiredRetention}
         onRateFsrs={(cardId, known) => onRecordFsrs?.(`confusion:${cardId}`, { correct: known, elapsedSec: known ? 3 : 8 })}
+        onRateFsrsExact={onRateFsrsExact ? (cardId, rating) => onRateFsrsExact(`confusion:${cardId}`, rating) : undefined}
         onBack={() => setConfusionView(null)}
       />
     );
@@ -741,6 +751,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
           back: `正确答案：${m.expectedAnswer}`,
           extra: m.explanation ? m.explanation.slice(0, 120) : m.formula,
         }))}
+        onRateFsrs={(id, known) => onRecordFsrs?.(`mistake:${id}`, { correct: known, elapsedSec: known ? 3 : 8 })}
         onBack={() => setFilteredAudioOpen(false)}
       />
     );
@@ -755,6 +766,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         items={personalConfusionCards}
         channels={chList}
         initialChannelId="today_mistakes"
+        onRateFsrs={(id, known) => onRecordFsrs?.(`radio:${id}`, { correct: known, elapsedSec: known ? 3 : 8 })}
         onBack={() => {
           setConfusionView(null);
           setRadioChannels(null);
@@ -928,6 +940,9 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
           }}
         />
       )}
+      {section === 'overview' && (
+        <ReviewMilestonesCard payload={payload} onOpenPoster={() => setPosterOpen(true)} />
+      )}
 
       {/* ===================== 2. 分类错题本 (Unified Filter Card) ===================== */}
       {section === 'mistakes' && (
@@ -963,6 +978,20 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
               <Play size={13} /> 对症练 ({targetedRec.items.length})
             </button>
           </div>
+          <ReviewCauseSniperCard
+            mistakes={payload.mistakes}
+            onRetryCauseTag={(tag, mistakeIds) => {
+              setMistakeCause(tag as MistakeCauseTag);
+              const list = payload.mistakes.filter((m) => mistakeIds.includes(m.id) && m.questionSnapshot);
+              if (list.length > 0 && !retryDraft.saved) {
+                launchRetryForMistakes(list, `错因歼灭 · ${tag}`);
+              }
+            }}
+            onTrainCauseCategory={(cat) => {
+              const catMistakes = payload.mistakes.filter((m) => !m.mastered && m.category === cat);
+              setTargetedMicro(recommendTargetedMicroDrill(catMistakes, 12));
+            }}
+          />
           {personalConfusionCards.length > 0 ? (
             <div
               className="card"
@@ -1276,6 +1305,39 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                     }}
                   >
                     批量标「蒙对/不稳」(入FSRS)
+                  </button>
+                ) : null}
+                {onSaveMemoryCard ? (
+                  <button
+                    type="button"
+                    className="chip"
+                    style={{ fontSize: 11, padding: '4px 9px' }}
+                    disabled={selectedIds.size === 0}
+                    onClick={() => {
+                      const existingFronts = new Set(
+                        (payload.auxiliaryState?.customMemoryCards ?? []).map((c) => c.front)
+                      );
+                      let added = 0;
+                      selectedIds.forEach((id) => {
+                        const item = payload.mistakes.find((m) => m.id === id);
+                        if (!item) return;
+                        const front = `[${item.subTypeLabel}] ${item.prompt}`.slice(0, 220);
+                        if (existingFronts.has(front)) return;
+                        existingFronts.add(front);
+                        onSaveMemoryCard({
+                          front,
+                          back: `正解：${item.expectedAnswer}${item.formula ? ` · 考点：${item.formula}` : ''}${item.explanation ? `｜${item.explanation}` : ''}`.slice(0, 560),
+                          tag: item.subTypeLabel || '错题精炼',
+                          source: `错题:${item.id}`,
+                        });
+                        added += 1;
+                      });
+                      setSelectedIds(new Set());
+                      setExportToast(added > 0 ? `已批量收进 ${added} 张个人记忆卡` : '所选错题已在记忆卡库中');
+                      window.setTimeout(() => setExportToast(''), 2200);
+                    }}
+                  >
+                    批量收进记忆卡 ({selectedIds.size})
                   </button>
                 ) : null}
                 <button
@@ -1706,17 +1768,21 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
           />
         </Suspense>
       ) : null}
-      <StudyPosterModal
-        open={posterOpen}
-        nickname={payload.profile?.nickname ?? '上岸伙伴'}
-        targetExamName={preferences.targetExamName}
-        daysLeft={computeDaysUntil(preferences.targetExamDate)}
-        summary={summary}
-        dualTrends={dualTrends}
-        activeDays={weeklyGrowth.activeDays}
-        streakDays={readCheckIn(payload).streakDays}
-        onClose={() => setPosterOpen(false)}
-      />
+      {posterOpen ? (
+        <Suspense fallback={null}>
+          <StudyReportCardModal
+            open={posterOpen}
+            payload={payload}
+            initialTemplate="milestone"
+            dualTrends={dualTrends}
+            onClose={() => setPosterOpen(false)}
+            onToast={(msg) => {
+              setExportToast(msg);
+              window.setTimeout(() => setExportToast(''), 2400);
+            }}
+          />
+        </Suspense>
+      ) : null}
       {cheatbookPreview ? (
         <div className="modal-backdrop cheatbook-print-overlay" onClick={() => setCheatbookPreview(null)}>
           <div

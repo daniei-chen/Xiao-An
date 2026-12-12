@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ChevronLeft,
@@ -39,15 +39,24 @@ import {
   scheduleFsrsCardPro,
 } from '@xingce/core';
 import { AudioStudyPlayer } from '../components/AudioStudyPlayer';
+import { FsrsForecastBarChart } from '../components/FsrsForecastBarChart';
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
 import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
 import type { PracticeRoute } from './PracticeHome';
 import { triggerHaptic, registerBackHandler } from '../utils/nativeBridge';
 
+const ReflexSprintModal = lazy(() =>
+  import('../components/ReflexSprintModal').then((m) => ({ default: m.ReflexSprintModal }))
+);
+
 interface CognitiveRadarPageProps {
   payload: SyncPayload;
+  autoOpenSprint?: boolean;
+  autoOpenRadio?: boolean;
+  onPullTomorrowFsrs?: (cardIds: string[]) => void;
   onSaveFsrsState: (state: ReturnType<typeof scheduleFsrsCardPro>) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
+  onRateFsrsExact?: (cardId: string, rating: FsrsRating) => void;
   onSaveMemoryCard?: (card: { front: string; back: string; tag: string; source?: string }) => void;
   onUpdateAuxiliaryState?: (updater: (prev: AuxiliaryStudyState) => AuxiliaryStudyState) => void;
   onUpdatePrefs?: (patch: Partial<UserPreferences>) => void;
@@ -123,6 +132,9 @@ function findBestSlotLabel(records: PracticeRecord[], cats: Set<string>): string
 
 export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   payload,
+  autoOpenSprint = false,
+  autoOpenRadio = false,
+  onPullTomorrowFsrs,
   onSaveFsrsState,
   onRecordFsrs,
   onSaveMemoryCard,
@@ -137,6 +149,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
 }) => {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [revealed, setRevealed] = useState(false);
+  const [sprintModalOpen, setSprintModalOpen] = useState(Boolean(autoOpenSprint));
   const [filterKind, setFilterKind] = useState<UniversalRescueKind | 'all'>('all');
   const [sprintActive, setSprintActive] = useState(false);
   const [sprintRemain, setSprintRemain] = useState(90);
@@ -228,6 +241,14 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
       setRadioChannels(channels);
     });
   };
+
+  useEffect(() => {
+    if (autoOpenSprint) setSprintModalOpen(true);
+  }, [autoOpenSprint]);
+
+  useEffect(() => {
+    if (autoOpenRadio) startBedtimeRadio();
+  }, [autoOpenRadio]);
 
   useEffect(() => {
     return registerBackHandler(() => {
@@ -441,6 +462,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
         items={radioChannels[0]?.items ?? []}
         channels={radioChannels}
         initialChannelId="today_mistakes"
+        onRateFsrs={(itemId, known) => onRecordFsrs?.(`radio:${itemId}`, { correct: known, elapsedSec: known ? 3 : 8 })}
         onBack={() => setRadioChannels(null)}
       />
     );
@@ -740,9 +762,24 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
             <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               <Headphones size={12} /> 睡前磨耳朵
             </strong>
-            <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 500 }}>6 频道公考电台</span>
+            <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 500 }}>8 频道公考电台</span>
           </button>
         </div>
+
+        <button
+          type="button"
+          className="btn btn-primary btn-pill"
+          style={{ width: '100%', padding: '10px 14px', fontSize: 13 }}
+          onClick={() => {
+            triggerHaptic('light');
+            setSprintModalOpen(true);
+          }}
+        >
+          <Zap size={14} /> 60 秒条件反射极限冲刺
+          {payload.auxiliaryState?.reflexSprintBest
+            ? `（PB ${payload.auxiliaryState.reflexSprintBest.bestScore} 分）`
+            : ''}
+        </button>
 
         {/* Golden 5/10/15m Daily Combo + Sprint Mode Toggle */}
         <div
@@ -1022,7 +1059,15 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
         ) : null}
       </div>
 
-      {/* 1b. 14-Day Forgetting Forecast + 4-Quadrant Mistake Clustering */}
+      {/* 1b. 7-Day FSRS Load + 14-Day Forgetting Forecast + 4-Quadrant Mistake Clustering */}
+      <FsrsForecastBarChart
+        fsrsStates={payload.fsrsStates}
+        onPullTomorrow={(ids) => {
+          triggerHaptic('success');
+          onPullTomorrowFsrs?.(ids);
+          setNowMs(Date.now());
+        }}
+      />
       <div className="tablet-2col" style={{ gap: 12 }}>
         <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
@@ -1171,6 +1216,26 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
           <span>{circadian.advice}</span>
         </div>
       </div>
+
+      {sprintModalOpen ? (
+        <Suspense fallback={null}>
+          <ReflexSprintModal
+            open={sprintModalOpen}
+            soundEnabled={Boolean(payload.preferences?.soundEnabled)}
+            bestStats={payload.auxiliaryState?.reflexSprintBest}
+            onUpdateBestStats={(nextBest) =>
+              onUpdateAuxiliaryState?.((prev) => ({
+                ...prev,
+                reflexSprintBest: nextBest,
+              }))
+            }
+            onMistake={onMistake}
+            onRecordFsrs={onRecordFsrs}
+            onCompleteSession={(rec) => onCompleteSession?.(rec, [])}
+            onClose={() => setSprintModalOpen(false)}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 };

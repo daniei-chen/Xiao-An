@@ -15,6 +15,7 @@ import {
   MockExamEntry,
   PlanTodoItem,
   PracticeRecord,
+  ReflexSprintBestStats,
   SyncPayload,
   TheoryMemoryState,
   UserPreferences,
@@ -484,7 +485,58 @@ export function sanitizeImportedPayload(raw: unknown): SyncPayload | null {
         ? { ...DEFAULT_PROFILE, ...(obj.profile as Partial<UserProfile>) }
         : { ...DEFAULT_PROFILE },
     ...(sanitizeAuxiliaryState(obj.auxiliaryState) ? { auxiliaryState: sanitizeAuxiliaryState(obj.auxiliaryState) } : {}),
+    ...(sanitizeDeletedTombstones(obj.deletedTombstones, now)
+      ? { deletedTombstones: sanitizeDeletedTombstones(obj.deletedTombstones, now) }
+      : {}),
+    ...(typeof obj.lastBackupExportAt === 'number' &&
+    Number.isFinite(obj.lastBackupExportAt) &&
+    obj.lastBackupExportAt > 0 &&
+    obj.lastBackupExportAt <= now + 86_400_000
+      ? { lastBackupExportAt: obj.lastBackupExportAt }
+      : {}),
   };
+}
+
+const TOMBSTONE_MAX_ENTRIES = 1000;
+const TOMBSTONE_TTL_MS = 180 * 86_400_000;
+
+function sanitizeDeletedTombstones(
+  raw: unknown,
+  nowMs = Date.now()
+): Record<string, number> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const cutoff = Math.max(0, nowMs - TOMBSTONE_TTL_MS);
+  const entries: Array<[string, number]> = [];
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!k || FORBIDDEN_KEYS.has(k) || k.length > 120) continue;
+    if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) continue;
+    const ts = Math.min(v, nowMs);
+    if (ts < cutoff) continue;
+    entries.push([k, ts]);
+  }
+  if (entries.length === 0) return undefined;
+  entries.sort((a, b) => b[1] - a[1]);
+  const out: Record<string, number> = {};
+  for (const [k, v] of entries.slice(0, TOMBSTONE_MAX_ENTRIES)) {
+    out[k] = v;
+  }
+  return out;
+}
+
+function mergeDeletedTombstones(
+  a?: Record<string, number>,
+  b?: Record<string, number>,
+  nowMs = Date.now()
+): Record<string, number> | undefined {
+  const sa = sanitizeDeletedTombstones(a, nowMs);
+  const sb = sanitizeDeletedTombstones(b, nowMs);
+  if (!sa && !sb) return undefined;
+  const combined: Record<string, number> = { ...(sa ?? {}) };
+  for (const [k, v] of Object.entries(sb ?? {})) {
+    const prev = combined[k] ?? 0;
+    if (v > prev) combined[k] = v;
+  }
+  return sanitizeDeletedTombstones(combined, nowMs);
 }
 
 function sanitizeIdList(raw: unknown, maxLen = 300): string[] | undefined {
@@ -593,6 +645,44 @@ function sanitizeDailyReminder(raw: unknown): DailyReminderPref | undefined {
   return { enabled: obj.enabled, hour, minute };
 }
 
+function sanitizeReflexSprintBest(raw: unknown): ReflexSprintBestStats | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const bestScore =
+    typeof obj.bestScore === 'number' && Number.isFinite(obj.bestScore) && obj.bestScore >= 0
+      ? Math.round(obj.bestScore)
+      : -1;
+  const bestStreak =
+    typeof obj.bestStreak === 'number' && Number.isFinite(obj.bestStreak) && obj.bestStreak >= 0
+      ? Math.round(obj.bestStreak)
+      : 0;
+  const bestAccuracy =
+    typeof obj.bestAccuracy === 'number' && Number.isFinite(obj.bestAccuracy)
+      ? Math.max(0, Math.min(100, Math.round(obj.bestAccuracy)))
+      : 0;
+  const avgMs =
+    typeof obj.avgMs === 'number' && Number.isFinite(obj.avgMs) && obj.avgMs > 0
+      ? Math.round(obj.avgMs)
+      : 0;
+  const totalRuns =
+    typeof obj.totalRuns === 'number' && Number.isFinite(obj.totalRuns) && obj.totalRuns >= 0
+      ? Math.round(obj.totalRuns)
+      : 0;
+  const updatedAt =
+    typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) && obj.updatedAt > 0
+      ? obj.updatedAt
+      : 0;
+  if (bestScore < 0 && totalRuns <= 0) return undefined;
+  return {
+    bestScore: Math.max(0, bestScore),
+    bestStreak,
+    bestAccuracy,
+    avgMs,
+    totalRuns,
+    updatedAt,
+  };
+}
+
 function sanitizeAuxiliaryState(raw: unknown): AuxiliaryStudyState | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const obj = raw as Record<string, unknown>;
@@ -606,6 +696,7 @@ function sanitizeAuxiliaryState(raw: unknown): AuxiliaryStudyState | undefined {
   const drillPrefs = sanitizeDrillPrefs(obj.drillPrefs);
   const customMemoryCards = sanitizeCustomMemoryCards(obj.customMemoryCards);
   const dailyReminder = sanitizeDailyReminder(obj.dailyReminder);
+  const reflexSprintBest = sanitizeReflexSprintBest(obj.reflexSprintBest);
   const updatedAt =
     typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) && obj.updatedAt > 0
       ? obj.updatedAt
@@ -621,6 +712,7 @@ function sanitizeAuxiliaryState(raw: unknown): AuxiliaryStudyState | undefined {
     !drillPrefs &&
     !customMemoryCards &&
     !dailyReminder &&
+    !reflexSprintBest &&
     updatedAt === undefined
   ) {
     return undefined;
@@ -636,6 +728,7 @@ function sanitizeAuxiliaryState(raw: unknown): AuxiliaryStudyState | undefined {
     ...(drillPrefs ? { drillPrefs } : {}),
     ...(customMemoryCards ? { customMemoryCards } : {}),
     ...(dailyReminder ? { dailyReminder } : {}),
+    ...(reflexSprintBest ? { reflexSprintBest } : {}),
     ...(updatedAt !== undefined ? { updatedAt } : {}),
   };
 }
@@ -647,6 +740,10 @@ export const CURRENT_PAYLOAD_VERSION = 3;
 const SYNC_PAYLOAD_KEYS: ReadonlySet<string> = new Set([
   ...Object.keys(createEmptyPayload()),
   'auxiliaryState',
+  'fsrsStates',
+  'customClozeNotes',
+  'deletedTombstones',
+  'lastBackupExportAt',
 ]);
 
 /** 迁移来自磁盘 / 用户导入的 JSON 时禁止写入的原型链键，避免原型污染。 */
@@ -737,8 +834,20 @@ export function mergeSyncPayloadsWithStats(
   local: SyncPayload,
   remote: SyncPayload,
   options: MergeSyncOptions = {}
-): { payload: SyncPayload; dropped: SyncDropped } {
+): {
+  payload: SyncPayload;
+  dropped: SyncDropped;
+  tombstonesApplied: number;
+  mergedNotice?: string;
+} {
+  const nowMs = Date.now();
   const useRemotePrefs = (remote.updatedAt ?? 0) > (local.updatedAt ?? 0);
+  const mergedTombstones = mergeDeletedTombstones(
+    local.deletedTombstones,
+    remote.deletedTombstones,
+    nowMs
+  );
+  let tombstonesApplied = 0;
   // 删除水位：单调不减。任一侧清空过，另一侧的旧数据都不能复活。
   // 服务端 /api/account/sync 与 /api/sync 都不对入参做 sanitizeImportedPayload，脏值直达这里，
   // 所以必须自己挡住：字符串 / null / NaN / Infinity 会让 Math.max 得到 NaN → 过滤静默失效，
@@ -768,9 +877,33 @@ export function mergeSyncPayloadsWithStats(
       ? incoming.totalCount > existing.totalCount
       : incoming.timestamp >= existing.timestamp
   );
+  const keepByTombstone = <T extends { id: string }>(
+    kind: 'mistake' | 'todo' | 'card' | 'cloze',
+    items: T[],
+    readTs: (item: T) => number
+  ): T[] => {
+    if (!mergedTombstones) return items;
+    return items.filter((item) => {
+      const deadAt = mergedTombstones[`${kind}:${item.id}`];
+      if (!deadAt) return true;
+      if (readTs(item) <= deadAt) {
+        tombstonesApplied += 1;
+        return false;
+      }
+      return true;
+    });
+  };
   const mistakes = mergeMistakesWithDropped(
-    keep(local.mistakes ?? []),
-    keep(remote.mistakes ?? []),
+    keepByTombstone(
+      'mistake',
+      keep(local.mistakes ?? []),
+      (m) => m.reviewUpdatedAt ?? m.lastRetryAt ?? m.timestamp ?? 0
+    ),
+    keepByTombstone(
+      'mistake',
+      keep(remote.mistakes ?? []),
+      (m) => m.reviewUpdatedAt ?? m.lastRetryAt ?? m.timestamp ?? 0
+    ),
     SYNC_LIMITS.mistakes
   );
   const focusSessions = mergeByIdWithDropped<FocusSession>(
@@ -819,6 +952,8 @@ export function mergeSyncPayloadsWithStats(
     'fsrsStates',
     'customClozeNotes',
     'auxiliaryState',
+    'deletedTombstones',
+    'lastBackupExportAt',
   ]);
   const unknownTop: Record<string, unknown> = {};
   for (const src of [local, remote] as unknown as Record<string, unknown>[]) {
@@ -871,7 +1006,11 @@ export function mergeSyncPayloadsWithStats(
     // 天数取最大（不归零是留存设计）、todayDone 取较大者、日期串取字典序较大者。
     dailyCheckIn: mergeDailyCheckIn(local.dailyCheckIn, remote.dailyCheckIn),
     // 计划列表不参与 resetAt 水位过滤（清空刷题记录不清未来排课），按 id + updatedAt 合并含软删除墓碑
-    planTodos: mergePlanTodos(local.planTodos ?? [], remote.planTodos ?? []),
+    planTodos: keepByTombstone(
+      'todo',
+      mergePlanTodos(local.planTodos ?? [], remote.planTodos ?? []),
+      (t) => t.updatedAt ?? 0
+    ),
     ...(local.fsrsStates || remote.fsrsStates
       ? {
           fsrsStates: keepMap(
@@ -882,9 +1021,13 @@ export function mergeSyncPayloadsWithStats(
       : {}),
     ...(local.customClozeNotes || remote.customClozeNotes
       ? {
-          customClozeNotes: mergeCustomClozeNotes(
-            local.customClozeNotes ?? [],
-            remote.customClozeNotes ?? []
+          customClozeNotes: keepByTombstone(
+            'cloze',
+            mergeCustomClozeNotes(
+              local.customClozeNotes ?? [],
+              remote.customClozeNotes ?? []
+            ),
+            (n) => n.updatedAt ?? n.createdAt ?? 0
           ),
         }
       : {}),
@@ -895,7 +1038,20 @@ export function mergeSyncPayloadsWithStats(
         return aux;
       };
       const mergedAux = mergeAuxiliaryState(keepAux(local.auxiliaryState), keepAux(remote.auxiliaryState));
-      return mergedAux ? { auxiliaryState: mergedAux } : {};
+      if (!mergedAux) return {};
+      if (mergedAux.customMemoryCards && mergedTombstones) {
+        mergedAux.customMemoryCards = keepByTombstone(
+          'card',
+          mergedAux.customMemoryCards,
+          (c) => c.updatedAt ?? c.createdAt ?? 0
+        );
+      }
+      return { auxiliaryState: mergedAux };
+    })(),
+    ...(mergedTombstones ? { deletedTombstones: mergedTombstones } : {}),
+    ...(() => {
+      const maxBackupAt = Math.max(local.lastBackupExportAt ?? 0, remote.lastBackupExportAt ?? 0);
+      return maxBackupAt > 0 ? { lastBackupExportAt: maxBackupAt } : {};
     })(),
     },
     dropped: {
@@ -905,6 +1061,8 @@ export function mergeSyncPayloadsWithStats(
       cognitiveScores: cognitiveScores.dropped,
       mockExams: mockExams.dropped,
     },
+    tombstonesApplied,
+    ...(tombstonesApplied > 0 ? { mergedNotice: `已同步并过滤 ${tombstonesApplied} 条跨端删除记录` } : {}),
   };
 }
 
@@ -1098,6 +1256,23 @@ export function mergeAuxiliaryState(
     ...(primary.customMemoryCards ?? []),
   ]);
   const mergedReminder = primary.dailyReminder ?? secondary.dailyReminder;
+  const mergedSprintBest: ReflexSprintBestStats | undefined = (() => {
+    const x = primary.reflexSprintBest;
+    const y = secondary.reflexSprintBest;
+    if (!x && !y) return undefined;
+    if (!x) return y;
+    if (!y) return x;
+    const bestAvg =
+      x.avgMs > 0 && y.avgMs > 0 ? Math.min(x.avgMs, y.avgMs) : Math.max(x.avgMs, y.avgMs);
+    return {
+      bestScore: Math.max(x.bestScore, y.bestScore),
+      bestStreak: Math.max(x.bestStreak, y.bestStreak),
+      bestAccuracy: Math.max(x.bestAccuracy, y.bestAccuracy),
+      avgMs: bestAvg,
+      totalRuns: Math.max(x.totalRuns, y.totalRuns),
+      updatedAt: Math.max(x.updatedAt, y.updatedAt),
+    };
+  })();
 
   const shenlunFormatPassedIds = mergeIds(sa.shenlunFormatPassedIds, sb.shenlunFormatPassedIds);
   const lectureBookmarks = mergeIds(sa.lectureBookmarks, sb.lectureBookmarks);
@@ -1120,6 +1295,7 @@ export function mergeAuxiliaryState(
     ...(hasPrefs ? { drillPrefs } : {}),
     ...(mergedCards ? { customMemoryCards: mergedCards } : {}),
     ...(mergedReminder ? { dailyReminder: mergedReminder } : {}),
+    ...(mergedSprintBest ? { reflexSprintBest: mergedSprintBest } : {}),
     ...(maxUpdatedAt > 0 ? { updatedAt: maxUpdatedAt } : {}),
   };
 }

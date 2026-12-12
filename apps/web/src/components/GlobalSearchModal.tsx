@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, ChevronRight, Eye, Search, Sparkles, X } from 'lucide-react';
+import { BookmarkPlus, BookOpen, Check, ChevronRight, Eye, Search, Sparkles, X } from 'lucide-react';
 import type { IdiomEntry, MistakeItem } from '@xingce/core';
 import type { PracticeRoute } from '../pages/PracticeHome';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
@@ -13,7 +13,12 @@ interface GlobalSearchModalProps {
   onToggleTheme?: () => void;
   onOpenCheatsheet: () => void;
   onOpenFirstAid?: () => void;
+  onOpenReflexSprint?: () => void;
+  onOpenRadio?: () => void;
+  onOpenPersonalCards?: () => void;
+  onOpenReviewCause?: () => void;
   onJumpMistakes: (opts?: { mistakeId?: string; query?: string }) => void;
+  onSaveMemoryCard?: (card: { front: string; back: string; tag: string; deck?: string; source?: string }) => void;
 }
 
 type SearchScope = 'all' | 'verbal' | 'judgment' | 'common_sense' | 'theory' | 'shenlun' | 'formula' | 'mistake';
@@ -188,12 +193,18 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   onToggleTheme,
   onOpenCheatsheet,
   onOpenFirstAid,
+  onOpenReflexSprint,
+  onOpenRadio,
+  onOpenPersonalCards,
+  onOpenReviewCause,
   onJumpMistakes,
+  onSaveMemoryCard,
 }) => {
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<SearchScope>('all');
   const [activeIdx, setActiveIdx] = useState(0);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const [savedKeys, setSavedKeys] = useState<Set<string>>(() => new Set());
   const [history, setHistory] = useState<string[]>(() => loadSearchHistory());
   const [compiledEntries, setCompiledEntries] = useState<SearchIndexEntry[]>(() => getAllCachedCompiledEntries());
   const [indexLoading, setIndexLoading] = useState<boolean>(() => shardCache.size < SUB_SHARD_KEYS.length);
@@ -284,6 +295,30 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         onClose();
         return;
       }
+      const isCmdMode = query.trim().startsWith('>');
+      if (isCmdMode) {
+        if (commandEntries.length === 0) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          const next = (activeIdxRef.current + 1) % commandEntries.length;
+          activeIdxRef.current = next;
+          setActiveIdx(next);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          const next = (activeIdxRef.current - 1 + commandEntries.length) % commandEntries.length;
+          activeIdxRef.current = next;
+          setActiveIdx(next);
+        } else if (e.key === 'Enter') {
+          const pickedCmd = commandEntries[Math.min(activeIdxRef.current, commandEntries.length - 1)];
+          if (pickedCmd) {
+            e.preventDefault();
+            triggerHaptic('light');
+            onClose();
+            pickedCmd.run();
+          }
+        }
+        return;
+      }
       const list = resultsRef.current;
       if (list.length === 0) return;
       if (e.key === 'ArrowDown') {
@@ -351,9 +386,103 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     [mistakes]
   );
 
+  const commandEntries = useMemo(() => {
+    const trimmed = query.trim();
+    if (!trimmed.startsWith('>')) return [];
+    const filter = trimmed.slice(1).trim().toLowerCase();
+    const list: Array<{ id: string; title: string; subtitle: string; run: () => void }> = [
+      ...(onOpenReflexSprint
+        ? [
+            {
+              id: 'cmd_sprint',
+              title: '⚡ 60 秒条件反射极限冲刺',
+              subtitle: '混刷精题极限手速计时挑战 + PB 战绩记录',
+              run: () => onOpenReflexSprint(),
+            },
+          ]
+        : []),
+      {
+        id: 'cmd_radar',
+        title: '📡 FSRS 临界抢救雷达',
+        subtitle: '打开今日黄金通路、7 日负荷预测与全科曲线',
+        run: () => onNavigatePractice({ view: 'cognitive_radar' }),
+      },
+      ...(onOpenRadio
+        ? [
+            {
+              id: 'cmd_radio',
+              title: '🎧 打开离线公考电台（8 频道）',
+              subtitle: '含红牌错因台、私人卡组精选台与断点续听',
+              run: () => onOpenRadio(),
+            },
+          ]
+        : []),
+      ...(onOpenPersonalCards
+        ? [
+            {
+              id: 'cmd_cards',
+              title: '🗂️ 私人记忆卡健康度与 4 选 1 自测',
+              subtitle: '查看卡组健康度、合并重复卡或直接自测',
+              run: () => onOpenPersonalCards(),
+            },
+          ]
+        : []),
+      ...(onOpenReviewCause
+        ? [
+            {
+              id: 'cmd_cause',
+              title: '🎯 错因靶向歼灭复盘',
+              subtitle: '按错因 Top 6 一键重刷同类错题',
+              run: () => onOpenReviewCause(),
+            },
+          ]
+        : []),
+      {
+        id: 'cmd_cheatsheet',
+        title: '📐 速算百化分与公式速查表',
+        subtitle: '全局浮层秒开核心计算公式与换算表',
+        run: () => onOpenCheatsheet(),
+      },
+      ...(onOpenFirstAid
+        ? [
+            {
+              id: 'cmd_firstaid',
+              title: '🧰 考前 5 分钟急救包',
+              subtitle: '高速过一遍最核心坑点与提神公式',
+              run: () => onOpenFirstAid(),
+            },
+          ]
+        : []),
+      ...(onToggleTheme
+        ? [
+            {
+              id: 'cmd_theme',
+              title: '🌓 切换深色 / 浅色外观',
+              subtitle: '即时切换阅读与夜间护眼模式',
+              run: () => onToggleTheme(),
+            },
+          ]
+        : []),
+    ];
+    if (!filter) return list;
+    return list.filter(
+      (c) => c.title.toLowerCase().includes(filter) || c.subtitle.toLowerCase().includes(filter)
+    );
+  }, [
+    query,
+    onOpenReflexSprint,
+    onNavigatePractice,
+    onOpenRadio,
+    onOpenPersonalCards,
+    onOpenReviewCause,
+    onOpenCheatsheet,
+    onOpenFirstAid,
+    onToggleTheme,
+  ]);
+
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return [];
+    if (!q || q.startsWith('>')) return [];
     const pool = [...mistakeEntries, ...customIdiomEntries, ...compiledEntries];
     const scored: { entry: SearchIndexEntry; rank: number }[] = [];
     for (const entry of pool) {
@@ -427,7 +556,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜成语、政治原文/讲义、申论工坊/红线、公式、错题…"
+            placeholder="搜知识/错题，或输入 > 打开快捷指令面板…"
             style={{
               flex: 1,
               border: 'none',
@@ -437,6 +566,20 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               fontSize: 14,
             }}
           />
+          {!query.startsWith('>') ? (
+            <button
+              type="button"
+              className="chip"
+              style={{ fontSize: 11, padding: '3px 8px', flexShrink: 0 }}
+              onClick={() => {
+                triggerHaptic('light');
+                setQuery('>');
+                inputRef.current?.focus();
+              }}
+            >
+              ⚡ 指令
+            </button>
+          ) : null}
           {query ? (
             <button
               type="button"
@@ -487,7 +630,48 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         ) : null}
 
         <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, minHeight: 220 }}>
-          {!query.trim() ? (
+          {query.trim().startsWith('>') ? (
+            commandEntries.length === 0 ? (
+              <div style={{ padding: '28px 12px', textAlign: 'center', fontSize: 13, color: 'var(--text-muted)' }}>
+                未匹配到快捷指令，试试删掉筛选词看全部指令
+              </div>
+            ) : (
+              commandEntries.map((cmd, idx) => {
+                const clampedCmdIdx = Math.min(activeIdx, commandEntries.length - 1);
+                return (
+                <button
+                  key={cmd.id}
+                  type="button"
+                  className="btn"
+                  onMouseEnter={() => {
+                    activeIdxRef.current = idx;
+                    setActiveIdx(idx);
+                  }}
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onClose();
+                    cmd.run();
+                  }}
+                  style={{
+                    justifyContent: 'space-between',
+                    textAlign: 'left',
+                    padding: '10px 12px',
+                    borderRadius: 14,
+                    background: 'var(--surface)',
+                    border: idx === clampedCmdIdx ? '1px solid var(--accent)' : '1px solid var(--border)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    gap: 2,
+                  }}
+                >
+                  <strong style={{ fontSize: 13, color: 'var(--text)' }}>{cmd.title}</strong>
+                  <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{cmd.subtitle}</span>
+                </button>
+                );
+              })
+            )
+          ) : !query.trim() ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '8px 2px' }}>
               <div style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 700 }}>
                 极客快捷命令 · 直达核心能力
@@ -498,6 +682,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                   { label: '高频易混成语辨析', fn: () => onNavigatePractice({ view: 'idioms', initialMode: 'confusable' }) },
                   { label: '硬核小题实验室', fn: () => onNavigatePractice({ view: 'genesis_lab' }) },
                   { label: 'FSRS 抢救雷达', fn: () => onNavigatePractice({ view: 'cognitive_radar' }) },
+                  ...(onOpenReflexSprint ? [{ label: '60 秒条件反射冲刺', fn: onOpenReflexSprint }] : []),
+                  ...(onOpenRadio ? [{ label: '8 频道离线电台', fn: onOpenRadio }] : []),
                   ...(onOpenFirstAid ? [{ label: '考前 5 分钟急救包', fn: onOpenFirstAid }] : []),
                   ...(onToggleTheme ? [{ label: '切换深/浅主题', fn: onToggleTheme }] : []),
                 ].map((cmd) => (
@@ -652,6 +838,30 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                       ) : null}
                     </button>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                      {onSaveMemoryCard ? (
+                        <button
+                          type="button"
+                          className={`chip ${savedKeys.has(item.key) ? 'chip--active' : ''}`}
+                          style={{ fontSize: 11, padding: '3px 7px', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                          disabled={savedKeys.has(item.key)}
+                          title={savedKeys.has(item.key) ? '已收进记忆卡' : '一键收进记忆卡'}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            triggerHaptic('success');
+                            setSavedKeys((prev) => new Set(prev).add(item.key));
+                            onSaveMemoryCard({
+                              front: `[${item.badge}] ${item.title}`.slice(0, 220),
+                              back: item.snippet.slice(0, 560),
+                              tag: item.badge || '全站检索',
+                              deck: '检索速收',
+                              source: `搜索:${item.key}`,
+                            });
+                          }}
+                        >
+                          {savedKeys.has(item.key) ? <Check size={11} /> : <BookmarkPlus size={11} />}
+                          {savedKeys.has(item.key) ? '已收' : '收卡'}
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         className={`chip ${isPreviewOpen ? 'chip--active' : ''}`}

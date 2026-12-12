@@ -83,8 +83,8 @@ test('v0.60 包4.3：申论规范词 200 组、错因诊断 50 例、划点 20 �
     assert.ok(c.flawedDraft.length >= 10 && c.diagnosis.length >= 10 && c.upgradedDraft.length >= 15, c.id);
   }
 
-  assert.equal(SHENLUN_POINT_SPOT_DRILLS.length, 20);
-  assert.equal(new Set(SHENLUN_POINT_SPOT_DRILLS.map((d) => d.id)).size, 20);
+  assert.equal(SHENLUN_POINT_SPOT_DRILLS.length, 40);
+  assert.equal(new Set(SHENLUN_POINT_SPOT_DRILLS.map((d) => d.id)).size, 40);
   for (const d of SHENLUN_POINT_SPOT_DRILLS) {
     assert.ok(d.spans.some((s) => s.isPoint), `${d.id} 必须含至少 1 个核心得分点`);
     assert.ok(d.spans.some((s) => !s.isPoint), `${d.id} 必须含至少 1 个干扰/背景段`);

@@ -320,7 +320,7 @@ test('Radio 3.0 第 6 频道与 storage v0.7.0 字段合并及 resetAt 水位守
       pitfall: d.exampleSentence,
     })),
   });
-  assert.equal(channels.length, 6);
+  assert.equal(channels.length, 8);
   const legalCh = channels.find((c) => c.id === 'legal_numbers_formulas');
   assert.ok(legalCh && legalCh.items.length === 9);
 

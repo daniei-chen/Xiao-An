@@ -12,6 +12,7 @@ import {
 import { PracticeDraftScope } from './utils/practiceDraft';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { InstallGuideBanner } from './components/InstallGuideBanner';
+import { OfflineStatusBar } from './components/OfflineStatusBar';
 import { SlidingPillTabBar } from './components/SlidingPillTabBar';
 import { TabletSidebar } from './components/TabletSidebar';
 import { ensureClientErrorBuffer } from './utils/clientDiagnostics';
@@ -713,11 +714,10 @@ export const App: React.FC = () => {
           setActiveTab('practice');
         }}
       >
-      {activeTab === 'practice' && practiceRoute.view === 'home' ? (
-        <div style={{ width: 'min(96vw, 480px)', margin: '8px auto 0' }}>
-          <InstallGuideBanner />
-        </div>
-      ) : null}
+      <div style={{ width: 'min(96vw, 480px)', margin: '8px auto 0' }}>
+        <OfflineStatusBar />
+        {activeTab === 'practice' && practiceRoute.view === 'home' ? <InstallGuideBanner /> : null}
+      </div>
       {activeTab === 'practice' && (
         <Suspense fallback={<PageFallback />}>
           {practiceRoute.view === 'home' && (
@@ -1007,9 +1007,13 @@ export const App: React.FC = () => {
           )}
           {practiceRoute.view === 'genesis_lab' && (
             <GenesisLabPage
+              initialTab={practiceRoute.initialTab}
               customClozeNotes={store.payload.customClozeNotes ?? []}
               customMemoryCards={store.payload.auxiliaryState?.customMemoryCards ?? []}
               mistakes={store.payload.mistakes}
+              fsrsStates={store.payload.fsrsStates}
+              desiredRetention={store.payload.preferences.fsrsDesiredRetention}
+              reflexSprintBest={store.payload.auxiliaryState?.reflexSprintBest}
               examName={store.payload.preferences.targetExamName}
               targetExamDate={store.payload.preferences.targetExamDate}
               onSaveClozeNote={store.saveCustomClozeNote}
@@ -1018,6 +1022,9 @@ export const App: React.FC = () => {
               onUpdateMemoryCard={store.updateCustomMemoryCard}
               onAddMemoryCardsBulk={store.addCustomMemoryCardsBulk}
               onDeleteMemoryCard={store.deleteCustomMemoryCard}
+              onReplaceMemoryCards={store.replaceCustomMemoryCards}
+              onUpdateAuxiliaryState={store.updateAuxiliaryState}
+              onRateFsrsExact={store.rateFsrsExact}
               onCompleteSession={handleCompleteSession}
               onMistake={handleMistake}
               onRecordFsrs={store.recordUnifiedFsrsOutcome}
@@ -1027,8 +1034,12 @@ export const App: React.FC = () => {
           {practiceRoute.view === 'cognitive_radar' && (
             <CognitiveRadarPage
               payload={store.payload}
+              autoOpenSprint={practiceRoute.autoOpenSprint}
+              autoOpenRadio={practiceRoute.autoOpenRadio}
+              onPullTomorrowFsrs={store.pullTomorrowFsrsCards}
               onSaveFsrsState={store.saveFsrsState}
               onRecordFsrs={store.recordUnifiedFsrsOutcome}
+              onRateFsrsExact={store.rateFsrsExact}
               onSaveMemoryCard={store.addCustomMemoryCard}
               onUpdateAuxiliaryState={store.updateAuxiliaryState}
               onUpdatePrefs={store.updatePreferences}
@@ -1074,6 +1085,8 @@ export const App: React.FC = () => {
           <PlanPage
             todos={store.payload.planTodos ?? []}
             soundEnabled={store.payload.preferences.soundEnabled}
+            targetExamDate={store.payload.preferences.targetExamDate}
+            dailyMinutesBudget={store.payload.preferences.dailyMinutesBudget}
             onUpsertTodo={store.upsertPlanTodo}
             onToggleTodo={store.togglePlanTodo}
             onDeleteTodo={store.deletePlanTodo}
@@ -1113,6 +1126,7 @@ export const App: React.FC = () => {
             onCompleteSession={handleCompleteSession}
             onMistake={handleMistake}
             onRecordFsrs={store.recordUnifiedFsrsOutcome}
+            onRateFsrsExact={store.rateFsrsExact}
             onSaveMemoryCard={store.addCustomMemoryCard}
             auxiliaryState={store.payload.auxiliaryState}
             onUpdateAuxiliaryState={store.updateAuxiliaryState}
@@ -1138,6 +1152,7 @@ export const App: React.FC = () => {
             lastSyncedAt={store.lastSyncedAt}
             syncStatus={store.syncStatus}
             syncMessage={store.syncMessage}
+            lastSyncMergeSummary={store.lastSyncMergeSummary}
             storageWarning={store.storageWarning}
             onUpdatePrefs={store.updatePreferences}
             onUpdateProfile={store.updateProfile}
@@ -1156,6 +1171,7 @@ export const App: React.FC = () => {
             onOpenCheatsheet={() => setCheatsheetOpen(true)}
             onImportJson={store.importPayloadJson}
             onClearRecords={store.clearLocalRecords}
+            onMarkBackupExported={store.markBackupExported}
             updateResult={updateResult}
             checkingUpdate={checkingUpdate}
             onCheckUpdate={() => void runUpdateCheck(true)}
@@ -1233,11 +1249,29 @@ export const App: React.FC = () => {
             }
             onOpenCheatsheet={() => setCheatsheetOpen(true)}
             onOpenFirstAid={() => setFirstAidOpen(true)}
+            onOpenReflexSprint={() => {
+              setActiveTab('practice');
+              handleNavigate({ view: 'cognitive_radar', autoOpenSprint: true });
+            }}
+            onOpenRadio={() => {
+              setActiveTab('practice');
+              handleNavigate({ view: 'cognitive_radar', autoOpenRadio: true });
+            }}
+            onOpenPersonalCards={() => {
+              setActiveTab('practice');
+              handleNavigate({ view: 'genesis_lab', initialTab: 'cloze_import' });
+            }}
+            onOpenReviewCause={() => {
+              setReviewInitialSection('mistakes');
+              setActiveTab('review');
+              scrollPageToTop(false);
+            }}
             onJumpMistakes={(opts) => {
               setReviewInitialSection('mistakes');
               setReviewInitialMistake(opts?.mistakeId ? { id: opts.mistakeId, query: opts.query } : null);
               setActiveTab('review');
             }}
+            onSaveMemoryCard={store.addCustomMemoryCard}
           />
         </Suspense>
       ) : null}

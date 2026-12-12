@@ -1,5 +1,6 @@
 import type { FormalTermPair } from './shenlun.js';
 import type { ShenlunPracticeItem } from './shenlunWorkshop.js';
+import { V100_SHENLUN_POINT_SPOT_EXTRA } from './v100ContentExpansion.js';
 
 export interface ShenlunErrorCase {
   id: string;
@@ -295,6 +296,7 @@ export const SHENLUN_POINT_SPOT_DRILLS: ShenlunPointSpotDrill[] = [
       ],
     };
   }),
+  ...V100_SHENLUN_POINT_SPOT_EXTRA,
 ];
 
 export const V060_WORKSHOP_ITEMS: ShenlunPracticeItem[] = [

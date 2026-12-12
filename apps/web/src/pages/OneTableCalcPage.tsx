@@ -17,7 +17,7 @@ import { InlineScratchpad } from '../components/InlineScratchpad';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { XiaoAnMascotFx } from '../components/XiaoAnMascotFx';
 import { useViewport } from '../hooks/useViewport';
-import { triggerHaptic } from '../utils/nativeBridge';
+import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 
 interface OneTableCalcPageProps {
@@ -53,6 +53,13 @@ export const OneTableCalcPage: React.FC<OneTableCalcPageProps> = ({
   const [hud, setHud] = useState<{ ok: boolean; title: string; sub: string } | null>(null);
   const hudTimerRef = useRef<number | null>(null);
   const { isTablet, isWideTablet } = useViewport();
+
+  useEffect(() => {
+    return registerBackHandler(() => {
+      onBack();
+      return true;
+    });
+  }, [onBack]);
 
   const activeTolerance =
     preferences.toleranceScale === 'strict'

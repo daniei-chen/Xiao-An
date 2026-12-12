@@ -36,6 +36,7 @@ function shuffleFourOptions(options, answerIndex) {
     const nextAns = order.indexOf(answerIndex);
     return { options: nextOpts, answerIndex: nextAns };
 }
+const v100ContentExpansion_js_1 = require("./v100ContentExpansion.js");
 exports.DATA_QUICK_PITFALL_DRILLS = [
     // 时间坑 (10)
     {
@@ -1500,6 +1501,7 @@ exports.SHENLUN_FORMAT_BUG_CASES = [
             },
         ],
     },
+    ...v100ContentExpansion_js_1.V100_SHENLUN_FORMAT_BUG_EXTRA,
 ];
 function evaluateFormatBugSelection(docCase, selectedSegmentIds) {
     const picked = new Set(selectedSegmentIds);

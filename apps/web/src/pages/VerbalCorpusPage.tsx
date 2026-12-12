@@ -1,10 +1,11 @@
-import React, { lazy, Suspense, useDeferredValue, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, Search } from 'lucide-react';
 import {
   computeVerbalCorpusAnalytics,
   lookupWordClarity,
 } from '@xingce/core';
 import { VERBAL_CORPUS_META, VERBAL_FREQUENCY_INDEX } from '../data/verbalFrequencyIndex';
+import { registerBackHandler } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 
 interface VerbalCorpusPageProps {
@@ -25,6 +26,17 @@ export const VerbalCorpusPage: React.FC<VerbalCorpusPageProps> = ({ onBack, onPr
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [analyticsDim, setAnalyticsDim] = useState<'rising' | 'cooling' | 'traps' | 'core' | 'national'>('rising');
   const analytics = useMemo(() => computeVerbalCorpusAnalytics(10), []);
+
+  useEffect(() => {
+    return registerBackHandler(() => {
+      if (selectedWord) {
+        setSelectedWord(null);
+        return true;
+      }
+      onBack();
+      return true;
+    });
+  }, [selectedWord, onBack]);
 
   const rows = useMemo(() => VERBAL_FREQUENCY_INDEX.filter((row) =>
     (deferredQuery ? row.word.includes(deferredQuery) : scope === 'national' || row.questionCount >= 3) &&

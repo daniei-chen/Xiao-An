@@ -27,6 +27,7 @@ import {
   LOGIC_SUBTOPICS,
   LogicProTopic,
   LogicSubTopic,
+  MistakeCauseTag,
   MistakeItem,
   PracticeQuestion,
   PracticeRecord,
@@ -60,6 +61,7 @@ import { scrollPageToTop } from '../utils/scroll';
 import { useChoiceProgress } from '../utils/choiceProgress';
 import { PracticeResumeCard } from '../components/PracticeResumeCard';
 import { AnswerReview } from '../components/AnswerReview';
+import { ErrataInlineBanner, OptionAuditCollapse, QuickCauseTagPicker } from '../components/RunnerParityBars';
 import { SettlementRing } from '../components/SettlementRing';
 
 const JudgmentMicroView = lazy(() =>
@@ -143,6 +145,7 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const [savedCardIds, setSavedCardIds] = useState<string[]>([]);
   const [uncertainIds, setUncertainIds] = useState<string[]>([]);
+  const [causeTags, setCauseTags] = useState<Record<string, MistakeCauseTag>>({});
   const [eliminated, setEliminated] = useState<Set<string>>(() => new Set());
   const [fastFlow, setFastFlow] = useState<boolean>(() => {
     try {
@@ -206,6 +209,14 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
     setEliminated(new Set());
     feedback.resetForQuestion();
   }, [index, graphicQuestions, choiceQuestions]);
+
+  const sessionKeyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  sessionKeyRef.current = () => {};
+  useEffect(() => {
+    const fn = (e: KeyboardEvent) => sessionKeyRef.current(e);
+    window.addEventListener('keydown', fn);
+    return () => window.removeEventListener('keydown', fn);
+  }, []);
 
   const toggleFastFlow = () => {
     const next = !fastFlow;
@@ -484,6 +495,44 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
       }
     };
 
+    const advanceGraphic = () => {
+      if (index + 1 >= graphicQuestions.length) {
+        finishSession(graphicQuestions.length, correctCount);
+      } else {
+        const next = progress.advance();
+        if (typeof next !== 'number') return;
+        setIndex(next);
+        setSelectedGraphicIdx(null);
+      }
+    };
+
+    sessionKeyRef.current = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || errataTarget) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (document.querySelector('.modal-backdrop')) return;
+      const map: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3, A: 0, B: 1, C: 2, D: 3 };
+      const up = e.key.toUpperCase();
+      const mapped = map[up];
+      if (mapped !== undefined && !answered && mapped < 4) {
+        e.preventDefault();
+        handleSelectGraphic(mapped);
+      } else if (answered && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        advanceGraphic();
+      } else if (answered && up === 'S' && onSaveMemoryCard && !savedCardIds.includes(q.id)) {
+        e.preventDefault();
+        triggerHaptic('success');
+        onSaveMemoryCard({
+          front: `[图推·${q.ruleLabel}] ${q.prompt || q.formula}`.slice(0, 220),
+          back: `答案：${OPTION_LETTERS[q.answerIndex]} · ${q.explanation}`.slice(0, 560),
+          tag: '图形推理',
+          source: `判断:${q.id}`,
+        });
+        setSavedCardIds((prev) => [...prev, q.id]);
+      }
+    };
+
     return (
       <div className="app-shell app-shell--no-tab">
         <div className="ios-nav-bar">
@@ -655,6 +704,30 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
               {q.formula}
             </div>
             <AnswerReview key={q.id} category="judgment" correct={isCorrect} explanation={q.explanation} onKeep={progress.keep} warning={progress.warning} />
+            <ErrataInlineBanner questionId={q.id} moduleKey={activeSubTypeKey} />
+            {!isCorrect && onMistake ? (
+              <QuickCauseTagPicker
+                subject="judgment"
+                selected={causeTags[q.id] ?? ''}
+                onSelect={(tag) => {
+                  setCauseTags((prev) => ({ ...prev, [q.id]: tag }));
+                  onMistake({
+                    id: `jdg_g_${q.id}`,
+                    timestamp: Date.now(),
+                    category: 'judgment',
+                    subType: activeSubTypeKey,
+                    subTypeLabel: activeSubTitle,
+                    prompt: q.prompt || `图推规律：${q.ruleLabel}`,
+                    userAnswer: OPTION_LETTERS[selectedGraphicIdx ?? 0] ?? '',
+                    expectedAnswer: OPTION_LETTERS[q.answerIndex] ?? '',
+                    formula: q.formula,
+                    explanation: q.explanation,
+                    mastered: false,
+                    causeTag: tag,
+                  });
+                }}
+              />
+            ) : null}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               <button
                 type="button"
@@ -774,6 +847,45 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
         triggerHaptic('error');
         playWrongSound(preferences.soundEnabled);
         setWrongChoiceBatch((prev) => [...prev, q]);
+      }
+    };
+
+    const advanceChoice = () => {
+      if (index + 1 >= choiceQuestions.length) {
+        finishSession(choiceQuestions.length, correctCount);
+      } else {
+        const next = progress.advance();
+        if (typeof next !== 'number') return;
+        setIndex(next);
+        setSelectedChoiceId(null);
+      }
+    };
+
+    sessionKeyRef.current = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || errataTarget) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (document.querySelector('.modal-backdrop')) return;
+      const map: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3, A: 0, B: 1, C: 2, D: 3 };
+      const up = e.key.toUpperCase();
+      const mapped = map[up];
+      const opts = q.options ?? [];
+      if (mapped !== undefined && !answered && mapped < opts.length) {
+        e.preventDefault();
+        handlePickChoice(opts[mapped].id);
+      } else if (answered && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        advanceChoice();
+      } else if (answered && up === 'S' && onSaveMemoryCard && !savedCardIds.includes(q.id)) {
+        e.preventDefault();
+        triggerHaptic('success');
+        onSaveMemoryCard({
+          front: `[${q.subTypeLabel || activeSubTitle}] ${q.prompt}`.slice(0, 220),
+          back: `正解：${String(q.expectedValue)} · ${q.formula || q.explanation}`.slice(0, 560),
+          tag: q.subTypeLabel || activeSubTitle,
+          source: `判断:${q.id}`,
+        });
+        setSavedCardIds((prev) => [...prev, q.id]);
       }
     };
 
@@ -983,6 +1095,38 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
               {q.formula}
             </div>
             <AnswerReview key={q.id} category="judgment" correct={isCorrect} explanation={q.explanation} onKeep={progress.keep} warning={progress.warning} />
+            <ErrataInlineBanner questionId={q.id} moduleKey={q.subType || activeSubTypeKey} />
+            {q.options && !q.spatialQuestion?.cubeOptions && !q.spatialQuestion?.orthoData ? (
+              <OptionAuditCollapse
+                options={q.options.map((o) => o.label)}
+                answerIndex={Math.max(0, q.options.findIndex((o) => o.id === String(q.expectedValue) || o.label === String(q.expectedValue)))}
+                analysis={q.explanation}
+              />
+            ) : null}
+            {!isCorrect && onMistake ? (
+              <QuickCauseTagPicker
+                subject="judgment"
+                selected={causeTags[q.id] ?? ''}
+                onSelect={(tag) => {
+                  setCauseTags((prev) => ({ ...prev, [q.id]: tag }));
+                  onMistake({
+                    id: `jdg_c_${q.id}`,
+                    timestamp: Date.now(),
+                    category: 'judgment',
+                    subType: q.subType || activeSubTypeKey,
+                    subTypeLabel: q.subTypeLabel || activeSubTitle,
+                    prompt: q.prompt,
+                    userAnswer: String(selectedChoiceId ?? ''),
+                    expectedAnswer: String(q.expectedValue),
+                    formula: q.formula,
+                    explanation: q.explanation,
+                    mastered: false,
+                    causeTag: tag,
+                    questionSnapshot: q,
+                  });
+                }}
+              />
+            ) : null}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               <button
                 type="button"
@@ -1059,8 +1203,8 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
 
   const modes = [
     { id: 'graphic' as const, title: '图形推理', meta: `${Object.keys(GRAPHIC_RULE_LABELS).length} 类规律`, tint: '#007AFF', Icon: Shapes },
-    { id: 'graphic_twin' as const, title: '易混特征图·双图分流树', meta: '24 组对照', tint: '#2563EB', Icon: Shapes },
-    { id: 'feature_trigger' as const, title: '特征图 3 秒反应', meta: '24 题', tint: '#0EA5E9', Icon: Zap },
+    { id: 'graphic_twin' as const, title: '易混特征图·双图分流树', meta: '40 组对照', tint: '#2563EB', Icon: Shapes },
+    { id: 'feature_trigger' as const, title: '特征图 3 秒反应', meta: '40 题', tint: '#0EA5E9', Icon: Zap },
     { id: 'spatial' as const, title: '空间重构', meta: `${SPATIAL_NET_TYPES.length + 1} 类展开/三视图`, tint: '#AF52DE', Icon: Box },
     { id: 'logic' as const, title: '逻辑判断', meta: `${LOGIC_SUBTOPICS.length + LOGIC_PRO_TOPICS.length} 类题型`, tint: '#5856D6', Icon: Compass },
     { id: 'logic_translation' as const, title: '翻译推理 3 秒换算', meta: '40 题', tint: '#0284C7', Icon: Zap },
@@ -1071,7 +1215,7 @@ export const JudgmentPage: React.FC<JudgmentPageProps> = ({
     { id: 'analogy' as const, title: '类比推理', meta: `${PRACTICE_ANALOGY_DRILLS.length} 题`, tint: '#FF9500', Icon: Sparkles },
     { id: 'analogy_secondary' as const, title: '类比二级辨析', meta: '36 题', tint: '#F59E0B', Icon: Zap },
     { id: 'definition' as const, title: '定义判断', meta: `${DEFINITION_DRILLS.length} 题`, tint: '#34C759', Icon: BookOpen },
-    { id: 'def_component' as const, title: '定义成分高亮', meta: '24 题', tint: '#10B981', Icon: Sparkles },
+    { id: 'def_component' as const, title: '定义成分高亮', meta: '40 题', tint: '#10B981', Icon: Sparkles },
   ];
   const activeMode = modes.find((item) => item.id === mode);
 

@@ -17,16 +17,16 @@ const FORBIDDEN_OPTION_LETTERS = /(?:[A-D]项|选[A-D]|^[A-D]\.)/m;
 
 test('Batch 3 题库规模与结构完整性', () => {
   assert.equal(DATA_ANALYSIS_SET_THEMES.length, 8, '资料分析套组主题应为 8 类');
-  assert.equal(QUANT_TEMPLATE_TOPICS.length, 24, '数量关系母题应覆盖 24 大专题');
+  assert.equal(QUANT_TEMPLATE_TOPICS.length, 36, '数量关系母题应覆盖 36 大专题');
   assert.equal(CONFUSABLE_WORD_PAIRS.length, 633, '易混词对含公开题卷扩充和语境辨析');
-  assert.equal(VERBAL_SENTENCE_DRILLS.length, 20, '言语病句与排序应共 20 题');
+  assert.equal(VERBAL_SENTENCE_DRILLS.length, 40, '言语病句与排序应共 40 题');
   assert.equal(
     VERBAL_SENTENCE_DRILLS.filter((d) => d.kind === '病句辨析').length,
-    10,
+    20,
   );
   assert.equal(
     VERBAL_SENTENCE_DRILLS.filter((d) => d.kind === '语句排序').length,
-    10,
+    20,
   );
 });
 

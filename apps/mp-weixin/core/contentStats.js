@@ -30,9 +30,9 @@ exports.CONTENT_STATS = {
     /** Curated confusable word-pair groups. */
     confusablePairs: 633,
     /** Verbal sentence drills (grammar error & ordering). */
-    verbalSentenceDrills: 20,
+    verbalSentenceDrills: 40,
     /** Shenlun countermeasure templates. */
-    shenlunCountermeasures: 20,
+    shenlunCountermeasures: 40,
     /** Official document formats. */
     officialDocFormats: 16,
     /** Anhui A/B/C case materials. */

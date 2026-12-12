@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Plus, Sparkles, X } from 'lucide-react';
-import { PlanTimePeriod, PlanTodoItem, findOverdueTodos } from '@xingce/core';
+import { PlanTimePeriod, PlanTodoItem, computeExamPhaseStrategy, findOverdueTodos } from '@xingce/core';
 import { registerBackHandler } from '../utils/nativeBridge';
 import { playCorrectSound } from '../utils/sound';
 
 interface PlanPageProps {
   todos: PlanTodoItem[];
   soundEnabled: boolean;
+  targetExamDate?: string;
+  dailyMinutesBudget?: number;
   onUpsertTodo: (todo: Omit<PlanTodoItem, 'updatedAt'>) => void;
   onToggleTodo: (id: string) => void;
   onDeleteTodo: (id: string) => void;
@@ -79,6 +81,8 @@ function dateLabel(iso: string, todayIso: string): string {
 export const PlanPage: React.FC<PlanPageProps> = ({
   todos: rawTodos,
   soundEnabled,
+  targetExamDate,
+  dailyMinutesBudget,
   onUpsertTodo,
   onToggleTodo,
   onDeleteTodo,
@@ -88,6 +92,7 @@ export const PlanPage: React.FC<PlanPageProps> = ({
   const todayIso = useMemo(() => toIso(new Date()), []);
   const tomorrowIso = useMemo(() => addDays(todayIso, 1), [todayIso]);
   const todos = useMemo(() => rawTodos.filter((t) => !t.deleted), [rawTodos]);
+  const stageHint = useMemo(() => computeExamPhaseStrategy(targetExamDate), [targetExamDate]);
 
   const [selectedDate, setSelectedDate] = useState<string>(todayIso);
   const [weekOffset, setWeekOffset] = useState(0);
@@ -498,6 +503,16 @@ export const PlanPage: React.FC<PlanPageProps> = ({
             );
           })}
         </div>
+      </div>
+
+      {/* Lightweight stage reference tip (no fixed subjects or auto-scheduling) */}
+      <div className="plan-card" style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+          当前节奏：<strong style={{ color: 'var(--accent)' }}>{stageHint.label}</strong> · {stageHint.focusBadge}
+        </span>
+        <span className="tabular" style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>
+          {dailyMinutesBudget ? `建议每日 ${dailyMinutesBudget} 分钟+` : '按个人节奏推进'}
+        </span>
       </div>
 
       {/* Compact Day Progress (only shown when day has tasks) */}

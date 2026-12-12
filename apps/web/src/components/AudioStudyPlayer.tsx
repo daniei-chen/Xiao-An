@@ -41,7 +41,33 @@ interface AudioStudyPlayerProps {
   items: AudioStudyItem[];
   channels?: SmartRadioChannel[];
   initialChannelId?: SmartRadioChannel['id'];
+  onRateFsrs?: (itemId: string, known: boolean) => void;
   onBack: () => void;
+}
+
+const RADIO_CURSOR_STORAGE_KEY = 'xiaoan_radio_cursor_v1';
+
+function readRadioCursor(channelKey: string): number {
+  try {
+    const raw = localStorage.getItem(RADIO_CURSOR_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const val = parsed?.[channelKey];
+    return typeof val === 'number' && Number.isInteger(val) && val >= 0 ? val : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveRadioCursor(channelKey: string, idx: number): void {
+  try {
+    const raw = localStorage.getItem(RADIO_CURSOR_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    const next = { ...(parsed && typeof parsed === 'object' ? parsed : {}), [channelKey]: Math.max(0, idx) };
+    localStorage.setItem(RADIO_CURSOR_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
 }
 
 type BeatPhase = 'idle' | 'front' | 'recall_pause' | 'back';
@@ -56,6 +82,7 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
   items,
   channels,
   initialChannelId,
+  onRateFsrs,
   onBack,
 }) => {
   const [channelId, setChannelId] = useState<SmartRadioChannel['id'] | null>(
@@ -116,10 +143,18 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
 
   useEffect(() => {
     setDeck(sourceItems);
-    setCursor(0);
+    const channelKey = activeChannel?.id ?? `custom_${title}`;
+    const restored = readRadioCursor(channelKey);
+    const clamped = sourceItems.length > 0 ? Math.min(restored, sourceItems.length - 1) : 0;
+    setCursor(clamped);
     setPhase('idle');
     setMasteredIds(new Set());
-  }, [sourceItems]);
+  }, [sourceItems, activeChannel?.id, title]);
+
+  useEffect(() => {
+    const channelKey = activeChannel?.id ?? `custom_${title}`;
+    saveRadioCursor(channelKey, cursor);
+  }, [cursor, activeChannel?.id, title]);
 
   useEffect(() => {
     return () => {
@@ -401,11 +436,19 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
   const skipCurrentAsMastered = () => {
     if (!current) return;
     triggerHaptic('success');
+    onRateFsrs?.(current.id, true);
     setMasteredIds((prev) => {
       const next = new Set(prev);
       next.add(current.id);
       return next;
     });
+  };
+
+  const reviewCurrentLater = () => {
+    if (!current) return;
+    triggerHaptic('light');
+    onRateFsrs?.(current.id, false);
+    stepCard(1);
   };
 
   const sleepLabel =
@@ -705,9 +748,17 @@ export const AudioStudyPlayer: React.FC<AudioStudyPlayerProps> = ({
                 type="button"
                 className="chip"
                 style={{ fontSize: 12, padding: '5px 10px' }}
+                onClick={reviewCurrentLater}
+              >
+                再巩固 ↻
+              </button>
+              <button
+                type="button"
+                className="chip"
+                style={{ fontSize: 12, padding: '5px 10px' }}
                 onClick={skipCurrentAsMastered}
               >
-                已熟跳过
+                已熟跳过 ✓
               </button>
             </div>
           </div>

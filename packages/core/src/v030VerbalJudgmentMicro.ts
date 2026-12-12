@@ -9,6 +9,8 @@
  * ========================================================================== */
 import { shuffleArray } from './cognitive.js';
 import type { GraphicPanelDescriptor } from './judgment.js';
+import { V100_GRAPHIC_FEATURE_TRIGGER_EXTRA } from './v100ContentExpansion.js';
+import { V100_DEFINITION_COMPONENT_EXTRA } from './v100Wave2Expansion.js';
 
 function shuffleTwoOptions(
   options: [string, string],
@@ -1501,6 +1503,7 @@ export const GRAPHIC_FEATURE_TRIGGER_DRILLS: GraphicFeatureTriggerDrill[] = [
     oneLineVerdict: '遇到双要素同步增减 → 算出二者差值或和值恒定（例如边数 - 点数 = 2）。',
     explanation: '当外框边数（3,4,5）和内点数（1,2,3）同步变化时，直接算出复合不变量“外边数 - 内点数 = 2”，比死盯单个要素快得多。',
   },
+  ...V100_GRAPHIC_FEATURE_TRIGGER_EXTRA,
 ];
 
 export function buildGraphicFeatureTriggerBatch(count = 10): GraphicFeatureTriggerDrill[] {
@@ -2513,6 +2516,7 @@ export const DEFINITION_COMPONENT_DRILLS: DefinitionComponentDrill[] = [
     '抓要件：[第一印象] 在后续总评里起决定性锚定权；最后发生的事决定整体观感叫[近因效应]。',
     '相安三年最后吵一架否定全部属于“近因效应”；反复测十次及看一年流水是客观数据决策。'
   ),
+  ...V100_DEFINITION_COMPONENT_EXTRA,
 ];
 
 export function buildDefinitionComponentBatch(count = 8): DefinitionComponentDrill[] {

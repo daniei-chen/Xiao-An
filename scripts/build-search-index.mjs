@@ -23,23 +23,31 @@ import {
   DATA_QUICK_PITFALL_DRILLS,
   DEFINITION_COMPONENT_DRILLS,
   DEFINITION_DRILLS,
+  DOC_FORMAT_QUIZ,
   EXAM_TRAPS,
+  FIXED_DATA_ANALYSIS_MATERIALS,
   FORMAL_TERM_PAIRS,
   GRAPHIC_FEATURE_TRIGGER_DRILLS,
   GRAPHIC_TWIN_BRANCH_DRILLS,
   IDIOM_CONTEXT_DRILLS,
   IDIOM_LIBRARY,
+  LAW_SCENARIO_DRILLS,
   LEGAL_NUMBERS_MICRO_DRILLS,
   LEGAL_NUMBERS_SUBJECTS_CARDS,
   LOGIC_BREAKTHROUGH_DRILLS,
   LOGIC_FALLACY_SET_DRILLS,
   LOGIC_TRANSLATION_MICRO_DRILLS,
   MARK_LECTURE_PARTS,
+  MEGA_PRECISION_DRILLS,
   ONE_WORD_DIFF_DRILLS,
   POLITICAL_COMBO_DRILLS,
+  POLITICAL_CONFUSABLE_DRILLS,
   POLITICAL_THEORY_CARDS,
+  POL_ECON_QUIZZES,
   QUANT_EYE_DRILLS,
+  QUANT_INSTANT_KILL_DRILLS,
   QUANT_TEMPLATE_TOPICS,
+  STARTER_MEMORY_CARDS,
   READING_DISTRACTOR_DRILLS,
   READING_FRAGMENT_DRILLS,
   READING_STRUCTURE_DRILLS,
@@ -775,6 +783,112 @@ export function buildSearchIndexPayload() {
     });
   }
 
+  for (const m of FIXED_DATA_ANALYSIS_MATERIALS) {
+    const rowWords = Array.isArray(m.rows) ? m.rows.map((r) => r[0]).join(' ') : '';
+    entries.push({
+      k: `fdm_${m.id}`,
+      s: 'formula',
+      b: `资料真题材料 · 36 套`,
+      t: clip(m.title, 44),
+      n: clip(`${m.unit ? `单位：${m.unit} · ` : ''}${rowWords}`, 96),
+      h: clip(`${m.title} ${rowWords}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'data_analysis', initialMode: 'full_set' } },
+    });
+  }
+
+  for (const s of STARTER_MEMORY_CARDS) {
+    const scope = s.tag.includes('法') ? 'common_sense' : s.tag.includes('申论') ? 'shenlun' : s.tag.includes('资') ? 'formula' : 'theory';
+    entries.push({
+      k: `smc_${s.id}`,
+      s: scope,
+      b: `入门速记 · ${s.tag}`,
+      t: clip(s.front, 44),
+      n: clip(s.back, 96),
+      h: clip(`${s.front} ${s.back} ${s.mnemonic ?? ''}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'genesis_lab' } },
+    });
+  }
+
+  for (const d of LAW_SCENARIO_DRILLS) {
+    entries.push({
+      k: `law_${d.id}`,
+      s: 'common_sense',
+      b: `法条实务 · ${d.lawTag}`,
+      t: clip(d.scenario, 44),
+      n: clip(`${d.legalBasis}：${d.options[d.answerIndex]}`, 96),
+      h: clip(`${d.legalBasis} ${d.analysis}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'genesis_lab' } },
+    });
+  }
+
+  for (const d of QUANT_INSTANT_KILL_DRILLS) {
+    entries.push({
+      k: `qik_${d.id}`,
+      s: 'formula',
+      b: `数量秒杀 · ${d.methodTag}`,
+      t: clip(d.prompt, 44),
+      n: clip(d.instantTrick, 96),
+      h: clip(`${d.instantTrick} ${d.explanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'genesis_lab' } },
+    });
+  }
+
+  for (const d of POLITICAL_CONFUSABLE_DRILLS) {
+    entries.push({
+      k: `pcf_${d.id}`,
+      s: 'theory',
+      b: '政治找茬 · 易混正误',
+      t: clip(d.statement, 44),
+      n: clip(d.rightText, 96),
+      h: clip(`${d.rightText} ${d.trapPoint}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'genesis_lab' } },
+    });
+  }
+
+  for (const d of POL_ECON_QUIZZES) {
+    entries.push({
+      k: `peq_${d.id}`,
+      s: 'theory',
+      b: '政经专题小测',
+      t: clip(d.question, 44),
+      n: clip(d.explanation, 96),
+      h: clip(`${d.options.join(' ')} ${d.explanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'theory', initialSection: 'lecture' } },
+    });
+  }
+
+  for (const d of DOC_FORMAT_QUIZ) {
+    entries.push({
+      k: `dfq_${d.id}`,
+      s: 'shenlun',
+      b: '公文格式速判',
+      t: clip(d.question, 44),
+      n: clip(d.explanation, 96),
+      h: clip(`${d.options[d.answerIndex] ?? ''} ${d.explanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'shenlun', initialTab: 'formats' } },
+    });
+  }
+
+  for (const d of MEGA_PRECISION_DRILLS) {
+    const scope =
+      d.subject === 'verbal'
+        ? 'verbal'
+        : d.subject === 'data'
+          ? 'formula'
+          : d.subject === 'judgment'
+            ? 'judgment'
+            : 'theory';
+    entries.push({
+      k: d.id,
+      s: scope,
+      b: `精题特训 · ${d.topic}`,
+      t: clip(d.prompt, 44),
+      n: clip(d.oneLineVerdict, 96),
+      h: clip(`${d.options[d.answerIndex] ?? ''} ${d.detailExplanation}`, 120).toLowerCase(),
+      a: { kind: 'route', route: { view: 'genesis_lab' } },
+    });
+  }
+
   for (const e of entries) {
     e.n = clip(e.n, 72);
     e.h = dedupHaystack(e.h, e.t, e.n, 78);
@@ -806,7 +920,7 @@ export function buildSearchIndexShards(searchPayload) {
   const verbalAll = map.get('verbal') ?? [];
   const verbalWords = [];
   const verbalContext = [];
-  const VERBAL_CONTEXT_PREFIXES = ['vc_', 'ctx_', 'rd_', 'rd2_', 'rf_', 'rdd_', 'rsd_', 'vpn_', 'voa_'];
+  const VERBAL_CONTEXT_PREFIXES = ['vc_', 'ctx_', 'rd_', 'rd2_', 'rf_', 'rdd_', 'rsd_', 'vpn_', 'voa_', 'mvp_v'];
   for (const e of verbalAll) {
     const key = String(e.k);
     if (VERBAL_CONTEXT_PREFIXES.some((prefix) => key.startsWith(prefix))) {

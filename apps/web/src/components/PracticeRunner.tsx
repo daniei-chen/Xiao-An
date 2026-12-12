@@ -3,6 +3,7 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronLeft,
+  Flag,
   PenTool,
   RotateCcw,
   Volume2,
@@ -28,6 +29,8 @@ import { DraggableKeypad } from './DraggableKeypad';
 import { GraphicReasoningSvg } from './GraphicReasoningSvg';
 import { GraphicSeriesSvg } from './GraphicSeriesSvg';
 import { InlineScratchpad } from './InlineScratchpad';
+import { QuestionErrataModal, QuestionErrataTarget } from './QuestionErrataModal';
+import { ErrataInlineBanner } from './RunnerParityBars';
 import {
   SpatialCubeCornerSvg,
   SpatialNetSvg,
@@ -120,6 +123,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
   const [finished, setFinished] = useState(false);
   const [completedRecord, setCompletedRecord] = useState<PracticeRecord | null>(null);
   const [logs, setLogs] = useState<AnswerLogItem[]>([]);
+  const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const [streak, setStreak] = useState(0);
   const [toast, setToast] = useState<{
     id: number;
@@ -658,10 +662,28 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
                     {item.question.explanation}
                   </div>
                 ) : null}
+                <ErrataInlineBanner questionId={item.question.id} moduleKey={item.question.category} />
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
+                  <button
+                    type="button"
+                    className="btn btn-soft btn-pill"
+                    style={{ fontSize: 11, padding: '4px 10px' }}
+                    onClick={() =>
+                      setErrataTarget({
+                        questionId: item.question.id,
+                        moduleTitle: title,
+                        prompt: item.question.prompt,
+                      })
+                    }
+                  >
+                    <Flag size={11} /> 纠错
+                  </button>
+                </div>
               </div>
             );
           })}
         </div>
+        <QuestionErrataModal target={errataTarget} onClose={() => setErrataTarget(null)} />
       </div>
     );
   }
@@ -774,6 +796,21 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
           </button>
           <button type="button" className="btn btn-icon" style={{ width: 34, height: 34 }} onClick={onOpenScratchpad} title="手写草稿">
             <PenTool size={15} />
+          </button>
+          <button
+            type="button"
+            className="btn btn-icon"
+            style={{ width: 34, height: 34 }}
+            onClick={() =>
+              setErrataTarget({
+                questionId: current.id,
+                moduleTitle: title,
+                prompt: current.prompt,
+              })
+            }
+            title="反馈题目勘误"
+          >
+            <Flag size={14} />
           </button>
         </div>
       </div>
@@ -1361,6 +1398,7 @@ export const PracticeRunner: React.FC<PracticeRunnerProps> = ({
           }}
         />
       ) : null}
+      <QuestionErrataModal target={errataTarget} onClose={() => setErrataTarget(null)} />
     </div>
   );
 };

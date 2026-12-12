@@ -378,7 +378,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
         timestamp: Date.now(),
         category: 'theory',
         subType: 'pol_econ_quiz',
-        subTypeLabel: '政治经济学 · 15题随堂测',
+        subTypeLabel: `政治经济学 · ${POL_ECON_QUIZZES.length}题随堂测`,
         totalCount: POL_ECON_QUIZZES.length,
         correctCount: quizHits,
         durationMs: Math.max(3000, Date.now() - quizStartedAt),
@@ -425,7 +425,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
               {acc}%
             </div>
             <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-              答对 {quizHits} / {POL_ECON_QUIZZES.length} 题 · 《政治经济学（选学）》15 题随堂演练
+              答对 {quizHits} / {POL_ECON_QUIZZES.length} 题 · 《政治经济学（选学）》{POL_ECON_QUIZZES.length} 题随堂演练
             </div>
             <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 16 }}>
               <button type="button" className="btn btn-pill" onClick={() => setQuizOpen(false)}>
@@ -1062,7 +1062,7 @@ export const MarkLectureReader: React.FC<MarkLectureReaderProps> = ({
             style={{ padding: '8px 14px', fontSize: 12.5 }}
             onClick={startPolEconQuiz}
           >
-            <Award size={14} /> 政经 15 题随堂测
+            <Award size={14} /> 政经 {POL_ECON_QUIZZES.length} 题随堂测
           </button>
         </div>
 

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookmarkPlus,
   CheckCircle2,
@@ -12,6 +12,7 @@ import {
   CustomMemoryCard,
   DATA_3STEP_CHAIN_DRILLS,
   DataThreeStepChainDrill,
+  MistakeCauseTag,
   MistakeItem,
   PracticeRecord,
   shuffleDrillOptions,
@@ -19,7 +20,8 @@ import {
 import { SubpageNav } from './ui/SubpageNav';
 import { SettlementRing } from './SettlementRing';
 import { QuestionErrataModal, QuestionErrataTarget } from './QuestionErrataModal';
-import { triggerHaptic } from '../utils/nativeBridge';
+import { ErrataInlineBanner, OptionAuditCollapse, QuickCauseTagPicker } from './RunnerParityBars';
+import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 
 interface DataThreeStepRunnerProps {
@@ -70,7 +72,20 @@ export const DataThreeStepRunner: React.FC<DataThreeStepRunnerProps> = ({
   const [finished, setFinished] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
+  const [causeTags, setCauseTags] = useState<Record<string, MistakeCauseTag>>({});
   const stageStartRef = useRef<number>(Date.now());
+  const lastMistakeIdRef = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    return registerBackHandler(() => {
+      if (cursor > 0 || finished) {
+        resetRound();
+        return true;
+      }
+      onBack();
+      return true;
+    });
+  }, [cursor, finished, onBack]);
 
   const current = pool[cursor];
 
@@ -126,8 +141,10 @@ export const DataThreeStepRunner: React.FC<DataThreeStepRunnerProps> = ({
       if (allRight) {
         setCorrectItems((c) => c + 1);
       } else {
+        const misId = `da3_${current.id}_${Date.now()}`;
+        lastMistakeIdRef.current[current.id] = misId;
         onMistake({
-          id: `da3_${current.id}_${Date.now()}`,
+          id: misId,
           timestamp: Date.now(),
           category: 'data_analysis',
           subType: 'data_3step',
@@ -182,6 +199,33 @@ export const DataThreeStepRunner: React.FC<DataThreeStepRunnerProps> = ({
     });
     setSavedNotice('已收进记忆卡');
   };
+
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || finished || errataTarget) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (document.querySelector('.modal-backdrop')) return;
+    const map: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3, A: 0, B: 1, C: 2, D: 3 };
+    const up = e.key.toUpperCase();
+    const mapped = map[up];
+    if (mapped !== undefined && currentPick === undefined && mapped < activeStage.options.length) {
+      e.preventDefault();
+      handleSelectOption(mapped);
+    } else if (stageDone && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      handleNextQuestion();
+    } else if (stageDone && up === 'S' && onSaveCard) {
+      e.preventDefault();
+      handleSaveCard();
+    }
+  };
+
+  useEffect(() => {
+    const fn = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener('keydown', fn);
+    return () => window.removeEventListener('keydown', fn);
+  }, []);
 
   return (
     <div className="app-shell app-shell--no-tab subject-page">
@@ -307,6 +351,37 @@ export const DataThreeStepRunner: React.FC<DataThreeStepRunnerProps> = ({
               <div style={{ fontSize: 13, lineHeight: 1.7, color: 'var(--text-secondary)' }}>
                 {current.detailExplanation}
               </div>
+              <ErrataInlineBanner questionId={current.id} moduleKey="data_3step" />
+              <OptionAuditCollapse
+                options={current.step3Estimate.options}
+                answerIndex={current.step3Estimate.answerIndex}
+                analysis={current.detailExplanation}
+              />
+              {(picks.s1 !== current.step1Type.answerIndex ||
+                picks.s2 !== current.step2Formula.answerIndex ||
+                picks.s3 !== current.step3Estimate.answerIndex) ? (
+                <QuickCauseTagPicker
+                  subject="data_analysis"
+                  selected={causeTags[current.id] ?? ''}
+                  onSelect={(tag) => {
+                    setCauseTags((prev) => ({ ...prev, [current.id]: tag }));
+                    onMistake({
+                      id: lastMistakeIdRef.current[current.id] ?? `da3_cause_${current.id}`,
+                      timestamp: Date.now(),
+                      category: 'data_analysis',
+                      subType: 'data_3step',
+                      subTypeLabel: `资料三步连环 · ${current.topic}`,
+                      prompt: `${current.material}\n${current.question}`,
+                      userAnswer: `${current.step3Estimate.options[picks.s3 ?? 0] ?? ''}`,
+                      expectedAnswer: current.step3Estimate.options[current.step3Estimate.answerIndex] ?? '',
+                      formula: current.oneLineVerdict,
+                      explanation: current.detailExplanation,
+                      mastered: false,
+                      causeTag: tag,
+                    });
+                  }}
+                />
+              ) : null}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
                 {onSaveCard && (
                   <button type="button" className="btn btn-sm" onClick={handleSaveCard}>

@@ -34,7 +34,7 @@ test('反向夹具：合法 count 照旧工作，且不污染题库', () => {
 
   assert.equal(buildDocFormatQuizBatch(0).length, 0, 'count=0 应返回空批次');
   assert.equal(buildDocFormatQuizBatch(8).length, 8);
-  assert.equal(buildDocFormatQuizBatch(16).length, DOC_FORMAT_QUIZ.length);
+  assert.equal(buildDocFormatQuizBatch(16).length, 16);
   // 超出题库总数时按总数截断，不报错
   assert.equal(buildDocFormatQuizBatch(999).length, DOC_FORMAT_QUIZ.length);
 
@@ -74,8 +74,8 @@ test('速记规则与文书表口径一致：口头宣讲类不写落款', () =>
   assert.match(qrFull.pitfall, /致辞|讲话稿/, 'qr_full 应当提示口头宣讲走另一张底牌');
 });
 
-test('反向夹具：16 道小测的答案位置分布与选项完整性', () => {
-  assert.equal(DOC_FORMAT_QUIZ.length, 16);
+test('反向夹具：40 道小测的答案位置分布与选项完整性', () => {
+  assert.equal(DOC_FORMAT_QUIZ.length, 40);
 
   const posCount = [0, 0, 0, 0];
   for (const q of DOC_FORMAT_QUIZ) {
@@ -90,7 +90,7 @@ test('反向夹具：16 道小测的答案位置分布与选项完整性', () =>
 
   // 答案不得全挤在一个位置
   assert.ok(
-    Math.max(...posCount) <= 6,
+    Math.max(...posCount) <= 14,
     `答案位置分布过于集中：${posCount.join('/')}`,
   );
 });

@@ -82,6 +82,7 @@ interface ProfilePageProps {
   lastSyncedAt: number | null;
   syncStatus: 'idle' | 'syncing' | 'ok' | 'error';
   syncMessage: string;
+  lastSyncMergeSummary?: string;
   storageWarning?: string | null;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onUpdateProfile: (patch: Partial<UserProfile>) => Promise<{ ok: boolean; error?: string }>;
@@ -105,6 +106,7 @@ interface ProfilePageProps {
   onOpenCheatsheet: () => void;
   onImportJson: (text: string) => { ok: boolean; summary?: string };
   onClearRecords: () => void;
+  onMarkBackupExported?: () => void;
   updateResult: UpdateCheckResult | null;
   checkingUpdate: boolean;
   onCheckUpdate: () => void;
@@ -157,6 +159,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   lastSyncedAt,
   syncStatus,
   syncMessage,
+  lastSyncMergeSummary,
   storageWarning,
   onUpdatePrefs,
   onUpdateProfile,
@@ -170,6 +173,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   onOpenCheatsheet,
   onImportJson,
   onClearRecords,
+  onMarkBackupExported,
   updateResult,
   checkingUpdate,
   onCheckUpdate,
@@ -521,7 +525,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               icon={<Database size={15.5} />}
               tint="#34C759"
               title="本机档案与备份"
-              value={recordValue}
+              value={payload.lastBackupExportAt ? recordValue : `${recordValue} · 待备份`}
               onClick={() => setSection('backup')}
             />
             <div className="inset-divider" />
@@ -756,6 +760,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   {syncMessage ? (
                     <div style={{ fontSize: 12, color: syncStatus === 'error' ? 'var(--bad)' : 'var(--good)', fontWeight: 600 }}>
                       {syncMessage}
+                    </div>
+                  ) : null}
+                  {lastSyncMergeSummary ? (
+                    <div style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 600 }}>
+                      {lastSyncMergeSummary}
                     </div>
                   ) : null}
                   {changePwdOpen ? (
@@ -1536,6 +1545,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 onImportJson={onImportJson}
                 onClearRecords={onClearRecords}
                 onOpenPrivacyModal={() => setPrivacyModalOpen(true)}
+                onMarkBackupExported={onMarkBackupExported}
               />
             </Suspense>
           ) : null}

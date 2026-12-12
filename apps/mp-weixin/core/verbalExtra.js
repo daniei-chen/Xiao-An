@@ -5,6 +5,7 @@ exports.buildVerbalSentenceBatch = buildVerbalSentenceBatch;
 exports.buildConfusableQuizBatch = buildConfusableQuizBatch;
 const cognitive_js_1 = require("./cognitive.js");
 const readingFragments_js_1 = require("./readingFragments.js");
+const v100Wave2Expansion_js_1 = require("./v100Wave2Expansion.js");
 exports.VERBAL_SENTENCE_DRILLS = [
     // ==================== 病句辨析（10 题） ====================
     {
@@ -239,6 +240,7 @@ exports.VERBAL_SENTENCE_DRILLS = [
         rule: '现象出圈 → “但”出隐忧 → 点出转型主题 → “这要求”给办法 → “毕竟”收尾论证',
         analysis: '③交代多地文旅爆红背景，④转折暴露同质化、服务短板等隐忧，⑤由③④抽象出“从网红走向长红”的核心命题，①用“这要求”给出抓手，②以“毕竟”解释长红底层逻辑收尾。',
     },
+    ...v100Wave2Expansion_js_1.V100_VERBAL_SENTENCE_EXTRA,
 ];
 function buildVerbalSentenceBatch(kind = 'all', count = 10) {
     if (!Number.isInteger(count) || count < 0) {

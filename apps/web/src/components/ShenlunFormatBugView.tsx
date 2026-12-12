@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, ChevronLeft, ChevronRight, FileWarning, RotateCcw, XCircle } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, FileWarning, Flag, RotateCcw, XCircle } from 'lucide-react';
 import { SHENLUN_FORMAT_BUG_CASES, evaluateFormatBugSelection } from '@xingce/core';
+import { ErrataInlineBanner } from './RunnerParityBars';
+import { QuestionErrataModal, QuestionErrataTarget } from './QuestionErrataModal';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { scrollPageToTop } from '../utils/scroll';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
@@ -35,6 +37,7 @@ export const ShenlunFormatBugView: React.FC<ShenlunFormatBugViewProps> = ({
     passedBugIds && passedBugIds.length > 0 ? passedBugIds : loadPassedBugIds()
   );
   const [onlyUnpassed, setOnlyUnpassed] = useState(false);
+  const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const [caseIdx, setCaseIdx] = useState<number>(() => {
     const initialPassed = passedBugIds && passedBugIds.length > 0 ? passedBugIds : loadPassedBugIds();
     const firstUnpassed = SHENLUN_FORMAT_BUG_CASES.findIndex((c) => !initialPassed.includes(c.id));
@@ -274,6 +277,20 @@ export const ShenlunFormatBugView: React.FC<ShenlunFormatBugViewProps> = ({
             </button>
             <button
               type="button"
+              className="btn btn-soft btn-pill"
+              style={{ fontSize: 12, padding: '6px 12px' }}
+              onClick={() =>
+                setErrataTarget({
+                  questionId: cur.id,
+                  moduleTitle: '公文格式找茬',
+                  prompt: cur.title,
+                })
+              }
+            >
+              <Flag size={13} /> 纠错
+            </button>
+            <button
+              type="button"
               className="btn btn-primary btn-pill"
               style={{ flex: 1, fontSize: 13 }}
               onClick={() =>
@@ -283,6 +300,7 @@ export const ShenlunFormatBugView: React.FC<ShenlunFormatBugViewProps> = ({
               下一篇 <ChevronRight size={14} />
             </button>
           </div>
+          <ErrataInlineBanner questionId={cur.id} moduleKey="shenlun_format_bug" />
         </div>
       ) : (
         <button
@@ -294,6 +312,7 @@ export const ShenlunFormatBugView: React.FC<ShenlunFormatBugViewProps> = ({
           <FileWarning size={16} /> 提交找茬核对（已标 {selectedIds.length} 处）
         </button>
       )}
+      <QuestionErrataModal target={errataTarget} onClose={() => setErrataTarget(null)} />
     </div>
   );
 };

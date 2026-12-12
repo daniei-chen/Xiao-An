@@ -39,6 +39,8 @@ function shuffleFourOptions(
 /* ==================== 1. 资料·5 秒微表格找坑快判（30 题） ==================== */
 export type DataQuickPitfallKind = '时间坑' | '单位坑' | '主体坑';
 
+import { V100_SHENLUN_FORMAT_BUG_EXTRA } from './v100ContentExpansion.js';
+
 export interface DataQuickPitfallDrill {
   id: string;
   kind: DataQuickPitfallKind;
@@ -1870,6 +1872,7 @@ export const SHENLUN_FORMAT_BUG_CASES: ShenlunFormatBugCase[] = [
       },
     ],
   },
+  ...V100_SHENLUN_FORMAT_BUG_EXTRA,
 ];
 
 export function evaluateFormatBugSelection(

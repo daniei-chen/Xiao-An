@@ -4,6 +4,7 @@ exports.SHENLUN_ARCHIVE_TYPO_RULES = exports.SHENLUN_WORKSHOP_V020_EXTRA = expor
 exports.buildSuperordinateBatch = buildSuperordinateBatch;
 exports.computeShenlunSpaceBudget = computeShenlunSpaceBudget;
 exports.auditShenlunDraftPro = auditShenlunDraftPro;
+const v100ContentExpansion_js_1 = require("./v100ContentExpansion.js");
 exports.SHENLUN_16SET_HIGH_RISK_CASES = [
     {
         id: 'hr_01',
@@ -516,6 +517,7 @@ exports.SHENLUN_DIALECTICAL_ESSAYS = [
         dim3: '生活配套留心：补齐医疗、托育与数字政务便利，破除城乡落差顾虑',
         ratioGuide: '每段最后一句话紧扣“既引凤来栖、更固巢留心”。',
     },
+    ...v100ContentExpansion_js_1.V100_SHENLUN_DIALECTICAL_EXTRA,
 ];
 /* ----------------------------------------------------------------------------
  * 工坊扩充 15 道全题型实战（每类新增 3 题：35 -> 50 题 / 每类满 10 题）

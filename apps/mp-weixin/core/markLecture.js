@@ -1,12 +1,13 @@
 "use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.POL_ECON_QUIZZES = exports.MARK_LECTURE_PARTS = void 0;
 /**
  * Auto-extracted from user-provided Mark 2026-2027 Political Theory Lecture (214 pages, 13 parts)
  * and Political Economy Elective Lecture (9 pages + 15 verified exercises).
  * Every {{...}} span preserves the exact blue-highlighted exam keypoints from the original lecture
  * for interactive tap-to-reveal / tap-to-hide cloze memorization.
  */
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.POL_ECON_QUIZZES = exports.MARK_LECTURE_PARTS = void 0;
+const v100ContentExpansion_js_1 = require("./v100ContentExpansion.js");
 exports.MARK_LECTURE_PARTS = [
     {
         "id": "part_01",
@@ -1976,5 +1977,6 @@ exports.POL_ECON_QUIZZES = [
         ],
         "answerIndex": 0,
         "explanation": "A 正确：价值尺度只需观念上的货币（如标价签）。B 错：货币流通以商品流通为基础；C 错：“蓄水池”是贮藏手段的作用；D 错：债权债务关系对应支付手段。"
-    }
+    },
+    ...v100ContentExpansion_js_1.V100_POL_ECON_EXTRA,
 ];

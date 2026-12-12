@@ -52,8 +52,8 @@ export type PracticeRoute =
   | { view: 'judgment'; initialMode?: 'hub' | 'graphic' | 'logic' | 'analogy' | 'definition' | 'feature_trigger' | 'analogy_secondary' | 'def_component' | 'logic_translation' | 'argument_pk' | 'logic_breakthrough' | 'logic_fallacy' | 'argument_killshot' | 'graphic_twin' }
   | { view: 'common_sense'; initialTopic?: CommonSenseTopic | 'all'; initialDetailId?: string }
   | { view: 'micro_mock' }
-  | { view: 'genesis_lab' }
-  | { view: 'cognitive_radar' };
+  | { view: 'genesis_lab'; initialTab?: 'cube' | 'charts' | 'xray_quant' | 'law_hotspots' | 'graph_museum' | 'cloze_import' }
+  | { view: 'cognitive_radar'; autoOpenSprint?: boolean; autoOpenRadio?: boolean };
 
 /**
  * 板块正式名（与官网 server/portal/index.html 必须一致，脚本 apps/web/scripts/check-section-names.mjs 会校验）。

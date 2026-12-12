@@ -27,6 +27,7 @@ import {
   CompareDomain,
   LEGAL_NUMBERS_MICRO_DRILLS,
   LEGAL_NUMBERS_SUBJECTS_CARDS,
+  MistakeCauseTag,
   MistakeItem,
   ONE_WORD_DIFF_DRILLS,
   PracticeQuestion,
@@ -41,6 +42,7 @@ import {
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
 import { QuestionErrataModal, QuestionErrataTarget } from '../components/QuestionErrataModal';
+import { ErrataInlineBanner, OptionAuditCollapse, QuickCauseTagPicker } from '../components/RunnerParityBars';
 import { QuickFlashcardItem, QuickFlashcardStream } from '../components/QuickFlashcardStream';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
@@ -116,6 +118,7 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
   } | null>(null);
   const [flashItems, setFlashItems] = useState<QuickFlashcardItem[] | null>(null);
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
+  const [causeTags, setCauseTags] = useState<Record<string, MistakeCauseTag>>({});
 
   useEffect(() => {
     if (!initialDetailId) return;
@@ -205,6 +208,14 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
   useEffect(() => {
     setEliminated(new Set());
   }, [index, questions]);
+
+  const sessionKeyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  sessionKeyRef.current = () => {};
+  useEffect(() => {
+    const fn = (e: KeyboardEvent) => sessionKeyRef.current(e);
+    window.addEventListener('keydown', fn);
+    return () => window.removeEventListener('keydown', fn);
+  }, []);
 
   const toggleFastFlow = () => {
     const next = !fastFlow;
@@ -458,6 +469,42 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
       }
     };
 
+    sessionKeyRef.current = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || errataTarget) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (document.querySelector('.modal-backdrop')) return;
+      const map: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3, A: 0, B: 1, C: 2, D: 3 };
+      const up = e.key.toUpperCase();
+      const mapped = map[up];
+      const opts = q.options ?? [];
+      if (mapped !== undefined && !answered && mapped < opts.length) {
+        e.preventDefault();
+        handlePick(opts[mapped].id);
+      } else if (answered && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        if (index + 1 >= questions.length) {
+          finishSession(questions.length, correctCount);
+        } else {
+          const next = progress.advance();
+          if (typeof next !== 'number') return;
+          setIndex(next);
+          setSelectedId(null);
+        }
+      } else if (answered && up === 'S' && onSaveMemoryCard && !savedCardIds.includes(q.id)) {
+        e.preventDefault();
+        triggerHaptic('success');
+        onSaveMemoryCard({
+          front: `[${q.formula || '常识考点'}] ${q.prompt}`.slice(0, 220),
+          back: `正解：${String(q.expectedValue)} · ${q.explanation}`.slice(0, 560),
+          tag: q.formula || '常识判断',
+          deck: '常识法条',
+          source: `常识:${q.id}`,
+        });
+        setSavedCardIds((prev) => [...prev, q.id]);
+      }
+    };
+
     return (
       <div className="app-shell app-shell--no-tab">
         <div className="ios-nav-bar">
@@ -628,6 +675,38 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
               考点：{q.formula}
             </div>
             <AnswerReview key={q.id} category="common_sense" correct={isCorrect} explanation={q.explanation} onKeep={progress.keep} warning={progress.warning} />
+            <ErrataInlineBanner questionId={q.id} moduleKey={q.subType || 'common_sense'} />
+            {q.options && q.options.length > 0 ? (
+              <OptionAuditCollapse
+                options={q.options.map((o) => o.label)}
+                answerIndex={Math.max(0, q.options.findIndex((o) => o.id === String(q.expectedValue) || o.label === String(q.expectedValue)))}
+                analysis={q.explanation}
+              />
+            ) : null}
+            {!isCorrect && onMistake ? (
+              <QuickCauseTagPicker
+                subject="common_sense"
+                selected={causeTags[q.id] ?? ''}
+                onSelect={(tag) => {
+                  setCauseTags((prev) => ({ ...prev, [q.id]: tag }));
+                  onMistake({
+                    id: `cs_c_${q.id}`,
+                    timestamp: Date.now(),
+                    category: 'common_sense',
+                    subType: topic,
+                    subTypeLabel: topic === 'all' ? '常识判断·综合' : `常识判断·${topic}`,
+                    prompt: q.prompt,
+                    userAnswer: String(selectedId ?? ''),
+                    expectedAnswer: String(q.expectedValue),
+                    formula: q.formula,
+                    explanation: q.explanation,
+                    mastered: false,
+                    causeTag: tag,
+                    questionSnapshot: q,
+                  });
+                }}
+              />
+            ) : null}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               <button
                 type="button"
@@ -1088,6 +1167,8 @@ export const CommonSensePage: React.FC<CommonSensePageProps> = ({
           <h2>{detailCard.question}</h2>
           <p className="subject-answer">{detailCard.options[detailCard.answerIndex]}</p>
           <p className="subject-explanation">{detailCard.analysis}</p>
+          <ErrataInlineBanner questionId={detailCard.id} moduleKey="common_sense" />
+          <OptionAuditCollapse options={detailCard.options} answerIndex={detailCard.answerIndex} analysis={detailCard.analysis} />
           <button type="button" className="btn btn-tonal btn-pill" onClick={() => setDetailId(null)}>返回考点目录</button>
         </article>
       ) : (

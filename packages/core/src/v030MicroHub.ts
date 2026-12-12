@@ -50,6 +50,16 @@ import {
   SHENLUN_HIGHLIGHT_TRANSLATE_DRILLS,
   shuffleDrillOptions,
 } from './v080AdvancedDrills.js';
+import {
+  LAW_SCENARIO_DRILLS,
+  QUANT_INSTANT_KILL_DRILLS,
+} from './genesisDrills.js';
+import { DOC_FORMAT_QUIZ } from './shenlun.js';
+import {
+  buildMegaPrecisionBatch,
+  MEGA_PRECISION_DRILLS,
+  type MegaPrecisionSubject,
+} from './v100MegaContent.js';
 
 export type UnifiedMicroHighlightRole =
   | 'plain'
@@ -80,6 +90,7 @@ export interface UnifiedMicroDrill {
   answerIndex: number;
   oneLineVerdict: string;
   detailExplanation: string;
+  optionAudit?: string[];
 }
 
 export interface TargetedMicroRecommendation {
@@ -370,6 +381,139 @@ function fromShenlunTranslate(perCount: number): UnifiedMicroDrill[] {
     });
 }
 
+function fromLawScenario(perCount: number): UnifiedMicroDrill[] {
+  return shuffleArray(LAW_SCENARIO_DRILLS)
+    .slice(0, perCount)
+    .map((d) => {
+      const shuffled = shuffleDrillOptions(d.options, d.answerIndex);
+      return {
+        id: d.id,
+        sourceModule: '法条实务情景',
+        category: 'common_sense',
+        tagLabel: `${d.lawTag} · ${d.legalBasis}`,
+        prompt: d.scenario,
+        options: shuffled.options,
+        answerIndex: shuffled.answerIndex,
+        oneLineVerdict: `${d.legalBasis}：${d.options[d.answerIndex]}`,
+        detailExplanation: d.analysis,
+      };
+    });
+}
+
+function fromQuantKill(perCount: number): UnifiedMicroDrill[] {
+  return shuffleArray(QUANT_INSTANT_KILL_DRILLS)
+    .slice(0, perCount)
+    .map((d) => {
+      const shuffled = shuffleDrillOptions(d.options, d.answerIndex);
+      return {
+        id: d.id,
+        sourceModule: '数量 5 秒秒杀',
+        category: 'basic_calc',
+        tagLabel: d.methodTag,
+        prompt: d.prompt,
+        options: shuffled.options,
+        answerIndex: shuffled.answerIndex,
+        oneLineVerdict: d.instantTrick,
+        detailExplanation: d.explanation,
+      };
+    });
+}
+
+function fromDocFormat(perCount: number): UnifiedMicroDrill[] {
+  return shuffleArray(DOC_FORMAT_QUIZ.filter((d) => d.options.length === 4))
+    .slice(0, perCount)
+    .map((d) => {
+      const shuffled = shuffleDrillOptions(d.options as [string, string, string, string], d.answerIndex);
+      return {
+        id: d.id,
+        sourceModule: '公文格式速判',
+        category: 'shenlun',
+        tagLabel: '公文格式 GB/T 9704',
+        prompt: d.question,
+        options: shuffled.options,
+        answerIndex: shuffled.answerIndex,
+        oneLineVerdict: `规范答案：${d.options[d.answerIndex]}`,
+        detailExplanation: d.explanation,
+      };
+    });
+}
+
+function megaSubjectToCategory(subject: MegaPrecisionSubject): ModuleCategory {
+  if (subject === 'verbal') return 'idioms';
+  if (subject === 'data') return 'data_analysis';
+  if (subject === 'judgment') return 'judgment';
+  return 'theory';
+}
+
+function megaSubjectLabel(subject: MegaPrecisionSubject): string {
+  if (subject === 'verbal') return '精准言语 40';
+  if (subject === 'data') return '精准资料 40';
+  if (subject === 'judgment') return '精准判断 40';
+  return '政法红线 40';
+}
+
+function fromMegaPrecision(subject: MegaPrecisionSubject | 'all', perCount: number): UnifiedMicroDrill[] {
+  const safeCount = Math.max(0, Math.min(perCount, 40));
+  return buildMegaPrecisionBatch(subject, safeCount).map((d) => ({
+    id: d.id,
+    sourceModule: megaSubjectLabel(d.subject),
+    category: megaSubjectToCategory(d.subject),
+    tagLabel: d.topic,
+    prompt: d.prompt,
+    options: d.options,
+    answerIndex: d.answerIndex,
+    oneLineVerdict: d.oneLineVerdict,
+    detailExplanation: d.detailExplanation,
+    optionAudit: [...d.optionAudit],
+  }));
+}
+
+/**
+ * 构建 60 秒条件反射极限冲刺题池（优先高区分度 4 选 1 精题 + 混刷微专练）。
+ */
+export function buildReflexSprintPool(count = 60): UnifiedMicroDrill[] {
+  if (!Number.isInteger(count) || count < 0) {
+    throw new Error(`buildReflexSprintPool: count 必须是 ≥0 的整数，收到 ${String(count)}`);
+  }
+  if (count === 0) return [];
+  const megaPart = fromMegaPrecision('all', Math.min(40, count));
+  const mixNeed = Math.max(0, count - megaPart.length);
+  const mixPart = mixNeed > 0 ? buildFragmentMixBatch(mixNeed) : [];
+  const seen = new Set<string>();
+  const combined: UnifiedMicroDrill[] = [];
+  for (const item of shuffleArray([...megaPart, ...mixPart])) {
+    if (seen.has(item.id) || item.options.length < 2 || item.prompt.length > 180) continue;
+    seen.add(item.id);
+    combined.push(item);
+  }
+  // 补齐如果因为短题干筛选略少
+  if (combined.length < count) {
+    for (const d of shuffleArray([...MEGA_PRECISION_DRILLS])) {
+      if (combined.length >= count) break;
+      if (seen.has(d.id)) continue;
+      seen.add(d.id);
+      const batch = buildMegaPrecisionBatch(d.subject, 1);
+      const one = batch[0];
+      if (one) {
+        combined.push({
+          id: one.id,
+          sourceModule: megaSubjectLabel(one.subject),
+          category: megaSubjectToCategory(one.subject),
+          tagLabel: one.topic,
+          prompt: one.prompt,
+          options: one.options,
+          answerIndex: one.answerIndex,
+          oneLineVerdict: one.oneLineVerdict,
+          detailExplanation: one.detailExplanation,
+          optionAudit: [...one.optionAudit],
+        });
+      }
+    }
+  }
+  const safeCount = Math.max(0, Math.min(count, combined.length));
+  return combined.slice(0, safeCount);
+}
+
 export function buildFragmentMixBatch(count = 10): UnifiedMicroDrill[] {
   if (!Number.isInteger(count) || count < 0) {
     throw new Error(`buildFragmentMixBatch: count 必须是 ≥0 的整数，实际收到 ${count}`);
@@ -403,6 +547,13 @@ export function buildFragmentMixBatch(count = 10): UnifiedMicroDrill[] {
     fromData3Step(sliceEach),
     fromGraphicTwin(sliceEach),
     fromShenlunTranslate(sliceEach),
+    fromLawScenario(sliceEach),
+    fromQuantKill(sliceEach),
+    fromDocFormat(sliceEach),
+    fromMegaPrecision('verbal', sliceEach),
+    fromMegaPrecision('data', sliceEach),
+    fromMegaPrecision('judgment', sliceEach),
+    fromMegaPrecision('politics_law', sliceEach),
   ]);
 
   const interleaved: UnifiedMicroDrill[] = [];

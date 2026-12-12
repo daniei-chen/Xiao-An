@@ -75,7 +75,24 @@ export type DataAnalysisType =
   | 'frac_compare'
   | 'share_diff'
   | 'avg_growth'
-  | 'mix_growth';
+  | 'mix_growth'
+  | 'inter_year_growth'
+  | 'inter_year_base'
+  | 'base_sum'
+  | 'base_diff'
+  | 'growth_sum'
+  | 'ratio_growth_calc'
+  | 'multiple_cur'
+  | 'multiple_base'
+  | 'current_avg'
+  | 'base_avg'
+  | 'avg_diff'
+  | 'contrib_rate'
+  | 'pull_growth'
+  | 'net_export'
+  | 'annual_incr'
+  | 'cum_single'
+  | 'unit_conv';
 
 export type NumberSeriesType =
   | 'basic'
@@ -399,6 +416,15 @@ export interface AuxiliaryDrillPrefs {
   bedtimeAudioMode?: boolean;
 }
 
+export interface ReflexSprintBestStats {
+  bestScore: number;
+  bestStreak: number;
+  bestAccuracy: number;
+  avgMs: number;
+  totalRuns: number;
+  updatedAt: number;
+}
+
 export interface AuxiliaryStudyState {
   shenlunFormatPassedIds?: string[];
   shenlunWorkshopDrafts?: Record<string, string>;
@@ -410,6 +436,7 @@ export interface AuxiliaryStudyState {
   drillPrefs?: AuxiliaryDrillPrefs;
   customMemoryCards?: CustomMemoryCard[];
   dailyReminder?: DailyReminderPref;
+  reflexSprintBest?: ReflexSprintBestStats;
   updatedAt?: number;
 }
 
@@ -499,6 +526,13 @@ export interface SyncPayload {
   fsrsStates?: Record<string, FsrsCardState>;
   customClozeNotes?: CustomClozeNote[];
   auxiliaryState?: AuxiliaryStudyState;
+  /**
+   * 实体删除墓碑（v1.0.0）：记录 `<kind>:<id>` -> 删除时间戳（毫秒），
+   * 防止多端同步时已删除的计划、私人记忆卡或错题在另一台设备复活。
+   */
+  deletedTombstones?: Record<string, number>;
+  /** 最近一次主动导出本地备份或 Anki 记忆卡包的时间戳（毫秒），用于 14 天温和备份提醒。 */
+  lastBackupExportAt?: number;
   /**
    * 今日任务打卡状态（v0.0.8）。
    *

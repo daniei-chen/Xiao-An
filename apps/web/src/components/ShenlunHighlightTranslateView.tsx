@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookmarkPlus,
   CheckCircle2,
@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {
   CustomMemoryCard,
+  MistakeCauseTag,
   MistakeItem,
   PracticeRecord,
   SHENLUN_HIGHLIGHT_TRANSLATE_DRILLS,
@@ -19,7 +20,8 @@ import {
 import { SubpageNav } from './ui/SubpageNav';
 import { SettlementRing } from './SettlementRing';
 import { QuestionErrataModal, QuestionErrataTarget } from './QuestionErrataModal';
-import { triggerHaptic } from '../utils/nativeBridge';
+import { ErrataInlineBanner, OptionAuditCollapse, QuickCauseTagPicker } from './RunnerParityBars';
+import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 
 interface ShenlunHighlightTranslateViewProps {
@@ -68,6 +70,22 @@ export const ShenlunHighlightTranslateView: React.FC<ShenlunHighlightTranslateVi
   const [done, setDone] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
+  const [causeTags, setCauseTags] = useState<Record<string, MistakeCauseTag>>({});
+  const lastMistakeIdRef = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    return registerBackHandler(() => {
+      if (cursor > 0 || done) {
+        setCursor(0);
+        setPickedSegId(null);
+        setTermPick(null);
+        setDone(false);
+        return true;
+      }
+      onBack();
+      return true;
+    });
+  }, [cursor, done, onBack]);
 
   const current = drills[cursor];
   if (!current) return null;
@@ -107,8 +125,10 @@ export const ShenlunHighlightTranslateView: React.FC<ShenlunHighlightTranslateVi
     } else {
       triggerHaptic('error');
       playWrongSound(soundEnabled);
+      const misId = `slht_${current.id}_${Date.now()}`;
+      lastMistakeIdRef.current[current.id] = misId;
       onMistake({
-        id: `slht_${current.id}_${Date.now()}`,
+        id: misId,
         timestamp: Date.now(),
         category: 'shenlun',
         subType: 'shenlun_translate',
@@ -143,6 +163,40 @@ export const ShenlunHighlightTranslateView: React.FC<ShenlunHighlightTranslateVi
     setTermPick(null);
     setSavedNotice(null);
   };
+
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || done || errataTarget) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (document.querySelector('.modal-backdrop')) return;
+    const map: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3, A: 0, B: 1, C: 2, D: 3 };
+    const up = e.key.toUpperCase();
+    const mapped = map[up];
+    if (mapped !== undefined && segMatched && termPick === null && mapped < current.options.length) {
+      e.preventDefault();
+      handleChooseTerm(mapped);
+    } else if (termPick !== null && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      handleNext();
+    } else if (termPick !== null && up === 'S' && onSaveCard) {
+      e.preventDefault();
+      onSaveCard({
+        front: `【申论规范词】${current.colloquialPhrase}`,
+        back: `{{${current.normativeTerm}}}\n${current.scoringSentence}`,
+        tag: '申论规范转译',
+        deck: '申论采分词库',
+        source: `slht:${current.id}`,
+      });
+      setSavedNotice('已收进记忆卡');
+    }
+  };
+
+  useEffect(() => {
+    const fn = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener('keydown', fn);
+    return () => window.removeEventListener('keydown', fn);
+  }, []);
 
   const handleSaveCard = () => {
     if (!onSaveCard) return;
@@ -276,6 +330,35 @@ export const ShenlunHighlightTranslateView: React.FC<ShenlunHighlightTranslateVi
               <div style={{ fontSize: 13, lineHeight: 1.7, color: 'var(--text-secondary)' }}>
                 {current.detailExplanation}
               </div>
+              <ErrataInlineBanner questionId={current.id} moduleKey="shenlun_translate" />
+              <OptionAuditCollapse
+                options={current.options}
+                answerIndex={current.answerIndex}
+                analysis={current.detailExplanation}
+              />
+              {termPick !== current.answerIndex ? (
+                <QuickCauseTagPicker
+                  subject="shenlun"
+                  selected={causeTags[current.id] ?? ''}
+                  onSelect={(tag) => {
+                    setCauseTags((prev) => ({ ...prev, [current.id]: tag }));
+                    onMistake({
+                      id: lastMistakeIdRef.current[current.id] ?? `slt_cause_${current.id}`,
+                      timestamp: Date.now(),
+                      category: 'shenlun',
+                      subType: 'shenlun_translate',
+                      subTypeLabel: `申论划词转译 · ${current.theme}`,
+                      prompt: `口语现象：${current.colloquialPhrase}`,
+                      userAnswer: current.options[termPick ?? 0] ?? '',
+                      expectedAnswer: current.options[current.answerIndex] ?? '',
+                      formula: current.scoringSentence,
+                      explanation: current.detailExplanation,
+                      mastered: false,
+                      causeTag: tag,
+                    });
+                  }}
+                />
+              ) : null}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
                 {onSaveCard && (
                   <button type="button" className="btn btn-sm" onClick={handleSaveCard}>

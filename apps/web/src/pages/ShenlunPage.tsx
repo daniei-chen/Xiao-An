@@ -1054,7 +1054,7 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
                   <Sparkles size={14} /> 格式 1 分钟快测
                 </button>
                 <button type="button" className="btn btn-tonal btn-pill" style={{ padding: '9px 15px', fontSize: 13 }} onClick={() => setFormatBugOpen(true)}>
-                  公文格式找茬 (12 份)
+                  公文格式找茬 (24 份)
                 </button>
               </div>
             </div>

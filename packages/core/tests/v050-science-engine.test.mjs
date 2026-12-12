@@ -110,8 +110,8 @@ test('v0.0.50 包3.2：36 组固定资料材料 + 8 主题图表套组 + 10 秒�
   }
 });
 
-test('v0.0.50 包3.3：24 大数量母题全部配齐三步脚手架且可判分无泄题', () => {
-  assert.equal(QUANT_TEMPLATE_TOPICS.length, 24);
+test('v0.0.50 包3.3：数量母题全部配齐三步脚手架且可判分无泄题', () => {
+  assert.equal(QUANT_TEMPLATE_TOPICS.length, 36);
   for (const topic of QUANT_TEMPLATE_TOPICS) {
     const batch = generateQuantTemplateBatch(topic.id, 2);
     assert.equal(batch.length, 2);

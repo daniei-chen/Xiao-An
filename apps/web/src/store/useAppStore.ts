@@ -8,6 +8,7 @@ import {
   DEFAULT_PROFILE,
   FocusSession,
   FsrsCardState,
+  FsrsRating,
   IdiomEntry,
   IdiomReviewOutcome,
   LastActivityHint,
@@ -24,6 +25,7 @@ import {
   createEmptyPayload,
   mergeAuxiliaryState,
   mergeSyncPayloads,
+  mergeSyncPayloadsWithStats,
   recordIdiomReview,
   sanitizeImportedPayload,
   uid,
@@ -241,8 +243,48 @@ function loadInitialPayload(): SyncPayload {
  * 别人的数据），但本机存档是用户自己的写入，判 0 会让「清空」被静默撤销、旧记录全部复活，
  * 且合并结果会写回本地，原副本不复存在。所以这里显式传 `localResetAt: 'clamp'`。
  */
-function mergeLocalWithRemote(local: SyncPayload, remote: SyncPayload): SyncPayload {
-  return mergeSyncPayloads(local, remote, { localResetAt: 'clamp' });
+function appendDeletedTombstone(
+  prev: Record<string, number> | undefined,
+  key: string,
+  nowMs: number
+): Record<string, number> {
+  const next: Record<string, number> = { ...(prev ?? {}), [key]: nowMs };
+  const entries = Object.entries(next);
+  if (entries.length <= 1000) return next;
+  entries.sort((a, b) => b[1] - a[1]);
+  return Object.fromEntries(entries.slice(0, 1000));
+}
+
+function removeDeletedTombstones(
+  prev: Record<string, number> | undefined,
+  keys: string[]
+): Record<string, number> | undefined {
+  if (!prev || keys.length === 0) return prev;
+  let changed = false;
+  const next = { ...prev };
+  for (const key of keys) {
+    if (Object.prototype.hasOwnProperty.call(next, key)) {
+      delete next[key];
+      changed = true;
+    }
+  }
+  if (!changed) return prev;
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
+function isSameActiveMistake(a: MistakeItem, b: MistakeItem): boolean {
+  if (a.id === b.id) return true;
+  if (a.mastered || b.mastered) return false;
+  return (
+    a.category === b.category &&
+    a.subType === b.subType &&
+    a.prompt === b.prompt &&
+    a.expectedAnswer === b.expectedAnswer
+  );
+}
+
+function mergeLocalWithRemoteWithStats(local: SyncPayload, remote: SyncPayload) {
+  return mergeSyncPayloadsWithStats(local, remote, { localResetAt: 'clamp' });
 }
 
 function resolveApiOrigin(preferredServerUrl?: string): string {
@@ -267,6 +309,7 @@ export function useAppStore() {
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'ok' | 'error'>('idle');
   const [syncMessage, setSyncMessage] = useState<string>('');
+  const [lastSyncMergeSummary, setLastSyncMergeSummary] = useState<string>('');
   // 登录过期全局提示：401 时置位，App 顶部横幅据此展示，不必等用户去「我的」页
   const [sessionExpired, setSessionExpired] = useState(false);
   const lastRemoteAppliedAtRef = useRef<number>(0);
@@ -364,7 +407,7 @@ export function useAppStore() {
         try {
           const incoming = hydratePayload(JSON.parse(ev.newValue) as Partial<SyncPayload>);
           if (incoming.updatedAt > payloadRef.current.updatedAt) {
-            const merged = mergeLocalWithRemote(payloadRef.current, incoming);
+            const merged = mergeSyncPayloads(payloadRef.current, incoming);
             payloadRef.current = merged;
             setPayload(merged);
           }
@@ -475,30 +518,52 @@ export function useAppStore() {
   const addMistakes = useCallback((items: MistakeItem[]) => {
     if (items.length === 0) return;
     const now = Date.now();
-    const uncertainIds = items.filter((i) => i.uncertain).map((i) => i.id);
+    const uncertainItems = items.filter((i) => i.uncertain);
     setPayload((prev) => {
-      const existing = new Map(prev.mistakes.map(item => [item.id, item]));
-      const incoming = new Map(items.map(item => {
-        const saved = existing.get(item.id);
-        return [item.id, saved ? {
-          ...saved,
-          ...(item.causeTag ? { causeTag: item.causeTag } : {}),
-          ...(item.uncertain ? { uncertain: true } : {}),
-        } : item] as const;
-      }));
-      return {
+      const replacedIds = new Set<string>();
+      const clearedTombstones: string[] = [];
+      const incomingItems: MistakeItem[] = [];
+      for (const item of items) {
+        const saved = prev.mistakes.find((m) => isSameActiveMistake(m, item));
+        const targetId = saved ? saved.id : item.id;
+        if (saved) replacedIds.add(saved.id);
+        replacedIds.add(item.id);
+        clearedTombstones.push(`mistake:${targetId}`);
+        const merged: MistakeItem = saved
+          ? {
+              ...saved,
+              ...(item.causeTag ? { causeTag: item.causeTag } : {}),
+              ...(item.uncertain ? { uncertain: true } : {}),
+              ...(item.userAnswer ? { userAnswer: item.userAnswer } : {}),
+              ...(item.explanation && !saved.explanation ? { explanation: item.explanation } : {}),
+              reviewUpdatedAt: now,
+            }
+          : item;
+        const dupIncomingIdx = incomingItems.findIndex((x) => x.id === targetId);
+        if (dupIncomingIdx >= 0) {
+          incomingItems[dupIncomingIdx] = merged;
+        } else {
+          incomingItems.push(merged);
+        }
+      }
+      const nextTombstones = removeDeletedTombstones(prev.deletedTombstones, clearedTombstones);
+      const nextPayload: SyncPayload = {
         ...prev,
         updatedAt: now,
-        mistakes: [...incoming.values(), ...prev.mistakes.filter(item => !incoming.has(item.id))],
+        mistakes: [...incomingItems, ...prev.mistakes.filter((item) => !replacedIds.has(item.id))],
       };
+      if (nextTombstones) nextPayload.deletedTombstones = nextTombstones;
+      else delete nextPayload.deletedTombstones;
+      return nextPayload;
     });
-    if (uncertainIds.length > 0) {
+    if (uncertainItems.length > 0) {
       void import('@xingce/core')
         .then(({ scheduleFsrsCard }) => {
           setPayload((prev) => {
             const nextFsrs = { ...(prev.fsrsStates ?? {}) };
-            for (const id of uncertainIds) {
-              const cardId = `mistake:${id}`;
+            for (const u of uncertainItems) {
+              const matched = prev.mistakes.find((m) => isSameActiveMistake(m, u));
+              const cardId = `mistake:${matched?.id ?? u.id}`;
               nextFsrs[cardId] = scheduleFsrsCard(nextFsrs[cardId] ?? null, 2, now, cardId);
             }
             return { ...prev, updatedAt: Date.now(), fsrsStates: nextFsrs };
@@ -594,10 +659,12 @@ export function useAppStore() {
   }, []);
 
   const deleteMistake = useCallback((id: string) => {
+    const now = Date.now();
     setPayload((prev) => ({
       ...prev,
-      updatedAt: Date.now(),
+      updatedAt: now,
       mistakes: prev.mistakes.filter((m) => m.id !== id),
+      deletedTombstones: appendDeletedTombstone(prev.deletedTombstones, `mistake:${id}`, now),
     }));
   }, []);
 
@@ -847,7 +914,7 @@ export function useAppStore() {
       const raw = JSON.parse(jsonText);
       const sanitized = sanitizeImportedPayload(raw);
       if (!sanitized) return { ok: false };
-      const merged = mergeLocalWithRemote(payloadRef.current, sanitized);
+      const merged = mergeSyncPayloads(payloadRef.current, sanitized);
       payloadRef.current = merged;
       setPayload(merged);
       const idiomCount = Object.keys(merged.idiomProgress ?? {}).length;
@@ -947,7 +1014,16 @@ export function useAppStore() {
       setLastSyncedAt(now);
       if (remotePayload) {
         setPayload((local) => {
-          const merged = mergeLocalWithRemote(local, remotePayload);
+          const stats = mergeLocalWithRemoteWithStats(local, remotePayload);
+          const merged = stats.payload;
+          if (stats.mergedNotice) {
+            setLastSyncMergeSummary(stats.mergedNotice);
+          } else {
+            const droppedCount = Object.values(stats.dropped).reduce((s, n) => s + (n || 0), 0);
+            setLastSyncMergeSummary(
+              droppedCount > 0 ? `已与云端无损合并（按上限精简 ${droppedCount} 条最早记录）` : ''
+            );
+          }
           const next: SyncPayload = {
             ...merged,
             profile: {
@@ -1460,13 +1536,17 @@ export function useAppStore() {
       setPayload((prev) => {
         const list = prev.planTodos ?? [];
         const exists = list.some((item) => item.id === normalized.id);
-        return {
+        const nextTombstones = removeDeletedTombstones(prev.deletedTombstones, [`todo:${normalized.id}`]);
+        const nextPayload: SyncPayload = {
           ...prev,
           updatedAt: now,
           planTodos: exists
             ? list.map((item) => (item.id === normalized.id ? normalized : item))
             : [normalized, ...list],
         };
+        if (nextTombstones) nextPayload.deletedTombstones = nextTombstones;
+        else delete nextPayload.deletedTombstones;
+        return nextPayload;
       });
     },
     []
@@ -1506,6 +1586,7 @@ export function useAppStore() {
       planTodos: (prev.planTodos ?? []).map((item) =>
         item.id === id ? { ...item, deleted: true, updatedAt: now } : item
       ),
+      deletedTombstones: appendDeletedTombstone(prev.deletedTombstones, `todo:${id}`, now),
     }));
   }, []);
 
@@ -1587,18 +1668,69 @@ export function useAppStore() {
     []
   );
 
+  const rateFsrsExact = useCallback((cardId: string, rating: FsrsRating) => {
+    if (!cardId) return;
+    void import('@xingce/core').then(({ scheduleFsrsCardPro }) => {
+      const now = Date.now();
+      setPayload((prev) => {
+        const existing = prev.fsrsStates?.[cardId];
+        const nextState = scheduleFsrsCardPro(
+          existing,
+          rating,
+          now,
+          cardId,
+          prev.preferences.fsrsDesiredRetention ?? 0.9
+        );
+        return {
+          ...prev,
+          updatedAt: now,
+          fsrsStates: {
+            ...(prev.fsrsStates ?? {}),
+            [cardId]: nextState,
+          },
+        };
+      });
+    });
+  }, []);
+
+  const pullTomorrowFsrsCards = useCallback((cardIds: string[]) => {
+    if (!cardIds || cardIds.length === 0) return;
+    const now = Date.now();
+    setPayload((prev) => {
+      const prevStates = prev.fsrsStates ?? {};
+      const nextStates = { ...prevStates };
+      let changed = false;
+      for (const id of cardIds) {
+        const st = nextStates[id];
+        if (!st || st.dueAt <= now) continue;
+        nextStates[id] = { ...st, dueAt: now };
+        changed = true;
+      }
+      if (!changed) return prev;
+      return {
+        ...prev,
+        updatedAt: now,
+        fsrsStates: nextStates,
+      };
+    });
+  }, []);
+
   const saveCustomClozeNote = useCallback((note: CustomClozeNote) => {
     const now = Date.now();
     setPayload((prev) => {
       const list = prev.customClozeNotes ?? [];
       const exists = list.some((n) => n.id === note.id);
-      return {
+      const nextTombstones = removeDeletedTombstones(prev.deletedTombstones, [`cloze:${note.id}`]);
+      const nextPayload: SyncPayload = {
         ...prev,
         updatedAt: now,
         customClozeNotes: exists
           ? list.map((n) => (n.id === note.id ? note : n))
           : [note, ...list],
       };
+      if (nextTombstones) nextPayload.deletedTombstones = nextTombstones;
+      else delete nextPayload.deletedTombstones;
+      return nextPayload;
     });
   }, []);
 
@@ -1608,6 +1740,7 @@ export function useAppStore() {
       ...prev,
       updatedAt: now,
       customClozeNotes: (prev.customClozeNotes ?? []).filter((n) => n.id !== id),
+      deletedTombstones: appendDeletedTombstone(prev.deletedTombstones, `cloze:${id}`, now),
     }));
   }, []);
 
@@ -1751,6 +1884,7 @@ export function useAppStore() {
       return {
         ...prev,
         updatedAt: now,
+        deletedTombstones: appendDeletedTombstone(prev.deletedTombstones, `card:${id}`, now),
         auxiliaryState: {
           ...aux,
           customMemoryCards: next,
@@ -1758,6 +1892,40 @@ export function useAppStore() {
         },
       };
     });
+  }, []);
+
+  const replaceCustomMemoryCards = useCallback((nextCards: CustomMemoryCard[]) => {
+    const now = Date.now();
+    setPayload((prev) => {
+      const aux = prev.auxiliaryState ?? {};
+      const prevIds = new Set((aux.customMemoryCards ?? []).map((c) => c.id));
+      const nextIds = new Set(nextCards.map((c) => c.id));
+      let tomb = prev.deletedTombstones;
+      for (const oldId of prevIds) {
+        if (!nextIds.has(oldId)) {
+          tomb = appendDeletedTombstone(tomb, `card:${oldId}`, now);
+        }
+      }
+      return {
+        ...prev,
+        updatedAt: now,
+        ...(tomb ? { deletedTombstones: tomb } : {}),
+        auxiliaryState: {
+          ...aux,
+          customMemoryCards: nextCards.slice(0, 500),
+          updatedAt: now,
+        },
+      };
+    });
+  }, []);
+
+  const markBackupExported = useCallback(() => {
+    const now = Date.now();
+    setPayload((prev) => ({
+      ...prev,
+      updatedAt: now,
+      lastBackupExportAt: now,
+    }));
   }, []);
 
   const importPlanRoadmap = useCallback((items: PlanTodoItem[]) => {
@@ -1772,11 +1940,36 @@ export function useAppStore() {
 
   const addSingleMistake = useCallback((item: MistakeItem) => {
     const now = Date.now();
-    setPayload((prev) => ({
-      ...prev,
-      updatedAt: now,
-      mistakes: [item, ...prev.mistakes].slice(0, 2500),
-    }));
+    setPayload((prev) => {
+      const idx = prev.mistakes.findIndex((m) => isSameActiveMistake(m, item));
+      const targetId = idx >= 0 ? prev.mistakes[idx].id : item.id;
+      const nextMistakes =
+        idx >= 0
+          ? prev.mistakes.map((m, i) =>
+              i === idx
+                ? {
+                    ...m,
+                    ...item,
+                    id: m.id,
+                    timestamp: m.timestamp,
+                    ...(m.questionSnapshot && !item.questionSnapshot
+                      ? { questionSnapshot: m.questionSnapshot }
+                      : {}),
+                    reviewUpdatedAt: now,
+                  }
+                : m
+            )
+          : [item, ...prev.mistakes].slice(0, 2500);
+      const nextTombstones = removeDeletedTombstones(prev.deletedTombstones, [`mistake:${targetId}`]);
+      const nextPayload: SyncPayload = {
+        ...prev,
+        updatedAt: now,
+        mistakes: nextMistakes,
+      };
+      if (nextTombstones) nextPayload.deletedTombstones = nextTombstones;
+      else delete nextPayload.deletedTombstones;
+      return nextPayload;
+    });
   }, []);
 
   const syncWithServer = useCallback(async () => {
@@ -1812,7 +2005,7 @@ export function useAppStore() {
         throw new Error(json.error || `HTTP ${res.status}`);
       }
       setPayload((local) => ({
-        ...mergeLocalWithRemote(local, json.payload!),
+        ...mergeSyncPayloads(local, json.payload!),
         preferences: {
           ...json.payload!.preferences,
           serverUrl: local.preferences.serverUrl,
@@ -1836,6 +2029,7 @@ export function useAppStore() {
     storageWarning,
     syncStatus,
     syncMessage,
+    lastSyncMergeSummary,
     sessionExpired,
     dismissSessionExpired,
     updatePreferences,
@@ -1890,13 +2084,17 @@ export function useAppStore() {
     updateAuxiliaryState,
     recordMicroSeenIds,
     recordUnifiedFsrsOutcome,
+    rateFsrsExact,
+    pullTomorrowFsrsCards,
     saveCustomClozeNote,
     deleteCustomClozeNote,
     addCustomMemoryCard,
     updateCustomMemoryCard,
     addCustomMemoryCardsBulk,
     deleteCustomMemoryCard,
+    replaceCustomMemoryCards,
     importPlanRoadmap,
     addSingleMistake,
+    markBackupExported,
   };
 }

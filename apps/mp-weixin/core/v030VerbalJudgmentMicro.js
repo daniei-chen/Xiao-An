@@ -16,6 +16,8 @@ exports.buildDefinitionComponentBatch = buildDefinitionComponentBatch;
  * 5. 判断·定义判断成分高亮：DEFINITION_COMPONENT_DRILLS (24 题，4 要素精确拆解)
  * ========================================================================== */
 const cognitive_js_1 = require("./cognitive.js");
+const v100ContentExpansion_js_1 = require("./v100ContentExpansion.js");
+const v100Wave2Expansion_js_1 = require("./v100Wave2Expansion.js");
 function shuffleTwoOptions(options, answerIndex) {
     const order = (0, cognitive_js_1.shuffleArray)([0, 1]);
     const nextOpts = [options[order[0]], options[order[1]]];
@@ -1147,6 +1149,7 @@ exports.GRAPHIC_FEATURE_TRIGGER_DRILLS = [
         oneLineVerdict: '遇到双要素同步增减 → 算出二者差值或和值恒定（例如边数 - 点数 = 2）。',
         explanation: '当外框边数（3,4,5）和内点数（1,2,3）同步变化时，直接算出复合不变量“外边数 - 内点数 = 2”，比死盯单个要素快得多。',
     },
+    ...v100ContentExpansion_js_1.V100_GRAPHIC_FEATURE_TRIGGER_EXTRA,
 ];
 function buildGraphicFeatureTriggerBatch(count = 10) {
     if (!Number.isInteger(count) || count < 0) {
@@ -1913,6 +1916,7 @@ exports.DEFINITION_COMPONENT_DRILLS = [
         '买房人反复比较了三套待售新盘过去十次不同时段测出来的交通噪音分贝均值后再签订认购协议',
         '公司人事部依据新入职销售员连续十二个月真实签约完成合同回款流水最终评估决定其年终奖金等级',
     ], 0, '抓要件：[第一印象] 在后续总评里起决定性锚定权；最后发生的事决定整体观感叫[近因效应]。', '相安三年最后吵一架否定全部属于“近因效应”；反复测十次及看一年流水是客观数据决策。'),
+    ...v100Wave2Expansion_js_1.V100_DEFINITION_COMPONENT_EXTRA,
 ];
 function buildDefinitionComponentBatch(count = 8) {
     if (!Number.isInteger(count) || count < 0) {

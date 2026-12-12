@@ -54,7 +54,7 @@ function startStaticServer() {
       const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
       if (reqUrl.pathname === '/api/release') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ version: '0.2.0', versionCode: 41, apkReady: false, highlights: [] }));
+        res.end(JSON.stringify({ version: '1.0.0', versionCode: 50, apkReady: false, highlights: [] }));
         return;
       }
       if (reqUrl.pathname === '/api/announcement') {
@@ -893,7 +893,14 @@ async function run() {
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('纯本地安全存储') && document.body.innerText.includes('导出 Anki 卡片包 (.tsv)') && document.body.innerText.includes('查看隐私与数据主权说明')`)
+      client.eval(`document.body.innerText.includes('纯本地安全存储') && document.body.innerText.includes('导出 Anki 卡片包 (.tsv)') && document.body.innerText.includes('查看隐私与数据主权说明') && document.body.innerText.includes('存储与离线缓存诊断')`)
+    );
+    await client.eval(`(() => {
+      const clearBtn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('清理静态资源缓存'));
+      if (clearBtn) clearBtn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('已清理') || document.body.innerText.includes('无需清理') || document.body.innerText.includes('CacheStorage')`)
     );
     await client.eval(`(() => {
       const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('查看隐私与数据主权说明'));
@@ -912,10 +919,10 @@ async function run() {
     await client.eval(`(document.querySelector('[aria-label="返回我的"]') || document.querySelector('.ios-back-btn') || document.querySelector('.ios-nav-bar button'))?.click()`);
     await new Promise((r) => setTimeout(r, 200));
 
-    // 11b. 复盘 -> 纯本地备考战报图 Canvas
+    // 11b. 复盘 -> 成长里程碑卡 + 纯本地备考战报图 Canvas 双模板切换
     await switchMobileTab('复盘');
     await waitUntil(() =>
-      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('生成战报图')))`)
+      client.eval(`document.body.innerText.includes('备考成长里程碑') && Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('生成战报图')))`)
     );
     await client.eval(`(() => {
       const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('生成战报图'));
@@ -923,6 +930,13 @@ async function run() {
     })()`);
     await waitUntil(() =>
       client.eval(`(() => { const c = document.querySelector('.v090-report-canvas-wrap canvas'); return Boolean(c && c.width === 750 && c.height === 1000); })()`)
+    );
+    await client.eval(`(() => {
+      const msBtn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('成长里程碑海报'));
+      if (msBtn) msBtn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('成长里程碑海报')`)
     );
     await assertNoOverflow('390x844 备考战报图弹窗');
     await client.eval(`document.querySelector('[aria-label="关闭战报"]')?.click()`);
@@ -956,10 +970,107 @@ async function run() {
       client.eval(`!document.body.innerText.includes('键盘与平板效率快捷键')`)
     );
 
+    // 12b. Ctrl+K / 搜索栏 -> 验证 GlobalSearchModal 「收卡」与「预览」闭环
+    await client.eval(`document.querySelector('[aria-label*="搜索"]')?.click()`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('input[type="search"]'))`)
+    );
+    await client.eval(`(() => {
+      const inp = document.querySelector('input[type="search"]');
+      if (!inp) return;
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(inp, '容斥');
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('收卡')))`)
+    );
+    await client.eval(`(() => {
+      const b = [...document.querySelectorAll('button')].find(x => x.textContent.includes('收卡'));
+      if (b) b.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('已收')))`)
+    );
+    await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', windowsVirtualKeyCode: 27 });
+    await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', windowsVirtualKeyCode: 27 });
+    await waitUntil(() =>
+      client.eval(`!document.querySelector('input[type="search"]')`)
+    );
+
+    // 13a. Path 31: 全局 > 指令面板 -> 60 秒条件反射极限冲刺作答一题
+    await client.eval(`document.querySelector('[aria-label*="搜索"]')?.click()`);
+    await waitUntil(() => client.eval(`Boolean(document.querySelector('input[type="search"]'))`));
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('指令'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('60 秒条件反射极限冲刺') && document.body.innerText.includes('8 频道')`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('60 秒条件反射极限冲刺'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('[aria-label="60 秒条件反射极限冲刺"]'))`)
+    );
+    await assertNoOverflow('60 秒条件反射冲刺弹窗');
+    await client.eval(`(() => {
+      const dlg = document.querySelector('[aria-label="60 秒条件反射极限冲刺"]');
+      const opt = [...(dlg?.querySelectorAll('button') || [])].find(b => /^[ABCD]\./.test(b.textContent.trim()));
+      if (opt) opt.click();
+    })()`);
+    await client.eval(`document.querySelector('[aria-label="关闭冲刺"]')?.click()`);
+    await waitUntil(() =>
+      client.eval(`!document.querySelector('[aria-label="60 秒条件反射极限冲刺"]')`)
+    );
+
+    // 13b. Path 32 & 33: 硬核小题实验室 -> 言语微差 40 题逐项判据 + 记忆卡 DeckHealthPanel
+    await backToHome();
+    await client.eval(`(() => {
+      const el = [...document.querySelectorAll('.home-module')].find(n => n.textContent.includes('硬核小题实验室'));
+      if (el) el.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('四科 160 题精题特训') && document.body.innerText.includes('言语微差 40题')`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('言语微差 40题'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`Boolean(document.querySelector('.micro-card') && document.querySelectorAll('.micro-option').length >= 4)`)
+    );
+    await client.eval(`document.querySelector('.micro-option')?.click()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('展开逐项判据（4 项）')`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('展开逐项判据'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('收起逐项判据')`)
+    );
+    await assertNoOverflow('160题精题逐项判据');
+    await client.eval(`document.querySelector('.ios-back-btn')?.click()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('四科 160 题精题特训')`)
+    );
+    await client.eval(`(() => {
+      const tab = [...document.querySelectorAll('button')].find(b => b.textContent.includes('记忆卡('));
+      if (tab) tab.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`document.body.innerText.includes('卡组健康度总览') && document.body.innerText.includes('私人卡 4 选 1 自测')`)
+    );
+    await assertNoOverflow('DeckHealthPanel 卡组健康度总览');
+
     assert.equal(client.exceptions.length, 0, `未捕获异常: ${client.exceptions.join('; ')}`);
     assert.equal(client.consoleErrors.length, 0, `控制台错误: ${client.consoleErrors.join('; ')}`);
 
-    console.log('[e2e-headless] ✅ 27 条端到端路径（v0.9.0 30秒建档/Anki导出/隐私说明/Canvas战报 + v0.8.0 全能力/零横向溢出）全部通过，0 异常 0 报错');
+    console.log('[e2e-headless] ✅ 33 条端到端路径（v1.0.0 160精题逐项判据/>指令面板/60s冲刺/DeckHealthPanel/全站检索收卡/里程碑/战报/缓存自检 + 全能力零横向溢出）全部通过，0 异常 0 报错');
   } finally {
     if (client) {
       try {

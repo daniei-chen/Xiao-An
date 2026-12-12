@@ -8,6 +8,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  MistakeCauseTag,
   MistakeItem,
   POLITICAL_COMBO_DRILLS,
   PoliticalComboQuestion,
@@ -16,7 +17,7 @@ import {
   politicalComboToPracticeQuestion,
   uid,
 } from '@xingce/core';
-import { triggerHaptic } from '../utils/nativeBridge';
+import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
 import { stableOptionOrder } from '../utils/optionOrder';
 import { playCorrectSound, playStageChime, playWrongSound } from '../utils/sound';
@@ -24,6 +25,7 @@ import { useChoiceProgress } from '../utils/choiceProgress';
 import { PracticeResumeCard } from './PracticeResumeCard';
 import { AnswerReview } from './AnswerReview';
 import { QuestionErrataModal, QuestionErrataTarget } from './QuestionErrataModal';
+import { ErrataInlineBanner, OptionAuditCollapse, QuickCauseTagPicker } from './RunnerParityBars';
 
 interface PoliticalComboRunnerProps {
   soundEnabled: boolean;
@@ -54,6 +56,7 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
   const [finished, setFinished] = useState<boolean>(false);
   const [questions, setQuestions] = useState<PoliticalComboQuestion[]>([]);
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
+  const [causeTags, setCauseTags] = useState<Record<string, MistakeCauseTag>>({});
   const progress = useChoiceProgress('political', 'theory', (record, mistakes) => {
     onSavePracticeRecord(record);
     mistakes.forEach(mistake => onMistake?.(mistake));
@@ -64,6 +67,15 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
   useEffect(() => {
     feedback.resetForQuestion();
   }, [idx, current?.id]);
+
+  useEffect(() => {
+    if (!current && !finished) return;
+    return registerBackHandler(() => {
+      setQuestions([]);
+      setFinished(false);
+      return true;
+    });
+  }, [current, finished]);
 
   const displayOptions = useMemo(() => {
     if (!current) return [];
@@ -446,6 +458,33 @@ export const PoliticalComboRunner: React.FC<PoliticalComboRunnerProps> = ({
               {isCorrect ? '判断准确！' : `正确答案：${current.options[current.answerIndex]}（已自动存入错题本）`}
             </div>
             <AnswerReview key={current.id} category="theory" correct={isCorrect} explanation={politicalComboToPracticeQuestion(current).explanation} onKeep={progress.keep} warning={progress.warning} />
+            <ErrataInlineBanner questionId={current.id} moduleKey="theory_combo" />
+            <OptionAuditCollapse options={current.options} answerIndex={current.answerIndex} analysis={current.analysis} />
+            {!isCorrect && onMistake ? (
+              <QuickCauseTagPicker
+                subject="theory"
+                selected={causeTags[current.id] ?? ''}
+                onSelect={(tag) => {
+                  setCauseTags((prev) => ({ ...prev, [current.id]: tag }));
+                  const pq = politicalComboToPracticeQuestion(current);
+                  onMistake({
+                    id: `pol_cause_${current.id}`,
+                    timestamp: Date.now(),
+                    category: 'theory',
+                    subType: 'theory_combo',
+                    subTypeLabel: '政治组合判断',
+                    prompt: pq.prompt,
+                    userAnswer: current.options[selectedOrigIdx ?? 0] ?? '',
+                    expectedAnswer: String(pq.expectedValue),
+                    formula: pq.formula,
+                    explanation: pq.explanation,
+                    mastered: false,
+                    causeTag: tag,
+                    questionSnapshot: pq,
+                  });
+                }}
+              />
+            ) : null}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <button
                 type="button"

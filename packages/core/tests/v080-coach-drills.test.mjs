@@ -229,7 +229,7 @@ test('v0.8.0 advanced drill banks, word-chain grouping, non-mutating shuffle and
   }
 
   assert.equal(DATA_3STEP_CHAIN_DRILLS.length, 30);
-  assert.equal(GRAPHIC_TWIN_BRANCH_DRILLS.length, 24);
+  assert.equal(GRAPHIC_TWIN_BRANCH_DRILLS.length, 40);
   assert.equal(SHENLUN_HIGHLIGHT_TRANSLATE_DRILLS.length, 30);
 
   for (const d of DATA_3STEP_CHAIN_DRILLS) {

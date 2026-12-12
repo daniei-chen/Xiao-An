@@ -13,6 +13,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  MistakeCauseTag,
   MistakeItem,
   PracticeRecord,
   READING_FRAGMENT_DRILLS,
@@ -34,6 +35,7 @@ import { playCorrectSound, playRecordBreakSound, playStageChime, playWrongSound 
 import { useChoiceProgress } from '../utils/choiceProgress';
 import { PracticeResumeCard } from './PracticeResumeCard';
 import { AnswerReview } from './AnswerReview';
+import { ErrataInlineBanner, OptionAuditCollapse, QuickCauseTagPicker } from './RunnerParityBars';
 
 interface ReadingFragmentRunnerProps {
   soundEnabled: boolean;
@@ -77,6 +79,7 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const [savedCardIds, setSavedCardIds] = useState<Set<string>>(() => new Set());
   const [uncertainIds, setUncertainIds] = useState<Set<string>>(() => new Set());
+  const [causeTags, setCauseTags] = useState<Record<string, MistakeCauseTag>>({});
   const [fastFlow, setFastFlow] = useState<boolean>(() => {
     try {
       return localStorage.getItem('xiaoan_fast_flow_v1') === '1';
@@ -682,6 +685,34 @@ export const ReadingFragmentRunner: React.FC<ReadingFragmentRunnerProps> = ({
                 {!isRight ? ' · 已自动带材料记入错题本' : ''}
               </div>
               <AnswerReview key={cur.id} category="idioms" correct={isRight} explanation={readingFragmentToPracticeQuestion(cur).explanation} onKeep={progress.keep} warning={progress.warning} />
+              <ErrataInlineBanner questionId={cur.id} moduleKey="reading_fragment" />
+              <OptionAuditCollapse options={cur.options} answerIndex={cur.answerIndex} analysis={cur.analysis} />
+              {!isRight && onAddMistakes ? (
+                <QuickCauseTagPicker
+                  subject="idioms"
+                  selected={causeTags[cur.id] ?? ''}
+                  onSelect={(tag) => {
+                    setCauseTags((prev) => ({ ...prev, [cur.id]: tag }));
+                    onAddMistakes([
+                      {
+                        id: `rf_cause_${cur.id}`,
+                        timestamp: Date.now(),
+                        category: 'idioms',
+                        subType: 'reading_fragment',
+                        subTypeLabel: '片段阅读',
+                        prompt: cur.passage,
+                        userAnswer: cur.options[pickedIndex!] ?? '',
+                        expectedAnswer: cur.options[cur.answerIndex] ?? '',
+                        formula: cur.questionType,
+                        explanation: cur.analysis,
+                        mastered: false,
+                        causeTag: tag,
+                        questionSnapshot: readingFragmentToPracticeQuestion(cur),
+                      },
+                    ]);
+                  }}
+                />
+              ) : null}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                   <button

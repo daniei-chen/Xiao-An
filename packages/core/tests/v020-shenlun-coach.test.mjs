@@ -55,8 +55,8 @@ test('Wave 4 · 篇幅预算分配器与 20 公文 / 12 辩证 / 50 工坊题结
   assert.equal(SHENLUN_DOC_20_CHECKLIST.length, 20);
   assert.equal(new Set(SHENLUN_DOC_20_CHECKLIST.map((d) => d.id)).size, 20);
 
-  assert.equal(SHENLUN_DIALECTICAL_ESSAYS.length, 12);
-  assert.equal(new Set(SHENLUN_DIALECTICAL_ESSAYS.map((e) => e.id)).size, 12);
+  assert.equal(SHENLUN_DIALECTICAL_ESSAYS.length, 24);
+  assert.equal(new Set(SHENLUN_DIALECTICAL_ESSAYS.map((e) => e.id)).size, 24);
 
   assert.equal(SHENLUN_WORKSHOP_V020_EXTRA.length, 15);
   assert.equal(SHENLUN_WORKSHOP_ITEMS.length, 50);

@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.V060_WORKSHOP_ITEMS = exports.SHENLUN_POINT_SPOT_DRILLS = exports.SHENLUN_ERROR_DIAGNOSIS_CASES = exports.V060_FORMAL_TERM_PAIRS = void 0;
+const v100ContentExpansion_js_1 = require("./v100ContentExpansion.js");
 const RAW_TERMS_A_C = [
     ['A', '政府各部门各干各的、没人统筹协调', '跨部门统筹协调机制不健全、协同治理合力尚未充分释放', 'A卷·统筹协调'],
     ['A', '招商引进来之后不管不问、企业落地慢', '项目全周期跟踪服务保障不到位、要素落地效能偏低', 'A卷·营商环境'],
@@ -258,6 +259,7 @@ exports.SHENLUN_POINT_SPOT_DRILLS = [
             ],
         };
     }),
+    ...v100ContentExpansion_js_1.V100_SHENLUN_POINT_SPOT_EXTRA,
 ];
 exports.V060_WORKSHOP_ITEMS = [
     // 归纳概括新增 4 题（补齐至 7 题）

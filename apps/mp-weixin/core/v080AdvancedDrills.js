@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.SHENLUN_HIGHLIGHT_TRANSLATE_DRILLS = exports.GRAPHIC_TWIN_BRANCH_DRILLS = exports.DATA_3STEP_CHAIN_DRILLS = void 0;
 exports.shuffleDrillOptions = shuffleDrillOptions;
 exports.buildWordExamChainBatches = buildWordExamChainBatches;
+const v100ContentExpansion_js_1 = require("./v100ContentExpansion.js");
 const idiomContextDrills_js_1 = require("./idiomContextDrills.js");
 const verbalCorpus_js_1 = require("./verbalCorpus.js");
 /**
@@ -1245,6 +1246,7 @@ exports.GRAPHIC_TWIN_BRANCH_DRILLS = [
         oneLineVerdict: '面数全相等时别慌！这是面细化黄金信号：① 盯最大面特征/相似外框（图A）；② 数三角形面/相同形状面个数（图B）！',
         detailExplanation: '面上常考的“全等面数破局三件套”：1. 最大面/最小面的边数或与外框相似；2. 面的形状分布（例如全都是三角形面，或有几个相同三角形）；3. 每个面相接边数。',
     },
+    ...v100ContentExpansion_js_1.V100_GRAPHIC_TWIN_BRANCH_EXTRA,
 ];
 /**
  * 30 Shenlun micro-paragraph highlight-to-normative-term translation drills.

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   DataAnalysisSet,
+  MistakeCauseTag,
   MistakeItem,
   PracticeRecord,
   UserPreferences,
@@ -26,6 +27,7 @@ import { useViewport } from '../hooks/useViewport';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
 import { QuestionErrataModal, QuestionErrataTarget } from './QuestionErrataModal';
+import { ErrataInlineBanner, OptionAuditCollapse, QuickCauseTagPicker } from './RunnerParityBars';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 
 interface DataAnalysisSetRunnerProps {
@@ -59,6 +61,7 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const [savedCardIds, setSavedCardIds] = useState<string[]>([]);
   const [uncertainIds, setUncertainIds] = useState<string[]>([]);
+  const [causeTags, setCauseTags] = useState<Record<string, MistakeCauseTag>>({});
   const [qIdx, setQIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [materialCollapsed, setMaterialCollapsed] = useState(false);
@@ -488,6 +491,49 @@ export const DataAnalysisSetRunner: React.FC<DataAnalysisSetRunnerProps> = ({
           <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7, marginTop: 4 }}>
             {q.explanation}
           </div>
+          <ErrataInlineBanner questionId={q.id} moduleKey={q.subType || 'da_set'} />
+          {q.options && q.options.length > 0 ? (
+            <OptionAuditCollapse
+              options={q.options.map((o) => o.label)}
+              answerIndex={Math.max(
+                0,
+                q.options.findIndex((o) => o.id === String(q.expectedValue) || o.label === String(q.expectedValue))
+              )}
+              analysis={q.explanation}
+            />
+          ) : null}
+          {!isCurrentCorrect && onMistake ? (
+            <QuickCauseTagPicker
+              subject="data_analysis"
+              selected={causeTags[q.id] ?? ''}
+              onSelect={(tag) => {
+                setCauseTags((prev) => ({ ...prev, [q.id]: tag }));
+                const existingMis = [...recordedMistakesRef.current].reverse().find((m) => m.prompt === q.prompt);
+                const nextMis: MistakeItem = existingMis
+                  ? { ...existingMis, causeTag: tag }
+                  : {
+                      id: `da_cause_${q.id}`,
+                      timestamp: Date.now(),
+                      category: 'data_analysis',
+                      subType: q.subType,
+                      subTypeLabel: q.subTypeLabel,
+                      prompt: q.prompt,
+                      materialText: q.materialText,
+                      userAnswer: String(chosenId ?? ''),
+                      expectedAnswer: `${String(q.expectedValue)}${q.unit ?? ''}`,
+                      formula: q.formula,
+                      explanation: q.explanation,
+                      mastered: false,
+                      causeTag: tag,
+                      questionSnapshot: q,
+                    };
+                recordedMistakesRef.current = recordedMistakesRef.current.map((m) =>
+                  m.id === nextMis.id ? nextMis : m
+                );
+                onMistake(nextMis);
+              }}
+            />
+          ) : null}
           <div style={{ marginTop: 8 }}>
             <button
               type="button"

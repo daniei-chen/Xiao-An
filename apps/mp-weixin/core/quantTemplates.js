@@ -655,6 +655,18 @@ const QUANT_GENERATORS = {
     empty_bottle: () => (0, quantV020Templates_js_1.buildQuantV020Question)('empty_bottle', (p) => buildQuantChoice({ ...p })),
     tournament_draw: () => (0, quantV020Templates_js_1.buildQuantV020Question)('tournament_draw', (p) => buildQuantChoice({ ...p })),
     sequence_construct: () => (0, quantV020Templates_js_1.buildQuantV020Question)('sequence_construct', (p) => buildQuantChoice({ ...p })),
+    solution_mix: () => (0, quantV020Templates_js_1.buildQuantV020Question)('solution_mix', (p) => buildQuantChoice({ ...p })),
+    linear_opt: () => (0, quantV020Templates_js_1.buildQuantV020Question)('linear_opt', (p) => buildQuantChoice({ ...p })),
+    boat_roundtrip: () => (0, quantV020Templates_js_1.buildQuantV020Question)('boat_roundtrip', (p) => buildQuantChoice({ ...p })),
+    ring_track: () => (0, quantV020Templates_js_1.buildQuantV020Question)('ring_track', (p) => buildQuantChoice({ ...p })),
+    reverse_prob: () => (0, quantV020Templates_js_1.buildQuantV020Question)('reverse_prob', (p) => buildQuantChoice({ ...p })),
+    geom_scale: () => (0, quantV020Templates_js_1.buildQuantV020Question)('geom_scale', (p) => buildQuantChoice({ ...p })),
+    indefinite_eq: () => (0, quantV020Templates_js_1.buildQuantV020Question)('indefinite_eq', (p) => buildQuantChoice({ ...p })),
+    matrix_square: () => (0, quantV020Templates_js_1.buildQuantV020Question)('matrix_square', (p) => buildQuantChoice({ ...p })),
+    weekday_year: () => (0, quantV020Templates_js_1.buildQuantV020Question)('weekday_year', (p) => buildQuantChoice({ ...p })),
+    drawer_worst: () => (0, quantV020Templates_js_1.buildQuantV020Question)('drawer_worst', (p) => buildQuantChoice({ ...p })),
+    harmonic_avg: () => (0, quantV020Templates_js_1.buildQuantV020Question)('harmonic_avg', (p) => buildQuantChoice({ ...p })),
+    piecewise_fee: () => (0, quantV020Templates_js_1.buildQuantV020Question)('piecewise_fee', (p) => buildQuantChoice({ ...p })),
 };
 function generateQuantTemplateBatch(topic = 'all', count = 10) {
     if (!Number.isInteger(count) || count < 0) {

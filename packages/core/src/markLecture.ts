@@ -4,6 +4,7 @@
  * Every {{...}} span preserves the exact blue-highlighted exam keypoints from the original lecture
  * for interactive tap-to-reveal / tap-to-hide cloze memorization.
  */
+import { V100_POL_ECON_EXTRA } from './v100ContentExpansion.js';
 
 export interface MarkLectureTopic {
   id: string;
@@ -2001,5 +2002,6 @@ export const POL_ECON_QUIZZES: LecturePracticeQuiz[] = [
     ],
     "answerIndex": 0,
     "explanation": "A 正确：价值尺度只需观念上的货币（如标价签）。B 错：货币流通以商品流通为基础；C 错：“蓄水池”是贮藏手段的作用；D 错：债权债务关系对应支付手段。"
-  }
+  },
+  ...V100_POL_ECON_EXTRA,
 ];

@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.buildReflexSprintPool = buildReflexSprintPool;
 exports.buildFragmentMixBatch = buildFragmentMixBatch;
 exports.recommendTargetedMicroDrill = recommendTargetedMicroDrill;
 /* ============================================================================
@@ -18,6 +19,9 @@ const v060ReflexMicro_js_1 = require("./v060ReflexMicro.js");
 const v070ReflexScience_js_1 = require("./v070ReflexScience.js");
 const v070ReflexHumanities_js_1 = require("./v070ReflexHumanities.js");
 const v080AdvancedDrills_js_1 = require("./v080AdvancedDrills.js");
+const genesisDrills_js_1 = require("./genesisDrills.js");
+const shenlun_js_1 = require("./shenlun.js");
+const v100MegaContent_js_1 = require("./v100MegaContent.js");
 function fromVerbalPair(perCount) {
     return (0, v030VerbalJudgmentMicro_js_1.buildVerbalPairNuanceBatch)('all', perCount).map((d) => ({
         id: d.id,
@@ -271,6 +275,142 @@ function fromShenlunTranslate(perCount) {
         };
     });
 }
+function fromLawScenario(perCount) {
+    return (0, cognitive_js_1.shuffleArray)(genesisDrills_js_1.LAW_SCENARIO_DRILLS)
+        .slice(0, perCount)
+        .map((d) => {
+        const shuffled = (0, v080AdvancedDrills_js_1.shuffleDrillOptions)(d.options, d.answerIndex);
+        return {
+            id: d.id,
+            sourceModule: '法条实务情景',
+            category: 'common_sense',
+            tagLabel: `${d.lawTag} · ${d.legalBasis}`,
+            prompt: d.scenario,
+            options: shuffled.options,
+            answerIndex: shuffled.answerIndex,
+            oneLineVerdict: `${d.legalBasis}：${d.options[d.answerIndex]}`,
+            detailExplanation: d.analysis,
+        };
+    });
+}
+function fromQuantKill(perCount) {
+    return (0, cognitive_js_1.shuffleArray)(genesisDrills_js_1.QUANT_INSTANT_KILL_DRILLS)
+        .slice(0, perCount)
+        .map((d) => {
+        const shuffled = (0, v080AdvancedDrills_js_1.shuffleDrillOptions)(d.options, d.answerIndex);
+        return {
+            id: d.id,
+            sourceModule: '数量 5 秒秒杀',
+            category: 'basic_calc',
+            tagLabel: d.methodTag,
+            prompt: d.prompt,
+            options: shuffled.options,
+            answerIndex: shuffled.answerIndex,
+            oneLineVerdict: d.instantTrick,
+            detailExplanation: d.explanation,
+        };
+    });
+}
+function fromDocFormat(perCount) {
+    return (0, cognitive_js_1.shuffleArray)(shenlun_js_1.DOC_FORMAT_QUIZ.filter((d) => d.options.length === 4))
+        .slice(0, perCount)
+        .map((d) => {
+        const shuffled = (0, v080AdvancedDrills_js_1.shuffleDrillOptions)(d.options, d.answerIndex);
+        return {
+            id: d.id,
+            sourceModule: '公文格式速判',
+            category: 'shenlun',
+            tagLabel: '公文格式 GB/T 9704',
+            prompt: d.question,
+            options: shuffled.options,
+            answerIndex: shuffled.answerIndex,
+            oneLineVerdict: `规范答案：${d.options[d.answerIndex]}`,
+            detailExplanation: d.explanation,
+        };
+    });
+}
+function megaSubjectToCategory(subject) {
+    if (subject === 'verbal')
+        return 'idioms';
+    if (subject === 'data')
+        return 'data_analysis';
+    if (subject === 'judgment')
+        return 'judgment';
+    return 'theory';
+}
+function megaSubjectLabel(subject) {
+    if (subject === 'verbal')
+        return '精准言语 40';
+    if (subject === 'data')
+        return '精准资料 40';
+    if (subject === 'judgment')
+        return '精准判断 40';
+    return '政法红线 40';
+}
+function fromMegaPrecision(subject, perCount) {
+    const safeCount = Math.max(0, Math.min(perCount, 40));
+    return (0, v100MegaContent_js_1.buildMegaPrecisionBatch)(subject, safeCount).map((d) => ({
+        id: d.id,
+        sourceModule: megaSubjectLabel(d.subject),
+        category: megaSubjectToCategory(d.subject),
+        tagLabel: d.topic,
+        prompt: d.prompt,
+        options: d.options,
+        answerIndex: d.answerIndex,
+        oneLineVerdict: d.oneLineVerdict,
+        detailExplanation: d.detailExplanation,
+        optionAudit: [...d.optionAudit],
+    }));
+}
+/**
+ * 构建 60 秒条件反射极限冲刺题池（优先高区分度 4 选 1 精题 + 混刷微专练）。
+ */
+function buildReflexSprintPool(count = 60) {
+    if (!Number.isInteger(count) || count < 0) {
+        throw new Error(`buildReflexSprintPool: count 必须是 ≥0 的整数，收到 ${String(count)}`);
+    }
+    if (count === 0)
+        return [];
+    const megaPart = fromMegaPrecision('all', Math.min(40, count));
+    const mixNeed = Math.max(0, count - megaPart.length);
+    const mixPart = mixNeed > 0 ? buildFragmentMixBatch(mixNeed) : [];
+    const seen = new Set();
+    const combined = [];
+    for (const item of (0, cognitive_js_1.shuffleArray)([...megaPart, ...mixPart])) {
+        if (seen.has(item.id) || item.options.length < 2 || item.prompt.length > 180)
+            continue;
+        seen.add(item.id);
+        combined.push(item);
+    }
+    // 补齐如果因为短题干筛选略少
+    if (combined.length < count) {
+        for (const d of (0, cognitive_js_1.shuffleArray)([...v100MegaContent_js_1.MEGA_PRECISION_DRILLS])) {
+            if (combined.length >= count)
+                break;
+            if (seen.has(d.id))
+                continue;
+            seen.add(d.id);
+            const batch = (0, v100MegaContent_js_1.buildMegaPrecisionBatch)(d.subject, 1);
+            const one = batch[0];
+            if (one) {
+                combined.push({
+                    id: one.id,
+                    sourceModule: megaSubjectLabel(one.subject),
+                    category: megaSubjectToCategory(one.subject),
+                    tagLabel: one.topic,
+                    prompt: one.prompt,
+                    options: one.options,
+                    answerIndex: one.answerIndex,
+                    oneLineVerdict: one.oneLineVerdict,
+                    detailExplanation: one.detailExplanation,
+                    optionAudit: [...one.optionAudit],
+                });
+            }
+        }
+    }
+    const safeCount = Math.max(0, Math.min(count, combined.length));
+    return combined.slice(0, safeCount);
+}
 function buildFragmentMixBatch(count = 10) {
     if (!Number.isInteger(count) || count < 0) {
         throw new Error(`buildFragmentMixBatch: count 必须是 ≥0 的整数，实际收到 ${count}`);
@@ -304,6 +444,13 @@ function buildFragmentMixBatch(count = 10) {
         fromData3Step(sliceEach),
         fromGraphicTwin(sliceEach),
         fromShenlunTranslate(sliceEach),
+        fromLawScenario(sliceEach),
+        fromQuantKill(sliceEach),
+        fromDocFormat(sliceEach),
+        fromMegaPrecision('verbal', sliceEach),
+        fromMegaPrecision('data', sliceEach),
+        fromMegaPrecision('judgment', sliceEach),
+        fromMegaPrecision('politics_law', sliceEach),
     ]);
     const interleaved = [];
     let round = 0;

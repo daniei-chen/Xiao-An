@@ -817,7 +817,7 @@ test('custom idioms, separate quiz/card tracking, political theory pack, backup 
   }
   assert.equal(actualTopicCount, 55);
   assert.equal(actualBlankCount, MARK_LECTURE_META.totalBlanks);
-  assert.equal(POL_ECON_QUIZZES.length, 15);
+  assert.equal(POL_ECON_QUIZZES.length, 40);
   for (const q of POL_ECON_QUIZZES) {
     assert.equal(q.options.length, 4);
     assert.ok(q.answerIndex >= 0 && q.answerIndex < 4);

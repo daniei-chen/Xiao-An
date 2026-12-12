@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v0.9.0"><img src="https://img.shields.io/badge/最新版本-v0.9.0-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v0.9.0" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/最新版本-v1.0.0-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v1.0.0" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -32,9 +32,16 @@
 
 ---
 
+## v1.0.0 正式旗舰版 · 全模块闭环平权 × 13 项题库深耕 × 跨端墓碑同步 × 架构模块化收官
+
+`v1.0.0` / `versionCode 50` 本地旗舰正式版构建就绪（Release 非调试签名包，沿用原签名证书 `029ce0db5bff74afea2efcc10dff0f1b80a55d874dcf63b6dfde0ceba18d1c0b`）：
+- **全站刷题器与页面体验平权**：为片段阅读、政治组合、资料套组、资料三步、图推双图分流、申论划词转译、公文找茬、申论工坊、行测速算、判断推理、常识判断、数量母题全员统一接入勘误热补丁横幅（`<ErrataInlineBanner />`）、折叠式逐项判据（`<OptionAuditCollapse />`）与错因速记胶囊（`<QuickCauseTagPicker />`），补齐系统返回栈与离线状态/缓存诊断条。
+- **13 项偏薄内容库体系化扩容**：法条场景微专练 `12→40`、数量秒杀题眼 `12→40`、数量母题专题 `24→36`、公文找茬病历 `12→24`、公文格式速测 `16→40`、申论辩证范文 `12→24`、申论材料划点 `20→40`、申论八维对策 `20→40`、政经理论选择 `15→40`、政治易混对比 `16→40`、图推特征触发 `24→40`、图推双图分流 `24→40`、资料分析程序化实时母题 `14→30` 类，言语病句与排序 `20→40`、定义要素拆解 `24→40`、坑点博物馆 `24→40`、真图表找数 `6→14`、言语 X 光 `8→20`，全站离线搜索索引扩至 **13,819 条**。
+- **跨设备删除墓碑同步 × 里程碑与双模板战报**：云同步协议新增 `deletedTombstones`（180 天 TTL + 1,000 条上限）与 `lastBackupExportAt`（14 天备份提醒）；复盘上线 6 项学习里程碑卡与「阶段复盘 / 里程碑」双模板 Canvas 战报图；服务端 `server/index.mjs` 完成 `profileStore` / `serverUtils` / `authSyncRoutes` / `adminRoutes` / `portalStaticRoutes` 清晰拆分，官网下载页新增常见问题手风琴。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v1.0.0)
+
 ## v0.9.0 大版本 · 商业级成熟与信任打磨版（新用户激活 × 勘误热修 × 脱敏诊断 × 同签名 release）
 
-v0.9.0 / `versionCode 49` 已正式发布至 GitHub 与生产环境（同证书 `release` 包 APK 大小为 `10,792,601 B` 且已移除 `debuggable` 标记，SHA-256 为 `a81629541b747fd49834324793407e2d3a86584b62fa7dfd9bf936445619c65e`，签名保持 `029ce0db5bff74afea2efcc10dff0f1b80a55d874dcf63b6dfde0ceba18d1c0b`）：上线新用户 30 秒极简建档弹窗（支持跳过与一键载入 10 张精选起步记忆卡）及空白状态热身入口；打通全栈「纠错 → 轻量勘误热修补丁」闭环（仅同步已核单题勘误备注，保持零全量题库下发）；新增用户主动勾选的脱敏运行诊断上报与管理后台聚合视图；新增《隐私与数据主权说明》（含 38 题待核题库透明隔离说明）、账号同步状态透明度面板、Anki 卡包（`.tsv`）导出与复盘纯本地 Canvas 阶段战报图（`.png`）；补齐微信内置浏览器/iOS Safari 添桌面轻引导、服务端 `server/lib/*` 拆分、`appStoreHelpers.ts` 抽离、`scripts/sign-release-apk.mjs` 外部同证书签名与自动化 CI 模板 `deploy/ci-github-actions.yml`（待授予 GitHub `workflow` 权限后复制到 `.github/workflows/ci.yml` 启用）。离线清单 **128 项** / `30,040,991 B`（`28.65 MB`），首屏 5 文件 gzip `170,981 B`（`167.0 KiB`），全量单测 **366/366**、Node 22 服务端 **35/35**、无头 Chrome E2E **27 路径**零异常零溢出通过（注：本轮构建机 `adb devices` 无在线真机或模拟器）。[GitHub Release](https://github.com/daniei-chen/Xiao-An/releases/tag/v0.9.0) · [完整发布说明](releases/release-notes-v0.9.0.md)
+v0.9.0 / `versionCode 49` 已正式发布至 GitHub 与生产环境（同证书 `release` 包 APK 大小为 `10,792,601 B` 且已移除 `debuggable` 标记，SHA-256 为 `a81629541b747fd49834324793407e2d3a86584b62fa7dfd9bf936445619c65e`，签名保持 `029ce0db5bff74afea2efcc10dff0f1b80a55d874dcf63b6dfde0ceba18d1c0b`）：上线新用户 30 秒极简建档弹窗（支持跳过与一键载入 10 张精选起步记忆卡）及空白状态热身入口；打通全栈「纠错 → 轻量勘误热修补丁」闭环（仅同步已核单题勘误备注，保持零全量题库下发）；新增用户主动勾选的脱敏运行诊断上报与管理后台聚合视图；新增《隐私与数据主权说明》（含 38 题待核题库透明隔离说明）、账号同步状态透明度面板、Anki 卡包（`.tsv`）导出与复盘纯本地 Canvas 阶段战报图（`.png`）；补齐微信内置浏览器/iOS Safari 添桌面轻引导、服务端 `server/lib/*` 拆分、`appStoreHelpers.ts` 抽离、`scripts/sign-release-apk.mjs` 外部同证书签名与自动化 CI 模板 `deploy/ci-github-actions.yml`（待授予 GitHub `workflow` 权限后复制到 `.github/workflows/ci.yml` 启用）。离线清单 **128 项** / `30,040,991 B`（`28.65 MB`），首屏 5 文件 gzip `170,981 B`（`167.0 KiB`），全量单测 **366/366**、Node 22 服务端 **35/35**、无头 Chrome E2E **27 路径**零异常零溢出通过（注：本轮构建机 `adb devices` 无在线真机或模拟器）。[完整发布说明](releases/release-notes-v0.9.0.md)
 
 ## v0.8.0 大版本 · 备考阶段自适应教练 × 错题脱敏闭环 × 高阶肌肉专练 × 单手护眼架构升级
 

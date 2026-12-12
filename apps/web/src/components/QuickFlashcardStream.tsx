@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeftRight, Check, ChevronLeft, Eye, Headphones, Pencil, RotateCcw, Sparkles, Star, Undo2, Volume2 } from 'lucide-react';
-import { parseClozeSegments } from '@xingce/core';
+import { FsrsCardState, FsrsRating, parseClozeSegments, previewFsrsFourRatings } from '@xingce/core';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { speakChinese, stopSpeech } from '../utils/speechEngine';
 import { AudioStudyPlayer } from './AudioStudyPlayer';
@@ -22,6 +22,9 @@ interface QuickFlashcardStreamProps {
   backLabel: string;
   items: QuickFlashcardItem[];
   onRateFsrs?: (cardId: string, known: boolean) => void;
+  onRateFsrsExact?: (cardId: string, rating: FsrsRating) => void;
+  fsrsStates?: Record<string, FsrsCardState>;
+  desiredRetention?: number;
   onToggleStar?: (cardId: string, nextStarred: boolean) => void;
   onEditCard?: (cardId: string, patch: { front: string; back: string; tag: string; deck?: string; mnemonic?: string }) => void;
   initialReverse?: boolean;
@@ -35,6 +38,9 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
   backLabel,
   items,
   onRateFsrs,
+  onRateFsrsExact,
+  fsrsStates,
+  desiredRetention = 0.9,
   onToggleStar,
   onEditCard,
   initialReverse = false,
@@ -50,6 +56,13 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
   const [audioMode, setAudioMode] = useState(false);
   const [reverseMode, setReverseMode] = useState(initialReverse);
   const [clozeMode, setClozeMode] = useState(true);
+  const [fourRateMode, setFourRateMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('xiaoan_flashcard_4rate_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [revealedClozes, setRevealedClozes] = useState<number[]>([]);
   const [editing, setEditing] = useState(false);
   const [editFront, setEditFront] = useState('');
@@ -96,29 +109,35 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
   const clozeSegs = useMemo(() => (faceFrontText ? parseClozeSegments(faceFrontText) : []), [faceFrontText]);
   const hasCloze = useMemo(() => clozeSegs.some((s) => s.isCloze), [clozeSegs]);
 
-  const markKnown = () => {
+  const rateExact = (rating: FsrsRating) => {
     if (!current) return;
     stopSpeech();
-    triggerHaptic('success');
-    onRateFsrs?.(current.id, true);
+    const isKnown = rating >= 3;
+    triggerHaptic(isKnown ? 'success' : 'light');
+    if (onRateFsrsExact) {
+      onRateFsrsExact(current.id, rating);
+    } else {
+      onRateFsrs?.(current.id, isKnown);
+    }
     setUndoStack((prev) => [...prev.slice(-19), { cursor, knownCount, vagueIds }]);
-    setKnownCount((c) => c + 1);
+    if (isKnown) {
+      setKnownCount((c) => c + 1);
+    } else {
+      setVagueIds((prev) => (prev.includes(current.id) ? prev : [...prev, current.id]));
+    }
     setFlipped(false);
     setDragX(0);
     setCursor((i) => i + 1);
   };
 
-  const markVague = () => {
-    if (!current) return;
-    stopSpeech();
-    triggerHaptic('light');
-    onRateFsrs?.(current.id, false);
-    setUndoStack((prev) => [...prev.slice(-19), { cursor, knownCount, vagueIds }]);
-    setVagueIds((prev) => (prev.includes(current.id) ? prev : [...prev, current.id]));
-    setFlipped(false);
-    setDragX(0);
-    setCursor((i) => i + 1);
-  };
+  const markKnown = () => rateExact(3);
+
+  const markVague = () => rateExact(2);
+
+  const fourRatingPreviews = useMemo(
+    () => (current ? previewFsrsFourRatings(fsrsStates?.[current.id], desiredRetention) : []),
+    [current, fsrsStates, desiredRetention]
+  );
 
   const undoLast = () => {
     const prev = undoStack[undoStack.length - 1];
@@ -158,6 +177,9 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         markVague();
+      } else if (fourRateMode && ['1', '2', '3', '4'].includes(e.key)) {
+        e.preventDefault();
+        rateExact(Number(e.key) as FsrsRating);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -170,6 +192,7 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
         title={title}
         backLabel="闪卡"
         items={items}
+        onRateFsrs={onRateFsrs}
         onBack={() => setAudioMode(false)}
       />
     );
@@ -293,6 +316,23 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
           }}
         >
           <Eye size={11} /> {clozeMode ? '蓝字隐藏已开' : '显示完整原文'}
+        </button>
+        <button
+          type="button"
+          className={`chip${fourRateMode ? ' chip--active' : ''}`}
+          style={{ fontSize: 11, padding: '4px 10px' }}
+          onClick={() => {
+            triggerHaptic('light');
+            const next = !fourRateMode;
+            setFourRateMode(next);
+            try {
+              localStorage.setItem('xiaoan_flashcard_4rate_v1', next ? '1' : '0');
+            } catch {
+              // ignore storage error
+            }
+          }}
+        >
+          {fourRateMode ? 'FSRS 4档评分开' : '4档 FSRS'}
         </button>
         {hasCloze && clozeMode ? (
           <button
@@ -574,7 +614,7 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
         </div>
       </div>
 
-      <div className="flash-actions">
+      <div className="flash-actions" style={{ flexWrap: 'wrap' }}>
         {undoStack.length > 0 ? (
           <button
             type="button"
@@ -586,22 +626,41 @@ export const QuickFlashcardStream: React.FC<QuickFlashcardStreamProps> = ({
             <Undo2 size={15} /> 撤回
           </button>
         ) : null}
-        <button
-          type="button"
-          className="btn btn-tonal btn-pill"
-          style={{ flex: 1, padding: '12px', fontSize: 14 }}
-          onClick={markVague}
-        >
-          <Sparkles size={15} /> 模糊再背 (←)
-        </button>
-        <button
-          type="button"
-          className="btn btn-primary btn-pill"
-          style={{ flex: 1, padding: '12px', fontSize: 14 }}
-          onClick={markKnown}
-        >
-          <Check size={15} /> 秒懂过关 (→)
-        </button>
+        {fourRateMode && fourRatingPreviews.length === 4 ? (
+          fourRatingPreviews.map((item) => (
+            <button
+              key={item.rating}
+              type="button"
+              className={`btn btn-pill ${item.rating >= 3 ? 'btn-primary' : 'btn-tonal'}`}
+              style={{ flex: 1, minWidth: 72, padding: '10px 6px', fontSize: 12, display: 'flex', flexDirection: 'column', gap: 2 }}
+              onClick={() => rateExact(item.rating)}
+            >
+              <strong>
+                {item.rating}·{item.label}
+              </strong>
+              <span style={{ fontSize: 10, opacity: 0.85 }}>{item.intervalLabel}</span>
+            </button>
+          ))
+        ) : (
+          <>
+            <button
+              type="button"
+              className="btn btn-tonal btn-pill"
+              style={{ flex: 1, padding: '12px', fontSize: 14 }}
+              onClick={markVague}
+            >
+              <Sparkles size={15} /> 模糊再背 (←)
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-pill"
+              style={{ flex: 1, padding: '12px', fontSize: 14 }}
+              onClick={markKnown}
+            >
+              <Check size={15} /> 秒懂过关 (→)
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

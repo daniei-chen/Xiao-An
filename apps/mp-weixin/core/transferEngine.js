@@ -22,7 +22,7 @@ const DATA_ANALYSIS_PROCEDURAL_SKILLS = dataAnalysis_js_1.DATA_ANALYSIS_ITEMS
     skillId: item.id,
     label: `资料·${item.label}`,
     category: 'data_analysis',
-    matchSubTypes: item.id === 'cagr' ? ['cagr', 'inter_year_growth'] : [item.id],
+    matchSubTypes: [item.id],
 }));
 const QUANT_PROCEDURAL_SKILLS = quantTemplates_js_1.QUANT_TEMPLATE_TOPICS.map((topic) => ({
     skillId: `quant_${topic.id}`,

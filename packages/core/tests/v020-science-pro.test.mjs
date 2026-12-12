@@ -48,9 +48,9 @@ test('v0.2.0 Wave 3：考场四大估算法教练精确匹配百化分并推荐�
   assert.ok(report.strategies.some((s) => s.id === 'fraction' && s.recommended));
 });
 
-test('v0.2.0 Wave 3：数量关系扩至 24 大母题（+8 新母题三步脚手架）且迁移引擎达 209 考点', () => {
-  assert.equal(QUANT_V020_TOPICS.length, 8);
-  assert.equal(QUANT_TEMPLATE_TOPICS.length, 24);
+test('v0.2.0 Wave 3：数量关系扩至 36 大母题且迁移引擎持续扩容', () => {
+  assert.equal(QUANT_V020_TOPICS.length, 20);
+  assert.equal(QUANT_TEMPLATE_TOPICS.length, 36);
   assert.ok(TRANSFER_SKILL_SUMMARY.total >= 209);
 
   for (const t of QUANT_V020_TOPICS) {

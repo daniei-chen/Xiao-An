@@ -3,6 +3,7 @@ import { Cloud, Copy, Database, Download, RotateCcw, ShieldCheck, Trash2, Upload
 import {
   SyncDiffSummary,
   SyncPayload,
+  computeBackupReminderState,
   computeSyncDiffSummary,
   exportPersonalAssetsToAnkiTsv,
   sanitizeImportedPayload,
@@ -30,6 +31,7 @@ interface BackupSectionProps {
   onImportJson: (text: string) => { ok: boolean; summary?: string };
   onClearRecords: () => void;
   onOpenPrivacyModal?: () => void;
+  onMarkBackupExported?: () => void;
 }
 
 /**
@@ -47,6 +49,7 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
   onImportJson,
   onClearRecords,
   onOpenPrivacyModal,
+  onMarkBackupExported,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [backupMsg, setBackupMsg] = useState<string>('');
@@ -56,6 +59,12 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
   const [cloudStats, setCloudStats] = useState<CloudSyncStats | null>(null);
   const [cloudLoading, setCloudLoading] = useState(false);
   const [nativeStats] = useState(() => getNativeStorageStats());
+  const [cacheDiag, setCacheDiag] = useState<{ lsKb: number; cacheCount: number; msg: string }>({
+    lsKb: 0,
+    cacheCount: 0,
+    msg: '',
+  });
+  const backupReminder = computeBackupReminderState(payload);
   const [pendingImport, setPendingImport] = useState<{
     rawText: string;
     diff: SyncDiffSummary;
@@ -83,6 +92,64 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
   }, [isSignedIn]);
 
   useEffect(() => {
+    let cancelled = false;
+    const calcDiag = async () => {
+      let lsBytes = 0;
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k) lsBytes += (localStorage.getItem(k)?.length ?? 0) * 2;
+        }
+      } catch {
+        // ignore
+      }
+      let cacheCount = 0;
+      try {
+        if (typeof caches !== 'undefined') {
+          const names = await caches.keys();
+          for (const name of names) {
+            const c = await caches.open(name);
+            const keys = await c.keys();
+            cacheCount += keys.length;
+          }
+        }
+      } catch {
+        // ignore
+      }
+      if (!cancelled) {
+        setCacheDiag((prev) => ({
+          ...prev,
+          lsKb: Math.round((lsBytes / 1024) * 10) / 10,
+          cacheCount,
+        }));
+      }
+    };
+    void calcDiag();
+    return () => {
+      cancelled = true;
+    };
+  }, [payload.updatedAt]);
+
+  const handleClearStaticCaches = async () => {
+    try {
+      if (typeof caches !== 'undefined') {
+        const names = await caches.keys();
+        await Promise.all(names.map((n) => caches.delete(n)));
+      }
+      setCacheDiag((prev) => ({
+        ...prev,
+        cacheCount: 0,
+        msg: '已清理离线静态资源缓存（所有学习进度、错题与记忆卡丝毫无损），下次联网自动拉取最新资产',
+      }));
+    } catch {
+      setCacheDiag((prev) => ({
+        ...prev,
+        msg: '当前环境无需清理或暂不支持 CacheStorage 操作',
+      }));
+    }
+  };
+
+  useEffect(() => {
     if (!jsonSheetOpen) return;
     return registerBackHandler(() => {
       setJsonSheetOpen(false);
@@ -100,6 +167,7 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
       a.download = 'xiaoan-backup-' + new Date().toISOString().slice(0, 10) + '.json';
       a.click();
       URL.revokeObjectURL(url);
+      onMarkBackupExported?.();
       setBackupMsg('已触发 JSON 备份下载（若手机端未弹出下载，可点击下方「复制文本备份」）');
     } catch {
       setJsonSheetOpen(true);
@@ -109,6 +177,7 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
   const handleCopyJson = async () => {
     try {
       await navigator.clipboard.writeText(JSON.stringify(payload));
+      onMarkBackupExported?.();
       setBackupMsg('完整数据 JSON 已复制到剪贴板');
     } catch {
       setJsonSheetOpen(true);
@@ -127,6 +196,7 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
       a.download = 'xiaoan-anki-' + new Date().toISOString().slice(0, 10) + '.tsv';
       a.click();
       URL.revokeObjectURL(url);
+      onMarkBackupExported?.();
       setBackupMsg(`已导出 Anki 卡包 (.tsv)：含 ${cards.length} 张记忆卡与活跃错题`);
     } catch {
       void navigator.clipboard?.writeText(tsv).then(() => {
@@ -227,6 +297,11 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
 
       <div className="section-label">本地备份与清理</div>
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {backupReminder.shouldRemind ? (
+          <div className="v090-patch-box" style={{ marginTop: 0 }} role="status">
+            <strong>定期备份提醒</strong>：{backupReminder.message}
+          </div>
+        ) : null}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <button type="button" className="btn" onClick={handleExport}>
             <Download size={15} /> 导出 JSON
@@ -541,14 +616,32 @@ export const BackupSection: React.FC<BackupSectionProps> = ({
                   const clean = pasteJsonText.trim();
                   setJsonSheetOpen(false);
                   stageImportPreview(clean);
-                }}
-              >
-                核对差异并导入
-              </button>
-            </div>
+              }}
+            >
+              核对差异并导入
+            </button>
           </div>
         </div>
+      </div>
+    ) : null}
+
+    <div className="section-label">存储与离线缓存诊断</div>
+    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+        本机存储占约 <strong>{cacheDiag.lsKb} KB</strong> · 已缓存离线静态资源 <strong>{cacheDiag.cacheCount}</strong> 项 · 删除墓碑 <strong>{Object.keys(payload.deletedTombstones ?? {}).length}</strong> 条
+      </div>
+      <button
+        type="button"
+        className="btn btn-tonal"
+        style={{ fontSize: 13 }}
+        onClick={() => void handleClearStaticCaches()}
+      >
+        <ShieldCheck size={14} /> 清理静态资源缓存（绝不删除学习记录）
+      </button>
+      {cacheDiag.msg ? (
+        <div style={{ fontSize: 12, color: 'var(--accent)', lineHeight: 1.5 }}>{cacheDiag.msg}</div>
       ) : null}
-    </>
-  );
+    </div>
+  </>
+);
 };

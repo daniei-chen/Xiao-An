@@ -1,6 +1,7 @@
 import { shuffleArray } from './cognitive.js';
 import { PracticeQuestion, QuestionOption } from './types.js';
 import { CONFUSABLE_WORD_PAIRS } from './readingFragments.js';
+import { V100_VERBAL_SENTENCE_EXTRA } from './v100Wave2Expansion.js';
 
 /* ============================================================================
  * 言语专项拓展（病句辨析 10 题 + 语句排序 10 题 + 易混双胞胎快刷）
@@ -254,6 +255,7 @@ export const VERBAL_SENTENCE_DRILLS: VerbalSentenceDrill[] = [
     rule: '现象出圈 → “但”出隐忧 → 点出转型主题 → “这要求”给办法 → “毕竟”收尾论证',
     analysis: '③交代多地文旅爆红背景，④转折暴露同质化、服务短板等隐忧，⑤由③④抽象出“从网红走向长红”的核心命题，①用“这要求”给出抓手，②以“毕竟”解释长红底层逻辑收尾。',
   },
+  ...V100_VERBAL_SENTENCE_EXTRA,
 ];
 
 export function buildVerbalSentenceBatch(

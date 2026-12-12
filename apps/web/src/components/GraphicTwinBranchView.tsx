@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BookmarkPlus, CheckCircle2, ChevronRight, Flag, RotateCcw, XCircle } from 'lucide-react';
 import {
   CustomMemoryCard,
   GRAPHIC_TWIN_BRANCH_DRILLS,
+  MistakeCauseTag,
   MistakeItem,
   PracticeRecord,
   shuffleDrillOptions,
@@ -11,7 +12,8 @@ import { SubpageNav } from './ui/SubpageNav';
 import { GraphicReasoningSvg } from './GraphicReasoningSvg';
 import { SettlementRing } from './SettlementRing';
 import { QuestionErrataModal, QuestionErrataTarget } from './QuestionErrataModal';
-import { triggerHaptic } from '../utils/nativeBridge';
+import { ErrataInlineBanner, OptionAuditCollapse, QuickCauseTagPicker } from './RunnerParityBars';
+import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
 
 interface GraphicTwinBranchViewProps {
@@ -46,6 +48,22 @@ export const GraphicTwinBranchView: React.FC<GraphicTwinBranchViewProps> = ({
   const [done, setDone] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
+  const [causeTags, setCauseTags] = useState<Record<string, MistakeCauseTag>>({});
+  const lastMistakeIdRef = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    return registerBackHandler(() => {
+      if (cursor > 0 || done) {
+        setCursor(0);
+        setChosen(null);
+        setCorrectCount(0);
+        setDone(false);
+        return true;
+      }
+      onBack();
+      return true;
+    });
+  }, [cursor, done, onBack]);
 
   const current = drills[cursor];
   if (!current) return null;
@@ -61,8 +79,10 @@ export const GraphicTwinBranchView: React.FC<GraphicTwinBranchViewProps> = ({
     } else {
       triggerHaptic('error');
       playWrongSound(soundEnabled);
+      const misId = `gtb_${current.id}_${Date.now()}`;
+      lastMistakeIdRef.current[current.id] = misId;
       onMistake({
-        id: `gtb_${current.id}_${Date.now()}`,
+        id: misId,
         timestamp: Date.now(),
         category: 'judgment',
         subType: 'graphic_twin',
@@ -117,6 +137,33 @@ export const GraphicTwinBranchView: React.FC<GraphicTwinBranchViewProps> = ({
     });
     setSavedNotice('已收进记忆卡');
   };
+
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || done || errataTarget) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (document.querySelector('.modal-backdrop')) return;
+    const map: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3, A: 0, B: 1, C: 2, D: 3 };
+    const up = e.key.toUpperCase();
+    const mapped = map[up];
+    if (mapped !== undefined && chosen === null && mapped < current.options.length) {
+      e.preventDefault();
+      handleChoose(mapped);
+    } else if (chosen !== null && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      handleNext();
+    } else if (chosen !== null && up === 'S' && onSaveCard) {
+      e.preventDefault();
+      handleSaveCard();
+    }
+  };
+
+  useEffect(() => {
+    const fn = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener('keydown', fn);
+    return () => window.removeEventListener('keydown', fn);
+  }, []);
 
   return (
     <div className="app-shell app-shell--no-tab subject-page">
@@ -215,6 +262,35 @@ export const GraphicTwinBranchView: React.FC<GraphicTwinBranchViewProps> = ({
               <div style={{ fontSize: 13, lineHeight: 1.7, color: 'var(--text-secondary)' }}>
                 {current.detailExplanation}
               </div>
+              <ErrataInlineBanner questionId={current.id} moduleKey="graphic_twin" />
+              <OptionAuditCollapse
+                options={current.options}
+                answerIndex={current.answerIndex}
+                analysis={current.detailExplanation}
+              />
+              {chosen !== current.answerIndex ? (
+                <QuickCauseTagPicker
+                  subject="judgment"
+                  selected={causeTags[current.id] ?? ''}
+                  onSelect={(tag) => {
+                    setCauseTags((prev) => ({ ...prev, [current.id]: tag }));
+                    onMistake({
+                      id: lastMistakeIdRef.current[current.id] ?? `gtb_cause_${current.id}`,
+                      timestamp: Date.now(),
+                      category: 'judgment',
+                      subType: 'graphic_twin',
+                      subTypeLabel: `双图分流树 · ${current.pairTitle}`,
+                      prompt: current.prompt,
+                      userAnswer: current.options[chosen ?? 0] ?? '',
+                      expectedAnswer: current.options[current.answerIndex] ?? '',
+                      formula: current.oneLineVerdict,
+                      explanation: current.detailExplanation,
+                      mastered: false,
+                      causeTag: tag,
+                    });
+                  }}
+                />
+              ) : null}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
                 {onSaveCard && (
                   <button type="button" className="btn btn-sm" onClick={handleSaveCard}>
@@ -249,7 +325,7 @@ export const GraphicTwinBranchView: React.FC<GraphicTwinBranchViewProps> = ({
       ) : (
         <div className="card" style={{ padding: 20, borderRadius: 24, textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
           <SettlementRing acc={Math.round((correctCount / drills.length) * 100)} />
-          <strong style={{ fontSize: 16 }}>24 组双图分流树训练完成</strong>
+          <strong style={{ fontSize: 16 }}>{drills.length} 组双图分流树训练完成</strong>
           <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
             3 秒分流判断命中 {correctCount} / {drills.length} 组
           </span>

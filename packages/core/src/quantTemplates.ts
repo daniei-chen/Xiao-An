@@ -728,6 +728,18 @@ const QUANT_GENERATORS: Record<QuantTemplateTopic, () => PracticeQuestion> = {
   empty_bottle: () => buildQuantV020Question('empty_bottle', (p) => buildQuantChoice({ ...p })),
   tournament_draw: () => buildQuantV020Question('tournament_draw', (p) => buildQuantChoice({ ...p })),
   sequence_construct: () => buildQuantV020Question('sequence_construct', (p) => buildQuantChoice({ ...p })),
+  solution_mix: () => buildQuantV020Question('solution_mix', (p) => buildQuantChoice({ ...p })),
+  linear_opt: () => buildQuantV020Question('linear_opt', (p) => buildQuantChoice({ ...p })),
+  boat_roundtrip: () => buildQuantV020Question('boat_roundtrip', (p) => buildQuantChoice({ ...p })),
+  ring_track: () => buildQuantV020Question('ring_track', (p) => buildQuantChoice({ ...p })),
+  reverse_prob: () => buildQuantV020Question('reverse_prob', (p) => buildQuantChoice({ ...p })),
+  geom_scale: () => buildQuantV020Question('geom_scale', (p) => buildQuantChoice({ ...p })),
+  indefinite_eq: () => buildQuantV020Question('indefinite_eq', (p) => buildQuantChoice({ ...p })),
+  matrix_square: () => buildQuantV020Question('matrix_square', (p) => buildQuantChoice({ ...p })),
+  weekday_year: () => buildQuantV020Question('weekday_year', (p) => buildQuantChoice({ ...p })),
+  drawer_worst: () => buildQuantV020Question('drawer_worst', (p) => buildQuantChoice({ ...p })),
+  harmonic_avg: () => buildQuantV020Question('harmonic_avg', (p) => buildQuantChoice({ ...p })),
+  piecewise_fee: () => buildQuantV020Question('piecewise_fee', (p) => buildQuantChoice({ ...p })),
 };
 
 export function generateQuantTemplateBatch(

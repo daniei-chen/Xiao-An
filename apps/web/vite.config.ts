@@ -133,6 +133,15 @@ export default defineConfig({
           if (normId.includes('/packages/core/') && normId.includes('/v090MaturityOs.')) {
             return 'data-v090-maturity';
           }
+          if (normId.includes('/packages/core/') && (normId.includes('/v100ContentExpansion.') || normId.includes('/v100Wave2Expansion.'))) {
+            return 'data-v100-expansion';
+          }
+          if (normId.includes('/packages/core/') && normId.includes('/v100ReleaseEngine.')) {
+            return 'data-v100-release';
+          }
+          if (normId.includes('/packages/core/') && (normId.includes('/v100MegaContent.') || normId.includes('/v100MegaEngine.'))) {
+            return 'data-v100-mega';
+          }
           if (
             normId.includes('/packages/core/') &&
             (normId.includes('/commonSense.') ||

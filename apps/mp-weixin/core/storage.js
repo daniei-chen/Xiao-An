@@ -410,7 +410,55 @@ function sanitizeImportedPayload(raw) {
             ? { ...exports.DEFAULT_PROFILE, ...obj.profile }
             : { ...exports.DEFAULT_PROFILE },
         ...(sanitizeAuxiliaryState(obj.auxiliaryState) ? { auxiliaryState: sanitizeAuxiliaryState(obj.auxiliaryState) } : {}),
+        ...(sanitizeDeletedTombstones(obj.deletedTombstones, now)
+            ? { deletedTombstones: sanitizeDeletedTombstones(obj.deletedTombstones, now) }
+            : {}),
+        ...(typeof obj.lastBackupExportAt === 'number' &&
+            Number.isFinite(obj.lastBackupExportAt) &&
+            obj.lastBackupExportAt > 0 &&
+            obj.lastBackupExportAt <= now + 86400000
+            ? { lastBackupExportAt: obj.lastBackupExportAt }
+            : {}),
     };
+}
+const TOMBSTONE_MAX_ENTRIES = 1000;
+const TOMBSTONE_TTL_MS = 180 * 86400000;
+function sanitizeDeletedTombstones(raw, nowMs = Date.now()) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+        return undefined;
+    const cutoff = Math.max(0, nowMs - TOMBSTONE_TTL_MS);
+    const entries = [];
+    for (const [k, v] of Object.entries(raw)) {
+        if (!k || FORBIDDEN_KEYS.has(k) || k.length > 120)
+            continue;
+        if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0)
+            continue;
+        const ts = Math.min(v, nowMs);
+        if (ts < cutoff)
+            continue;
+        entries.push([k, ts]);
+    }
+    if (entries.length === 0)
+        return undefined;
+    entries.sort((a, b) => b[1] - a[1]);
+    const out = {};
+    for (const [k, v] of entries.slice(0, TOMBSTONE_MAX_ENTRIES)) {
+        out[k] = v;
+    }
+    return out;
+}
+function mergeDeletedTombstones(a, b, nowMs = Date.now()) {
+    const sa = sanitizeDeletedTombstones(a, nowMs);
+    const sb = sanitizeDeletedTombstones(b, nowMs);
+    if (!sa && !sb)
+        return undefined;
+    const combined = { ...(sa ?? {}) };
+    for (const [k, v] of Object.entries(sb ?? {})) {
+        const prev = combined[k] ?? 0;
+        if (v > prev)
+            combined[k] = v;
+    }
+    return sanitizeDeletedTombstones(combined, nowMs);
 }
 function sanitizeIdList(raw, maxLen = 300) {
     if (!Array.isArray(raw))
@@ -535,6 +583,39 @@ function sanitizeDailyReminder(raw) {
     const minute = typeof obj.minute === 'number' && Number.isInteger(obj.minute) ? Math.max(0, Math.min(59, obj.minute)) : 30;
     return { enabled: obj.enabled, hour, minute };
 }
+function sanitizeReflexSprintBest(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+        return undefined;
+    const obj = raw;
+    const bestScore = typeof obj.bestScore === 'number' && Number.isFinite(obj.bestScore) && obj.bestScore >= 0
+        ? Math.round(obj.bestScore)
+        : -1;
+    const bestStreak = typeof obj.bestStreak === 'number' && Number.isFinite(obj.bestStreak) && obj.bestStreak >= 0
+        ? Math.round(obj.bestStreak)
+        : 0;
+    const bestAccuracy = typeof obj.bestAccuracy === 'number' && Number.isFinite(obj.bestAccuracy)
+        ? Math.max(0, Math.min(100, Math.round(obj.bestAccuracy)))
+        : 0;
+    const avgMs = typeof obj.avgMs === 'number' && Number.isFinite(obj.avgMs) && obj.avgMs > 0
+        ? Math.round(obj.avgMs)
+        : 0;
+    const totalRuns = typeof obj.totalRuns === 'number' && Number.isFinite(obj.totalRuns) && obj.totalRuns >= 0
+        ? Math.round(obj.totalRuns)
+        : 0;
+    const updatedAt = typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) && obj.updatedAt > 0
+        ? obj.updatedAt
+        : 0;
+    if (bestScore < 0 && totalRuns <= 0)
+        return undefined;
+    return {
+        bestScore: Math.max(0, bestScore),
+        bestStreak,
+        bestAccuracy,
+        avgMs,
+        totalRuns,
+        updatedAt,
+    };
+}
 function sanitizeAuxiliaryState(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw))
         return undefined;
@@ -549,6 +630,7 @@ function sanitizeAuxiliaryState(raw) {
     const drillPrefs = sanitizeDrillPrefs(obj.drillPrefs);
     const customMemoryCards = sanitizeCustomMemoryCards(obj.customMemoryCards);
     const dailyReminder = sanitizeDailyReminder(obj.dailyReminder);
+    const reflexSprintBest = sanitizeReflexSprintBest(obj.reflexSprintBest);
     const updatedAt = typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) && obj.updatedAt > 0
         ? obj.updatedAt
         : undefined;
@@ -562,6 +644,7 @@ function sanitizeAuxiliaryState(raw) {
         !drillPrefs &&
         !customMemoryCards &&
         !dailyReminder &&
+        !reflexSprintBest &&
         updatedAt === undefined) {
         return undefined;
     }
@@ -576,6 +659,7 @@ function sanitizeAuxiliaryState(raw) {
         ...(drillPrefs ? { drillPrefs } : {}),
         ...(customMemoryCards ? { customMemoryCards } : {}),
         ...(dailyReminder ? { dailyReminder } : {}),
+        ...(reflexSprintBest ? { reflexSprintBest } : {}),
         ...(updatedAt !== undefined ? { updatedAt } : {}),
     };
 }
@@ -585,6 +669,10 @@ exports.CURRENT_PAYLOAD_VERSION = 3;
 const SYNC_PAYLOAD_KEYS = new Set([
     ...Object.keys(createEmptyPayload()),
     'auxiliaryState',
+    'fsrsStates',
+    'customClozeNotes',
+    'deletedTombstones',
+    'lastBackupExportAt',
 ]);
 /** 迁移来自磁盘 / 用户导入的 JSON 时禁止写入的原型链键，避免原型污染。 */
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -637,7 +725,10 @@ function toResetWatermark(value, policy = 'strict') {
     return policy === 'clamp' ? Date.now() : 0;
 }
 function mergeSyncPayloadsWithStats(local, remote, options = {}) {
+    const nowMs = Date.now();
     const useRemotePrefs = (remote.updatedAt ?? 0) > (local.updatedAt ?? 0);
+    const mergedTombstones = mergeDeletedTombstones(local.deletedTombstones, remote.deletedTombstones, nowMs);
+    let tombstonesApplied = 0;
     // 删除水位：单调不减。任一侧清空过，另一侧的旧数据都不能复活。
     // 服务端 /api/account/sync 与 /api/sync 都不对入参做 sanitizeImportedPayload，脏值直达这里，
     // 所以必须自己挡住：字符串 / null / NaN / Infinity 会让 Math.max 得到 NaN → 过滤静默失效，
@@ -660,7 +751,21 @@ function mergeSyncPayloadsWithStats(local, remote, options = {}) {
     const records = mergeByIdWithDropped(keep(local.records ?? []), keep(remote.records ?? []), exports.SYNC_LIMITS.records, (incoming, existing) => /^(round_|context_)/.test(incoming.id) && incoming.totalCount !== existing.totalCount
         ? incoming.totalCount > existing.totalCount
         : incoming.timestamp >= existing.timestamp);
-    const mistakes = mergeMistakesWithDropped(keep(local.mistakes ?? []), keep(remote.mistakes ?? []), exports.SYNC_LIMITS.mistakes);
+    const keepByTombstone = (kind, items, readTs) => {
+        if (!mergedTombstones)
+            return items;
+        return items.filter((item) => {
+            const deadAt = mergedTombstones[`${kind}:${item.id}`];
+            if (!deadAt)
+                return true;
+            if (readTs(item) <= deadAt) {
+                tombstonesApplied += 1;
+                return false;
+            }
+            return true;
+        });
+    };
+    const mistakes = mergeMistakesWithDropped(keepByTombstone('mistake', keep(local.mistakes ?? []), (m) => m.reviewUpdatedAt ?? m.lastRetryAt ?? m.timestamp ?? 0), keepByTombstone('mistake', keep(remote.mistakes ?? []), (m) => m.reviewUpdatedAt ?? m.lastRetryAt ?? m.timestamp ?? 0), exports.SYNC_LIMITS.mistakes);
     const focusSessions = mergeByIdWithDropped(keep(local.focusSessions ?? []), keep(remote.focusSessions ?? []), exports.SYNC_LIMITS.focusSessions);
     const cognitiveScores = mergeByIdWithDropped(keep(local.cognitiveScores ?? []), keep(remote.cognitiveScores ?? []), exports.SYNC_LIMITS.cognitiveScores);
     const mockExams = mergeByIdWithDropped(keep(local.mockExams ?? []), keep(remote.mockExams ?? []), exports.SYNC_LIMITS.mockExams);
@@ -695,6 +800,8 @@ function mergeSyncPayloadsWithStats(local, remote, options = {}) {
         'fsrsStates',
         'customClozeNotes',
         'auxiliaryState',
+        'deletedTombstones',
+        'lastBackupExportAt',
     ]);
     const unknownTop = {};
     for (const src of [local, remote]) {
@@ -736,7 +843,7 @@ function mergeSyncPayloadsWithStats(local, remote, options = {}) {
             // 天数取最大（不归零是留存设计）、todayDone 取较大者、日期串取字典序较大者。
             dailyCheckIn: mergeDailyCheckIn(local.dailyCheckIn, remote.dailyCheckIn),
             // 计划列表不参与 resetAt 水位过滤（清空刷题记录不清未来排课），按 id + updatedAt 合并含软删除墓碑
-            planTodos: mergePlanTodos(local.planTodos ?? [], remote.planTodos ?? []),
+            planTodos: keepByTombstone('todo', mergePlanTodos(local.planTodos ?? [], remote.planTodos ?? []), (t) => t.updatedAt ?? 0),
             ...(local.fsrsStates || remote.fsrsStates
                 ? {
                     fsrsStates: keepMap(mergeFsrsStates(local.fsrsStates ?? {}, remote.fsrsStates ?? {}), (v) => v.lastReviewAt ?? 0),
@@ -744,7 +851,7 @@ function mergeSyncPayloadsWithStats(local, remote, options = {}) {
                 : {}),
             ...(local.customClozeNotes || remote.customClozeNotes
                 ? {
-                    customClozeNotes: mergeCustomClozeNotes(local.customClozeNotes ?? [], remote.customClozeNotes ?? []),
+                    customClozeNotes: keepByTombstone('cloze', mergeCustomClozeNotes(local.customClozeNotes ?? [], remote.customClozeNotes ?? []), (n) => n.updatedAt ?? n.createdAt ?? 0),
                 }
                 : {}),
             ...(() => {
@@ -756,7 +863,17 @@ function mergeSyncPayloadsWithStats(local, remote, options = {}) {
                     return aux;
                 };
                 const mergedAux = mergeAuxiliaryState(keepAux(local.auxiliaryState), keepAux(remote.auxiliaryState));
-                return mergedAux ? { auxiliaryState: mergedAux } : {};
+                if (!mergedAux)
+                    return {};
+                if (mergedAux.customMemoryCards && mergedTombstones) {
+                    mergedAux.customMemoryCards = keepByTombstone('card', mergedAux.customMemoryCards, (c) => c.updatedAt ?? c.createdAt ?? 0);
+                }
+                return { auxiliaryState: mergedAux };
+            })(),
+            ...(mergedTombstones ? { deletedTombstones: mergedTombstones } : {}),
+            ...(() => {
+                const maxBackupAt = Math.max(local.lastBackupExportAt ?? 0, remote.lastBackupExportAt ?? 0);
+                return maxBackupAt > 0 ? { lastBackupExportAt: maxBackupAt } : {};
             })(),
         },
         dropped: {
@@ -766,6 +883,8 @@ function mergeSyncPayloadsWithStats(local, remote, options = {}) {
             cognitiveScores: cognitiveScores.dropped,
             mockExams: mockExams.dropped,
         },
+        tombstonesApplied,
+        ...(tombstonesApplied > 0 ? { mergedNotice: `已同步并过滤 ${tombstonesApplied} 条跨端删除记录` } : {}),
     };
 }
 /** 兼容旧调用点：只要合并结果，不要丢弃统计。 */
@@ -946,6 +1065,25 @@ function mergeAuxiliaryState(a, b) {
         ...(primary.customMemoryCards ?? []),
     ]);
     const mergedReminder = primary.dailyReminder ?? secondary.dailyReminder;
+    const mergedSprintBest = (() => {
+        const x = primary.reflexSprintBest;
+        const y = secondary.reflexSprintBest;
+        if (!x && !y)
+            return undefined;
+        if (!x)
+            return y;
+        if (!y)
+            return x;
+        const bestAvg = x.avgMs > 0 && y.avgMs > 0 ? Math.min(x.avgMs, y.avgMs) : Math.max(x.avgMs, y.avgMs);
+        return {
+            bestScore: Math.max(x.bestScore, y.bestScore),
+            bestStreak: Math.max(x.bestStreak, y.bestStreak),
+            bestAccuracy: Math.max(x.bestAccuracy, y.bestAccuracy),
+            avgMs: bestAvg,
+            totalRuns: Math.max(x.totalRuns, y.totalRuns),
+            updatedAt: Math.max(x.updatedAt, y.updatedAt),
+        };
+    })();
     const shenlunFormatPassedIds = mergeIds(sa.shenlunFormatPassedIds, sb.shenlunFormatPassedIds);
     const lectureBookmarks = mergeIds(sa.lectureBookmarks, sb.lectureBookmarks);
     const lectureWeakIds = mergeIds(sa.lectureWeakIds, sb.lectureWeakIds);
@@ -966,6 +1104,7 @@ function mergeAuxiliaryState(a, b) {
         ...(hasPrefs ? { drillPrefs } : {}),
         ...(mergedCards ? { customMemoryCards: mergedCards } : {}),
         ...(mergedReminder ? { dailyReminder: mergedReminder } : {}),
+        ...(mergedSprintBest ? { reflexSprintBest: mergedSprintBest } : {}),
         ...(maxUpdatedAt > 0 ? { updatedAt: maxUpdatedAt } : {}),
     };
 }

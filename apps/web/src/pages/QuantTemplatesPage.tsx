@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   AuxiliaryDrillPrefs,
+  MistakeCauseTag,
   MistakeItem,
   PracticeQuestion,
   PracticeRecord,
@@ -29,6 +30,7 @@ import {
 } from '@xingce/core';
 import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
 import { QuestionErrataModal, QuestionErrataTarget } from '../components/QuestionErrataModal';
+import { ErrataInlineBanner, OptionAuditCollapse, QuickCauseTagPicker } from '../components/RunnerParityBars';
 import { SettlementRing } from '../components/SettlementRing';
 import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
@@ -85,6 +87,7 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
   const [mistakes, setMistakes] = useState<MistakeItem[]>([]);
   const [finishedRecord, setFinishedRecord] = useState<PracticeRecord | null>(null);
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
+  const [causeTags, setCauseTags] = useState<Record<string, MistakeCauseTag>>({});
   const [eliminated, setEliminated] = useState<Set<string>>(() => new Set());
   const [fastFlow, setFastFlow] = useState<boolean>(() => {
     try {
@@ -130,6 +133,14 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
       return true;
     });
   }, [finishedRecord, questions, onBack]);
+
+  const sessionKeyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  sessionKeyRef.current = () => {};
+  useEffect(() => {
+    const fn = (e: KeyboardEvent) => sessionKeyRef.current(e);
+    window.addEventListener('keydown', fn);
+    return () => window.removeEventListener('keydown', fn);
+  }, []);
 
   const clearFastTimer = () => {
     if (fastTimerRef.current !== null) {
@@ -382,6 +393,35 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
       }
     };
 
+    sessionKeyRef.current = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || errataTarget) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (document.querySelector('.modal-backdrop')) return;
+      const map: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3, A: 0, B: 1, C: 2, D: 3 };
+      const up = e.key.toUpperCase();
+      const mapped = map[up];
+      const opts = q.options ?? [];
+      if (mapped !== undefined && !answered && mapped < opts.length) {
+        e.preventDefault();
+        handlePick(opts[mapped].id);
+      } else if (answered && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        handleNext();
+      } else if (answered && up === 'S' && onSaveMemoryCard && !savedCardIds.includes(q.id)) {
+        e.preventDefault();
+        triggerHaptic('success');
+        onSaveMemoryCard({
+          front: `[数量母题·${q.subTypeLabel}] ${q.prompt}`.slice(0, 220),
+          back: `公式：${q.formula} · 答案：${String(q.expectedValue)} · ${q.explanation}`.slice(0, 560),
+          tag: q.subTypeLabel || '数量母题',
+          deck: '数量秒杀',
+          source: `数量:${q.id}`,
+        });
+        setSavedCardIds((prev) => [...prev, q.id]);
+      }
+    };
+
     return (
       <div className="app-shell app-shell--no-tab">
         <div className="ios-nav-bar">
@@ -581,6 +621,38 @@ export const QuantTemplatesPage: React.FC<QuantTemplatesPageProps> = ({
             <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7, marginTop: 4 }}>
               {q.explanation}
             </div>
+            <ErrataInlineBanner questionId={q.id} moduleKey={q.subType || 'quant_template'} />
+            {q.options && q.options.length > 0 ? (
+              <OptionAuditCollapse
+                options={q.options.map((o) => o.label)}
+                answerIndex={Math.max(0, q.options.findIndex((o) => o.id === String(q.expectedValue) || o.label === String(q.expectedValue)))}
+                analysis={q.explanation}
+              />
+            ) : null}
+            {!isCorrect && onMistake ? (
+              <QuickCauseTagPicker
+                subject="basic_calc"
+                selected={causeTags[q.id] ?? ''}
+                onSelect={(tag) => {
+                  setCauseTags((prev) => ({ ...prev, [q.id]: tag }));
+                  onMistake({
+                    id: `quant_c_${q.id}`,
+                    timestamp: Date.now(),
+                    category: 'basic_calc',
+                    subType: q.subType || 'quant_template',
+                    subTypeLabel: q.subTypeLabel || '数量母题',
+                    prompt: q.prompt,
+                    userAnswer: String(selectedId ?? ''),
+                    expectedAnswer: String(q.expectedValue),
+                    formula: q.formula,
+                    explanation: q.explanation,
+                    mastered: false,
+                    causeTag: tag,
+                    questionSnapshot: q,
+                  });
+                }}
+              />
+            ) : null}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               <button
                 type="button"

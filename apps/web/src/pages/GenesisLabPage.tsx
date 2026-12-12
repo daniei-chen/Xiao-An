@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Box,
@@ -21,14 +21,18 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  AuxiliaryStudyState,
   CustomClozeNote,
   CustomMemoryCard,
   DATA_CHART_FINDER_SETS,
   ESSAY_BUILDER_BLOCKS,
+  FsrsCardState,
+  FsrsRating,
   GraphClusterId,
   KNOWLEDGE_GRAPH_EDGES,
   KNOWLEDGE_GRAPH_NODES,
   LAW_SCENARIO_DRILLS,
+  MegaPrecisionSubject,
   MistakeItem,
   ModuleCategory,
   PITFALL_MUSEUM,
@@ -36,9 +40,11 @@ import {
   PROVINCE_SHENLUN_PACKS,
   PracticeRecord,
   QUANT_INSTANT_KILL_DRILLS,
+  ReflexSprintBestStats,
   SHENLUN_FOUR_STEP_CASES,
   STARTER_MEMORY_CARDS,
   VERBAL_XRAY_CASES,
+  buildMegaPrecisionBatch,
   buildPocketFoldableHtml,
   exportMemoryCardsToMarkdown,
   generateCubeFoldQuestion,
@@ -48,16 +54,28 @@ import {
   uid,
 } from '@xingce/core';
 import { AudioStudyPlayer } from '../components/AudioStudyPlayer';
+import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner';
 import { QuickFlashcardStream } from '../components/QuickFlashcardStream';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { BottomSheet } from '../components/ui/BottomSheet';
 import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 
+const DeckHealthPanel = lazy(() =>
+  import('../components/DeckHealthPanel').then((m) => ({ default: m.DeckHealthPanel }))
+);
+const ReflexSprintModal = lazy(() =>
+  import('../components/ReflexSprintModal').then((m) => ({ default: m.ReflexSprintModal }))
+);
+
 interface GenesisLabPageProps {
+  initialTab?: LabTab;
   customClozeNotes: CustomClozeNote[];
   customMemoryCards?: CustomMemoryCard[];
   mistakes?: MistakeItem[];
+  fsrsStates?: Record<string, FsrsCardState>;
+  desiredRetention?: number;
+  reflexSprintBest?: ReflexSprintBestStats;
   examName?: string;
   targetExamDate?: string;
   onSaveClozeNote: (note: CustomClozeNote) => void;
@@ -66,6 +84,9 @@ interface GenesisLabPageProps {
   onUpdateMemoryCard?: (id: string, patch: Partial<Pick<CustomMemoryCard, 'front' | 'back' | 'tag' | 'deck' | 'mnemonic' | 'starred'>>) => void;
   onAddMemoryCardsBulk?: (cards: CustomMemoryCard[]) => void;
   onDeleteMemoryCard?: (id: string) => void;
+  onReplaceMemoryCards?: (nextCards: CustomMemoryCard[]) => void;
+  onUpdateAuxiliaryState?: (updater: (prev: AuxiliaryStudyState) => AuxiliaryStudyState) => void;
+  onRateFsrsExact?: (cardId: string, rating: FsrsRating) => void;
   onCompleteSession?: (record: PracticeRecord, mistakes: MistakeItem[]) => void;
   onMistake?: (mistake: MistakeItem) => void;
   onRecordFsrs?: UnifiedFsrsRecorder;
@@ -87,9 +108,13 @@ interface HotspotItem {
 }
 
 export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
+  initialTab,
   customClozeNotes,
   customMemoryCards = [],
   mistakes = [],
+  fsrsStates,
+  desiredRetention = 0.9,
+  reflexSprintBest,
   examName,
   targetExamDate,
   onSaveClozeNote,
@@ -98,14 +123,57 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
   onUpdateMemoryCard,
   onAddMemoryCardsBulk,
   onDeleteMemoryCard,
+  onReplaceMemoryCards,
+  onUpdateAuxiliaryState,
+  onRateFsrsExact,
   onCompleteSession,
   onMistake,
   onRecordFsrs,
   onBack,
 }) => {
-  const [tab, setTab] = useState<LabTab>('cube');
+  const [tab, setTab] = useState<LabTab>(initialTab ?? 'cube');
   const [combatHits, setCombatHits] = useState(0);
   const [combatTotal, setCombatTotal] = useState(0);
+  const [sprintOpen, setSprintOpen] = useState(false);
+  const [megaBatch, setMegaBatch] = useState<{
+    subject: MegaPrecisionSubject | 'all';
+    title: string;
+    category: ModuleCategory;
+    items: MicroDrillItem[];
+  } | null>(null);
+  const [customCardSubset, setCustomCardSubset] = useState<{ label: string; cards: CustomMemoryCard[] } | null>(null);
+
+  useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
+
+  const startMegaPrecision = (subject: MegaPrecisionSubject | 'all', label: string, count = 15) => {
+    triggerHaptic('light');
+    const drills = buildMegaPrecisionBatch(subject, count);
+    const cat: ModuleCategory =
+      subject === 'verbal'
+        ? 'idioms'
+        : subject === 'data'
+          ? 'data_analysis'
+          : subject === 'judgment'
+            ? 'judgment'
+            : 'theory';
+    setMegaBatch({
+      subject,
+      title: label,
+      category: cat,
+      items: drills.map((d) => ({
+        id: d.id,
+        tagLabel: d.topic,
+        prompt: d.prompt,
+        options: [...d.options],
+        answerIndex: d.answerIndex,
+        oneLineVerdict: d.oneLineVerdict,
+        detailExplanation: d.detailExplanation,
+        optionAudit: [...d.optionAudit],
+      })),
+    });
+  };
 
   const recordLabOutcome = (opts: {
     fsrsId: string;
@@ -272,13 +340,36 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
     [customMemoryCards, cardStarOnly, cardDeckFilter]
   );
 
+  if (megaBatch) {
+    return (
+      <MicroDrillRunner
+        title={megaBatch.title}
+        backLabel="实验室"
+        category={megaBatch.category}
+        subType={`mega_precision_${megaBatch.subject}`}
+        items={megaBatch.items}
+        soundEnabled
+        defaultFastFlow
+        onRecordFsrs={onRecordFsrs}
+        onCompleteSession={(rec, miss) => {
+          onCompleteSession?.(rec, miss);
+        }}
+        onMistake={onMistake}
+        onRestart={() => startMegaPrecision(megaBatch.subject, megaBatch.title, megaBatch.items.length)}
+        onExit={() => setMegaBatch(null)}
+      />
+    );
+  }
+
   if (cardFlashOpen) {
-    const targetDeck = filteredMemoryCards.length > 0 ? filteredMemoryCards : customMemoryCards;
+    const targetDeck = customCardSubset?.cards ?? (filteredMemoryCards.length > 0 ? filteredMemoryCards : customMemoryCards);
     return (
       <QuickFlashcardStream
-        title={cardReverseLaunch ? '私人记忆卡 · 反向抽测' : '私人记忆卡 · 3D 闪卡'}
+        title={customCardSubset?.label ?? (cardReverseLaunch ? '私人记忆卡 · 反向抽测' : '私人记忆卡 · 3D 闪卡')}
         backLabel="记忆卡"
         initialReverse={cardReverseLaunch}
+        fsrsStates={fsrsStates}
+        desiredRetention={desiredRetention}
         items={targetDeck.map((c) => ({
           id: c.id,
           tag: c.tag || '自建笔记',
@@ -289,7 +380,8 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
           deck: c.deck,
           mnemonic: c.mnemonic,
         }))}
-        onRateFsrs={(id, known) => onRecordFsrs?.(`custom_card:${id}`, { correct: known, elapsedSec: 5 })}
+        onRateFsrs={(id, known) => onRecordFsrs?.(`cmem:${id}`, { correct: known, elapsedSec: 5 })}
+        onRateFsrsExact={onRateFsrsExact ? (id, rating) => onRateFsrsExact(`cmem:${id}`, rating) : undefined}
         onToggleStar={
           onUpdateMemoryCard
             ? (cardId, nextStarred) => onUpdateMemoryCard(cardId, { starred: nextStarred })
@@ -300,24 +392,32 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
             ? (cardId, patch) => onUpdateMemoryCard(cardId, patch)
             : undefined
         }
-        onBack={() => setCardFlashOpen(false)}
+        onBack={() => {
+          setCardFlashOpen(false);
+          setCustomCardSubset(null);
+        }}
       />
     );
   }
 
   if (cardAudioOpen) {
+    const audioDeck = customCardSubset?.cards ?? customMemoryCards;
     return (
       <AudioStudyPlayer
-        title="私人记忆卡 · 磨耳朵"
+        title={customCardSubset?.label ?? '私人记忆卡 · 磨耳朵'}
         backLabel="记忆卡"
-        items={customMemoryCards.map((c) => ({
+        items={audioDeck.map((c) => ({
           id: c.id,
           tag: c.tag || '自建笔记',
           front: c.front,
           hint: c.source,
           back: c.back,
         }))}
-        onBack={() => setCardAudioOpen(false)}
+        onRateFsrs={(id, known) => onRecordFsrs?.(`cmem:${id}`, { correct: known, elapsedSec: 4 })}
+        onBack={() => {
+          setCardAudioOpen(false);
+          setCustomCardSubset(null);
+        }}
       />
     );
   }
@@ -362,6 +462,41 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
             {t.label}
           </button>
         ))}
+      </div>
+
+      <div className="card" style={{ padding: '10px 12px', borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <strong style={{ fontSize: 13 }}>⚡ 四科 160 题精题特训（带逐项判据）</strong>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            style={{ borderRadius: 999 }}
+            onClick={() => setSprintOpen(true)}
+          >
+            60 秒极速冲刺{reflexSprintBest ? ` · PB ${reflexSprintBest.bestScore}` : ''}
+          </button>
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {(
+            [
+              { subject: 'verbal' as const, label: '言语微差 40题' },
+              { subject: 'data' as const, label: '资料精算 40题' },
+              { subject: 'judgment' as const, label: '论证推理 40题' },
+              { subject: 'politics_law' as const, label: '政法红线 40题' },
+              { subject: 'all' as const, label: '四科混刷 20题', count: 20 },
+            ] as Array<{ subject: MegaPrecisionSubject | 'all'; label: string; count?: number }>
+          ).map((b) => (
+            <button
+              key={b.subject}
+              type="button"
+              className="chip"
+              style={{ fontSize: 11, padding: '4px 10px' }}
+              onClick={() => startMegaPrecision(b.subject, b.label, b.count ?? 15)}
+            >
+              {b.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* 1. 3D Cube Net Folding */}
@@ -1071,6 +1206,24 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
 
           {notesSub === 'cards' ? (
             <>
+              <Suspense fallback={null}>
+                <DeckHealthPanel
+                  cards={customMemoryCards}
+                  fsrsStates={fsrsStates}
+                  soundEnabled
+                  onStartDeckFlashcards={(deckCards, deckLabel) => {
+                    setCustomCardSubset({ label: deckLabel, cards: deckCards });
+                    setCardReverseLaunch(false);
+                    setCardFlashOpen(true);
+                  }}
+                  onStartDeckAudio={(deckCards, deckLabel) => {
+                    setCustomCardSubset({ label: deckLabel, cards: deckCards });
+                    setCardAudioOpen(true);
+                  }}
+                  onReplaceMemoryCards={onReplaceMemoryCards}
+                  onRecordFsrs={onRecordFsrs}
+                />
+              </Suspense>
               <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <strong style={{ fontSize: 14 }}>私人记忆卡资产库</strong>
@@ -1592,6 +1745,25 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
           </div>
         </div>
       </BottomSheet>
+      {sprintOpen ? (
+        <Suspense fallback={null}>
+          <ReflexSprintModal
+            open={sprintOpen}
+            soundEnabled
+            bestStats={reflexSprintBest}
+            onUpdateBestStats={(nextBest) =>
+              onUpdateAuxiliaryState?.((prev) => ({
+                ...prev,
+                reflexSprintBest: nextBest,
+              }))
+            }
+            onMistake={onMistake}
+            onRecordFsrs={onRecordFsrs}
+            onCompleteSession={(rec) => onCompleteSession?.(rec, [])}
+            onClose={() => setSprintOpen(false)}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 };

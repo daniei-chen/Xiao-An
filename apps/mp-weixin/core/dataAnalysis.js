@@ -167,6 +167,23 @@ exports.DATA_ANALYSIS_ITEMS = [
     { id: 'share_diff', label: '两期比重差', desc: '判断升降方向并估算变动百分点', group: '比重与平均倍数' },
     { id: 'avg_growth', label: '平均数增长率', desc: '利用 (r₁ - r₂)/(1 + r₂) 速算比值增速', group: '比重与平均倍数' },
     { id: 'mix_growth', label: '混合增长率', desc: '整体增速居于部分之间且偏向基期较大侧', group: '比重与平均倍数' },
+    { id: 'inter_year_growth', label: '隔年增长率', desc: '公式 R = r₁ + r₂ + r₁ × r₂ 秒算隔年增速', group: '增长相关' },
+    { id: 'inter_year_base', label: '隔年基期量', desc: '先求隔年总增速 R 再用 现期 ÷ (1 + R)', group: '增长相关' },
+    { id: 'base_sum', label: '基期和估算', desc: '两项各自先求基期量后再求和（A/(1+r₁) + B/(1+r₂)）', group: '增长相关' },
+    { id: 'base_diff', label: '基期差估算', desc: '两项先估算基期量再作差并核对正负号方向', group: '增长相关' },
+    { id: 'growth_sum', label: '增长量和算', desc: '分别百化分求出两个子项增量再加总', group: '增长相关' },
+    { id: 'annual_incr', label: '年均增长量', desc: '（末期量 - 初期量）÷ 年份差（注意是否含初期）', group: '增长相关' },
+    { id: 'cum_single', label: '累计拆单月', desc: '用 1~N 月累计值减去 1~(N-1) 月累计值求单月量', group: '增长相关' },
+    { id: 'contrib_rate', label: '贡献率计算', desc: '贡献率 = 部分增长量 ÷ 整体增长量 × 100%', group: '比重与平均倍数' },
+    { id: 'pull_growth', label: '拉动增长点数', desc: '拉动百分点 = 部分增长量 ÷ 整体基期量 × 100', group: '比重与平均倍数' },
+    { id: 'ratio_growth_calc', label: '比值增长率', desc: '总比值变化率 k = (r₁ - r₂)/(1 + r₂)', group: '比重与平均倍数' },
+    { id: 'multiple_cur', label: '现期倍数/多几倍', desc: '注意“是几倍 (= A/B)”与“多几倍 (= A/B - 1)”一字坑', group: '比重与平均倍数' },
+    { id: 'multiple_base', label: '基期倍数', desc: '基期倍数 = (A / B) × (1 + r₂) / (1 + r₁)', group: '比重与平均倍数' },
+    { id: 'current_avg', label: '现期平均数', desc: '总量 ÷ 份数（警惕亿/万、吨/千克单位换算）', group: '比重与平均倍数' },
+    { id: 'base_avg', label: '基期平均数', desc: '基期平均 = (A / B) × (1 + r₂) / (1 + r₁)', group: '比重与平均倍数' },
+    { id: 'avg_diff', label: '两期平均数差', desc: '现期均 × (r₁ - r₂) / (1 + r₁) 估算绝对差值', group: '比重与平均倍数' },
+    { id: 'net_export', label: '顺差与逆差', desc: '贸易顺差 = 出口 - 进口；注意区分进出口总额', group: '综合' },
+    { id: 'unit_conv', label: '单位换算速除', desc: '亿元/万人 = 万元/人；万亿/亿 = 万元，锁定数量级', group: '综合' },
 ];
 const CITIES = ['华东地区', '长三角区域', '安徽省', '江苏省', '中部省份', '重点高新区'];
 const METRICS = ['高技术制造业产值', '规上工业增加值', '社会消费品零售总额', '数字经济核心产业营收', '外贸进出口总额'];
@@ -230,6 +247,23 @@ function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation 
         'share_diff',
         'avg_growth',
         'mix_growth',
+        'inter_year_growth',
+        'inter_year_base',
+        'base_sum',
+        'base_diff',
+        'growth_sum',
+        'annual_incr',
+        'cum_single',
+        'contrib_rate',
+        'pull_growth',
+        'ratio_growth_calc',
+        'multiple_cur',
+        'multiple_base',
+        'current_avg',
+        'base_avg',
+        'avg_diff',
+        'net_export',
+        'unit_conv',
     ];
     const actual = type === 'random' ? (0, math_js_1.pickRandom)(allTypes) : type;
     const city = (0, math_js_1.pickRandom)(CITIES);
@@ -624,6 +658,275 @@ function generateDataAnalysisQuestion(type, difficulty = 'medium', presentation 
             allowNegative: true,
             formula: '平均数增长率 = (r₁ - r₂) / (1 + r₂)',
             explanation: `(${subtractRate(r1, r2)}) / (${linearTerm(r2)}) ≈ ${ans}%`,
+        };
+    }
+    // mix_growth & v1.0.0 extended data analysis types
+    if (actual !== 'mix_growth') {
+        const pick2 = (e1, m1, h1) => scaleNum(difficulty, [e1, m1], [m1, h1], [h1, h1 * 2]);
+        if (actual === 'inter_year_growth') {
+            const r1 = (0, math_js_1.roundTo)((Math.random() < 0.25 ? -1 : 1) * (0, math_js_1.randInt)(40, 240) / 10, 1);
+            const r2 = (0, math_js_1.roundTo)((0, math_js_1.randInt)(50, 220) / 10, 1);
+            const ans = (0, math_js_1.roundTo)(r1 + r2 + (r1 * r2) / 100, 1);
+            return {
+                id: (0, math_js_1.uid)('da'),
+                category: 'data_analysis',
+                subType: actual,
+                subTypeLabel: '隔年增长率',
+                prompt: presentation === 'formula' ? `r₁=${r1}%   r₂=${r2}%（求隔年总增速）` : `${year}年较${year - 2}年增长约百分之几？`,
+                subPrompt: '公式 R = r₁ + r₂ + r₁×r₂（允许误差 ±0.5%）',
+                materialText: presentation === 'material' ? `${year}年${city}${metric}${describeYoY(r1)}，上年（${year - 1}年）${describeYoY(r2)}。问：${year}年比${year - 2}年增长约为多少（%）？` : undefined,
+                answerType: 'numeric',
+                expectedValue: ans,
+                unit: '%',
+                tolerancePercent: 4,
+                minAbsTolerance: 0.5,
+                allowNegative: true,
+                formula: 'R = r₁ + r₂ + r₁ × r₂',
+                explanation: `R = ${r1}% + ${r2}% + (${r1}% × ${r2}%) ≈ ${ans}%`,
+            };
+        }
+        if (actual === 'inter_year_base') {
+            const cur = pick2(320, 950, 2400);
+            const r1 = (0, math_js_1.roundTo)((0, math_js_1.randInt)(60, 220) / 10, 1);
+            const r2 = (0, math_js_1.roundTo)((0, math_js_1.randInt)(50, 180) / 10, 1);
+            const R = r1 + r2 + (r1 * r2) / 100;
+            const ans = (0, math_js_1.roundTo)(cur / (1 + R / 100), 1);
+            return {
+                id: (0, math_js_1.uid)('da'),
+                category: 'data_analysis',
+                subType: actual,
+                subTypeLabel: '隔年基期量',
+                prompt: presentation === 'formula' ? `现期=${cur}，r₁=${r1}%，r₂=${r2}%` : `求 ${year - 2} 年基期值`,
+                subPrompt: '先算隔年总增速 R，再除 (1+R)（允许误差 ±4%）',
+                materialText: presentation === 'material' ? `${year}年${city}${metric}为${cur}亿元，同比增长${r1}%，增速比上年变动后上年同期同比增长${r2}%。问：${year - 2}年约为多少亿元？` : undefined,
+                answerType: 'numeric',
+                expectedValue: ans,
+                unit: '亿元',
+                tolerancePercent: 4,
+                minAbsTolerance: 2,
+                formula: '隔年基期 = 现期 ÷ (1 + r₁ + r₂ + r₁r₂)',
+                explanation: `先求 R = ${(0, math_js_1.roundTo)(R, 2)}%，隔年基期 ≈ ${cur} ÷ ${(0, math_js_1.roundTo)(1 + R / 100, 3)} ≈ ${ans}`,
+            };
+        }
+        if (actual === 'base_sum' || actual === 'base_diff') {
+            const isDiff = actual === 'base_diff';
+            const A = pick2(450, 1200, 2800);
+            const B = isDiff ? Math.round(A * ((0, math_js_1.randInt)(35, 70) / 100)) : pick2(300, 900, 2100);
+            const r1 = (0, math_js_1.roundTo)((0, math_js_1.randInt)(50, 220) / 10, 1);
+            const r2 = (0, math_js_1.roundTo)((0, math_js_1.randInt)(40, 180) / 10, 1);
+            const baseA = A / (1 + r1 / 100);
+            const baseB = B / (1 + r2 / 100);
+            const ans = (0, math_js_1.roundTo)(isDiff ? baseA - baseB : baseA + baseB, 1);
+            return {
+                id: (0, math_js_1.uid)('da'),
+                category: 'data_analysis',
+                subType: actual,
+                subTypeLabel: isDiff ? '基期差估算' : '基期和估算',
+                prompt: presentation === 'formula' ? `A=${A}(r₁=${r1}%)  ${isDiff ? '−' : '+'}  B=${B}(r₂=${r2}%)` : isDiff ? '求基期差 A\' - B\'' : '求基期和 A\' + B\'',
+                subPrompt: '各自估算基期后相加减（允许误差 ±4%）',
+                materialText: presentation === 'material' ? `${year}年${city}工业增加值${A}亿元（同比增长${r1}%），服务业增加值${B}亿元（同比增长${r2}%）。问：${year - 1}年二者之${isDiff ? '差' : '和'}约为多少亿元？` : undefined,
+                answerType: 'numeric',
+                expectedValue: ans,
+                unit: '亿元',
+                tolerancePercent: 4,
+                minAbsTolerance: 5,
+                allowNegative: isDiff && ans < 0,
+                formula: `基期${isDiff ? '差' : '和'} = A/(1+r₁) ${isDiff ? '-' : '+'} B/(1+r₂)`,
+                explanation: `A' ≈ ${(0, math_js_1.roundTo)(baseA, 1)}，B' ≈ ${(0, math_js_1.roundTo)(baseB, 1)}，结果 ≈ ${ans}`,
+            };
+        }
+        if (actual === 'growth_sum') {
+            const A = pick2(240, 840, 2400);
+            const B = pick2(200, 720, 1800);
+            const n1 = (0, math_js_1.pickRandom)(NICE_RATES);
+            const n2 = (0, math_js_1.pickRandom)(NICE_RATES);
+            const g1 = A / (n1.n + 1);
+            const g2 = B / (n2.n + 1);
+            const ans = (0, math_js_1.roundTo)(g1 + g2, 1);
+            return {
+                id: (0, math_js_1.uid)('da'),
+                category: 'data_analysis',
+                subType: actual,
+                subTypeLabel: '增长量和算',
+                prompt: presentation === 'formula' ? `A=${A}(${n1.pct}%) + B=${B}(${n2.pct}%) 增量和` : '求两项同比增长量之和',
+                subPrompt: '百化分分别算增量再相加（允许误差 ±6%）',
+                materialText: presentation === 'material' ? `${year}年${city}一季度营收${A}亿元（+${n1.pct}%），二季度营收${B}亿元（+${n2.pct}%）。问：两个季度累计同比增加约为多少亿元？` : undefined,
+                answerType: 'numeric',
+                expectedValue: ans,
+                unit: '亿元',
+                tolerancePercent: 6,
+                minAbsTolerance: 2,
+                formula: '总增量 = A/(n₁+1) + B/(n₂+1)',
+                explanation: `百化分：${n1.pct}%≈1/${n1.n} 得增量 ${(0, math_js_1.roundTo)(g1, 1)}；${n2.pct}%≈1/${n2.n} 得增量 ${(0, math_js_1.roundTo)(g2, 1)}，合计 ≈ ${ans}`,
+            };
+        }
+        if (actual === 'annual_incr') {
+            const years = (0, math_js_1.randInt)(3, 5);
+            const base = pick2(180, 620, 1800);
+            const end = base + years * (0, math_js_1.randInt)(18, 95);
+            const ans = (0, math_js_1.roundTo)((end - base) / years, 1);
+            return {
+                id: (0, math_js_1.uid)('da'),
+                category: 'data_analysis',
+                subType: actual,
+                subTypeLabel: '年均增长量',
+                prompt: presentation === 'formula' ? `初期=${base}，${years}年后末期=${end}` : `求 ${year - years}–${year} 年年均增长量`,
+                subPrompt: '（末期 - 初期）÷ 年份差（允许误差 ±2%）',
+                materialText: presentation === 'material' ? `${year - years}年${city}${metric}为${base}亿元，${year}年增长至${end}亿元。问：${year - years}—${year}年该指标年均增长多少亿元？` : undefined,
+                answerType: 'numeric',
+                expectedValue: ans,
+                unit: '亿元',
+                tolerancePercent: 2,
+                minAbsTolerance: 1,
+                formula: '年均增长量 = (末期 - 初期) ÷ (末期年份 - 初期年份)',
+                explanation: `(${end} - ${base}) ÷ ${years} = ${ans} 亿元/年`,
+            };
+        }
+        if (actual === 'cum_single') {
+            const prevCum = pick2(650, 2200, 6200);
+            const single = (0, math_js_1.randInt)(95, 580);
+            const curCum = prevCum + single;
+            return {
+                id: (0, math_js_1.uid)('da'),
+                category: 'data_analysis',
+                subType: actual,
+                subTypeLabel: '累计拆单月',
+                prompt: presentation === 'formula' ? `1-5月=${curCum}，1-4月=${prevCum}（求5月单月）` : '求 5 月单月完成额',
+                subPrompt: '累计相减直接得单月值（精准口算）',
+                materialText: presentation === 'material' ? `${year}年 1—5 月${city}${metric}累计完成${curCum}亿元，其中 1—4 月累计完成${prevCum}亿元。问：5 月当月完成多少亿元？` : undefined,
+                answerType: 'numeric',
+                expectedValue: single,
+                unit: '亿元',
+                tolerancePercent: 1,
+                minAbsTolerance: 1,
+                formula: '第 N 月单月量 = 1~N 月累计 − 1~(N-1) 月累计',
+                explanation: `${curCum} - ${prevCum} = ${single} 亿元`,
+            };
+        }
+        if (actual === 'contrib_rate' || actual === 'pull_growth') {
+            const isContrib = actual === 'contrib_rate';
+            const totalBase = pick2(500, 1800, 4800);
+            const partInc = Math.round(totalBase * ((0, math_js_1.randInt)(4, 15) / 100));
+            const totalInc = Math.round(partInc * ((0, math_js_1.randInt)(14, 38) / 10));
+            const ans = (0, math_js_1.roundTo)(isContrib ? (partInc / totalInc) * 100 : (partInc / totalBase) * 100, 1);
+            return {
+                id: (0, math_js_1.uid)('da'),
+                category: 'data_analysis',
+                subType: actual,
+                subTypeLabel: isContrib ? '贡献率计算' : '拉动增长点数',
+                prompt: presentation === 'formula'
+                    ? isContrib ? `部分增量=${partInc}  整体增量=${totalInc}` : `部分增量=${partInc}  整体基期=${totalBase}`
+                    : isContrib ? '求部分对整体的贡献率（%）' : '求拉动整体增长多少个百分点',
+                subPrompt: isContrib ? '部分增量 ÷ 整体增量（允许误差 ±4%）' : '部分增量 ÷ 整体基期（允许误差 ±0.5 个百分点）',
+                materialText: presentation === 'material'
+                    ? isContrib
+                        ? `${year}年全国行业总增量为${totalInc}亿元，其中高技术产业新增${partInc}亿元。问：高技术产业对总增量的贡献率约为百分之几？`
+                        : `${year - 1}年总产值为${totalBase}亿元，${year}年其中重点园区产值增加${partInc}亿元。问：重点园区拉动总产值增长多少个百分点？`
+                    : undefined,
+                answerType: 'numeric',
+                expectedValue: ans,
+                unit: isContrib ? '%' : '个百分点',
+                tolerancePercent: 4,
+                minAbsTolerance: 0.4,
+                formula: isContrib ? '贡献率 = 部分增长量 ÷ 整体增长量' : '拉动增长 = 部分增长量 ÷ 整体基期量',
+                explanation: isContrib ? `${partInc} ÷ ${totalInc} × 100% ≈ ${ans}%` : `${partInc} ÷ ${totalBase} × 100 ≈ ${ans} 个百分点`,
+            };
+        }
+        if (actual === 'ratio_growth_calc' || actual === 'multiple_cur' || actual === 'multiple_base' || actual === 'current_avg' || actual === 'base_avg' || actual === 'avg_diff') {
+            const B = pick2(180, 520, 1600);
+            const A = Math.round(B * ((0, math_js_1.randInt)(135, 380) / 100));
+            const r1 = (0, math_js_1.roundTo)((0, math_js_1.randInt)(50, 240) / 10, 1);
+            let r2 = (0, math_js_1.roundTo)((0, math_js_1.randInt)(25, 160) / 10, 1);
+            if (Math.abs(r1 - r2) < 3)
+                r2 = (0, math_js_1.roundTo)(Math.max(1.5, r1 - 5.5), 1);
+            const isDiff = actual === 'avg_diff';
+            const isRatio = actual === 'ratio_growth_calc';
+            const isMultCur = actual === 'multiple_cur';
+            const isMultBase = actual === 'multiple_base';
+            const isCurAvg = actual === 'current_avg';
+            const val = isRatio
+                ? (0, math_js_1.roundTo)(((r1 - r2) / (100 + r2)) * 100, 1)
+                : isMultCur
+                    ? (0, math_js_1.roundTo)(A / B - 1, 2) // 专门考察“多几倍”陷阱！
+                    : isMultBase
+                        ? (0, math_js_1.roundTo)((A / B) * ((1 + r2 / 100) / (1 + r1 / 100)), 2)
+                        : isCurAvg
+                            ? (0, math_js_1.roundTo)(A / B, 2)
+                            : isDiff
+                                ? (0, math_js_1.roundTo)((A / B) * ((r1 - r2) / 100) / (1 + r1 / 100), 2)
+                                : (0, math_js_1.roundTo)((A / B) * ((1 + r2 / 100) / (1 + r1 / 100)), 2);
+            const labelMap = {
+                ratio_growth_calc: '比值增长率',
+                multiple_cur: '现期倍数/多几倍',
+                multiple_base: '基期倍数',
+                current_avg: '现期平均数',
+                base_avg: '基期平均数',
+                avg_diff: '两期平均数差',
+            };
+            return {
+                id: (0, math_js_1.uid)('da'),
+                category: 'data_analysis',
+                subType: actual,
+                subTypeLabel: labelMap[actual],
+                prompt: presentation === 'formula'
+                    ? isRatio ? `r₁=${r1}%  r₂=${r2}%` : `A=${A}(r₁=${r1}%)  B=${B}(r₂=${r2}%)`
+                    : isMultCur ? `A 比 B 多多少倍？` : `求${labelMap[actual]}`,
+                subPrompt: isMultCur ? '注意题干问“多几倍”= A/B - 1（允许 ±4%）' : '精确或截三位估填（允许误差 ±4%）',
+                materialText: presentation === 'material'
+                    ? isMultCur
+                        ? `${year}年${city}高技术产业产值${A}亿元，传统园区产值${B}亿元。问：前者比后者多多少倍？（填小数）`
+                        : `${year}年${city}总营收${A}万元（同比增长${r1}%），从业人员/企业数${B}个（同比增长${r2}%）。问：当年或基期对应${labelMap[actual]}约为多少？`
+                    : undefined,
+                answerType: 'numeric',
+                expectedValue: val,
+                unit: isRatio ? '%' : isMultCur || isMultBase ? '倍' : '',
+                tolerancePercent: 5,
+                minAbsTolerance: 0.15,
+                allowNegative: isRatio || isDiff,
+                formula: isMultCur ? '多几倍 = A/B - 1' : isRatio || isDiff ? '两期比值变化看 (r₁ - r₂)/(1 + r₁/r₂)' : '基期比值 = (A/B) × (1+r₂)/(1+r₁)',
+                explanation: `代入参数计算结果约为 ${val}${isRatio ? '%' : isMultCur || isMultBase ? '倍' : ''}`,
+            };
+        }
+        if (actual === 'net_export') {
+            const exp = pick2(620, 1900, 4800);
+            const imp = Math.round(exp * ((0, math_js_1.randInt)(55, 88) / 100));
+            const ans = exp - imp;
+            return {
+                id: (0, math_js_1.uid)('da'),
+                category: 'data_analysis',
+                subType: actual,
+                subTypeLabel: '顺差与逆差',
+                prompt: presentation === 'formula' ? `出口=${exp}，进口=${imp}（求贸易顺差）` : '求当年货物贸易顺差额',
+                subPrompt: '顺差 = 出口 − 进口（精准计算）',
+                materialText: presentation === 'material' ? `${year}年${city}外贸出口总额${exp}亿元，进口总额${imp}亿元。问：实现货物贸易顺差多少亿元？` : undefined,
+                answerType: 'numeric',
+                expectedValue: ans,
+                unit: '亿元',
+                tolerancePercent: 1,
+                minAbsTolerance: 1,
+                formula: '贸易顺差 = 出口额 − 进口额（进出口总额 = 出口 + 进口）',
+                explanation: `${exp} - ${imp} = ${ans} 亿元`,
+            };
+        }
+        // unit_conv
+        const billion = pick2(120, 480, 1280);
+        const tenK = (0, math_js_1.randInt)(25, 160);
+        const ans = (0, math_js_1.roundTo)(billion / tenK, 2); // 亿元/万人 = 万元/人
+        return {
+            id: (0, math_js_1.uid)('da'),
+            category: 'data_analysis',
+            subType: 'unit_conv',
+            subTypeLabel: '单位换算速除',
+            prompt: presentation === 'formula' ? `${billion} 亿元 ÷ ${tenK} 万人 = ?（万元/人）` : '求人均产值（万元/人）',
+            subPrompt: '提示：1 亿 ÷ 1 万 = 1 万，即直接数值相除得万元/人！',
+            materialText: presentation === 'material' ? `${year}年${city}${metric}共 ${billion} 亿元，从业规模 ${tenK} 万人。问：平均每人创造产值约为多少万元？` : undefined,
+            answerType: 'numeric',
+            expectedValue: ans,
+            unit: '万元',
+            tolerancePercent: 3,
+            minAbsTolerance: 0.2,
+            formula: '亿元 ÷ 万人 = 万元/人（10⁸ ÷ 10⁴ = 10⁴）',
+            explanation: `单位自动对消得 ${billion} ÷ ${tenK} ≈ ${ans} 万元/人`,
         };
     }
     // mix_growth

@@ -2980,6 +2980,173 @@ for (const engine of ['sqlite', 'json']) {
   });
 }
 
+for (const engine of ['sqlite', 'json']) {
+  test(`v1.0.0 [${engine}] 跨设备 deletedTombstones 墓碑同步防误删回流`, async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), `xingce-v100-tomb-${engine}-`));
+    const dbPath = path.join(tmpDir, 'test.sqlite');
+    const adminToken = 'xiaoan_v100_tomb_admin_token_88';
+    const created = createSyncServer({
+      dataDir: tmpDir,
+      dbPath,
+      storeEngine: engine,
+      adminToken,
+      accessLog: false,
+    });
+    await new Promise((resolve) => created.server.listen(0, '127.0.0.1', resolve));
+    const baseUrl = `http://127.0.0.1:${created.server.address().port}`;
+
+    try {
+      const invRes = await (
+        await fetch(`${baseUrl}/api/admin/invites`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+          body: JSON.stringify({ count: 1, maxUses: 1, note: 'v100 tombstone' }),
+        })
+      ).json();
+      const inviteCode = invRes.codes[0].code;
+      const reg = await (
+        await fetch(`${baseUrl}/api/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: `tomb_${engine}`,
+            password: 'Password123',
+            inviteCode,
+            nickname: '墓碑同步用户',
+          }),
+        })
+      ).json();
+      assert.equal(reg.ok, true);
+      const token = reg.token;
+      const now = Date.now();
+
+      // Device A pushes deletedTombstones for mistake:m_gone and todo:t_gone
+      const pushA = await (
+        await fetch(`${baseUrl}/api/account/sync/v2`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            payload: {
+              ...reg.payload,
+              updatedAt: now,
+              deletedTombstones: {
+                'mistake:m_gone': now,
+                'todo:t_gone': now,
+              },
+            },
+          }),
+        })
+      ).json();
+      assert.equal(pushA.ok, true);
+      assert.ok(pushA.payload.deletedTombstones['mistake:m_gone']);
+
+      // Device B pushes stale payload containing m_gone & t_gone -> server filters them out
+      const pushB = await (
+        await fetch(`${baseUrl}/api/account/sync/v2`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            payload: {
+              ...reg.payload,
+              updatedAt: now - 5000,
+              mistakes: [
+                {
+                  id: 'm_gone',
+                  timestamp: now - 10_000,
+                  category: 'idioms',
+                  subType: 'context',
+                  subTypeLabel: '逻辑填空',
+                  prompt: 'stale',
+                  userAnswer: 'A',
+                  expectedAnswer: 'B',
+                  formula: '',
+                  explanation: '',
+                  mastered: false,
+                },
+              ],
+              planTodos: [
+                { id: 't_gone', date: '2026-12-12', title: 'stale todo', mins: 10, done: false },
+              ],
+            },
+          }),
+        })
+      ).json();
+      assert.equal(pushB.ok, true);
+      assert.equal(pushB.payload.mistakes.some((m) => m.id === 'm_gone'), false);
+      assert.equal(pushB.payload.planTodos.some((t) => t.id === 't_gone'), false);
+
+      // Step 3: Verify deltaOnly sync catches auxiliaryState + deletedTombstones bucket changes
+      const deltaSync = await (
+        await fetch(`${baseUrl}/api/account/sync/v2`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            bucketHashes: pushB.bucketHashes,
+            deltaOnly: true,
+            payload: {
+              ...pushB.payload,
+              updatedAt: now + 2000,
+              deletedTombstones: {
+                ...pushB.payload.deletedTombstones,
+                'todo:t_delta': now + 2000,
+              },
+              auxiliaryState: {
+                ...(pushB.payload.auxiliaryState || {}),
+                updatedAt: now + 2000,
+                customMemoryCards: [
+                  {
+                    id: 'mc_delta_1',
+                    front: '增量卡片',
+                    back: 'auxiliaryState delta check',
+                    tag: 'v1.0.0',
+                    createdAt: now + 2000,
+                    updatedAt: now + 2000,
+                  },
+                ],
+              },
+            },
+          }),
+        })
+      ).json();
+      assert.equal(deltaSync.ok, true);
+      assert.ok(deltaSync.changedBuckets.includes('auxiliaryState'));
+      assert.ok(deltaSync.changedBuckets.includes('deletedTombstones'));
+      assert.equal(deltaSync.deltaPayload.auxiliaryState.customMemoryCards[0].id, 'mc_delta_1');
+      assert.ok(deltaSync.deltaPayload.deletedTombstones['todo:t_delta']);
+    } finally {
+      created.server.closeAllConnections?.();
+      await new Promise((resolve) => created.server.close(resolve));
+      created.db?.close?.();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+}
+
+test('v1.0.0 官网首页渲染 v1.0.0 与 4 项常见问题 FAQ 手风琴', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-v100-portal-'));
+  const created = createSyncServer({
+    dataDir: tmpDir,
+    dbPath: path.join(tmpDir, 'test.sqlite'),
+    accessLog: false,
+  });
+  await new Promise((resolve) => created.server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${created.server.address().port}`;
+  try {
+    const html = await (await fetch(`${baseUrl}/`)).text();
+    assert.ok(html.includes('v1.0.0'));
+    assert.ok(html.includes('常见问题与升级说明'));
+    const faqMatches = html.match(/<details class="faq-item">/g) ?? [];
+    assert.equal(faqMatches.length, 4);
+    const tryTabs = html.match(/data-try-mode="/g) ?? [];
+    assert.equal(tryTabs.length, 5);
+  } finally {
+    created.server.closeAllConnections?.();
+    await new Promise((resolve) => created.server.close(resolve));
+    created.db?.close?.();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 
 
 

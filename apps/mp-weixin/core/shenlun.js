@@ -4,6 +4,7 @@ exports.SHENLUN_FORMAT_QUICK_RULES = exports.SHENLUN_EXAM_REDLINES = exports.FOR
 exports.buildDocFormatQuizBatch = buildDocFormatQuizBatch;
 const cognitive_js_1 = require("./cognitive.js");
 const shenlunV060Data_js_1 = require("./shenlunV060Data.js");
+const v100ContentExpansion_js_1 = require("./v100ContentExpansion.js");
 exports.COUNTERMEASURE_FRAMEWORK = [
     {
         step: '01 审清身份与问数',
@@ -221,6 +222,7 @@ exports.SHENLUN_COUNTERMEASURES = [
         fullTemplate: '坚持党建引领，激发基层多元共治内生动力。依托社区居民议事会、院落板凳会引导群众共商共议；借鉴新时代“六尺巷工作法”等枫桥经验，联动网格员、法律顾问与乡贤能人把矛盾纠纷化解在萌芽、解决在基层。',
         examTip: '在安徽卷中自然融入“党建引领 + 协商议事 + 六尺巷/枫桥经验”极有亲和力与加分感！',
     },
+    ...v100ContentExpansion_js_1.V100_SHENLUN_COUNTERMEASURES_EXTRA,
 ];
 exports.OFFICIAL_DOC_FORMATS = [
     // 1. 标准全格式类
@@ -779,6 +781,7 @@ exports.DOC_FORMAT_QUIZ = [
         answerIndex: 1,
         explanation: '法定公文结尾惯用语不可混用：请示用“妥否，请批示”，报告用“特此报告/请审阅”，商洽函用“妥否，请函复”，通知/通告用“特此通知/通告”。',
     },
+    ...v100ContentExpansion_js_1.V100_DOC_FORMAT_QUIZ_EXTRA,
 ];
 exports.ANHUI_PAPER_PROFILES = [
     {

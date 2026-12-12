@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   Copy,
   FileSpreadsheet,
+  Flag,
   PenTool,
   Printer,
   RotateCcw,
@@ -27,6 +28,8 @@ import {
   uid,
 } from '@xingce/core';
 import { useViewport } from '../hooks/useViewport';
+import { ErrataInlineBanner } from './RunnerParityBars';
+import { QuestionErrataModal, QuestionErrataTarget } from './QuestionErrataModal';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 import { playStageChime } from '../utils/sound';
 
@@ -70,6 +73,7 @@ export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
   const [manualChecked, setManualChecked] = useState<string[] | undefined>(undefined);
   const [copiedRef, setCopiedRef] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const startMsRef = useRef<number>(Date.now());
 
   const activeItem: ShenlunPracticeItem | null = useMemo(
@@ -663,6 +667,7 @@ export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
             <div style={{ fontSize: 13, color: 'var(--text)', lineHeight: 1.7, whiteSpace: 'pre-line' }}>
               {activeItem.referenceAnswer}
             </div>
+            <ErrataInlineBanner questionId={activeItem.id} moduleKey="shenlun_workshop" />
           </div>
 
           <button
@@ -690,9 +695,25 @@ export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
         >
           <ChevronLeft size={14} /> 返回 {SHENLUN_WORKSHOP_ITEMS.length} 题列表
         </button>
-        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>
-          {activeItem.sourceTag}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>
+            {activeItem.sourceTag}
+          </span>
+          <button
+            type="button"
+            className="btn btn-soft btn-pill"
+            style={{ fontSize: 11, padding: '4px 10px' }}
+            onClick={() =>
+              setErrataTarget({
+                questionId: activeItem.id,
+                moduleTitle: '申论格子纸工坊',
+                prompt: activeItem.title,
+              })
+            }
+          >
+            <Flag size={11} /> 纠错
+          </button>
+        </div>
       </div>
 
       {isTablet ? (
@@ -706,6 +727,7 @@ export const ShenlunGridWorkshop: React.FC<ShenlunGridWorkshopProps> = ({
           {editorPane}
         </div>
       )}
+      <QuestionErrataModal target={errataTarget} onClose={() => setErrataTarget(null)} />
     </div>
   );
 };

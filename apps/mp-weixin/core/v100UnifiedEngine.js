@@ -267,14 +267,18 @@ function buildKnowledgeLinksForMistake(mistake) {
 }
 /** 生成 4 个 100% 离线动态「公考磨耳朵电台」频道。 */
 function buildSmartRadioChannels(payload = {}, assets = {}) {
-    const activeMistakes = (payload.mistakes ?? []).filter((m) => !m.mastered);
+    const activeMistakes = [...(payload.mistakes ?? [])]
+        .filter((m) => !m.mastered)
+        .sort((a, b) => (b.wrongCount ?? 1) - (a.wrongCount ?? 1) ||
+        (b.causeTag ? 1 : 0) - (a.causeTag ? 1 : 0) ||
+        (b.timestamp ?? 0) - (a.timestamp ?? 0));
     const customIdioms = payload.customIdioms ?? [];
     const mistakeItems = [
-        ...activeMistakes.slice(0, 24).map((m) => ({
+        ...activeMistakes.slice(0, 28).map((m) => ({
             id: `m_${m.id}`,
-            tag: m.subTypeLabel || '错题复盘',
+            tag: m.causeTag ? `错因:${m.causeTag} · ${m.subTypeLabel || '复盘'}` : m.subTypeLabel || '错题复盘',
             front: m.prompt.slice(0, 96),
-            hint: `曾误选：${m.userAnswer}`,
+            hint: `曾误选：${m.userAnswer}${m.userMnemonic ? ` · 口诀：${m.userMnemonic}` : ''}`,
             back: `正确答案：${m.expectedAnswer}`,
             extra: m.explanation ? m.explanation.slice(0, 120) : m.formula,
         })),
@@ -423,6 +427,64 @@ function buildSmartRadioChannels(payload = {}, assets = {}) {
                     back: `${doc.formatRule}。易错：${doc.pitfall}`,
                 })),
             ],
+        },
+        {
+            id: 'red_card_sniper',
+            title: '红牌错因抢救台',
+            subtitle: '聚焦连错 2 次以上、带错因标签及犹豫卡',
+            items: (() => {
+                const highRisk = activeMistakes
+                    .filter((m) => (m.wrongCount ?? 1) >= 2 || Boolean(m.causeTag) || Boolean(m.uncertain))
+                    .slice(0, 32)
+                    .map((m) => ({
+                    id: `rs_${m.id}`,
+                    tag: m.causeTag ? `红牌 · ${m.causeTag}` : `连错 ${m.wrongCount ?? 1} 次`,
+                    front: m.prompt.slice(0, 108),
+                    hint: `曾误选「${m.userAnswer}」${m.userMnemonic ? ` · 锚记：${m.userMnemonic}` : ''}`,
+                    back: `正解：${m.expectedAnswer}`,
+                    extra: m.explanation ? m.explanation.slice(0, 140) : m.formula,
+                }));
+                if (highRisk.length > 0)
+                    return highRisk;
+                return (assets.commonCards ?? []).slice(0, 12).map((c) => ({
+                    id: `rs_fb_${c.id}`,
+                    tag: '高频红牌储备',
+                    front: c.title,
+                    hint: '暂无高危错题，为你精选高频易失分母题',
+                    back: c.keyPoint,
+                }));
+            })(),
+        },
+        {
+            id: 'personal_decks',
+            title: '私人卡组精选台',
+            subtitle: memoryCards.length > 0
+                ? `优先播报标星与含口诀记忆卡（共 ${memoryCards.length} 张）`
+                : '标星或带助记口诀的私人卡将优先轮播',
+            items: (() => {
+                const sortedCards = [...memoryCards].sort((a, b) => Number(Boolean(b.starred)) - Number(Boolean(a.starred)) ||
+                    Number(Boolean(b.mnemonic)) - Number(Boolean(a.mnemonic)) ||
+                    (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+                if (sortedCards.length > 0) {
+                    return sortedCards.slice(0, 45).map((c) => ({
+                        id: `pd_${c.id}`,
+                        tag: `${c.deck || '默认卡组'}${c.starred ? ' ★' : ''}`,
+                        front: c.front,
+                        hint: c.mnemonic ? `防坑口诀：${c.mnemonic}` : c.tag || '私人记忆卡',
+                        back: c.back,
+                        extra: c.source ? `来源：${c.source}` : undefined,
+                    }));
+                }
+                return [
+                    {
+                        id: 'pd_empty_guide',
+                        tag: '私人卡组台',
+                        front: '在硬核实验室整理卡片并标星后，这里会自动按卡组优先级朗读记忆口诀。',
+                        hint: '支持 0.85x 慢速与反向盲听',
+                        back: '建议为易混词条添加“助记口诀”，配合息屏电台反复巩固效果更佳。',
+                    },
+                ];
+            })(),
         },
     ];
 }

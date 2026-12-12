@@ -30,6 +30,7 @@ import {
 } from '@xingce/core';
 import { GraphicReasoningSvg } from './GraphicReasoningSvg';
 import { QuestionErrataModal, QuestionErrataTarget } from './QuestionErrataModal';
+import { OptionAuditCollapse } from './RunnerParityBars';
 import { getErrataPatchForQuestion } from '../utils/errataPatches';
 import { SettlementRing } from './SettlementRing';
 import { UnifiedFsrsRecorder, useUnifiedDrillFeedback } from '../hooks/useUnifiedDrillFeedback';
@@ -72,6 +73,7 @@ export interface MicroDrillItem {
   answerIndex: number;
   oneLineVerdict: string;
   detailExplanation: string;
+  optionAudit?: string[];
 }
 
 interface MicroDrillRunnerProps {
@@ -276,6 +278,7 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
   const [sideNote, setSideNote] = useState('');
   const [causeTag, setCauseTag] = useState<MistakeCauseTag | undefined>(undefined);
   const [savedCardIds, setSavedCardIds] = useState<Set<string>>(() => new Set());
+  const [batchSavedWrong, setBatchSavedWrong] = useState(false);
   const [uncertainIds, setUncertainIds] = useState<Set<string>>(() => new Set());
   const [errataTarget, setErrataTarget] = useState<QuestionErrataTarget | null>(null);
   const feedback = useUnifiedDrillFeedback(onRecordFsrs);
@@ -641,6 +644,27 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
                 <RotateCcw size={14} /> 只重刷 {wrongLogs.length} 道错题
               </button>
             ) : null}
+            {wrongLogs.length > 0 && onSaveMemoryCard ? (
+              <button
+                type="button"
+                className="btn btn-tonal btn-pill"
+                disabled={batchSavedWrong}
+                onClick={() => {
+                  triggerHaptic('success');
+                  wrongLogs.forEach((w) => {
+                    onSaveMemoryCard({
+                      front: `[${w.item.tagLabel}] ${w.item.prompt}`.slice(0, 220),
+                      back: `正解：${w.item.options[w.item.answerIndex] ?? ''} · ${w.item.oneLineVerdict}｜${w.item.detailExplanation}`.slice(0, 560),
+                      tag: w.item.tagLabel || title,
+                      source: `微专练:${w.item.id}`,
+                    });
+                  });
+                  setBatchSavedWrong(true);
+                }}
+              >
+                <BookmarkPlus size={14} /> {batchSavedWrong ? '错题已全部收卡' : `错题一键收卡 (${wrongLogs.length})`}
+              </button>
+            ) : null}
             {pseudoMasteredLogs.length > 0 ? (
               <button
                 type="button"
@@ -669,7 +693,13 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
                 </div>
                 {renderPromptBody(w.item, true)}
                 <div className="micro-verdict__summary">{w.item.oneLineVerdict}</div>
-                <details className="context-details">
+                <OptionAuditCollapse
+                options={w.item.options}
+                answerIndex={w.item.answerIndex}
+                analysis={w.item.detailExplanation}
+                existingAudit={w.item.optionAudit}
+              />
+              <details className="context-details">
                   <summary>查看完整解析</summary>
                   <div className="context-detail-body">
                     <p>{w.item.detailExplanation}</p>
@@ -1002,6 +1032,12 @@ export const MicroDrillRunner: React.FC<MicroDrillRunnerProps> = ({
                   </div>
                 );
               })() : null}
+              <OptionAuditCollapse
+                options={current.options}
+                answerIndex={current.answerIndex}
+                analysis={current.detailExplanation}
+                existingAudit={current.optionAudit}
+              />
               <details className="context-details">
                 <summary>查看详细判据</summary>
                 <div className="context-detail-body">
