@@ -41,11 +41,14 @@ import {
   ReaderFontScale,
   STORAGE_KEY,
   SYNC_CAPACITY_WARNING,
+  compactPayloadForQuota,
   exceedsSyncCapacity,
   hydratePayload,
   loadSavedAuth,
+  maybeGzipJsonBody,
   readerFontScalePatch,
   resolveReaderFontScale,
+  shouldAutoCompactStorage,
 } from './appStoreHelpers';
 import {
   getOfficialPortalOrigin,
@@ -330,12 +333,27 @@ export function useAppStore() {
   // 登录过期全局提示：401 时置位，App 顶部横幅据此展示，不必等用户去「我的」页
   const [sessionExpired, setSessionExpired] = useState(false);
   const lastRemoteAppliedAtRef = useRef<number>(0);
+  const lastRemotePayloadRef = useRef<SyncPayload | null>(null);
+  const lastServerBucketHashesRef = useRef<Record<string, string> | null>(null);
+  const syncInFlightRef = useRef<Promise<{ ok: boolean; message: string }> | null>(null);
+  const localRevisionRef = useRef<number>(0);
+  const syncedRevisionRef = useRef<number>(0);
+  const retryBackoffMsRef = useRef<number>(0);
+  const retryTimerRef = useRef<number | null>(null);
   // 每次「一次练习结束」（刷题记录 / 专注 / 思维 / 模考落库）后立即触发一次云同步
   const [practiceSyncTick, setPracticeSyncTick] = useState(0);
 
   const persistAuth = useCallback((token: string | null, user: AccountUser | null) => {
     setAuthToken(token);
     setAuthUser(user);
+    if (!token) {
+      lastServerBucketHashesRef.current = null;
+      retryBackoffMsRef.current = 0;
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    }
     try {
       if (token && user) {
         localStorage.setItem(AUTH_TOKEN_KEY, token);
@@ -350,13 +368,43 @@ export function useAppStore() {
   }, []);
 
   useEffect(() => {
-    try {
-      const data = JSON.stringify(payload);
-      writeLearningStorage(STORAGE_KEY, data);
-      setStorageWarning(exceedsSyncCapacity(payload, `{"payload":${data}}`) ? SYNC_CAPACITY_WARNING : null);
-    } catch {
-      setStorageWarning('本机存储空间不足或处于无痕模式，建议尽快在「我的 → 本地备份」导出 JSON 备份以免进度丢失。');
+    if (payload !== lastRemotePayloadRef.current) {
+      localRevisionRef.current += 1;
     }
+    const persistTimer = window.setTimeout(() => {
+      let current = payloadRef.current;
+      try {
+        let data = JSON.stringify(current);
+        if (shouldAutoCompactStorage(data)) {
+          const compacted = compactPayloadForQuota(current);
+          if (compacted.freed) {
+            current = compacted.payload;
+            data = JSON.stringify(current);
+            payloadRef.current = current;
+            lastRemotePayloadRef.current = current;
+            setPayload(current);
+          }
+        }
+        writeLearningStorage(STORAGE_KEY, data);
+        setStorageWarning(exceedsSyncCapacity(current, `{"payload":${data}}`) ? SYNC_CAPACITY_WARNING : null);
+      } catch {
+        const compacted = compactPayloadForQuota(current);
+        if (compacted.freed) {
+          try {
+            const retried = JSON.stringify(compacted.payload);
+            writeLearningStorage(STORAGE_KEY, retried);
+            payloadRef.current = compacted.payload;
+            lastRemotePayloadRef.current = compacted.payload;
+            setPayload(compacted.payload);
+            setStorageWarning(exceedsSyncCapacity(compacted.payload, `{"payload":${retried}}`) ? SYNC_CAPACITY_WARNING : null);
+            return;
+          } catch {
+            // fall through to storage warning
+          }
+        }
+        setStorageWarning('本机存储空间不足或处于无痕模式，建议尽快在「我的 → 本地备份」导出 JSON 备份以免进度丢失。');
+      }
+    }, 350);
 
     if (isRunningInCapacitor()) {
       try {
@@ -394,6 +442,7 @@ export function useAppStore() {
         // ignore widget serialization issues
       }
     }
+    return () => window.clearTimeout(persistTimer);
   }, [payload]);
 
   // Mobile WebView 进入后台时可能来不及等待下一次 React effect。把当前 ref
@@ -403,7 +452,15 @@ export function useAppStore() {
       try {
         writeLearningStorage(STORAGE_KEY, JSON.stringify(payloadRef.current));
       } catch {
-        // 下一次前台更新仍会重试，并由上面的 effect 展示存储提示。
+        const compacted = compactPayloadForQuota(payloadRef.current);
+        if (compacted.freed) {
+          try {
+            writeLearningStorage(STORAGE_KEY, JSON.stringify(compacted.payload));
+            payloadRef.current = compacted.payload;
+          } catch {
+            // 下一次前台更新仍会重试，并由上面的 effect 展示存储提示。
+          }
+        }
       }
     };
     const onVisibilityChange = () => {
@@ -526,7 +583,7 @@ export function useAppStore() {
       return {
         ...prev,
         updatedAt: Date.now(),
-        records: [record, ...prev.records.filter(item => item.id !== record.id)].slice(0, 600),
+        records: [record, ...prev.records.filter(item => item.id !== record.id)].slice(0, SYNC_LIMITS.records),
       };
     });
     setPracticeSyncTick((n) => n + 1);
@@ -729,7 +786,7 @@ export function useAppStore() {
       return {
         ...prev,
         updatedAt: Date.now(),
-        focusSessions: [session, ...prev.focusSessions].slice(0, 300),
+        focusSessions: [session, ...prev.focusSessions].slice(0, SYNC_LIMITS.focusSessions),
       };
     });
     setPracticeSyncTick((n) => n + 1);
@@ -739,7 +796,7 @@ export function useAppStore() {
     setPayload((prev) => ({
       ...prev,
       updatedAt: Date.now(),
-      cognitiveScores: [score, ...prev.cognitiveScores].slice(0, 400),
+      cognitiveScores: [score, ...prev.cognitiveScores].slice(0, SYNC_LIMITS.cognitiveScores),
     }));
     setPracticeSyncTick((n) => n + 1);
   }, []);
@@ -748,7 +805,7 @@ export function useAppStore() {
     setPayload((prev) => ({
       ...prev,
       updatedAt: Date.now(),
-      mockExams: [entry, ...(prev.mockExams ?? [])].slice(0, 120),
+      mockExams: [entry, ...(prev.mockExams ?? [])].slice(0, SYNC_LIMITS.mockExams),
     }));
     setPracticeSyncTick((n) => n + 1);
   }, []);
@@ -1037,11 +1094,14 @@ export function useAppStore() {
   );
 
   const applyAuthenticatedPayload = useCallback(
-    (token: string, user: AccountUser, remotePayload?: SyncPayload) => {
+    (token: string, user: AccountUser, remotePayload?: SyncPayload, nextBucketHashes?: Record<string, string>) => {
       persistAuth(token, user);
       setSessionExpired(false);
       const now = Date.now();
       lastRemoteAppliedAtRef.current = now;
+      if (nextBucketHashes) {
+        lastServerBucketHashesRef.current = nextBucketHashes;
+      }
       setLastSyncedAt(now);
       if (remotePayload) {
         setPayload((local) => {
@@ -1074,6 +1134,7 @@ export function useAppStore() {
               syncKey: local.preferences.syncKey,
             },
           };
+          lastRemotePayloadRef.current = next;
           payloadRef.current = next;
           return next;
         });
@@ -1181,85 +1242,144 @@ export function useAppStore() {
       if (!authToken) {
         return { ok: false, message: '尚未登录账号' };
       }
+      if (syncInFlightRef.current) {
+        return syncInFlightRef.current;
+      }
       const base = resolveApiOrigin(payloadRef.current.preferences.serverUrl);
       if (!base) return { ok: false, message: '未配置服务器地址' };
-      const snapshot = payloadRef.current;
-      const body = JSON.stringify({ payload: snapshot });
-      if (exceedsSyncCapacity(snapshot, body)) {
-        setSyncStatus('error');
-        setSyncMessage(SYNC_CAPACITY_WARNING);
-        return { ok: false, message: SYNC_CAPACITY_WARNING };
-      }
-      if (!silent) {
-        setSyncStatus('syncing');
-        setSyncMessage('正在与云端无损合并…');
-      }
-      try {
-        let res = await fetch(`${base}/api/account/sync/v2`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${authToken}`,
-            ...CLIENT_VERSION_HEADERS,
-          },
-          body,
+
+      const runSync = async (): Promise<{ ok: boolean; message: string }> => {
+        const snapshot = payloadRef.current;
+        const requestRevision = localRevisionRef.current;
+        const knownHashes = lastServerBucketHashesRef.current;
+        const rawJson = JSON.stringify({
+          payload: snapshot,
+          ...(knownHashes ? { bucketHashes: knownHashes, deltaOnly: true } : {}),
         });
-        if (res.status === 404 || res.status === 405) {
-          res = await fetch(`${base}/api/account/sync`, {
+        if (exceedsSyncCapacity(snapshot, rawJson)) {
+          setSyncStatus('error');
+          setSyncMessage(SYNC_CAPACITY_WARNING);
+          return { ok: false, message: SYNC_CAPACITY_WARNING };
+        }
+        if (!silent) {
+          setSyncStatus('syncing');
+          setSyncMessage('正在与云端无损合并…');
+        }
+        try {
+          const gzBlob = await maybeGzipJsonBody(rawJson);
+          let res = await fetch(`${base}/api/account/sync/v2`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
+              ...(gzBlob ? { 'Content-Encoding': 'gzip' } : {}),
               Authorization: `Bearer ${authToken}`,
               ...CLIENT_VERSION_HEADERS,
             },
-            body,
+            body: gzBlob ?? rawJson,
           });
-        }
-        const data = (await res.json()) as {
-          ok: boolean;
-          user?: AccountUser;
-          payload?: SyncPayload;
-          dropped?: Partial<Record<'records' | 'mistakes' | 'focusSessions' | 'cognitiveScores' | 'mockExams', number>>;
-          error?: string;
-        };
-        if (res.status === 401) {
-          persistAuth(null, null);
-          setSyncStatus('error');
-          setSyncMessage('登录已过期，请重新登录（学习记录已保留在本机）');
-          setSessionExpired(true);
-          return { ok: false, message: '登录已过期，请重新登录（学习记录已保留在本机）' };
-        }
-        if (!res.ok || !data.ok || !data.payload) {
-          const msg = data.error || `云同步失败 (${res.status})`;
+          if (res.status === 404 || res.status === 405) {
+            const plainBody = JSON.stringify({ payload: snapshot });
+            res = await fetch(`${base}/api/account/sync`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${authToken}`,
+                ...CLIENT_VERSION_HEADERS,
+              },
+              body: plainBody,
+            });
+          }
+          const data = (await res.json()) as {
+            ok: boolean;
+            user?: AccountUser;
+            payload?: SyncPayload;
+            deltaPayload?: Partial<SyncPayload>;
+            bucketHashes?: Record<string, string>;
+            changedBuckets?: string[];
+            dropped?: Partial<Record<'records' | 'mistakes' | 'focusSessions' | 'cognitiveScores' | 'mockExams', number>>;
+            error?: string;
+          };
+          if (res.status === 401) {
+            persistAuth(null, null);
+            setSyncStatus('error');
+            setSyncMessage('登录已过期，请重新登录（学习记录已保留在本机）');
+            setSessionExpired(true);
+            return { ok: false, message: '登录已过期，请重新登录（学习记录已保留在本机）' };
+          }
+          const resolvedRemotePayload: SyncPayload | undefined =
+            data.payload ??
+            (data.deltaPayload && typeof data.deltaPayload === 'object'
+              ? {
+                  ...payloadRef.current,
+                  ...data.deltaPayload,
+                }
+              : undefined);
+          if (!res.ok || !data.ok || !resolvedRemotePayload) {
+            const msg = data.error || `云同步失败 (${res.status})`;
+            if (!silent) {
+              setSyncStatus('error');
+              setSyncMessage(msg);
+            }
+            return { ok: false, message: msg };
+          }
+          retryBackoffMsRef.current = 0;
+          if (retryTimerRef.current !== null) {
+            window.clearTimeout(retryTimerRef.current);
+            retryTimerRef.current = null;
+          }
+          syncedRevisionRef.current = Math.max(syncedRevisionRef.current, requestRevision);
+          const resolvedUser = data.user ?? authUser;
+          if (resolvedUser) {
+            applyAuthenticatedPayload(authToken, resolvedUser, resolvedRemotePayload, data.bucketHashes);
+          } else {
+            if (data.bucketHashes) lastServerBucketHashesRef.current = data.bucketHashes;
+            setLastSyncedAt(Date.now());
+          }
+          // 服务端因超出上限截断了最旧的条目时如实告知，不再静默丢数据。
+          const droppedTotal = Object.values(data.dropped ?? {}).reduce((s, n) => s + (Number(n) || 0), 0);
+          const deltaTag = data.deltaPayload && Array.isArray(data.changedBuckets)
+            ? data.changedBuckets.length === 0
+              ? '（增量无变更）'
+              : `（增量 ${data.changedBuckets.length} 桶）`
+            : '';
+          const okMsg =
+            droppedTotal > 0
+              ? `云端已同步${deltaTag} · 超出上限，已丢弃 ${droppedTotal} 条最旧记录 · ${new Date().toLocaleTimeString()}`
+              : `云端已同步${deltaTag} · ${new Date().toLocaleTimeString()}`;
+          setSyncStatus('ok');
+          setSyncMessage(okMsg);
+          return { ok: true, message: okMsg };
+        } catch {
           if (!silent) {
             setSyncStatus('error');
-            setSyncMessage(msg);
+            setSyncMessage('当前离线，数据已安全保存在本机');
           }
-          return { ok: false, message: msg };
+          const nextDelay =
+            retryBackoffMsRef.current === 0
+              ? 5000
+              : retryBackoffMsRef.current === 5000
+                ? 15000
+                : retryBackoffMsRef.current === 15000
+                  ? 45000
+                  : 0;
+          if (nextDelay > 0 && retryTimerRef.current === null) {
+            retryBackoffMsRef.current = nextDelay;
+            retryTimerRef.current = window.setTimeout(() => {
+              retryTimerRef.current = null;
+              if (authToken) void syncAccountNow(true);
+            }, nextDelay);
+          }
+          return { ok: false, message: '当前离线，数据已安全保存在本机' };
+        } finally {
+          syncInFlightRef.current = null;
         }
-        if (data.user) {
-          applyAuthenticatedPayload(authToken, data.user, data.payload);
-        } else {
-          setLastSyncedAt(Date.now());
-        }
-        // 服务端因超出上限截断了最旧的条目时如实告知，不再静默丢数据。
-        const droppedTotal = Object.values(data.dropped ?? {}).reduce((s, n) => s + (Number(n) || 0), 0);
-        const okMsg =
-          droppedTotal > 0
-            ? `云端已同步 · 超出上限，已丢弃 ${droppedTotal} 条最旧记录 · ${new Date().toLocaleTimeString()}`
-            : `云端已同步 · ${new Date().toLocaleTimeString()}`;
-        setSyncStatus('ok');
-        setSyncMessage(okMsg);
-        return { ok: true, message: okMsg };
-      } catch {
-        if (!silent) {
-          setSyncStatus('error');
-          setSyncMessage('当前离线，数据已安全保存在本机');
-        }
-        return { ok: false, message: '当前离线，数据已安全保存在本机' };
-      }
+      };
+
+      const promise = runSync();
+      syncInFlightRef.current = promise;
+      return promise;
     },
-    [authToken, persistAuth, applyAuthenticatedPayload]
+    [authToken, authUser, persistAuth, applyAuthenticatedPayload]
   );
 
   const listCloudSnapshots = useCallback(async (): Promise<CloudSnapshotMeta[]> => {
@@ -1512,17 +1632,35 @@ export function useAppStore() {
     []
   );
 
-  // Quietly auto-sync 4.5s after local changes whenever signed in
+  // Quietly auto-sync 4.5s after local changes whenever signed in (using monotonic revision)
   useEffect(() => {
     if (!authToken) return;
-    if (payload.updatedAt <= lastRemoteAppliedAtRef.current + 500) return;
+    if (localRevisionRef.current <= syncedRevisionRef.current) return;
+    if (payload === lastRemotePayloadRef.current) return;
+    const revAtSchedule = localRevisionRef.current;
     const timer = window.setTimeout(() => {
-      // 定时器到点时再确认一次：若这期间已被「练习完成即时同步」带上云端，就不再重复上传
-      if (payload.updatedAt <= lastRemoteAppliedAtRef.current + 500) return;
+      if (localRevisionRef.current <= syncedRevisionRef.current || revAtSchedule <= syncedRevisionRef.current) return;
       void syncAccountNow(true);
     }, 4500);
     return () => window.clearTimeout(timer);
-  }, [authToken, payload.updatedAt, syncAccountNow]);
+  }, [authToken, payload, syncAccountNow]);
+
+  // 网络恢复自动重连补传
+  useEffect(() => {
+    if (!authToken) return;
+    const onOnline = () => {
+      retryBackoffMsRef.current = 0;
+      if (localRevisionRef.current > syncedRevisionRef.current || retryTimerRef.current !== null) {
+        if (retryTimerRef.current !== null) {
+          window.clearTimeout(retryTimerRef.current);
+          retryTimerRef.current = null;
+        }
+        void syncAccountNow(true);
+      }
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [authToken, syncAccountNow]);
 
   // 每次练习结束立即云同步：400ms 窗口把同一轮的「记录 + 错题」两次写入合并成一次上传，
   // 换设备立刻能看到刚做完的那一组；未登录时不做任何事（本机离线优先）。

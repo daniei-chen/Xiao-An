@@ -39,7 +39,7 @@ export const DEFAULT_RATE_LIMITS = {
 export const ADMIN_SESSION_TTL_MS = 8 * 3600_000;
 export const ADMIN_SESSION_COOKIE = 'xiaoan_admin_session';
 
-export function createAdminSessionStore() {
+export function createAdminSessionStore(backingStore = null) {
   const sessions = new Map();
   const prune = (now) => {
     for (const [k, s] of sessions) {
@@ -49,14 +49,23 @@ export function createAdminSessionStore() {
   return {
     create(username) {
       const now = Date.now();
-      prune(now);
       const token = crypto.randomBytes(32).toString('base64url');
-      sessions.set(hashToken(token), { username, createdAt: now, expiresAt: now + ADMIN_SESSION_TTL_MS });
-      return { token, expiresAt: now + ADMIN_SESSION_TTL_MS };
+      const tokenHash = hashToken(token);
+      const expiresAt = now + ADMIN_SESSION_TTL_MS;
+      if (backingStore?.createAdminSession) {
+        backingStore.createAdminSession(tokenHash, username, now, expiresAt);
+      } else {
+        prune(now);
+        sessions.set(tokenHash, { username, createdAt: now, expiresAt });
+      }
+      return { token, expiresAt };
     },
     resolve(token) {
       if (!token) return null;
       const key = hashToken(token);
+      if (backingStore?.resolveAdminSession) {
+        return backingStore.resolveAdminSession(key, Date.now());
+      }
       const s = sessions.get(key);
       if (!s) return null;
       if (s.expiresAt <= Date.now()) {
@@ -66,10 +75,20 @@ export function createAdminSessionStore() {
       return s;
     },
     revoke(token) {
-      if (token) sessions.delete(hashToken(token));
+      if (!token) return;
+      const key = hashToken(token);
+      if (backingStore?.revokeAdminSession) {
+        backingStore.revokeAdminSession(key);
+      } else {
+        sessions.delete(key);
+      }
     },
     size() {
-      prune(Date.now());
+      const now = Date.now();
+      if (backingStore?.countAdminSessions) {
+        return backingStore.countAdminSessions(now);
+      }
+      prune(now);
       return sessions.size;
     },
   };
@@ -142,15 +161,20 @@ export function createRateLimiter() {
   };
 }
 
+const TRUSTED_PROXY_ADDRS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
 export function getClientIp(req) {
-  const realIp = String(req.headers['x-real-ip'] || '').trim();
-  if (realIp) return realIp;
-  const forwarded = String(req.headers['x-forwarded-for'] || '')
-    .split(',')
-    .map((part) => part.trim())
-    .filter(Boolean);
-  if (forwarded.length > 0) return forwarded[forwarded.length - 1];
-  return req.socket?.remoteAddress || 'unknown';
+  const remoteAddr = req.socket?.remoteAddress || 'unknown';
+  if (TRUSTED_PROXY_ADDRS.has(remoteAddr)) {
+    const realIp = String(req.headers['x-real-ip'] || '').trim();
+    if (realIp) return realIp;
+    const forwarded = String(req.headers['x-forwarded-for'] || '')
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (forwarded.length > 0) return forwarded[forwarded.length - 1];
+  }
+  return remoteAddr;
 }
 
 export function sendJson(res, status, data, extraHeaders = {}) {

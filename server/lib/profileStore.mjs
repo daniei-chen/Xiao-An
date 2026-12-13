@@ -317,6 +317,12 @@ export function createProfileStore(dataDir, dbPath, storeEngine) {
         created_at INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_sync_snapshots_user ON sync_snapshots(user_id, created_at DESC);
+      CREATE TABLE IF NOT EXISTS admin_sessions (
+        token_hash TEXT PRIMARY KEY,
+        username TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL
+      );
     `);
     // 旧库升级：补列（已存在则忽略）
     for (const ddl of [
@@ -434,6 +440,37 @@ export function createProfileStore(dataDir, dbPath, storeEngine) {
     );
     const deleteSnapshotByIdStmt = db.prepare('DELETE FROM sync_snapshots WHERE id = ?');
     const deleteUserSnapshotsStmt = db.prepare('DELETE FROM sync_snapshots WHERE user_id = ?');
+    const countSnapshotsStmt = db.prepare('SELECT COUNT(*) AS cnt FROM sync_snapshots WHERE user_id = ?');
+    const latestAutoSnapshotStmt = db.prepare(
+      "SELECT MAX(created_at) AS ts FROM sync_snapshots WHERE user_id = ? AND label LIKE '自动快照%'"
+    );
+    const insertAdminSessionStmt = db.prepare(`
+      INSERT INTO admin_sessions (token_hash, username, created_at, expires_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(token_hash) DO UPDATE SET
+        username = excluded.username,
+        created_at = excluded.created_at,
+        expires_at = excluded.expires_at
+    `);
+    const selectAdminSessionStmt = db.prepare('SELECT username, created_at, expires_at FROM admin_sessions WHERE token_hash = ?');
+    const deleteAdminSessionStmt = db.prepare('DELETE FROM admin_sessions WHERE token_hash = ?');
+    const pruneAdminSessionsStmt = db.prepare('DELETE FROM admin_sessions WHERE expires_at <= ?');
+    const countAdminSessionsStmt = db.prepare('SELECT COUNT(*) AS cnt FROM admin_sessions WHERE expires_at > ?');
+    const withImmediateTx = (fn) => {
+      db.exec('BEGIN IMMEDIATE;');
+      try {
+        const res = fn();
+        db.exec('COMMIT;');
+        return res;
+      } catch (err) {
+        try {
+          db.exec('ROLLBACK;');
+        } catch {
+          // ignore rollback errors
+        }
+        throw err;
+      }
+    };
     // ===== 管理后台：用户（含云端数据概况）、反馈处理、统计 =====
     const listUsersAdminStmt = db.prepare(`
       SELECT u.id, u.username, u.nickname, u.auth_provider, u.invite_code, u.compliant,
@@ -646,30 +683,68 @@ export function createProfileStore(dataDir, dbPath, storeEngine) {
         }));
       },
       deleteUser(userId) {
-        deleteUserSessionsStmt.run(userId);
-        deleteUserPayloadStmt.run(`user:${userId}`);
-        deleteUserSnapshotsStmt.run(userId);
-        return Number(deleteUserStmt.run(userId).changes) === 1;
+        return withImmediateTx(() => {
+          deleteUserSessionsStmt.run(userId);
+          deleteUserPayloadStmt.run(`user:${userId}`);
+          deleteUserSnapshotsStmt.run(userId);
+          return Number(deleteUserStmt.run(userId).changes) === 1;
+        });
       },
       saveSyncSnapshot(userId, label, payloadObj) {
         const serialized = JSON.stringify(payloadObj);
         const id = `snap_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
         const createdAt = Date.now();
         const sizeBytes = Buffer.byteLength(serialized, 'utf8');
-        insertSnapshotStmt.run(id, userId, String(label || '云端备份').slice(0, 64), sizeBytes, serialized, createdAt);
-        const all = listSnapshotsStmt.all(userId, 50);
-        for (const extra of all.slice(5)) {
-          deleteSnapshotByIdStmt.run(extra.id);
-        }
+        const cleanLabel = String(label || '云端备份').slice(0, 64);
+        withImmediateTx(() => {
+          insertSnapshotStmt.run(id, userId, cleanLabel, sizeBytes, serialized, createdAt);
+          const all = listSnapshotsStmt.all(userId, 50);
+          for (const extra of all.slice(5)) {
+            deleteSnapshotByIdStmt.run(extra.id);
+          }
+        });
         return {
           id,
-          label: String(label || '云端备份').slice(0, 64),
+          label: cleanLabel,
           note: '',
           sizeBytes,
           createdAt,
           recordCount: Array.isArray(payloadObj?.records) ? payloadObj.records.length : 0,
           mistakeCount: Array.isArray(payloadObj?.mistakes) ? payloadObj.mistakes.length : 0,
         };
+      },
+      countSyncSnapshots(userId) {
+        const row = countSnapshotsStmt.get(userId);
+        return Math.min(5, Number(row?.cnt || 0));
+      },
+      getLatestAutoSnapshotAt(userId) {
+        const row = latestAutoSnapshotStmt.get(userId);
+        return Number(row?.ts || 0);
+      },
+      createAdminSession(tokenHash, username, createdAt, expiresAt) {
+        pruneAdminSessionsStmt.run(createdAt);
+        insertAdminSessionStmt.run(tokenHash, username, createdAt, expiresAt);
+      },
+      resolveAdminSession(tokenHash, nowMs = Date.now()) {
+        const row = selectAdminSessionStmt.get(tokenHash);
+        if (!row) return null;
+        if (Number(row.expires_at) <= nowMs) {
+          deleteAdminSessionStmt.run(tokenHash);
+          return null;
+        }
+        return {
+          username: row.username,
+          createdAt: Number(row.created_at),
+          expiresAt: Number(row.expires_at),
+        };
+      },
+      revokeAdminSession(tokenHash) {
+        deleteAdminSessionStmt.run(tokenHash);
+      },
+      countAdminSessions(nowMs = Date.now()) {
+        pruneAdminSessionsStmt.run(nowMs);
+        const row = countAdminSessionsStmt.get(nowMs);
+        return Number(row?.cnt || 0);
       },
       listSyncSnapshots(userId, limit = 10) {
         return listSnapshotsStmt.all(userId, Math.min(20, Math.max(1, Number(limit) || 10))).map((row) => {
@@ -942,6 +1017,7 @@ export function createProfileStore(dataDir, dbPath, storeEngine) {
   const sessionsMap = new Map();
   const invitesMap = new Map();
   const snapshotsMap = new Map();
+  const adminSessionsMap = new Map();
   let feedbackList = [];
   let studyCheersList = [];
   let auditLogsList = [];
@@ -1295,6 +1371,43 @@ export function createProfileStore(dataDir, dbPath, storeEngine) {
         recordCount: Array.isArray(payloadObj?.records) ? payloadObj.records.length : 0,
         mistakeCount: Array.isArray(payloadObj?.mistakes) ? payloadObj.mistakes.length : 0,
       };
+    },
+    countSyncSnapshots(userId) {
+      return Math.min(5, (snapshotsMap.get(userId) || []).length);
+    },
+    getLatestAutoSnapshotAt(userId) {
+      const list = snapshotsMap.get(userId) || [];
+      let maxTs = 0;
+      for (const s of list) {
+        if (typeof s.label === 'string' && s.label.startsWith('自动快照') && Number(s.createdAt) > maxTs) {
+          maxTs = Number(s.createdAt);
+        }
+      }
+      return maxTs;
+    },
+    createAdminSession(tokenHash, username, createdAt, expiresAt) {
+      for (const [k, s] of adminSessionsMap.entries()) {
+        if (s.expiresAt <= createdAt) adminSessionsMap.delete(k);
+      }
+      adminSessionsMap.set(tokenHash, { username, createdAt, expiresAt });
+    },
+    resolveAdminSession(tokenHash, nowMs = Date.now()) {
+      const s = adminSessionsMap.get(tokenHash);
+      if (!s) return null;
+      if (s.expiresAt <= nowMs) {
+        adminSessionsMap.delete(tokenHash);
+        return null;
+      }
+      return s;
+    },
+    revokeAdminSession(tokenHash) {
+      adminSessionsMap.delete(tokenHash);
+    },
+    countAdminSessions(nowMs = Date.now()) {
+      for (const [k, s] of adminSessionsMap.entries()) {
+        if (s.expiresAt <= nowMs) adminSessionsMap.delete(k);
+      }
+      return adminSessionsMap.size;
     },
     listSyncSnapshots(userId, limit = 10) {
       const cur = snapshotsMap.get(userId) || [];

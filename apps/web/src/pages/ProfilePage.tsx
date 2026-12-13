@@ -1115,434 +1115,453 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             </div>
           ) : null}
           {section === 'prefs' ? (
-            <div className="card" style={{ padding: '4px 16px' }}>
-              <div className="inset-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="settings-icon" style={{ background: '#1D1D1F' }}>
-                    {preferences.theme === 'dark' ? <Moon size={15.5} /> : <Sun size={15.5} />}
-                  </span>
-                  <div>
-                    <div style={{ fontSize: 16, fontWeight: 600 }}>外观主题</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>跟随系统 / 浅色 / 深色</div>
-                  </div>
-                </div>
-                <SegmentedControl
-                  value={preferences.theme === 'light' || preferences.theme === 'dark' ? preferences.theme : 'system'}
-                  onChange={(theme) => onUpdatePrefs({ theme })}
-                  style={{ width: 186 }}
-                  options={[
-                    { id: 'system', label: '跟随系统' },
-                    { id: 'light', label: '浅色' },
-                    { id: 'dark', label: '深色' },
-                  ]}
-                />
-              </div>
-
-              <div className="inset-divider" />
-
-              <div className="inset-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="settings-icon" style={{ background: '#007AFF' }}>
-                    <Keyboard size={15.5} />
-                  </span>
-                  <div>
-                    <div style={{ fontSize: 16, fontWeight: 600 }}>键盘排序</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>正序 / 倒序 / 乱序</div>
-                  </div>
-                </div>
-                <SegmentedControl
-                  value={preferences.keypadOrder}
-                  onChange={(keypadOrder) => onUpdatePrefs({ keypadOrder })}
-                  style={{ width: 162 }}
-                  options={[
-                    { id: 'asc', label: '正序' },
-                    { id: 'desc', label: '倒序' },
-                    { id: 'shuffle', label: '乱序' },
-                  ]}
-                />
-              </div>
-
-              <div className="inset-divider" />
-
-              <div className="inset-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="settings-icon" style={{ background: '#AF52DE' }}>
-                    <Type size={15.5} />
-                  </span>
-                  <div>
-                    <div style={{ fontSize: 16, fontWeight: 600 }}>讲义阅读字号</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>小 / 中 / 大 · 仅作用于讲义正文</div>
-                  </div>
-                </div>
-                <SegmentedControl
-                  value={resolveReaderFontScale(preferences)}
-                  onChange={(v) => onUpdatePrefs(readerFontScalePatch(v as ReaderFontScale))}
-                  style={{ width: 138 }}
-                  options={[
-                    { id: 'small', label: '小' },
-                    { id: 'medium', label: '中' },
-                    { id: 'large', label: '大' },
-                  ]}
-                />
-              </div>
-
-              <div className="inset-divider" />
-
-              <div className="inset-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="settings-icon" style={{ background: '#0066D6' }}>
-                    <Gauge size={15.5} />
-                  </span>
-                  <div>
-                    <div style={{ fontSize: 16, fontWeight: 600 }}>估算容差</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>控制资料速算判分严格度</div>
-                  </div>
-                </div>
-                <SegmentedControl
-                  value={preferences.toleranceScale ?? 'standard'}
-                  onChange={(toleranceScale) => onUpdatePrefs({ toleranceScale })}
-                  style={{ width: 162 }}
-                  options={[
-                    { id: 'strict', label: '精算' },
-                    { id: 'standard', label: '标准' },
-                    { id: 'relaxed', label: '速估' },
-                  ]}
-                />
-              </div>
-
-              <div className="inset-divider" />
-
-              <div className="inset-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="settings-icon" style={{ background: '#32ADE6' }}>
-                    <PenTool size={15.5} />
-                  </span>
-                  <div>
-                    <div style={{ fontSize: 16, fontWeight: 600 }}>触控笔防误触</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>草稿板忽略手掌触控</div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className={'toggle-switch' + (preferences.stylusMode ? ' on' : '')}
-                  onClick={() => onUpdatePrefs({ stylusMode: !preferences.stylusMode })}
-                  aria-label="触控笔模式"
-                >
-                  <span className="toggle-thumb" />
-                </button>
-              </div>
-
-              <div className="inset-divider" />
-
-              <div className="inset-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="settings-icon" style={{ background: '#0070e0' }}>
-                    <Sparkles size={15.5} />
-                  </span>
-                  <div>
-                    <div style={{ fontSize: 16, fontWeight: 600 }}>主题强调色</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>海蓝 / 松绿 / 琥珀 / 紫灰</div>
-                  </div>
-                </div>
-                <SegmentedControl
-                  value={preferences.accentColor ?? 'blue'}
-                  onChange={(accentColor) => onUpdatePrefs({ accentColor: accentColor as AccentColorId })}
-                  style={{ width: 186 }}
-                  options={[
-                    { id: 'blue', label: '海蓝' },
-                    { id: 'emerald', label: '松绿' },
-                    { id: 'amber', label: '琥珀' },
-                    { id: 'violet', label: '紫灰' },
-                  ]}
-                />
-              </div>
-
-              <div className="inset-divider" />
-
-              <div className="inset-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="settings-icon" style={{ background: '#5D3FD3' }}>
-                    <Type size={15.5} />
-                  </span>
-                  <div>
-                    <div style={{ fontSize: 16, fontWeight: 600 }}>全局字号舒适度</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>标准 / 舒适大字</div>
-                  </div>
-                </div>
-                <SegmentedControl
-                  value={preferences.fontScale ?? 'normal'}
-                  onChange={(fontScale) => onUpdatePrefs({ fontScale })}
-                  style={{ width: 144 }}
-                  options={[
-                    { id: 'normal', label: '标准' },
-                    { id: 'large', label: '大字' },
-                  ]}
-                />
-              </div>
-
-              <div className="inset-divider" />
-
-              <div className="inset-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="settings-icon" style={{ background: '#4F46E5' }}>
-                    <Type size={16} />
-                  </span>
-                  <div>
-                    <div style={{ fontSize: 16, fontWeight: 600 }}>阅读排版密度</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>紧凑 / 舒适 / 大字护眼</div>
-                  </div>
-                </div>
-                <SegmentedControl
-                  value={auxiliaryState?.drillPrefs?.readingDensity ?? 'comfort'}
-                  onChange={(readingDensity) =>
-                    onUpdateAuxiliaryState?.((prev) => ({
-                      ...prev,
-                      drillPrefs: {
-                        ...(prev.drillPrefs ?? {}),
-                        readingDensity: readingDensity as 'compact' | 'comfort' | 'large',
-                      },
-                    }))
-                  }
-                  style={{ width: 176 }}
-                  options={[
-                    { id: 'compact', label: '紧凑' },
-                    { id: 'comfort', label: '舒适' },
-                    { id: 'large', label: '大字' },
-                  ]}
-                />
-              </div>
-
-              <div className="inset-divider" />
-
-              <div className="inset-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="settings-icon" style={{ background: '#0070e0' }}>
-                    <Zap size={16} />
-                  </span>
-                  <div>
-                    <div style={{ fontSize: 16, fontWeight: 600 }}>每日目标题量</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>驾驶舱联动展示今日达成进度</div>
-                  </div>
-                </div>
-                <SegmentedControl
-                  value={String(auxiliaryState?.drillPrefs?.dailyGoalQuestions ?? 20)}
-                  onChange={(v) =>
-                    onUpdateAuxiliaryState?.((prev) => ({
-                      ...prev,
-                      drillPrefs: {
-                        ...(prev.drillPrefs ?? {}),
-                        dailyGoalQuestions: Number(v),
-                      },
-                    }))
-                  }
-                  style={{ width: 176 }}
-                  options={[
-                    { id: '10', label: '10' },
-                    { id: '20', label: '20' },
-                    { id: '30', label: '30' },
-                    { id: '50', label: '50' },
-                  ]}
-                />
-              </div>
-
-              <div className="inset-divider" />
-
-              <div className="inset-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="settings-icon" style={{ background: '#1D1D1F' }}>
-                    <Sparkles size={16} />
-                  </span>
-                  <div>
-                    <div style={{ fontSize: 16, fontWeight: 600 }}>深色纯黑 OLED 护眼</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>夜间深色模式下启用纯黑画布</div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className={'toggle-switch' + (auxiliaryState?.drillPrefs?.oledBlack ? ' on' : '')}
-                  onClick={() =>
-                    onUpdateAuxiliaryState?.((prev) => ({
-                      ...prev,
-                      drillPrefs: {
-                        ...(prev.drillPrefs ?? {}),
-                        oledBlack: !prev.drillPrefs?.oledBlack,
-                      },
-                    }))
-                  }
-                  aria-label="深色纯黑 OLED 护眼"
-                >
-                  <span className="toggle-thumb" />
-                </button>
-              </div>
-
-              <div className="inset-divider" />
-
-              <div className="inset-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="settings-icon" style={{ background: '#F59E0B' }}>
-                    <Eye size={16} />
-                  </span>
-                  <div>
-                    <div style={{ fontSize: 16, fontWeight: 600 }}>护眼暖纸色主题</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>浅色模式下切换米黄暖纸底护眼</div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className={'toggle-switch' + (auxiliaryState?.drillPrefs?.warmPaper ? ' on' : '')}
-                  onClick={() =>
-                    onUpdateAuxiliaryState?.((prev) => ({
-                      ...prev,
-                      drillPrefs: {
-                        ...(prev.drillPrefs ?? {}),
-                        warmPaper: !prev.drillPrefs?.warmPaper,
-                      },
-                    }))
-                  }
-                  aria-label="护眼暖纸色主题"
-                >
-                  <span className="toggle-thumb" />
-                </button>
-              </div>
-
-              <div className="inset-divider" />
-
-              <div className="inset-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="settings-icon" style={{ background: '#0EA5E9' }}>
-                    <Smartphone size={16} />
-                  </span>
-                  <div>
-                    <div style={{ fontSize: 16, fontWeight: 600 }}>通勤单手拇指模式</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>小屏刷题把核心操作栏下沉至底部拇指区</div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className={'toggle-switch' + (auxiliaryState?.drillPrefs?.oneHandMode ? ' on' : '')}
-                  onClick={() =>
-                    onUpdateAuxiliaryState?.((prev) => ({
-                      ...prev,
-                      drillPrefs: {
-                        ...(prev.drillPrefs ?? {}),
-                        oneHandMode: !prev.drillPrefs?.oneHandMode,
-                      },
-                    }))
-                  }
-                  aria-label="通勤单手拇指模式"
-                >
-                  <span className="toggle-thumb" />
-                </button>
-              </div>
-
-              <div className="inset-divider" />
-
-              <div className="inset-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="section-label">外观与护眼</div>
+              <div className="card" style={{ padding: '4px 16px' }}>
+                <div className="inset-row" style={{ flexWrap: 'wrap', rowGap: 10 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <span className="settings-icon" style={{ background: '#5856D6' }}>
-                      <Bell size={15.5} />
+                    <span className="settings-icon" style={{ background: '#1D1D1F' }}>
+                      {preferences.theme === 'dark' ? <Moon size={15.5} /> : <Sun size={15.5} />}
                     </span>
                     <div>
-                      <div style={{ fontSize: 16, fontWeight: 600 }}>每日温和提醒（纯本地）</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        不依赖推送服务 · 提醒今日 FSRS 临界抢救
-                      </div>
+                      <div style={{ fontSize: 16, fontWeight: 600 }}>外观主题</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>跟随系统 / 浅色 / 深色</div>
+                    </div>
+                  </div>
+                  <SegmentedControl
+                    value={preferences.theme === 'light' || preferences.theme === 'dark' ? preferences.theme : 'system'}
+                    onChange={(theme) => onUpdatePrefs({ theme })}
+                    style={{ width: 186 }}
+                    options={[
+                      { id: 'system', label: '跟随系统' },
+                      { id: 'light', label: '浅色' },
+                      { id: 'dark', label: '深色' },
+                    ]}
+                  />
+                </div>
+
+                <div className="inset-divider" />
+
+                <div className="inset-row" style={{ flexWrap: 'wrap', rowGap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span className="settings-icon" style={{ background: '#0070e0' }}>
+                      <Sparkles size={15.5} />
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 16, fontWeight: 600 }}>主题强调色</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>海蓝 / 松绿 / 琥珀 / 紫灰</div>
+                    </div>
+                  </div>
+                  <SegmentedControl
+                    value={preferences.accentColor ?? 'blue'}
+                    onChange={(accentColor) => onUpdatePrefs({ accentColor: accentColor as AccentColorId })}
+                    style={{ width: 186 }}
+                    options={[
+                      { id: 'blue', label: '海蓝' },
+                      { id: 'emerald', label: '松绿' },
+                      { id: 'amber', label: '琥珀' },
+                      { id: 'violet', label: '紫灰' },
+                    ]}
+                  />
+                </div>
+
+                <div className="inset-divider" />
+
+                <div className="inset-row" style={{ flexWrap: 'wrap', rowGap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span className="settings-icon" style={{ background: '#5D3FD3' }}>
+                      <Type size={15.5} />
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 16, fontWeight: 600 }}>全局字号舒适度</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>标准 / 舒适大字</div>
+                    </div>
+                  </div>
+                  <SegmentedControl
+                    value={preferences.fontScale ?? 'normal'}
+                    onChange={(fontScale) => onUpdatePrefs({ fontScale })}
+                    style={{ width: 144 }}
+                    options={[
+                      { id: 'normal', label: '标准' },
+                      { id: 'large', label: '大字' },
+                    ]}
+                  />
+                </div>
+
+                <div className="inset-divider" />
+
+                <div className="inset-row" style={{ flexWrap: 'wrap', rowGap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span className="settings-icon" style={{ background: '#4F46E5' }}>
+                      <Type size={16} />
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 16, fontWeight: 600 }}>阅读排版密度</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>紧凑 / 舒适 / 大字护眼</div>
+                    </div>
+                  </div>
+                  <SegmentedControl
+                    value={auxiliaryState?.drillPrefs?.readingDensity ?? 'comfort'}
+                    onChange={(readingDensity) =>
+                      onUpdateAuxiliaryState?.((prev) => ({
+                        ...prev,
+                        drillPrefs: {
+                          ...(prev.drillPrefs ?? {}),
+                          readingDensity: readingDensity as 'compact' | 'comfort' | 'large',
+                        },
+                      }))
+                    }
+                    style={{ width: 176 }}
+                    options={[
+                      { id: 'compact', label: '紧凑' },
+                      { id: 'comfort', label: '舒适' },
+                      { id: 'large', label: '大字' },
+                    ]}
+                  />
+                </div>
+
+                <div className="inset-divider" />
+
+                <div className="inset-row" style={{ flexWrap: 'wrap', rowGap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span className="settings-icon" style={{ background: '#AF52DE' }}>
+                      <Type size={15.5} />
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 16, fontWeight: 600 }}>讲义阅读字号</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>小 / 中 / 大 · 仅作用于讲义正文</div>
+                    </div>
+                  </div>
+                  <SegmentedControl
+                    value={resolveReaderFontScale(preferences)}
+                    onChange={(v) => onUpdatePrefs(readerFontScalePatch(v as ReaderFontScale))}
+                    style={{ width: 138 }}
+                    options={[
+                      { id: 'small', label: '小' },
+                      { id: 'medium', label: '中' },
+                      { id: 'large', label: '大' },
+                    ]}
+                  />
+                </div>
+
+                <div className="inset-divider" />
+
+                <div className="inset-row">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span className="settings-icon" style={{ background: '#1D1D1F' }}>
+                      <Sparkles size={16} />
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 16, fontWeight: 600 }}>深色纯黑 OLED 护眼</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>夜间深色模式下启用纯黑画布</div>
                     </div>
                   </div>
                   <button
                     type="button"
-                    className={'toggle-switch' + (auxiliaryState?.dailyReminder?.enabled ? ' on' : '')}
-                    onClick={() => {
-                      const cur = auxiliaryState?.dailyReminder ?? { enabled: false, hour: 20, minute: 30 };
-                      const next = { ...cur, enabled: !cur.enabled };
+                    role="switch"
+                    aria-checked={Boolean(auxiliaryState?.drillPrefs?.oledBlack)}
+                    className={'toggle-switch' + (auxiliaryState?.drillPrefs?.oledBlack ? ' on' : '')}
+                    onClick={() =>
                       onUpdateAuxiliaryState?.((prev) => ({
                         ...prev,
-                        dailyReminder: next,
-                      }));
-                      syncNativeDailyReminder(next);
-                    }}
-                    aria-label="每日温和提醒（纯本地）"
+                        drillPrefs: {
+                          ...(prev.drillPrefs ?? {}),
+                          oledBlack: !prev.drillPrefs?.oledBlack,
+                        },
+                      }))
+                    }
+                    aria-label="深色纯黑 OLED 护眼"
                   >
                     <span className="toggle-thumb" />
                   </button>
                 </div>
-                {auxiliaryState?.dailyReminder?.enabled ? (
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingLeft: 42 }}>
-                    {[
-                      { label: '08:00 早间', hour: 8, minute: 0 },
-                      { label: '12:30 午休', hour: 12, minute: 30 },
-                      { label: '20:30 晚间', hour: 20, minute: 30 },
-                      { label: '21:30 睡前', hour: 21, minute: 30 },
-                    ].map((slot) => {
-                      const active =
-                        auxiliaryState.dailyReminder?.hour === slot.hour &&
-                        auxiliaryState.dailyReminder?.minute === slot.minute;
-                      return (
-                        <button
-                          key={slot.label}
-                          type="button"
-                          className={`chip ${active ? 'chip--active' : ''}`}
-                          style={{ fontSize: 11.5, padding: '4px 10px' }}
-                          onClick={() => {
-                            const next = { enabled: true, hour: slot.hour, minute: slot.minute };
-                            onUpdateAuxiliaryState?.((prev) => ({
-                              ...prev,
-                              dailyReminder: next,
-                            }));
-                            syncNativeDailyReminder(next);
-                          }}
-                        >
-                          {slot.label}
-                        </button>
-                      );
-                    })}
+
+                <div className="inset-divider" />
+
+                <div className="inset-row">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span className="settings-icon" style={{ background: '#F59E0B' }}>
+                      <Eye size={16} />
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 16, fontWeight: 600 }}>护眼暖纸色主题</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>浅色模式下切换米黄暖纸底护眼</div>
+                    </div>
                   </div>
-                ) : null}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(auxiliaryState?.drillPrefs?.warmPaper)}
+                    className={'toggle-switch' + (auxiliaryState?.drillPrefs?.warmPaper ? ' on' : '')}
+                    onClick={() =>
+                      onUpdateAuxiliaryState?.((prev) => ({
+                        ...prev,
+                        drillPrefs: {
+                          ...(prev.drillPrefs ?? {}),
+                          warmPaper: !prev.drillPrefs?.warmPaper,
+                        },
+                      }))
+                    }
+                    aria-label="护眼暖纸色主题"
+                  >
+                    <span className="toggle-thumb" />
+                  </button>
+                </div>
               </div>
 
-              <div className="inset-divider" />
-
-              <div className="inset-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="settings-icon" style={{ background: '#007AFF' }}>
-                    <Volume2 size={15.5} />
-                  </span>
-                  <div>
-                    <div style={{ fontSize: 16, fontWeight: 600 }}>答题音效与差异震动</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>对错区分清脆提示音与震感</div>
+              <div className="section-label">刷题手感与节奏</div>
+              <div className="card" style={{ padding: '4px 16px' }}>
+                <div className="inset-row" style={{ flexWrap: 'wrap', rowGap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span className="settings-icon" style={{ background: '#007AFF' }}>
+                      <Keyboard size={15.5} />
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 16, fontWeight: 600 }}>键盘排序</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>正序 / 倒序 / 乱序</div>
+                    </div>
                   </div>
+                  <SegmentedControl
+                    value={preferences.keypadOrder}
+                    onChange={(keypadOrder) => onUpdatePrefs({ keypadOrder })}
+                    style={{ width: 162 }}
+                    options={[
+                      { id: 'asc', label: '正序' },
+                      { id: 'desc', label: '倒序' },
+                      { id: 'shuffle', label: '乱序' },
+                    ]}
+                  />
                 </div>
-                <button
-                  type="button"
-                  className={'toggle-switch' + (preferences.soundEnabled ? ' on' : '')}
-                  onClick={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
-                  aria-label="答题音效与震动"
-                >
-                  <span className="toggle-thumb" />
-                </button>
+
+                <div className="inset-divider" />
+
+                <div className="inset-row" style={{ flexWrap: 'wrap', rowGap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span className="settings-icon" style={{ background: '#0066D6' }}>
+                      <Gauge size={15.5} />
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 16, fontWeight: 600 }}>估算容差</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>控制资料速算判分严格度</div>
+                    </div>
+                  </div>
+                  <SegmentedControl
+                    value={preferences.toleranceScale ?? 'standard'}
+                    onChange={(toleranceScale) => onUpdatePrefs({ toleranceScale })}
+                    style={{ width: 162 }}
+                    options={[
+                      { id: 'strict', label: '精算' },
+                      { id: 'standard', label: '标准' },
+                      { id: 'relaxed', label: '速估' },
+                    ]}
+                  />
+                </div>
+
+                <div className="inset-divider" />
+
+                <div className="inset-row">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span className="settings-icon" style={{ background: '#32ADE6' }}>
+                      <PenTool size={15.5} />
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 16, fontWeight: 600 }}>触控笔防误触</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>草稿板忽略手掌触控</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(preferences.stylusMode)}
+                    className={'toggle-switch' + (preferences.stylusMode ? ' on' : '')}
+                    onClick={() => onUpdatePrefs({ stylusMode: !preferences.stylusMode })}
+                    aria-label="触控笔模式"
+                  >
+                    <span className="toggle-thumb" />
+                  </button>
+                </div>
+
+                <div className="inset-divider" />
+
+                <div className="inset-row">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span className="settings-icon" style={{ background: '#0EA5E9' }}>
+                      <Smartphone size={16} />
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 16, fontWeight: 600 }}>通勤单手拇指模式</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>小屏刷题把核心操作栏下沉至底部拇指区</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(auxiliaryState?.drillPrefs?.oneHandMode)}
+                    className={'toggle-switch' + (auxiliaryState?.drillPrefs?.oneHandMode ? ' on' : '')}
+                    onClick={() =>
+                      onUpdateAuxiliaryState?.((prev) => ({
+                        ...prev,
+                        drillPrefs: {
+                          ...(prev.drillPrefs ?? {}),
+                          oneHandMode: !prev.drillPrefs?.oneHandMode,
+                        },
+                      }))
+                    }
+                    aria-label="通勤单手拇指模式"
+                  >
+                    <span className="toggle-thumb" />
+                  </button>
+                </div>
+
+                <div className="inset-divider" />
+
+                <div className="inset-row">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span className="settings-icon" style={{ background: '#007AFF' }}>
+                      <Volume2 size={15.5} />
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 16, fontWeight: 600 }}>答题音效与差异震动</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>对错区分清脆提示音与震感</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(preferences.soundEnabled)}
+                    className={'toggle-switch' + (preferences.soundEnabled ? ' on' : '')}
+                    onClick={() => onUpdatePrefs({ soundEnabled: !preferences.soundEnabled })}
+                    aria-label="答题音效与震动"
+                  >
+                    <span className="toggle-thumb" />
+                  </button>
+                </div>
+
+                <div className="inset-divider" />
+
+                <div className="inset-row">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span className="settings-icon" style={{ background: '#007AFF' }}>
+                      <Zap size={15.5} />
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 16, fontWeight: 600 }}>浮窗附带公式提示</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>中央自动浮窗同时显示公式</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(preferences.quickFeedback)}
+                    className={'toggle-switch' + (preferences.quickFeedback ? ' on' : '')}
+                    onClick={() => onUpdatePrefs({ quickFeedback: !preferences.quickFeedback })}
+                    aria-label="公式提示"
+                  >
+                    <span className="toggle-thumb" />
+                  </button>
+                </div>
               </div>
 
-              <div className="inset-divider" />
-
-              <div className="inset-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="settings-icon" style={{ background: '#007AFF' }}>
-                    <Zap size={15.5} />
-                  </span>
-                  <div>
-                    <div style={{ fontSize: 16, fontWeight: 600 }}>浮窗附带公式提示</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>中央自动浮窗同时显示公式</div>
+              <div className="section-label">提醒与每日目标</div>
+              <div className="card" style={{ padding: '4px 16px' }}>
+                <div className="inset-row" style={{ flexWrap: 'wrap', rowGap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span className="settings-icon" style={{ background: '#0070e0' }}>
+                      <Zap size={16} />
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 16, fontWeight: 600 }}>每日目标题量</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>驾驶舱联动展示今日达成进度</div>
+                    </div>
                   </div>
+                  <SegmentedControl
+                    value={String(auxiliaryState?.drillPrefs?.dailyGoalQuestions ?? 20)}
+                    onChange={(v) =>
+                      onUpdateAuxiliaryState?.((prev) => ({
+                        ...prev,
+                        drillPrefs: {
+                          ...(prev.drillPrefs ?? {}),
+                          dailyGoalQuestions: Number(v),
+                        },
+                      }))
+                    }
+                    style={{ width: 176 }}
+                    options={[
+                      { id: '10', label: '10' },
+                      { id: '20', label: '20' },
+                      { id: '30', label: '30' },
+                      { id: '50', label: '50' },
+                    ]}
+                  />
                 </div>
-                <button
-                  type="button"
-                  className={'toggle-switch' + (preferences.quickFeedback ? ' on' : '')}
-                  onClick={() => onUpdatePrefs({ quickFeedback: !preferences.quickFeedback })}
-                  aria-label="公式提示"
-                >
-                  <span className="toggle-thumb" />
-                </button>
+
+                <div className="inset-divider" />
+
+                <div className="inset-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <span className="settings-icon" style={{ background: '#5856D6' }}>
+                        <Bell size={15.5} />
+                      </span>
+                      <div>
+                        <div style={{ fontSize: 16, fontWeight: 600 }}>每日温和提醒（纯本地）</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                          不依赖推送服务 · 提醒今日 FSRS 临界抢救
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(auxiliaryState?.dailyReminder?.enabled)}
+                      className={'toggle-switch' + (auxiliaryState?.dailyReminder?.enabled ? ' on' : '')}
+                      onClick={() => {
+                        const cur = auxiliaryState?.dailyReminder ?? { enabled: false, hour: 20, minute: 30 };
+                        const next = { ...cur, enabled: !cur.enabled };
+                        onUpdateAuxiliaryState?.((prev) => ({
+                          ...prev,
+                          dailyReminder: next,
+                        }));
+                        syncNativeDailyReminder(next);
+                      }}
+                      aria-label="每日温和提醒（纯本地）"
+                    >
+                      <span className="toggle-thumb" />
+                    </button>
+                  </div>
+                  {auxiliaryState?.dailyReminder?.enabled ? (
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingLeft: 42 }}>
+                      {[
+                        { label: '08:00 早间', hour: 8, minute: 0 },
+                        { label: '12:30 午休', hour: 12, minute: 30 },
+                        { label: '20:30 晚间', hour: 20, minute: 30 },
+                        { label: '21:30 睡前', hour: 21, minute: 30 },
+                      ].map((slot) => {
+                        const active =
+                          auxiliaryState.dailyReminder?.hour === slot.hour &&
+                          auxiliaryState.dailyReminder?.minute === slot.minute;
+                        return (
+                          <button
+                            key={slot.label}
+                            type="button"
+                            className={`chip ${active ? 'chip--active' : ''}`}
+                            style={{ fontSize: 11.5, padding: '4px 10px' }}
+                            onClick={() => {
+                              const next = { enabled: true, hour: slot.hour, minute: slot.minute };
+                              onUpdateAuxiliaryState?.((prev) => ({
+                                ...prev,
+                                dailyReminder: next,
+                              }));
+                              syncNativeDailyReminder(next);
+                            }}
+                          >
+                            {slot.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </div>
           ) : null}

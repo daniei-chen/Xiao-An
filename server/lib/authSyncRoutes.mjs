@@ -5,7 +5,7 @@ import {
   mergeSyncPayloadsWithStats,
 } from '../../packages/core/dist/esm/index.js';
 import {
-  hashPassword,
+  hashPasswordAsync,
   normalizeInviteCode,
   publicUserView,
   safeTokenEquals,
@@ -13,7 +13,7 @@ import {
   sanitizeAvatarUrl,
   sanitizeNickname,
   sanitizeUsername,
-  verifyPassword,
+  verifyPasswordAsync,
 } from './cryptoAuth.mjs';
 import { getClientIp, sendJson } from './httpHelpers.mjs';
 import {
@@ -225,7 +225,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
             return true;
           }
           const now = Date.now();
-          const { salt, hash } = hashPassword(password);
+          const { salt, hash } = await hashPasswordAsync(password);
           const user = store.createUser({
             id: `u_${crypto.randomBytes(8).toString('hex')}`,
             username,
@@ -307,7 +307,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
             return true;
           }
           const user = store.findUserByUsername(username);
-          if (!user || !verifyPassword(password, user.password_salt, user.password_hash)) {
+          if (!user || !(await verifyPasswordAsync(password, user.password_salt, user.password_hash))) {
             limiter.check(
               accountKey,
               rateLimits.loginPerAccount.max,
@@ -359,7 +359,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
           const body = await readJsonBody(req, 16 * 1024);
           const currentPassword = String(body.currentPassword || '');
           const newPassword = String(body.newPassword || '');
-          if (user.password_hash && !verifyPassword(currentPassword, user.password_salt, user.password_hash)) {
+          if (user.password_hash && !(await verifyPasswordAsync(currentPassword, user.password_salt, user.password_hash))) {
             sendJson(res, 401, { ok: false, error: '当前密码不正确' });
             return true;
           }
@@ -367,7 +367,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
             sendJson(res, 400, { ok: false, error: '新密码长度需在 6 到 128 位之间' });
             return true;
           }
-          const { salt, hash } = hashPassword(newPassword);
+          const { salt, hash } = await hashPasswordAsync(newPassword);
           store.updateUserPassword(user.id, hash, salt);
           store.revokeUserSessions(user.id);
           const nextToken = store.createSession(user.id);
@@ -436,7 +436,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
             return true;
           }
           limiter.reset(accountKey);
-          const { salt, hash } = hashPassword(newPassword);
+          const { salt, hash } = await hashPasswordAsync(newPassword);
           store.updateUserPassword(user.id, hash, salt);
           store.revokeUserSessions(user.id);
           sendJson(res, 200, { ok: true, message: '密码已重置，请使用新密码登录' });
@@ -458,7 +458,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
         try {
           const body = await readJsonBody(req, 16 * 1024);
           const password = String(body.password || '');
-          if (user.password_hash && !verifyPassword(password, user.password_salt, user.password_hash)) {
+          if (user.password_hash && !(await verifyPasswordAsync(password, user.password_salt, user.password_hash))) {
             sendJson(res, 401, { ok: false, error: '密码不正确，账号未注销' });
             return true;
           }
@@ -623,7 +623,13 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
             Array.isArray(existing.records) && existing.records.length > 0 ||
             Array.isArray(existing.mistakes) && existing.mistakes.length > 0 ||
             Object.keys(existing.idiomProgress || {}).length > 0;
-          if (body.createSnapshot === true || (storeChanged && hasMeaningfulExisting)) {
+          const AUTO_SNAPSHOT_INTERVAL_MS = 6 * 3600_000;
+          const wantsAutoSnapshot =
+            body.createSnapshot !== true &&
+            storeChanged &&
+            hasMeaningfulExisting &&
+            Date.now() - Number(store.getLatestAutoSnapshotAt?.(user.id) || 0) >= AUTO_SNAPSHOT_INTERVAL_MS;
+          if (body.createSnapshot === true || wantsAutoSnapshot) {
             const label = typeof body.snapshotLabel === 'string' && body.snapshotLabel.trim()
               ? body.snapshotLabel.trim()
               : `自动快照 (${new Date().toLocaleDateString('zh-CN')})`;
@@ -639,7 +645,7 @@ export async function handleAuthAndSyncRoutes({ req, res, pathname, store, limit
             user: publicUserView(user),
             bucketHashes: nextHashes,
             changedBuckets,
-            snapshotCount: store.listSyncSnapshots(user.id, 5).length,
+            snapshotCount: store.countSyncSnapshots?.(user.id) ?? store.listSyncSnapshots(user.id, 5).length,
             syncedAt: Date.now(),
             dropped,
           };

@@ -77,7 +77,8 @@ export function createSyncServer(options = {}) {
   const adminPasswordPlain = String(
     options.adminPassword ?? process.env.ADMIN_PASSWORD ?? ''
   ).trim();
-  const adminSessions = createAdminSessionStore();
+  const store = createProfileStore(dataDir, dbPath, options.storeEngine);
+  const adminSessions = createAdminSessionStore(store);
   const adminConfigured = () =>
     adminToken.length >= 16 || adminPasswordHash.length > 0 || adminPasswordPlain.length > 0;
 
@@ -112,7 +113,6 @@ export function createSyncServer(options = {}) {
   const accessLog = options.accessLog ?? false;
   const rateLimits = { ...DEFAULT_RATE_LIMITS, ...(options.rateLimits ?? {}) };
   const limiter = createRateLimiter();
-  const store = createProfileStore(dataDir, dbPath, options.storeEngine);
 
   function readApkSidecar(targetReleasesDir, manifest) {
     const downloadName = manifest?.latest?.downloadName;
@@ -207,9 +207,6 @@ export function createSyncServer(options = {}) {
           appName: manifest?.appName || '小岸',
           version: manifest?.latest?.version || null,
           storageEngine: store.engine,
-          profiles: store.count(),
-          users: store.countUsers(),
-          feedbackCount: store.countFeedback(),
           theoryPackVersion: THEORY_PACK_VERSION,
           wechatConfigured: Boolean(process.env.WECHAT_APP_ID && process.env.WECHAT_APP_SECRET),
           apkReady: Boolean(status.apkInfo),
@@ -218,8 +215,6 @@ export function createSyncServer(options = {}) {
           strictMode,
           adminFeedbackConfigured: adminToken.length >= 16,
           adminLoginConfigured: adminPasswordHash.length > 0 || adminPasswordPlain.length > 0,
-          adminSessions: adminSessions.size(),
-          rateLimitBuckets: limiter.size(),
           now: Date.now(),
         });
         return;

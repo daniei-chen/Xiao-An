@@ -248,6 +248,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   onCompactMastered,
 }) => {
   const [section, setSection] = useState<'overview' | 'mistakes' | 'history'>(initialSection ?? 'overview');
+  const [diagToolsOpen, setDiagToolsOpen] = useState(false);
   const pendingExpandMistakeIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -1004,95 +1005,109 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
       {/* ===================== 2. 分类错题本 (Unified Filter Card) ===================== */}
       {section === 'mistakes' && (
         <>
-          <div
-            className="card"
-            style={{
-              padding: '13px 14px',
-              borderRadius: 24,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 10,
-            }}
-          >
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <strong style={{ fontSize: 14, color: 'var(--text)' }}>对症补漏微专练</strong>
-                <span className="chip chip--active" style={{ fontSize: 11, padding: '3px 8px' }}>
+          <div className="card" style={{ padding: '11px 14px', borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn"
+                style={{
+                  background: 'transparent',
+                  padding: 0,
+                  border: 'none',
+                  boxShadow: 'none',
+                  color: 'var(--text)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                }}
+                aria-expanded={diagToolsOpen}
+                onClick={() => setDiagToolsOpen((v) => !v)}
+              >
+                <span>靶向诊断工具</span>
+                <span className="chip" style={{ fontSize: 11, padding: '2px 7px' }}>
                   {targetedRec.badge}
                 </span>
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
-                {targetedRec.reason}
-              </div>
+                <span style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 600 }}>
+                  {diagToolsOpen ? '收起' : '展开'}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-pill"
+                style={{ padding: '6px 12px', fontSize: 12, flexShrink: 0 }}
+                onClick={() => setTargetedMicro(targetedRec)}
+              >
+                <Play size={12} /> 对症练 ({targetedRec.items.length})
+              </button>
             </div>
-            <button
-              type="button"
-              className="btn btn-primary btn-pill"
-              style={{ padding: '8px 14px', fontSize: 12, flexShrink: 0 }}
-              onClick={() => setTargetedMicro(targetedRec)}
-            >
-              <Play size={13} /> 对症练 ({targetedRec.items.length})
-            </button>
+            {diagToolsOpen ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  {targetedRec.reason}
+                </div>
+                <ReviewCauseSniperCard
+                  mistakes={payload.mistakes}
+                  onRetryCauseTag={(tag, mistakeIds) => {
+                    setMistakeCause(tag as MistakeCauseTag);
+                    const list = payload.mistakes.filter((m) => mistakeIds.includes(m.id) && m.questionSnapshot);
+                    if (list.length > 0 && !retryDraft.saved) {
+                      launchRetryForMistakes(list, `错因歼灭 · ${tag}`);
+                    }
+                  }}
+                  onTrainCauseCategory={(cat) => {
+                    const catMistakes = payload.mistakes.filter((m) => !m.mastered && m.category === cat);
+                    setTargetedMicro(recommendTargetedMicroDrill(catMistakes, 12));
+                  }}
+                />
+                {personalConfusionCards.length > 0 ? (
+                  <div
+                    className="surface-pill"
+                    style={{
+                      padding: '11px 12px',
+                      borderRadius: 14,
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 10,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: 13, color: 'var(--text)' }}>我的高频错因闪卡本</strong>
+                        <span className="chip" style={{ fontSize: 11, padding: '2px 8px' }}>
+                          {personalConfusionCards.length} 张自动聚拢
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3, lineHeight: 1.4 }}>
+                        按未掌握反复错因归拢成专属对照卡，支持单手翻卡与离线三拍磨耳朵。
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        className="btn btn-tonal btn-pill"
+                        style={{ padding: '7px 11px', fontSize: 12 }}
+                        onClick={() => setConfusionView('flash')}
+                      >
+                        <Sparkles size={13} /> 单手闪卡
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-pill"
+                        style={{ padding: '7px 11px', fontSize: 12 }}
+                        onClick={openSmartRadioFromReview}
+                      >
+                        <Headphones size={13} /> 磨耳朵
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
-          <ReviewCauseSniperCard
-            mistakes={payload.mistakes}
-            onRetryCauseTag={(tag, mistakeIds) => {
-              setMistakeCause(tag as MistakeCauseTag);
-              const list = payload.mistakes.filter((m) => mistakeIds.includes(m.id) && m.questionSnapshot);
-              if (list.length > 0 && !retryDraft.saved) {
-                launchRetryForMistakes(list, `错因歼灭 · ${tag}`);
-              }
-            }}
-            onTrainCauseCategory={(cat) => {
-              const catMistakes = payload.mistakes.filter((m) => !m.mastered && m.category === cat);
-              setTargetedMicro(recommendTargetedMicroDrill(catMistakes, 12));
-            }}
-          />
-          {personalConfusionCards.length > 0 ? (
-            <div
-              className="card"
-              style={{
-                padding: '13px 14px',
-                borderRadius: 24,
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 10,
-                flexWrap: 'wrap',
-              }}
-            >
-              <div style={{ minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <strong style={{ fontSize: 14, color: 'var(--text)' }}>我的高频错因闪卡本</strong>
-                  <span className="chip" style={{ fontSize: 11, padding: '2px 8px' }}>
-                    {personalConfusionCards.length} 张自动聚拢
-                  </span>
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
-                  按未掌握反复错因归拢成专属对照卡，支持单手翻卡与离线三拍磨耳朵。
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                <button
-                  type="button"
-                  className="btn btn-tonal btn-pill"
-                  style={{ padding: '8px 12px', fontSize: 12 }}
-                  onClick={() => setConfusionView('flash')}
-                >
-                  <Sparkles size={13} /> 单手闪卡
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-pill"
-                  style={{ padding: '8px 12px', fontSize: 12 }}
-                  onClick={openSmartRadioFromReview}
-                >
-                  <Headphones size={13} /> 磨耳朵
-                </button>
-              </div>
-            </div>
-          ) : null}
           <div className="card" style={{ padding: 13, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="pill-scroll tabular">
                 {CATEGORY_META.filter((c) => c.id !== 'cognitive').map((c) => {
@@ -1412,66 +1427,6 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
               </div>
             ) : null}
           </div>
-
-          {/* Categorized Mistake List */}
-          {speedAccMatrix.length > 0 ? (
-            <div className="card tabular" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <strong style={{ fontSize: 14 }}>全科「速度 × 正确率」四象限诊断</strong>
-                <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>近 30 天</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {speedAccMatrix.map((row) => {
-                  const toneColor =
-                    row.quadrant === 'slow_wrong'
-                      ? 'var(--bad)'
-                      : row.quadrant === 'fast_wrong' || row.quadrant === 'slow_right'
-                        ? 'var(--warn)'
-                        : 'var(--good)';
-                  const routeObj: PracticeRoute =
-                    row.routeHint === 'verbal_micro'
-                      ? { view: 'idioms', initialMode: 'pair_nuance' }
-                      : row.routeHint === 'judgment_micro'
-                        ? { view: 'judgment', initialMode: 'logic_breakthrough' }
-                        : row.routeHint === 'data_analysis'
-                          ? { view: 'data_analysis' }
-                          : row.routeHint === 'basic_calc'
-                            ? { view: 'basic_calc' }
-                            : row.routeHint === 'common_sense'
-                              ? { view: 'common_sense' }
-                              : row.routeHint === 'shenlun'
-                                ? { view: 'shenlun' }
-                                : { view: 'cognitive_radar' };
-                  return (
-                    <div key={row.subjectKey} className="surface-pill" style={{ padding: '10px 12px', borderRadius: 14, display: 'flex', flexDirection: 'column', gap: 5 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <strong style={{ fontSize: 13 }}>{row.label}</strong>
-                          <span style={{ fontSize: 10.5, fontWeight: 700, color: toneColor }}>{row.quadrantLabel}</span>
-                        </div>
-                        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                          <strong style={{ color: toneColor }}>{row.accuracy}%</strong> · 均{row.avgSec}s/题 · {row.attempts}题
-                        </span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                        <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.4 }}>{row.suggestion}</span>
-                        {onJumpPracticeRoute ? (
-                          <button
-                            type="button"
-                            className="chip chip--active"
-                            style={{ fontSize: 11, padding: '3px 9px', flexShrink: 0 }}
-                            onClick={() => onJumpPracticeRoute(routeObj)}
-                          >
-                            加练
-                          </button>
-                        ) : null}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
 
           <div className="card" style={{ padding: 14 }}>
             {filteredMistakes.length === 0 ? (

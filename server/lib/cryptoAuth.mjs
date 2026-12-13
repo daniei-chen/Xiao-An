@@ -1,5 +1,8 @@
 import crypto from 'node:crypto';
+import { promisify } from 'node:util';
 import { DEFAULT_PROFILE } from '../../packages/core/dist/esm/index.js';
+
+const scryptAsync = promisify(crypto.scrypt);
 
 export function hashToken(token) {
   return crypto.createHash('sha256').update(String(token)).digest('hex');
@@ -14,6 +17,23 @@ export function verifyPassword(password, salt, expectedHash) {
   if (!salt || !expectedHash) return false;
   try {
     const derived = crypto.scryptSync(String(password), String(salt), 64);
+    const expected = Buffer.from(String(expectedHash), 'hex');
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
+export async function hashPasswordAsync(password, salt = crypto.randomBytes(16).toString('hex')) {
+  const derived = await scryptAsync(String(password), salt, 64);
+  return { salt, hash: Buffer.from(derived).toString('hex') };
+}
+
+export async function verifyPasswordAsync(password, salt, expectedHash) {
+  if (!salt || !expectedHash) return false;
+  try {
+    const derived = Buffer.from(await scryptAsync(String(password), String(salt), 64));
     const expected = Buffer.from(String(expectedHash), 'hex');
     if (derived.length !== expected.length) return false;
     return crypto.timingSafeEqual(derived, expected);

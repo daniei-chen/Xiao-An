@@ -60,6 +60,7 @@ import { MicroDrillItem, MicroDrillRunner } from '../components/MicroDrillRunner
 import { QuickFlashcardStream } from '../components/QuickFlashcardStream';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { BottomSheet } from '../components/ui/BottomSheet';
+import { PaginationBar } from '../components/ui/PaginationBar';
 import { UnifiedFsrsRecorder } from '../hooks/useUnifiedDrillFeedback';
 import { registerBackHandler, triggerHaptic } from '../utils/nativeBridge';
 
@@ -281,6 +282,8 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
   const [deckFilterSheetOpen, setDeckFilterSheetOpen] = useState(false);
   const [cardDeckFilter, setCardDeckFilter] = useState<string>('all');
   const [cardStarOnly, setCardStarOnly] = useState(false);
+  const [cardPage, setCardPage] = useState(0);
+  const CARDS_PER_PAGE = 30;
   const [cardFlashOpen, setCardFlashOpen] = useState(false);
   const [cardReverseLaunch, setCardReverseLaunch] = useState(false);
   const [cardAudioOpen, setCardAudioOpen] = useState(false);
@@ -1412,7 +1415,10 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
                         type="button"
                         className={`chip ${cardStarOnly ? 'chip--active' : ''}`}
                         style={{ fontSize: 11, padding: '3px 8px' }}
-                        onClick={() => setCardStarOnly((v) => !v)}
+                        onClick={() => {
+                          setCardStarOnly((v) => !v);
+                          setCardPage(0);
+                        }}
                       >
                         仅看标星
                       </button>
@@ -1420,7 +1426,10 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
                         type="button"
                         className={`chip ${cardDeckFilter === 'all' ? 'chip--active' : ''}`}
                         style={{ fontSize: 11, padding: '3px 8px' }}
-                        onClick={() => setCardDeckFilter('all')}
+                        onClick={() => {
+                          setCardDeckFilter('all');
+                          setCardPage(0);
+                        }}
                       >
                         全部卡组
                       </button>
@@ -1430,51 +1439,75 @@ export const GenesisLabPage: React.FC<GenesisLabPageProps> = ({
                           type="button"
                           className={`chip ${cardDeckFilter === dk ? 'chip--active' : ''}`}
                           style={{ fontSize: 11, padding: '3px 8px' }}
-                          onClick={() => setCardDeckFilter(dk)}
+                          onClick={() => {
+                            setCardDeckFilter(dk);
+                            setCardPage(0);
+                          }}
                         >
                           {dk}
                         </button>
                       ))}
                     </div>
                   </div>
-                  {filteredMemoryCards.slice(0, 30).map((c) => (
-                    <div key={c.id} className="surface-pill" style={{ padding: '9px 12px', borderRadius: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700 }}>
-                          {c.tag}{c.deck ? ` · ${c.deck}` : ''}{c.source ? ` · ${c.source}` : ''}
-                        </div>
-                        <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{c.front}</div>
-                        <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.4 }}>{c.back}</div>
-                        {c.mnemonic ? (
-                          <div style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 600, marginTop: 3 }}>
-                            口诀：{c.mnemonic}
-                          </div>
+                  {(() => {
+                    const cardPageCount = Math.max(1, Math.ceil(filteredMemoryCards.length / CARDS_PER_PAGE));
+                    const safeCardPage = Math.min(cardPage, cardPageCount - 1);
+                    return (
+                      <>
+                        {filteredMemoryCards
+                          .slice(safeCardPage * CARDS_PER_PAGE, (safeCardPage + 1) * CARDS_PER_PAGE)
+                          .map((c) => (
+                            <div key={c.id} className="surface-pill" style={{ padding: '9px 12px', borderRadius: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700 }}>
+                                  {c.tag}{c.deck ? ` · ${c.deck}` : ''}{c.source ? ` · ${c.source}` : ''}
+                                </div>
+                                <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{c.front}</div>
+                                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.4 }}>{c.back}</div>
+                                {c.mnemonic ? (
+                                  <div style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 600, marginTop: 3 }}>
+                                    口诀：{c.mnemonic}
+                                  </div>
+                                ) : null}
+                              </div>
+                              <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                                {onUpdateMemoryCard ? (
+                                  <button
+                                    type="button"
+                                    className="btn btn-icon"
+                                    style={{ width: 28, height: 28, color: c.starred ? '#F59E0B' : 'var(--text-muted)' }}
+                                    aria-label={`标星 ${c.front}`}
+                                    onClick={() => onUpdateMemoryCard(c.id, { starred: !c.starred })}
+                                  >
+                                    <Star size={13} fill={c.starred ? 'currentColor' : 'none'} />
+                                  </button>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  className="btn btn-icon"
+                                  style={{ width: 28, height: 28, color: 'var(--bad)' }}
+                                  aria-label={`删除记忆卡 ${c.front}`}
+                                  onClick={() => onDeleteMemoryCard?.(c.id)}
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        {cardPageCount > 1 ? (
+                          <PaginationBar
+                            page={safeCardPage}
+                            pageCount={cardPageCount}
+                            totalItems={filteredMemoryCards.length}
+                            unitLabel="张"
+                            ariaLabel="私人记忆卡分页"
+                            scrollTopOnChange={false}
+                            onChangePage={(p) => setCardPage(p)}
+                          />
                         ) : null}
-                      </div>
-                      <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-                        {onUpdateMemoryCard ? (
-                          <button
-                            type="button"
-                            className="btn btn-icon"
-                            style={{ width: 28, height: 28, color: c.starred ? '#F59E0B' : 'var(--text-muted)' }}
-                            aria-label={`标星 ${c.front}`}
-                            onClick={() => onUpdateMemoryCard(c.id, { starred: !c.starred })}
-                          >
-                            <Star size={13} fill={c.starred ? 'currentColor' : 'none'} />
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className="btn btn-icon"
-                          style={{ width: 28, height: 28, color: 'var(--bad)' }}
-                          aria-label={`删除记忆卡 ${c.front}`}
-                          onClick={() => onDeleteMemoryCard?.(c.id)}
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                      </>
+                    );
+                  })()}
                 </div>
               ) : (
                 <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>

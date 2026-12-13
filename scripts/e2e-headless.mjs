@@ -566,10 +566,10 @@ async function run() {
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`Boolean(document.querySelector('[aria-label="今日刷题目标进度"]')) && Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('3 分钟碎片混刷')))`)
+      client.eval(`Boolean(document.querySelector('[aria-label="今日刷题目标进度"]')) && Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('通勤 3 分钟')))`)
     );
     await client.eval(`(() => {
-      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('3 分钟碎片混刷'));
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('通勤 3 分钟'));
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
@@ -665,7 +665,7 @@ async function run() {
       if (tab) tab.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('对症补漏微专练') && document.body.innerText.includes('顽固红牌') && document.body.innerText.includes('高级筛选')`)
+      client.eval(`document.body.innerText.includes('靶向诊断工具') && document.body.innerText.includes('顽固红牌') && document.body.innerText.includes('高级筛选')`)
     );
     await client.eval(`(() => {
       const fbtn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '高级筛选');
@@ -710,7 +710,7 @@ async function run() {
       if (btn) btn.click();
     })()`);
     await waitUntil(() =>
-      client.eval(`document.body.innerText.includes('此刻开刷') && document.body.innerText.includes('今日黄金') && document.body.innerText.includes('第1步 ·') && document.body.innerText.includes('睡前磨耳朵')`)
+      client.eval(`document.body.innerText.includes('此刻开刷') && document.body.innerText.includes('黄金通关流') && document.body.innerText.includes('第1步 ·') && document.body.innerText.includes('睡前磨耳朵')`)
     );
     await assertNoOverflow('390x844 FSRS驾驶舱');
     await client.eval(`(() => {
@@ -1119,10 +1119,57 @@ async function run() {
     );
     await client.eval(`document.querySelector('[aria-label="护眼暖纸色主题"]')?.click()`);
 
+    // 13d. Path 35: v1.0.2 移动端减负与无障碍验证 (偏好 3 分组 + Switch、申论滚动切页、雷达抢救置顶、复盘错题折叠诊断)
+    const prefsA11y = await client.eval(`(() => {
+      const txt = document.body.innerText;
+      const hasGroups = txt.includes('外观与护眼') && txt.includes('刷题手感与节奏') && txt.includes('提醒与每日目标');
+      const switches = [...document.querySelectorAll('.toggle-switch')];
+      const allSwitchA11y = switches.length >= 6 && switches.every(el => el.getAttribute('role') === 'switch' && (el.getAttribute('aria-checked') === 'true' || el.getAttribute('aria-checked') === 'false'));
+      return { hasGroups, allSwitchA11y, count: switches.length };
+    })()`);
+    assert.equal(prefsA11y.hasGroups, true, 'ProfilePage prefs should render 3 grouped sections');
+    assert.equal(prefsA11y.allSwitchA11y, true, `All toggle switches should have role=switch and aria-checked (got ${JSON.stringify(prefsA11y)})`);
+
+    await switchMobileTab('学习');
+    await backToHome();
+    await client.eval(`(() => {
+      const el = [...document.querySelectorAll('.home-module')].find(n => n.textContent.includes('申论'));
+      if (el) el.click();
+    })()`);
+    await waitUntil(() => client.eval(`Boolean(document.querySelector('[role="tablist"][aria-label="申论专项切换"]'))`));
+    await assertNoOverflow('390x844 申论滚动切页');
+
+    await backToHome();
+    await client.eval(`(() => {
+      const el = [...document.querySelectorAll('.home-module')].find(n => n.textContent.includes('FSRS'));
+      if (el) el.click();
+    })()`);
+    await waitUntil(() =>
+      client.eval(`(() => {
+        const txt = document.body.innerText;
+        return txt.includes('全域遗忘抢救队列') && txt.includes('阶段处方') && txt.indexOf('全域遗忘抢救队列') < txt.indexOf('此刻开刷');
+      })()`)
+    );
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('黄金通关流'));
+      if (btn) btn.click();
+    })()`);
+
+    await backToHome();
+    await switchMobileTab('复盘');
+    await waitUntil(() => client.eval(`Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('错题本')))`));
+    await client.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('错题本'));
+      if (btn) btn.click();
+    })()`);
+    await waitUntil(() => client.eval(`document.body.innerText.includes('靶向诊断工具')`));
+    const hasDupMatrix = await client.eval(`document.body.innerText.includes('全科「速度 × 正确率」四象限诊断')`);
+    assert.equal(hasDupMatrix, false, 'Mistakes tab should not duplicate Overview speedAccMatrix');
+
     assert.equal(client.exceptions.length, 0, `未捕获异常: ${client.exceptions.join('; ')}`);
     assert.equal(client.consoleErrors.length, 0, `控制台错误: ${client.consoleErrors.join('; ')}`);
 
-    console.log('[e2e-headless] ✅ 34 条端到端路径（v1.0.1 >指令键选/Esc关速查/warmPaper卡片色 + 160精题/60s冲刺/DeckHealthPanel/检索收卡/里程碑/战报/缓存自检）全部通过，0 异常 0 报错');
+    console.log('[e2e-headless] ✅ 35 条端到端路径（v1.0.2 偏好Switch分组/申论滚动Tab/雷达抢救置顶/复盘去重 + v1.0.1/v1.0.0 全链路）全部通过，0 异常 0 报错');
   } finally {
     if (client) {
       try {

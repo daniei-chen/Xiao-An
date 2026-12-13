@@ -17,7 +17,7 @@
 <p>
   <a href="https://kaogong.art"><img src="https://img.shields.io/badge/官方网站-kaogong.art-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="官方网站" /></a>
   <a href="https://kaogong.art/app/"><img src="https://img.shields.io/badge/在线网页版-立即开刷-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="在线网页版" /></a>
-  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v1.0.1"><img src="https://img.shields.io/badge/最新版本-v1.0.1-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v1.0.1" /></a>
+  <a href="https://github.com/daniei-chen/Xiao-An/releases/tag/v1.0.2"><img src="https://img.shields.io/badge/最新版本-v1.0.2-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="最新版本 v1.0.2" /></a>
   <a href="https://kaogong.art/download"><img src="https://img.shields.io/badge/扫码下载-APK_直链-F59E0B?style=for-the-badge&logo=icloud&logoColor=white" alt="下载与更新" /></a>
 </p>
 
@@ -31,6 +31,13 @@
 </div>
 
 ---
+
+## v1.0.2 数据与体验巩固版 · 增量云同步 2.0 × 移动端减负 × 持久会话与 Android 安全校验
+
+`v1.0.2` / `versionCode 52` 本地巩固版构建就绪（Release 非调试签名包，沿用原签名证书 `029ce0db5bff74afea2efcc10dff0f1b80a55d874dcf63b6dfde0ceba18d1c0b`）：
+- **本地存储自愈与增量云同步 2.0**：`hydratePayload` 统一走 `migratePayload`，350ms 防抖写盘配超限/异常自动瘦身自愈；云同步补齐 23 桶、`bucketHashes` + `deltaOnly` 增量同步、`CompressionStream` gzip 上传、单飞锁与 `online` 断网重连退避。
+- **移动端减负、分页与无障碍升级**：复盘错题本折叠推荐卡并移除重复四象限、历史时间轴 30 条分页；FSRS 雷达抢救队列置顶并合并处方清单；申论 6 页签可滚动、偏好页拆 3 组 + `role="switch"` 无障碍；记忆卡解除 30 张硬截断改分页。
+- **服务端异步鉴权、持久会话与 Android 信任链**：密码验证迁至异步 `scrypt`，SQLite 事务包裹删号与快照，管理员会话落库持久化，自动快照 6 小时限频且零反序列化计数，收敛 `getClientIp` 与 `/api/health`；Android 接入 `network_security_config.xml` 并新增 APK 同证书签名指纹安装前校验。APK 大小 `11,063,358 B`，SHA-256 `49eaac0e680464dd85bc316590e929a2eded6a70d168105299ae8d921d4f1ad3`（`DEBUGGABLE_FLAG_COUNT=0`；本轮未连接物理真机/模拟器安装实测）；全量单测 `385/385`、Node 22 服务端 `40/40`、E2E `35 路径` 零报错、离线清单 `131 项 / 30,778,210 B`、首屏 gzip `179,034 B`。[完整发布说明](releases/release-notes-v1.0.2.md)
 
 ## v1.0.1 稳定性与安全加固版 · 选项无偏置洗牌 × 同步与迁移修复 × 拆包瘦身 × Android 15 合规
 

@@ -49,6 +49,10 @@ export const SYNC_BUCKETS = [
   'mockExams',
   'cognitiveScores',
   'resetAt',
+  'shenlunSavedIds',
+  'shenlunMasteredIds',
+  'idiomXp',
+  'idiomBestStreak',
 ];
 
 export function computeSyncBucketHashes(payload) {

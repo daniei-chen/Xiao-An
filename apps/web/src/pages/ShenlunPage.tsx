@@ -715,19 +715,34 @@ export const ShenlunPage: React.FC<ShenlunPageProps> = ({
         </span>
       </div>
 
-      {/* 6-Tab Segmented Switcher */}
-      <SegmentedControl
-        value={tab}
-        onChange={(v) => setTab(v as ShenlunTab)}
-        options={[
-          { id: 'countermeasures', label: '对策' },
-          { id: 'workshop', label: '工坊' },
-          { id: 'formats', label: '格式' },
-          { id: 'redlines', label: '红线' },
-          { id: 'anhui', label: '安徽' },
-          { id: 'saved', label: `收藏(${savedIds.length})` },
-        ]}
-      />
+      {/* 6-Tab Horizontal Scrollable Switcher */}
+      <div className="pill-scroll" role="tablist" aria-label="申论专项切换">
+        {(
+          [
+            { id: 'countermeasures', label: '对策' },
+            { id: 'workshop', label: '工坊' },
+            { id: 'formats', label: '格式' },
+            { id: 'redlines', label: '红线' },
+            { id: 'anhui', label: '安徽' },
+            { id: 'saved', label: `收藏(${savedIds.length})` },
+          ] as const
+        ).map((opt) => {
+          const active = tab === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={`chip ${active ? 'active' : ''}`}
+              style={{ padding: '7px 14px', fontSize: 12.5 }}
+              onClick={() => setTab(opt.id)}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
 
       {tab === 'workshop' && (
         <ShenlunGridWorkshop

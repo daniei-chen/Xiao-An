@@ -154,6 +154,7 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
   const [sprintActive, setSprintActive] = useState(false);
   const [sprintRemain, setSprintRemain] = useState(90);
   const [sprintDone, setSprintDone] = useState(0);
+  const [cockpitTab, setCockpitTab] = useState<'coach' | 'golden'>('coach');
   const [fragmentMixItems, setFragmentMixItems] = useState<MicroDrillItem[] | null>(null);
   const [mixTitle, setMixTitle] = useState('3 分钟碎片混刷');
   const [radioChannels, setRadioChannels] = useState<SmartRadioChannel[] | null>(null);
@@ -614,311 +615,13 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
         </div>
       ) : null}
 
-      {/* 0. Today 3-Second Flow Cockpit + Adaptive Exam-Phase Prescription */}
-      <div className="card" style={{ padding: 14, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div
-          style={{
-            padding: '10px 12px',
-            borderRadius: 18,
-            background: 'var(--accent-soft)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: 13, color: 'var(--accent)' }}>
-              {coachPrescription.strategy.label}
-            </strong>
-            <span className="pill-tag">{coachPrescription.strategy.focusBadge}</span>
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-            {coachPrescription.strategy.summary}
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {coachPrescription.steps.map((step) => (
-              <button
-                key={step.id}
-                type="button"
-                className="surface-pill"
-                style={{
-                  padding: '8px 10px',
-                  borderRadius: 14,
-                  border: 'none',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 8,
-                }}
-                onClick={() => {
-                  triggerHaptic('light');
-                  if (step.routeHint === 'red_cards' || step.routeHint === 'auto_drafts') {
-                    onOpenMistakes?.(step.filterHint ?? 'red_card');
-                  } else if (step.routeHint === 'rescue') {
-                    setFilterKind('all');
-                    setRevealed(true);
-                  } else if (step.routeHint === 'verbal_chain' && onJumpPracticeRoute) {
-                    onJumpPracticeRoute({ view: 'idioms', initialMode: 'word_chain' });
-                  } else if (step.routeHint === 'data_3step' && onJumpPracticeRoute) {
-                    onJumpPracticeRoute({ view: 'data_analysis', initialMode: 'data_3step' });
-                  } else if (step.routeHint === 'graphic_twin' && onJumpPracticeRoute) {
-                    onJumpPracticeRoute({ view: 'judgment', initialMode: 'graphic_twin' });
-                  } else if (step.routeHint === 'shenlun_translate' && onJumpPracticeRoute) {
-                    onJumpPracticeRoute({ view: 'shenlun', initialMode: 'translate' });
-                  } else if (step.routeHint === 'legal_cards' && onJumpPracticeRoute) {
-                    onJumpPracticeRoute({ view: 'common_sense' });
-                  } else if (onJumpPracticeRoute) {
-                    onJumpPracticeRoute({ view: 'basic_calc' });
-                  } else {
-                    startFragmentMix(8, step.title);
-                  }
-                }}
-              >
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
-                    第{step.stepOrder}步 · {step.title}
-                    <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--accent)' }}>[{step.badge}]</span>
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {step.estMinutes} 分钟 · {step.reason}
-                  </div>
-                </div>
-                <ChevronRight size={14} color="var(--text-muted)" />
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <strong style={{ fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <Zap size={15} color="var(--accent)" /> 此刻开刷 · 3 秒进入心流
-          </strong>
-          <span className="tabular" style={{ fontSize: 11, fontWeight: 700, color: dailyGoal.achieved ? 'var(--good)' : 'var(--accent)' }}>
-            {dailyGoal.achieved ? `今日达标 ${dailyGoal.todayDone}/${dailyGoal.goal} 题 ✓` : `今日已刷 ${dailyGoal.todayDone} / ${dailyGoal.goal} 题`}
-          </span>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div
-            role="progressbar"
-            aria-label="今日刷题目标进度"
-            aria-valuenow={dailyGoal.pct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            style={{ width: '100%', height: 6, borderRadius: 999, background: 'var(--surface-alt)', overflow: 'hidden' }}
-          >
-            <div
-              style={{
-                width: `${dailyGoal.pct}%`,
-                height: '100%',
-                borderRadius: 999,
-                background: dailyGoal.achieved ? 'var(--good)' : 'var(--accent)',
-                transition: 'width 0.25s ease',
-              }}
-            />
-          </div>
-          {onUpdateAuxiliaryState ? (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                {dailyGoal.achieved ? '已达成今日定量目标' : `距今日目标还差 ${dailyGoal.remaining} 题`}
-              </span>
-              <div style={{ display: 'flex', gap: 4 }}>
-                {([10, 20, 30, 50] as const).map((g) => (
-                  <button
-                    key={g}
-                    type="button"
-                    className={`chip ${dailyGoal.goal === g ? 'chip--active' : ''}`}
-                    style={{ fontSize: 10.5, padding: '2px 8px' }}
-                    onClick={() => {
-                      triggerHaptic('light');
-                      onUpdateAuxiliaryState((prev) => ({
-                        ...prev,
-                        drillPrefs: { ...(prev.drillPrefs ?? {}), dailyGoalQuestions: g },
-                      }));
-                    }}
-                  >
-                    目标 {g}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-          <button
-            type="button"
-            className="btn btn-tonal"
-            style={{ padding: '10px 8px', borderRadius: 14, fontSize: 12, flexDirection: 'column', gap: 4 }}
-            onClick={() => startFragmentMix(8, '通勤 3 分钟')}
-          >
-            <strong>通勤 3 分钟</strong>
-            <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 500 }}>8 题极速混刷</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-tonal"
-            style={{ padding: '10px 8px', borderRadius: 14, fontSize: 12, flexDirection: 'column', gap: 4 }}
-            onClick={startLunchDrill}
-          >
-            <strong>午休 8 分钟</strong>
-            <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 500 }}>薄弱专项 12 题</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-tonal"
-            style={{ padding: '10px 8px', borderRadius: 14, fontSize: 12, flexDirection: 'column', gap: 4 }}
-            onClick={startBedtimeRadio}
-          >
-            <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <Headphones size={12} /> 睡前磨耳朵
-            </strong>
-            <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 500 }}>8 频道公考电台</span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          className="btn btn-primary btn-pill"
-          style={{ width: '100%', padding: '10px 14px', fontSize: 13 }}
-          onClick={() => {
-            triggerHaptic('light');
-            setSprintModalOpen(true);
-          }}
-        >
-          <Zap size={14} /> 60 秒条件反射极限冲刺
-          {payload.auxiliaryState?.reflexSprintBest
-            ? `（PB ${payload.auxiliaryState.reflexSprintBest.bestScore} 分）`
-            : ''}
-        </button>
-
-        {/* Golden 5/10/15m Daily Combo + Sprint Mode Toggle */}
-        <div
-          style={{
-            marginTop: 2,
-            padding: '10px 12px',
-            borderRadius: 18,
-            background: sprintMode ? 'rgba(255, 159, 10, 0.08)' : 'var(--surface-alt)',
-            border: sprintMode ? '1px solid rgba(255, 159, 10, 0.35)' : '1px solid var(--border)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: 12.5 }}>
-              今日黄金 {goldenCombo.minutes} 分钟通关流（{goldenCombo.progressText}）
-            </strong>
-            <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
-              {([5, 10, 15] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  className={`chip ${comboMinutes === m ? 'chip--active' : ''}`}
-                  style={{ fontSize: 10.5, padding: '2px 8px' }}
-                  onClick={() => {
-                    triggerHaptic('light');
-                    onUpdateAuxiliaryState?.((prev) => ({
-                      ...prev,
-                      drillPrefs: { ...(prev.drillPrefs ?? {}), dailyComboMinutes: m },
-                    }));
-                  }}
-                >
-                  {m}m
-                </button>
-              ))}
-              <button
-                type="button"
-                className={`chip ${sprintMode ? 'chip--active' : ''}`}
-                style={{ fontSize: 10.5, padding: '2px 8px' }}
-                onClick={() => {
-                  triggerHaptic('light');
-                  onUpdateAuxiliaryState?.((prev) => ({
-                    ...prev,
-                    drillPrefs: { ...(prev.drillPrefs ?? {}), sprintMode: !sprintMode },
-                  }));
-                }}
-              >
-                <Flame size={11} /> {sprintMode ? '考前冲刺中' : '考前冲刺'}
-              </button>
-            </div>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            {goldenCombo.steps.map((step) => (
-              <button
-                key={step.id}
-                type="button"
-                className="surface-pill"
-                style={{
-                  padding: '8px 10px',
-                  borderRadius: 14,
-                  border: 'none',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 8,
-                }}
-                onClick={() => {
-                  if (step.route.kind === 'rescue') {
-                    setFilterKind('all');
-                    setRevealed(true);
-                  } else if (step.route.kind === 'fragment_mix') {
-                    startFragmentMix(step.targetCount, `黄金第2步 · ${step.targetCount}题`);
-                  } else {
-                    onOpenMistakes?.();
-                  }
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                  <span
-                    className="tabular"
-                    style={{
-                      width: 20,
-                      height: 20,
-                      borderRadius: 999,
-                      background: step.done ? 'var(--good)' : 'var(--accent)',
-                      color: '#fff',
-                      fontSize: 11,
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {step.done ? '✓' : step.stepNumber}
-                  </span>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)' }}>{step.title}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {step.subtitle}
-                    </div>
-                  </div>
-                </div>
-                <ChevronRight size={14} color="var(--text-muted)" />
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* 1. FSRS-5 Pro Universal Rescue + 90s Sprint */}
+      {/* 1. FSRS-5 Pro Universal Rescue + 90s Sprint (First-Screen Visual Anchor) */}
       <div className="card card-blue" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <strong style={{ fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <Flame size={15} color="var(--warn)" /> 全域遗忘抢救队列
           </strong>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-primary btn-pill"
-              style={{ fontSize: 11, padding: '4px 10px' }}
-              onClick={() => startFragmentMix(10, '3 分钟碎片混刷')}
-            >
-              <Zap size={12} /> 3 分钟碎片混刷
-            </button>
             <button
               type="button"
               className={`chip ${sprintActive ? 'active' : ''}`}
@@ -1068,6 +771,301 @@ export const CognitiveRadarPage: React.FC<CognitiveRadarPageProps> = ({
             </button>
           </div>
         ) : null}
+      </div>
+
+      {/* 2. Today 3-Second Flow Cockpit + Unified Prescription Switcher */}
+      <div className="card" style={{ padding: 14, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <strong style={{ fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <Zap size={15} color="var(--accent)" /> 此刻开刷 · 3 秒进入心流
+          </strong>
+          <span className="tabular" style={{ fontSize: 11, fontWeight: 700, color: dailyGoal.achieved ? 'var(--good)' : 'var(--accent)' }}>
+            {dailyGoal.achieved ? `今日达标 ${dailyGoal.todayDone}/${dailyGoal.goal} 题 ✓` : `今日已刷 ${dailyGoal.todayDone} / ${dailyGoal.goal} 题`}
+          </span>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div
+            role="progressbar"
+            aria-label="今日刷题目标进度"
+            aria-valuenow={dailyGoal.pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            style={{ width: '100%', height: 6, borderRadius: 999, background: 'var(--surface-alt)', overflow: 'hidden' }}
+          >
+            <div
+              style={{
+                width: `${dailyGoal.pct}%`,
+                height: '100%',
+                borderRadius: 999,
+                background: dailyGoal.achieved ? 'var(--good)' : 'var(--accent)',
+                transition: 'width 0.25s ease',
+              }}
+            />
+          </div>
+          {onUpdateAuxiliaryState ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                {dailyGoal.achieved ? '已达成今日定量目标' : `距今日目标还差 ${dailyGoal.remaining} 题`}
+              </span>
+              <div style={{ display: 'flex', gap: 4 }}>
+                {([10, 20, 30, 50] as const).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    className={`chip ${dailyGoal.goal === g ? 'chip--active' : ''}`}
+                    style={{ fontSize: 10.5, padding: '2px 8px' }}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      onUpdateAuxiliaryState((prev) => ({
+                        ...prev,
+                        drillPrefs: { ...(prev.drillPrefs ?? {}), dailyGoalQuestions: g },
+                      }));
+                    }}
+                  >
+                    目标 {g}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          <button
+            type="button"
+            className="btn btn-tonal"
+            style={{ padding: '10px 8px', borderRadius: 14, fontSize: 12, flexDirection: 'column', gap: 4 }}
+            onClick={() => startFragmentMix(8, '通勤 3 分钟')}
+          >
+            <strong>通勤 3 分钟</strong>
+            <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 500 }}>8 题极速混刷</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-tonal"
+            style={{ padding: '10px 8px', borderRadius: 14, fontSize: 12, flexDirection: 'column', gap: 4 }}
+            onClick={startLunchDrill}
+          >
+            <strong>午休 8 分钟</strong>
+            <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 500 }}>薄弱专项 12 题</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-tonal"
+            style={{ padding: '10px 8px', borderRadius: 14, fontSize: 12, flexDirection: 'column', gap: 4 }}
+            onClick={startBedtimeRadio}
+          >
+            <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <Headphones size={12} /> 睡前磨耳朵
+            </strong>
+            <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 500 }}>8 频道公考电台</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-primary btn-pill"
+          style={{ width: '100%', padding: '10px 14px', fontSize: 13 }}
+          onClick={() => {
+            triggerHaptic('light');
+            setSprintModalOpen(true);
+          }}
+        >
+          <Zap size={14} /> 60 秒条件反射极限冲刺
+          {payload.auxiliaryState?.reflexSprintBest
+            ? `（PB ${payload.auxiliaryState.reflexSprintBest.bestScore} 分）`
+            : ''}
+        </button>
+
+        {/* Unified Prescription / Golden Flow Tabbed Block */}
+        <div
+          style={{
+            padding: '10px 12px',
+            borderRadius: 18,
+            background: sprintMode && cockpitTab === 'golden' ? 'rgba(255, 159, 10, 0.08)' : 'var(--accent-soft)',
+            border: sprintMode && cockpitTab === 'golden' ? '1px solid rgba(255, 159, 10, 0.35)' : '1px solid transparent',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                type="button"
+                className={`chip ${cockpitTab === 'coach' ? 'chip--active' : ''}`}
+                style={{ fontSize: 11.5, padding: '3px 10px' }}
+                onClick={() => setCockpitTab('coach')}
+              >
+                阶段处方
+              </button>
+              <button
+                type="button"
+                className={`chip ${cockpitTab === 'golden' ? 'chip--active' : ''}`}
+                style={{ fontSize: 11.5, padding: '3px 10px' }}
+                onClick={() => setCockpitTab('golden')}
+              >
+                黄金通关流 ({goldenCombo.progressText})
+              </button>
+            </div>
+            {cockpitTab === 'coach' ? (
+              <span className="pill-tag">{coachPrescription.strategy.focusBadge}</span>
+            ) : (
+              <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+                {([5, 10, 15] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`chip ${comboMinutes === m ? 'chip--active' : ''}`}
+                    style={{ fontSize: 10.5, padding: '2px 8px' }}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      onUpdateAuxiliaryState?.((prev) => ({
+                        ...prev,
+                        drillPrefs: { ...(prev.drillPrefs ?? {}), dailyComboMinutes: m },
+                      }));
+                    }}
+                  >
+                    {m}m
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={`chip ${sprintMode ? 'chip--active' : ''}`}
+                  style={{ fontSize: 10.5, padding: '2px 8px' }}
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onUpdateAuxiliaryState?.((prev) => ({
+                      ...prev,
+                      drillPrefs: { ...(prev.drillPrefs ?? {}), sprintMode: !sprintMode },
+                    }));
+                  }}
+                >
+                  <Flame size={11} /> {sprintMode ? '考前冲刺中' : '考前冲刺'}
+                </button>
+              </div>
+            )}
+          </div>
+          {cockpitTab === 'coach' ? (
+            <>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                <strong style={{ color: 'var(--accent)' }}>{coachPrescription.strategy.label}</strong> · {coachPrescription.strategy.summary}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {coachPrescription.steps.map((step) => (
+                  <button
+                    key={step.id}
+                    type="button"
+                    className="surface-pill"
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: 14,
+                      border: 'none',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      if (step.routeHint === 'red_cards' || step.routeHint === 'auto_drafts') {
+                        onOpenMistakes?.(step.filterHint ?? 'red_card');
+                      } else if (step.routeHint === 'rescue') {
+                        setFilterKind('all');
+                        setRevealed(true);
+                      } else if (step.routeHint === 'verbal_chain' && onJumpPracticeRoute) {
+                        onJumpPracticeRoute({ view: 'idioms', initialMode: 'word_chain' });
+                      } else if (step.routeHint === 'data_3step' && onJumpPracticeRoute) {
+                        onJumpPracticeRoute({ view: 'data_analysis', initialMode: 'data_3step' });
+                      } else if (step.routeHint === 'graphic_twin' && onJumpPracticeRoute) {
+                        onJumpPracticeRoute({ view: 'judgment', initialMode: 'graphic_twin' });
+                      } else if (step.routeHint === 'shenlun_translate' && onJumpPracticeRoute) {
+                        onJumpPracticeRoute({ view: 'shenlun', initialMode: 'translate' });
+                      } else if (step.routeHint === 'legal_cards' && onJumpPracticeRoute) {
+                        onJumpPracticeRoute({ view: 'common_sense' });
+                      } else if (onJumpPracticeRoute) {
+                        onJumpPracticeRoute({ view: 'basic_calc' });
+                      } else {
+                        startFragmentMix(8, step.title);
+                      }
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
+                        第{step.stepOrder}步 · {step.title}
+                        <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--accent)' }}>[{step.badge}]</span>
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {step.estMinutes} 分钟 · {step.reason}
+                      </div>
+                    </div>
+                    <ChevronRight size={14} color="var(--text-muted)" />
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              {goldenCombo.steps.map((step) => (
+                <button
+                  key={step.id}
+                  type="button"
+                  className="surface-pill"
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 14,
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                  onClick={() => {
+                    if (step.route.kind === 'rescue') {
+                      setFilterKind('all');
+                      setRevealed(true);
+                    } else if (step.route.kind === 'fragment_mix') {
+                      startFragmentMix(step.targetCount, `黄金第2步 · ${step.targetCount}题`);
+                    } else {
+                      onOpenMistakes?.();
+                    }
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                    <span
+                      className="tabular"
+                      style={{
+                        width: 20,
+                        height: 20,
+                        borderRadius: 999,
+                        background: step.done ? 'var(--good)' : 'var(--accent)',
+                        color: '#fff',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {step.done ? '✓' : step.stepNumber}
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)' }}>{step.title}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {step.subtitle}
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight size={14} color="var(--text-muted)" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* 1b. 7-Day FSRS Load + 14-Day Forgetting Forecast + 4-Quadrant Mistake Clustering */}

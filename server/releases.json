@@ -3,23 +3,34 @@
   "slogan": "公考这一路，小岸陪着你",
   "subtitle": "你的日常备考助手 · 1877道逻辑填空 · 4410学习词条 · 633组辨析 · 逐题保存续做",
   "latest": {
-    "version": "1.0.1",
-    "versionCode": 51,
+    "version": "1.0.2",
+    "versionCode": 52,
     "channel": "release",
     "forceUpdate": false,
     "releaseDate": "2026-12-13",
-    "filename": "小岸-v1.0.1.apk",
-    "downloadName": "xiaoan-v1.0.1.apk",
-    "mirrorDownloadUrl": "https://github.com/daniei-chen/Xiao-An/releases/download/v1.0.1/xiaoan-v1.0.1.apk",
+    "filename": "小岸-v1.0.2.apk",
+    "downloadName": "xiaoan-v1.0.2.apk",
+    "mirrorDownloadUrl": "https://github.com/daniei-chen/Xiao-An/releases/download/v1.0.2/xiaoan-v1.0.2.apk",
     "minAndroid": "Android 8.0+",
     "highlights": [
-      "【全局选项真洗牌 · 解析零位置剧透】全站 10+ 刷题/微专练统一接入 `optionAudit` 同步洗牌，`60s` 冲刺去重池消除重复题；彻底清除申论/政经/判断/言语等解析中的位置暗示与字母剧透",
-      "【云同步与档案全链路加固】统一私人记忆卡 FSRS 键名、修复旧档案迁移漏保字段并补齐模考与自定义成语删除墓碑；防原型污染与体积封顶，禁止多人共用邀请码自助重置他人密码",
-      "【首屏零整包爆炸 · 计时器与交互收口】核心包按子路径精确拆懒加载（杜绝 2.5MB 全量包进首屏），移除 `sw.js` 强抢安装并增量复用未变哈希静态资源；分离 `useFocusTimer` 状态订阅消除每秒全树重渲染",
-      "【护眼暖纸适配 · 键盘与返回栈闭环 · Android 15 合规】暖纸/OLED 主题卡片随 `--card-bg` 自动适配，修复根目录返回栈 LIFO 与 `>` 指令键盘上下回车；新增 `ic_stat_xiaoan` 纯白状态栏图标并切换 `mediaPlayback` 前台服务"
+      "【存储配额自愈 × 增量云同步 2.0】本地写入 350ms 防抖与 3.2MB/QuotaExceeded 自动瘦身；云同步补全 23 桶、`bucketHashes` + `deltaOnly` 增量同步、Gzip 请求压缩、单飞互斥锁与断网自动重连指数退避",
+      "【移动端信息减负与无障碍升级】复盘错题本默认收起诊断推荐卡并移除重复四象限、历史时间轴支持 30 条分页；FSRS 雷达将抢救队列提至首屏并合并处方清单；申论 6 页签改横向滚动条、偏好页拆分 3 卡 + Switch 语义；记忆卡取消 30 张硬截断改分页",
+      "【服务端异步鉴权、事务与持久会话】密码哈希迁至异步 `scrypt`，删号与快照写入启用 `BEGIN IMMEDIATE` 事务；管理员会话持久化落库、自动快照 6 小时限频与零反序列化计数；收紧 `getClientIp` 代理边界与 `/api/health` 暴露面",
+      "【Android 网络安全与签名指纹校验】接入 `network_security_config.xml` 仅放行本地 localhost/127.0.0.1 明文（保持 `androidScheme: 'http'` 数据无损）；应用内更新下载前校验同证书签名指纹与官方仓库路径并消除 Socket 泄漏"
     ]
   },
   "history": [
+    {
+      "version": "1.0.2",
+      "releaseDate": "2026-12-13",
+      "tag": "数据与体验巩固版",
+      "title": "「小岸」v1.0.2 · 数据可靠性、增量云同步 2.0、移动端减负与全栈安全加固版",
+      "notes": [
+        "【存储防爆仓与真增量云同步 2.0】`hydratePayload` 统一并入 `migratePayload`，写盘 350ms 防抖并具备超限/配额异常自动清理已掌握快照与孤儿 FSRS 状态自愈能力；云同步补全 23 桶、`deltaOnly` 增量载荷、`CompressionStream` 压缩、单飞锁与 `online` 断网重连退避",
+        "【移动端首屏减负与无障碍闭环】复盘错题本与历史时间轴减负分页、FSRS 雷达将抢救队列置顶并切换合一处方清单、申论 6 切页改可滚动条、偏好页 3 分组 + 7 处 Switch 语义无障碍、私人记忆卡完整分页展示",
+        "【服务端工程化与 Android 端到端信任链】密码验证异步化、SQLite 事务包裹删号与快照、管理员会话持久化、自动快照 6 小时限频与代理头边界收敛；Android 新增 `network_security_config.xml`、严格域名路径约束与 APK 签名指纹安装前校验"
+      ]
+    },
     {
       "version": "1.0.1",
       "releaseDate": "2026-12-13",

@@ -2,6 +2,11 @@ package com.xingce.assistant;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -48,6 +53,9 @@ final class NativeApkUpdaterHelper {
             String message
         );
     }
+
+    private static final String EXPECTED_SIGNER_SHA256 =
+        "029ce0db5bff74afea2efcc10dff0f1b80a55d874dcf63b6dfde0ceba18d1c0b";
 
     private final Activity activity;
     private final DownloadEventListener listener;
@@ -191,8 +199,17 @@ final class NativeApkUpdaterHelper {
         });
     }
 
+    private boolean isDebuggableBuild() {
+        try {
+            return (activity.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     private File downloadSingleUrl(String url, File targetFile, String expectedSha256) throws Exception {
-        if (!isTrustedDownloadUrl(url)) {
+        boolean allowDebugHttp = isDebuggableBuild();
+        if (!isTrustedDownloadUrl(url, allowDebugHttp)) {
             throw new IOException("下载地址不受信任，已拒绝下载");
         }
         if (!isValidSha256Hex(expectedSha256)) {
@@ -205,7 +222,7 @@ final class NativeApkUpdaterHelper {
         }
         listener.onDownloadEvent("connecting", 0, 0, 0, 0, "正在通过 IPv4 极速直连服务器…");
 
-        try (DirectHttpResponse resp = openDirectResponseFollowingRedirects(url)) {
+        try (DirectHttpResponse resp = openDirectResponseFollowingRedirects(url, allowDebugHttp)) {
             long totalBytes = Math.max(0L, resp.contentLength);
 
             MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
@@ -263,6 +280,11 @@ final class NativeApkUpdaterHelper {
             if (!hex.toString().equalsIgnoreCase(expectedSha256.trim())) {
                 throw new IOException("安装包 SHA-256 校验不匹配，已拒绝安装");
             }
+            if (!verifyApkSignatureMatchesExpected(partFile)) {
+                //noinspection ResultOfMethodCallIgnored
+                partFile.delete();
+                throw new IOException("安装包签名证书指纹不匹配，已拒绝安装");
+            }
 
             if (targetFile.exists()) {
                 //noinspection ResultOfMethodCallIgnored
@@ -280,10 +302,10 @@ final class NativeApkUpdaterHelper {
         }
     }
 
-    private DirectHttpResponse openDirectResponseFollowingRedirects(String initialUrl) throws IOException {
+    private DirectHttpResponse openDirectResponseFollowingRedirects(String initialUrl, boolean allowDebugHttp) throws IOException {
         String currentUrl = initialUrl;
         for (int hops = 0; hops < 6; hops++) {
-            if (!isTrustedDownloadUrl(currentUrl)) {
+            if (!isTrustedDownloadUrl(currentUrl, allowDebugHttp)) {
                 throw new IOException("下载地址不在受信任域名白名单内，已拦截");
             }
             URL url = new URL(currentUrl);
@@ -405,7 +427,15 @@ final class NativeApkUpdaterHelper {
         }
 
         SSLSocketFactory sslFactory = (SSLSocketFactory) SSLSocketFactory.getDefault();
-        SSLSocket sslSocket = (SSLSocket) sslFactory.createSocket(connectedRaw, host, port, true);
+        SSLSocket sslSocket;
+        try {
+            sslSocket = (SSLSocket) sslFactory.createSocket(connectedRaw, host, port, true);
+        } catch (IOException | RuntimeException ex) {
+            try {
+                connectedRaw.close();
+            } catch (Throwable ignored) {}
+            throw ex;
+        }
         try {
             sslSocket.setSoTimeout(25_000);
             SSLParameters params = sslSocket.getSSLParameters();
@@ -436,7 +466,7 @@ final class NativeApkUpdaterHelper {
         return true;
     }
 
-    private static boolean isTrustedDownloadUrl(String rawUrl) {
+    private static boolean isTrustedDownloadUrl(String rawUrl, boolean allowDebugHttp) {
         if (rawUrl == null || rawUrl.trim().isEmpty()) return false;
         try {
             URL u = new URL(rawUrl.trim());
@@ -450,18 +480,62 @@ final class NativeApkUpdaterHelper {
                 host.startsWith("192.168.") ||
                 host.startsWith("10.");
             if (isLocalDev) {
-                return "http".equals(proto) || "https".equals(proto);
+                return allowDebugHttp && ("http".equals(proto) || "https".equals(proto));
             }
             if (!"https".equals(proto)) return false;
+
+            if ("github.com".equals(host)) {
+                String path = u.getPath() == null ? "" : u.getPath();
+                return path.startsWith("/daniei-chen/Xiao-An/releases/");
+            }
 
             return (
                 "kaogong.art".equals(host) ||
                 host.endsWith(".kaogong.art") ||
-                "github.com".equals(host) ||
                 "objects.githubusercontent.com".equals(host) ||
                 "release-assets.githubusercontent.com".equals(host) ||
                 "github-releases.githubusercontent.com".equals(host)
             );
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private boolean verifyApkSignatureMatchesExpected(File apkFile) {
+        if (apkFile == null || !apkFile.exists()) return false;
+        try {
+            PackageManager pm = activity.getPackageManager();
+            Signature[] sigs = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageInfo info = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
+                if (info != null && info.signingInfo != null) {
+                    SigningInfo signingInfo = info.signingInfo;
+                    sigs = signingInfo.hasMultipleSigners()
+                        ? signingInfo.getApkContentsSigners()
+                        : signingInfo.getSigningCertificateHistory();
+                }
+            } else {
+                PackageInfo info = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+                if (info != null) {
+                    sigs = info.signatures;
+                }
+            }
+            if (sigs == null || sigs.length == 0) return false;
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            for (Signature sig : sigs) {
+                if (sig == null) continue;
+                byte[] digest = md.digest(sig.toByteArray());
+                md.reset();
+                StringBuilder hex = new StringBuilder(64);
+                for (byte b : digest) {
+                    hex.append(String.format("%02x", b & 0xff));
+                }
+                if (EXPECTED_SIGNER_SHA256.equalsIgnoreCase(hex.toString())) {
+                    return true;
+                }
+            }
+            return false;
         } catch (Throwable ignored) {
             return false;
         }

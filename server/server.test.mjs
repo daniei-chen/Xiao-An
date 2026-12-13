@@ -3251,6 +3251,163 @@ test('v1.0.1 server security: shared invite blocks self-reset, small body reject
   }
 });
 
+test('v1.0.2 sync v2 23-bucket delta, auto-snapshot 6h throttle, persistent sqlite admin_sessions & minimized /api/health', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xingce-v102-'));
+  const dbPath = path.join(tmpDir, 'test.sqlite');
+  const adminToken = 'xiaoan_v102_admin_secret_99';
+  const adminPassword = 'AdminSecretV102!';
+
+  let created = createSyncServer({
+    dataDir: tmpDir,
+    dbPath,
+    storeEngine: 'sqlite',
+    adminToken,
+    adminPassword,
+    accessLog: false,
+  });
+  await new Promise((resolve) => created.server.listen(0, '127.0.0.1', resolve));
+  let baseUrl = `http://127.0.0.1:${created.server.address().port}`;
+
+  try {
+    // 1. /api/health omits internal counters while keeping status fields
+    const health = await (await fetch(`${baseUrl}/api/health`)).json();
+    assert.equal(health.ok, true);
+    assert.equal('profiles' in health, false);
+    assert.equal('users' in health, false);
+    assert.equal('feedbackCount' in health, false);
+    assert.equal('adminSessions' in health, false);
+    assert.equal('rateLimitBuckets' in health, false);
+
+    // 2. Admin login creates SQLite-persisted admin_session cookie surviving server restart
+    const loginAdminRes = await fetch(`${baseUrl}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: adminPassword }),
+    });
+    assert.equal(loginAdminRes.status, 200);
+    const setCookie = loginAdminRes.headers.get('set-cookie') || '';
+    const sessionCookie = setCookie.split(';')[0];
+    assert.match(sessionCookie, /^xiaoan_admin_session=.+/);
+
+    // 3. Create invite + user -> test 23-bucket delta (shenlunSavedIds, idiomXp) & 6h auto-snapshot throttle
+    const invJson = await (
+      await fetch(`${baseUrl}/api/admin/invites`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: sessionCookie, 'X-Admin-Request': '1' },
+        body: JSON.stringify({ count: 1, maxUses: 1 }),
+      })
+    ).json();
+    const regJson = await (
+      await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ inviteCode: invJson.codes[0].code, username: 'v102_user', password: 'UserPass123!' }),
+      })
+    ).json();
+    assert.equal(regJson.ok, true);
+    const token = regJson.token;
+    const now = Date.now();
+
+    const s1 = await (
+      await fetch(`${baseUrl}/api/account/sync/v2`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          payload: {
+            ...createEmptyPayload(now),
+            records: [{ id: 'r1', timestamp: now, category: 'basic_calc', subType: 'two_mul_11', subTypeLabel: '11速算', totalCount: 5, correctCount: 5, durationMs: 5000 }],
+          },
+        }),
+      })
+    ).json();
+    assert.equal(s1.ok, true);
+    assert.equal(s1.snapshotCount, 0);
+
+    // Two auto syncs within 6h create at most 1 auto snapshot
+    const s2 = await (
+      await fetch(`${baseUrl}/api/account/sync/v2`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          bucketHashes: s1.bucketHashes,
+          deltaOnly: true,
+          payload: {
+            ...s1.payload,
+            updatedAt: now + 1000,
+            shenlunSavedIds: ['sl_01'],
+            idiomXp: 42,
+          },
+        }),
+      })
+    ).json();
+    assert.equal(s2.ok, true);
+    assert.ok(s2.changedBuckets.includes('shenlunSavedIds'));
+    assert.ok(s2.changedBuckets.includes('idiomXp'));
+    assert.deepEqual(s2.deltaPayload.shenlunSavedIds, ['sl_01']);
+    assert.equal(s2.deltaPayload.idiomXp, 42);
+    assert.equal(s2.snapshotCount, 1);
+
+    const s3 = await (
+      await fetch(`${baseUrl}/api/account/sync/v2`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          bucketHashes: s2.bucketHashes,
+          deltaOnly: true,
+          payload: {
+            ...s1.payload,
+            updatedAt: now + 2000,
+            shenlunSavedIds: ['sl_01', 'sl_02'],
+            idiomXp: 88,
+          },
+        }),
+      })
+    ).json();
+    assert.equal(s3.ok, true);
+    assert.equal(s3.snapshotCount, 1, '2nd auto sync within 6h must be throttled to 1 auto snapshot');
+
+    // Explicit createSnapshot still bypasses auto throttle
+    const s4 = await (
+      await fetch(`${baseUrl}/api/account/sync/v2`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          createSnapshot: true,
+          snapshotLabel: '手动关键备份',
+          payload: { ...s1.payload, updatedAt: now + 3000, shenlunSavedIds: ['sl_01', 'sl_02'], idiomXp: 88 },
+        }),
+      })
+    ).json();
+    assert.equal(s4.snapshotCount, 2);
+
+    // 4. Restart server on same dbPath -> same admin session cookie remains valid
+    created.server.closeAllConnections?.();
+    await new Promise((resolve) => created.server.close(resolve));
+    created.db?.close?.();
+
+    created = createSyncServer({
+      dataDir: tmpDir,
+      dbPath,
+      storeEngine: 'sqlite',
+      adminToken,
+      adminPassword,
+      accessLog: false,
+    });
+    await new Promise((resolve) => created.server.listen(0, '127.0.0.1', resolve));
+    baseUrl = `http://127.0.0.1:${created.server.address().port}`;
+
+    const afterRestart = await fetch(`${baseUrl}/api/admin/overview`, {
+      headers: { Cookie: sessionCookie },
+    });
+    assert.equal(afterRestart.status, 200);
+  } finally {
+    created.server.closeAllConnections?.();
+    await new Promise((resolve) => created.server.close(resolve));
+    created.db?.close?.();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 
 
 

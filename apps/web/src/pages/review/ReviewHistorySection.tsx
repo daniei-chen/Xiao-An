@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Calculator,
@@ -61,13 +61,43 @@ interface ReviewHistorySectionProps {
 /**
  * 复盘中心 — 练习历史时间轴区块。
  */
+const HISTORY_PAGE_SIZE = 30;
+
 export const ReviewHistorySection: React.FC<ReviewHistorySectionProps> = ({
   categories,
   selectedCategory,
   groupedHistory,
   onSelectCategory,
   getCategoryColor,
-}) => (
+}) => {
+  const [visibleLimit, setVisibleLimit] = useState(HISTORY_PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleLimit(HISTORY_PAGE_SIZE);
+  }, [selectedCategory]);
+
+  const totalEntries = useMemo(
+    () => groupedHistory.reduce((sum, g) => sum + g.entries.length, 0),
+    [groupedHistory]
+  );
+
+  const visibleGroups = useMemo(() => {
+    let remaining = visibleLimit;
+    const out: GroupedHistorySection[] = [];
+    for (const g of groupedHistory) {
+      if (remaining <= 0) break;
+      const slice = g.entries.slice(0, remaining);
+      remaining -= slice.length;
+      if (slice.length > 0) {
+        out.push({ dayLabel: g.dayLabel, entries: slice });
+      }
+    }
+    return out;
+  }, [groupedHistory, visibleLimit]);
+
+  const remainingEntries = Math.max(0, totalEntries - visibleLimit);
+
+  return (
   <>
     <div className="pill-scroll">
       {categories.map((c) => (
@@ -90,72 +120,85 @@ export const ReviewHistorySection: React.FC<ReviewHistorySectionProps> = ({
         description="完成任意一组练习或思维训练后将按日期归档记录"
       />
     ) : (
-      groupedHistory.map((group) => (
-        <div key={group.dayLabel} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div className="section-label" style={{ marginBottom: 0 }}>
-            {group.dayLabel}（{group.entries.length} 次）
-          </div>
-          <div className="card tablet-2col" style={{ padding: 12, gap: 8 }}>
-            {group.entries.map((entry) => (
-              <div
-                key={entry.id}
-                className="surface-pill tabular"
-                style={{
-                  padding: '11px 13px',
-                  borderRadius: 18,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
-                  <span
-                    className="settings-icon"
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 10,
-                      background: getCategoryColor(entry.category),
-                    }}
-                  >
-                    {renderCategoryIcon(entry.category)}
-                  </span>
-                  <div style={{ minWidth: 0 }}>
-                    <div
+      <>
+        {visibleGroups.map((group) => (
+          <div key={group.dayLabel} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="section-label" style={{ marginBottom: 0 }}>
+              {group.dayLabel}（{group.entries.length} 次）
+            </div>
+            <div className="card tablet-2col" style={{ padding: 12, gap: 8 }}>
+              {group.entries.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="surface-pill tabular"
+                  style={{
+                    padding: '11px 13px',
+                    borderRadius: 18,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
+                    <span
+                      className="settings-icon"
                       style={{
-                        fontSize: 14,
-                        fontWeight: 700,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
+                        width: 34,
+                        height: 34,
+                        borderRadius: 10,
+                        background: getCategoryColor(entry.category),
                       }}
                     >
-                      {entry.title}
+                      {renderCategoryIcon(entry.category)}
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontSize: 14,
+                          fontWeight: 700,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {entry.title}
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{entry.subtitle}</div>
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{entry.subtitle}</div>
+                  </div>
+                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                    <div style={{ fontSize: 16, fontWeight: 800, color: entry.primaryColor }}>{entry.primaryMetric}</div>
+                    {entry.badge ? (
+                      <div
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 600,
+                          color: 'var(--text-secondary)',
+                          marginTop: 1,
+                        }}
+                      >
+                        {entry.badge}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
-                <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: entry.primaryColor }}>{entry.primaryMetric}</div>
-                  {entry.badge ? (
-                    <div
-                      style={{
-                        fontSize: 11,
-                        fontWeight: 600,
-                        color: 'var(--text-secondary)',
-                        marginTop: 1,
-                      }}
-                    >
-                      {entry.badge}
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
-      ))
+        ))}
+        {remainingEntries > 0 ? (
+          <button
+            type="button"
+            className="btn btn-tonal btn-pill"
+            style={{ alignSelf: 'center', padding: '9px 18px', fontSize: 13 }}
+            onClick={() => setVisibleLimit((n) => n + HISTORY_PAGE_SIZE)}
+          >
+            加载更多（还有 {remainingEntries} 条）
+          </button>
+        ) : null}
+      </>
     )}
   </>
-);
+  );
+};
